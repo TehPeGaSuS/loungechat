@@ -172,6 +172,17 @@ var migrations = []string{
 	ALTER TABLE networks ADD COLUMN pm_allow TEXT NOT NULL DEFAULT '';
 	ALTER TABLE networks ADD COLUMN pm_reply TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE networks ADD COLUMN pm_reply_off BOOLEAN NOT NULL DEFAULT FALSE`,
+	// ignore list; ignored lines are stored and flagged with the mask that matched
+	`CREATE TABLE ignores (
+		id {{PK}},
+		network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE,
+		mask TEXT NOT NULL,
+		channels TEXT NOT NULL DEFAULT '',
+		expires BIGINT NOT NULL DEFAULT 0,
+		note TEXT NOT NULL DEFAULT '',
+		created BIGINT NOT NULL
+	);
+	ALTER TABLE messages ADD COLUMN ignored TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -514,7 +525,7 @@ func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, h
 		}
 	}
 	err = s.queryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN highlight THEN 1 ELSE 0 END), 0) FROM messages
-		WHERE buffer_id = ? AND (time > ? OR (time = ? AND id > ?)) AND type IN ('message', 'action', 'notice') AND NOT self`,
+		WHERE buffer_id = ? AND (time > ? OR (time = ? AND id > ?)) AND type IN ('message', 'action', 'notice') AND NOT self AND ignored = ''`,
 		bufferID, rt, rt, rid).Scan(&unread, &highlights)
 	return
 }
@@ -531,11 +542,14 @@ type Message struct {
 	Self      bool   `json:"self,omitempty"`
 	Highlight bool   `json:"highlight,omitempty"`
 	MsgID     string `json:"-"`
+	// Ignored is the ignore mask the sender matched when the line arrived
+	// ("" = not ignored). Such lines are kept but hidden by the client.
+	Ignored string `json:"ignored,omitempty"`
 }
 
 func (s *Store) AddMessage(ctx context.Context, m *Message) error {
-	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID).Scan(&m.ID)
+	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid, ignored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID, m.Ignored).Scan(&m.ID)
 }
 
 // HasMessage reports whether a history line is already stored: by msgid
@@ -581,7 +595,7 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 			return nil, err
 		}
 	}
-	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight FROM messages
+	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight, ignored FROM messages
 		WHERE buffer_id = ? AND (time < ? OR (time = ? AND id < ?)) ORDER BY time DESC, id DESC LIMIT ?`, bufferID, bt, bt, bid, limit)
 	if err != nil {
 		return nil, err
@@ -590,7 +604,7 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 	var out []Message
 	for rows.Next() {
 		var m Message
-		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight); err != nil {
+		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -799,4 +813,42 @@ func (s *Store) HasBlocked(ctx context.Context, bufferID int64, nick string) (bo
 	var n int
 	err := s.queryRow(ctx, `SELECT COUNT(*) FROM messages WHERE buffer_id = ? AND type = 'blocked' AND LOWER(nick) = LOWER(?)`, bufferID, nick).Scan(&n)
 	return n > 0, err
+}
+
+type Ignore struct {
+	ID        int64  `json:"id"`
+	NetworkID int64  `json:"networkId"`
+	Mask      string `json:"mask"`
+	Channels  string `json:"channels"` // space-separated; "" = everywhere
+	Expires   int64  `json:"expires"`  // unix ms; 0 = never
+	Note      string `json:"note"`
+	Created   int64  `json:"created"`
+}
+
+func (s *Store) Ignores(ctx context.Context, networkID int64) ([]Ignore, error) {
+	rows, err := s.query(ctx, `SELECT id, network_id, mask, channels, expires, note, created FROM ignores WHERE network_id = ? ORDER BY id`, networkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Ignore{}
+	for rows.Next() {
+		var i Ignore
+		if err := rows.Scan(&i.ID, &i.NetworkID, &i.Mask, &i.Channels, &i.Expires, &i.Note, &i.Created); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) AddIgnore(ctx context.Context, i *Ignore) error {
+	i.Created = nowMs()
+	return s.queryRow(ctx, `INSERT INTO ignores (network_id, mask, channels, expires, note, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		i.NetworkID, i.Mask, i.Channels, i.Expires, i.Note, i.Created).Scan(&i.ID)
+}
+
+func (s *Store) DeleteIgnore(ctx context.Context, networkID, id int64) error {
+	_, err := s.exec(ctx, `DELETE FROM ignores WHERE network_id = ? AND id = ?`, networkID, id)
+	return err
 }

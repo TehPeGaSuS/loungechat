@@ -40,6 +40,7 @@ type Event struct {
 	Admin     *AdminInfo            `json:"admin,omitempty"`
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
 	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
+	Ignores   []store.Ignore        `json:"ignores,omitempty"`
 }
 
 type BufferInfo struct {

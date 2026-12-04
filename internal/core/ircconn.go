@@ -69,6 +69,12 @@ type NetConn struct {
 	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
 	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
 
+	ignores   []store.Ignore
+	ignLoaded bool
+	hosts     map[string]string // folded nick -> user@host, for ignore masks
+	curIgn    string            // ignore mask of the sender of the line being handled
+	curFrom   string
+
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -222,6 +228,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.olderPending = map[string]bool{}
 	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff = cert != nil, "", false, false, "", false, false
 	n.pmReplied = map[string]bool{}
+	n.hosts = map[string]string{}
 	n.mu.Unlock()
 
 	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
@@ -324,6 +331,9 @@ func msgTime(m *irc.Message) int64 {
 // addMsg stores and broadcasts a message. Caller holds n.mu.
 func (n *NetConn) addMsg(b *bufState, m *store.Message) {
 	m.BufferID = b.ID
+	if n.curIgn != "" && fold(m.Nick) == fold(n.curFrom) {
+		m.Ignored, m.Highlight = n.curIgn, false
+	}
 	if m.Time == 0 {
 		m.Time = time.Now().UnixMilli()
 	}
@@ -374,6 +384,17 @@ func (n *NetConn) handle(m *irc.Message) {
 	self := fold(from) == fold(n.nick)
 	t := msgTime(m)
 	srv := n.buffers["*"]
+	n.noteHost(m.Prefix)
+	n.curIgn, n.curFrom = "", from
+	if !self && m.Prefix != nil && m.Prefix.User != "" {
+		switch m.Command {
+		case "PRIVMSG", "NOTICE", "JOIN", "PART", "KICK", "TOPIC", "MODE", "TAGMSG":
+			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, m.Param(0))
+		case "QUIT", "NICK", "AWAY", "CHGHOST":
+			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, "")
+		}
+	}
+	defer func() { n.curIgn, n.curFrom = "", "" }()
 
 	if ref := m.Tags["batch"]; ref != "" {
 		if bi := n.batches[ref]; bi != nil && bi.typ == "chathistory" {
@@ -525,6 +546,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params[1:], " ")})
 	case "NICK":
 		newNick := m.Param(0)
+		if uh := n.hosts[fold(from)]; uh != "" {
+			n.hosts[fold(newNick)] = uh
+		}
 		n.keepnick(from, newNick, self)
 		if self {
 			n.nick = newNick
@@ -616,6 +640,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Command == "NOTICE" {
 			typ = "notice"
 		}
+		if strings.HasPrefix(text, "\x01") && n.curIgn != "" && !strings.HasPrefix(text, "\x01ACTION") {
+			return // CTCPs from ignored senders: no reply, nothing stored
+		}
 		if strings.HasPrefix(text, "\x01") {
 			ctcp := strings.Trim(text, "\x01")
 			cmd, arg, _ := strings.Cut(ctcp, " ")
@@ -643,6 +670,8 @@ func (n *NetConn) handle(m *irc.Message) {
 			return // echo of the PM blocker's auto-reply: don't open a conversation (it would allow them)
 		case self:
 			b = n.getBuffer(target, "query")
+		case n.curIgn != "" && n.buffers[fold(from)] == nil:
+			b = srv // ignored private messages: kept (hidden) in the server buffer; no conversation, no auto-reply
 		case typ != "notice" && !n.pmAllowed(from):
 			n.blockPM(from, typ, text, t)
 			return
@@ -666,7 +695,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		if b := n.buffers[fold(m.Param(2))]; b != nil {
 			for _, entry := range strings.Fields(m.Trailing()) {
 				p, nickHost := n.splitPrefix(entry)
-				nick, _, _ := strings.Cut(nickHost, "!")
+				nick, uh, _ := strings.Cut(nickHost, "!")
+				if strings.Contains(uh, "@") {
+					n.hosts[fold(nick)] = uh
+				}
 				b.Users[fold(nick)] = &chanUser{Nick: nick, Prefix: p}
 			}
 		}

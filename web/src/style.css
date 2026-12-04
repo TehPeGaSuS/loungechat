@@ -552,3 +552,14 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .text.blocked { display: flex; flex-direction: column; }
 .blocked-line { display: block; }
 .link-btn.mono { font-family: ui-monospace, monospace; font-weight: 500; margin-left: 2px; }
+
+/* ---------- ignore list ---------- */
+.ignored-marker { display: flex; gap: 8px; align-items: center; padding: 2px 20px 2px calc(16px + 50px + 134px + 11px); font-size: 13px; color: var(--muted); font-style: italic; }
+.ignored-marker .link-btn { font-style: normal; margin: 0; }
+.line.ignored { opacity: .45; }
+.line.ignored::after { content: "ignored"; align-self: center; margin-left: 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; border: 1px solid var(--border); border-radius: 99px; padding: 0 6px; }
+.ignore-add { display: grid; grid-template-columns: 1fr 140px; gap: 6px; }
+.ignore-add .input { min-width: 0; }
+.ignore-add .btn { justify-self: start; }
+.mono { font-family: ui-monospace, monospace; }
+@media (max-width: 768px) { .ignored-marker { padding-left: 16px; } }

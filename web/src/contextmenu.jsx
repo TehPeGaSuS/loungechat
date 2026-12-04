@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
 import { send, setActive } from "./state.js";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
+import { ignoreWindow } from "./ignores.jsx";
 
 export const menu = signal(null); // {x, y, items}
 export const dialog = signal(null); // {title, text, button, onOk}
@@ -114,6 +115,7 @@ export function channelMenu(buf, net) {
 				? { label: "Allow private messages", icon: "query", action: () => send({ type: "network_pmblock", networkId: net.id, muted: false }) }
 				: { label: "Block private messages", icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },
 			{ label: "Blocked users…", icon: "list", action: () => (pmWindow.value = net.id) },
+			{ label: "Ignored users…", icon: "ignore", action: () => (ignoreWindow.value = net.id) },
 			net.connected
 				? { label: "Disconnect", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
 				: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },
@@ -173,6 +175,9 @@ export function userMenu(buf, net, nick) {
 			else { pendingQuery = nick.toLowerCase(); input(buf.id, "/query " + nick); }
 		} },
 	];
+	if (nick.toLowerCase() !== (net.currentNick || "").toLowerCase()) {
+		items.push({ label: "Ignore user", icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
+	}
 	if (net.pmBlock) {
 		items.push(isAllowed(net, nick)
 			? { label: "Revoke private messages", icon: "ignore", action: () => send({ type: "pm_revoke", networkId: net.id, username: nick }) }

@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
 import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
+import { ignoreList } from "./ignores.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -137,7 +138,7 @@ function handle(ev) {
 				}
 			}
 			if (buf) {
-				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self;
+				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self && !ev.msg.ignored;
 				if (ev.bufferId === activeId.value && document.hasFocus()) {
 					markRead(ev.bufferId, ev.msg.id);
 				} else if (chat) {
@@ -236,6 +237,9 @@ function handle(ev) {
 			break;
 		case "admin":
 			adminInfo.value = ev.admin;
+			break;
+		case "ignore_list":
+			ignoreList.value = { ...ignoreList.value, [ev.networkId]: ev.ignores || [] };
 			break;
 		case "pm_list":
 			pmList.value = { ...pmList.value, [ev.networkId]: ev.pmBlocked || [] };

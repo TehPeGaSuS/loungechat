@@ -107,6 +107,10 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return fmt.Errorf("/me needs a channel or query")
 		}
 		return n.say(b.Name, "PRIVMSG", "action", args)
+	case "ignore":
+		return n.ignoreCmd(true, args)
+	case "unignore":
+		return n.ignoreCmd(false, args)
 	case "allow":
 		return n.allowCmd(true, args)
 	case "unallow":

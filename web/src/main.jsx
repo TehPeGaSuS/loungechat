@@ -11,6 +11,7 @@ import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
+import { IgnoreWindow } from "./ignores.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
@@ -81,10 +82,11 @@ function Line({ m }) {
 		default: body = <><span class="from">!</span><span class="text">{formatIRC(m.text)}</span></>;
 	}
 	return (
-		<div class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""}`}>
+		<div class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
 			{body}
-			<Previews msg={m} onLoad={onPreviewLoad} />
+			{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 		</div>
 	);
 }
@@ -92,6 +94,8 @@ function Line({ m }) {
 function Messages({ bufferId, net, buf }) {
 	tick.value; // subscribe: lines can be added to this buffer without its props changing
 	const ref = useRef();
+	const [reveal, setReveal] = useState(false); // "Show" on an ignored-messages marker
+	useEffect(() => setReveal(false), [bufferId]);
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
 	const h = getHistory(bufferId);
@@ -123,17 +127,28 @@ function Messages({ bufferId, net, buf }) {
 			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
 			{h.waiting && <p class="loading">Fetching older messages from the server…</p>}
 			{!h.loaded && <p class="loading">Loading…</p>}
-			{groupMessages(h.msgs).map((g) => {
-				const out = [];
-				const first = g.msgs ? g.msgs[0] : g;
-				const d = day(first.time);
-				if (d !== lastDay) {
-					lastDay = d;
-					out.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
+			{(() => {
+				// one flat, keyed list
+				const items = [];
+				for (const g of groupMessages(h.msgs, reveal)) {
+					if (g.hiddenIgnored) {
+						const n = g.hiddenIgnored.length;
+						items.push(<div class="ignored-marker" key={"i" + g.hiddenIgnored[0].id}>
+							<span>{n} ignored message{n > 1 ? "s" : ""}</span>
+							<button class="link-btn" onClick={() => setReveal(true)}>Show</button>
+						</div>);
+						continue;
+					}
+					const first = g.msgs ? g.msgs[0] : g;
+					const d = day(first.time);
+					if (d !== lastDay) {
+						lastDay = d;
+						items.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
+					}
+					items.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} />);
 				}
-				out.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={g.id} m={g} />);
-				return out;
-			})}
+				return items;
+			})()}
 		</div>
 	);
 }
@@ -142,7 +157,7 @@ const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "ch
 
 // groupMessages applies the status-message and MOTD settings: runs of 2+
 // status lines become one condensed group (TheLounge's behaviour).
-function groupMessages(msgs) {
+function groupMessages(msgs, revealIgnored) {
 	const s = settings.value;
 	const out = [];
 	let run = [];
@@ -151,7 +166,18 @@ function groupMessages(msgs) {
 		else out.push(...run);
 		run = [];
 	};
+	const hideIgnored = !s.showIgnored && !revealIgnored;
+	let ign = null; // current run of hidden ignored lines
 	for (const m of msgs) {
+		if (m.ignored && hideIgnored) {
+			// ignored joins/parts/quits just disappear; chat lines collapse
+			// into one "N ignored messages" marker per run
+			if (CONDENSABLE.has(m.type)) continue;
+			if (!ign) { flush(); ign = { hiddenIgnored: [] }; out.push(ign); }
+			ign.hiddenIgnored.push(m);
+			continue;
+		}
+		ign = null;
 		if (!s.motd && m.type === "motd") continue;
 		const cond = CONDENSABLE.has(m.type);
 		if (cond && s.statusMessages === "hidden") continue;
@@ -588,6 +614,7 @@ function App() {
 			<ContextMenu />
 			<ConfirmDialog />
 			<PMWindow />
+			<IgnoreWindow />
 			<PasteDialog />
 		</div>
 	);

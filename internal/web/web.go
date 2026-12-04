@@ -268,6 +268,11 @@ type clientMsg struct {
 	// network_cert
 	PEM      string `json:"pem"`
 	Generate bool   `json:"generate"`
+	// ignore_add
+	Mask     string `json:"mask"`
+	Duration string `json:"duration"`
+	Channels string `json:"channels"`
+	Note     string `json:"note"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -386,6 +391,17 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			if opErr == nil {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
+			}
+		case "ignore_list":
+			ev, opErr = us.IgnoreList(m.ID)
+		case "ignore_add", "ignore_remove":
+			if m.Type == "ignore_add" {
+				opErr = us.AddIgnore(m.ID, m.Mask, m.Duration, m.Channels, m.Note)
+			} else {
+				opErr = us.RemoveIgnore(m.ID, m.UserID, "")
+			}
+			if opErr == nil {
+				ev, opErr = us.IgnoreList(m.ID)
 			}
 		case "pm_list":
 			ev, opErr = us.PMList(m.ID)

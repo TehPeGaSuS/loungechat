@@ -14,6 +14,7 @@ export const DEFAULTS = {
 	showSeconds: false,
 	use12hClock: false,
 	statusMessages: "condensed", // shown | condensed | hidden
+	showIgnored: false, // show ignored users' lines (greyed) instead of a "N ignored messages" marker
 	media: true, // auto-expand image/video/audio previews
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
@@ -160,6 +161,7 @@ function Appearance() {
 					<button key={v} class={s.statusMessages === v ? "selected" : ""} onClick={() => setSetting("statusMessages", v)}>{l}</button>
 				))}
 			</div>
+			<Toggle k="showIgnored" label="Show ignored messages" desc="Show lines from ignored users greyed out instead of hiding them behind a marker (handy for channel operators)" />
 			<h2>Visual aids</h2>
 			<Toggle k="coloredNicks" label="Enable colored nicknames" desc="Assign a unique color to each nickname in chat" />
 			<Toggle k="autocomplete" label="Enable autocomplete" desc="Complete nicknames with Tab" />
