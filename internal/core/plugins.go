@@ -320,11 +320,19 @@ func (u *UserState) pluginState(name string) (bool, map[string]any) {
 // (nil = all of them).
 func (u *UserState) pluginNets(name string) map[int64]bool {
 	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.pluginRows == nil {
-		return nil // pluginState loads the cache; until then: no restriction known
+	rows := u.pluginRows
+	u.mu.Unlock()
+	if rows == nil { // never treat "not loaded" as "unrestricted"
+		r, err := u.m.store.PluginUsers(context.Background(), u.User.ID)
+		if err != nil {
+			return map[int64]bool{} // fail closed
+		}
+		u.mu.Lock()
+		u.pluginRows = r
+		u.mu.Unlock()
+		rows = r
 	}
-	row := u.pluginRows[name]
+	row := rows[name]
 	if row.Networks == "" {
 		return nil
 	}
@@ -918,6 +926,9 @@ func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any
 		if u.net(id) != nil {
 			ids = append(ids, strconv.FormatInt(id, 10))
 		}
+	}
+	if len(networks) > 0 && len(ids) == 0 {
+		return errors.New("none of those networks exist any more")
 	}
 	nets := strings.Join(ids, ",")
 	if networks == nil && touched {

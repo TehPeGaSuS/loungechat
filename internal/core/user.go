@@ -134,8 +134,9 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
-	ircN     int     // IRC clients attached through the listener (count as "here")
-	avatar   *string // own avatar URL, cached (nil = not loaded)
+	ircN     int        // IRC clients attached through the listener (count as "here")
+	avatar   *string    // own avatar URL, cached (nil = not loaded)
+	awayMu   sync.Mutex // serialises auto-away decisions + sends (never held with n.mu)
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit

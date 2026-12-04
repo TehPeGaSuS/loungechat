@@ -111,6 +111,8 @@ func (u *UserState) highlightRules() highlightRules {
 // updateAway sets or clears /away on every network depending on whether
 // any browser is attached (TheLounge's awayMessage behaviour).
 func (u *UserState) updateAway() {
+	u.awayMu.Lock() // read the state and send in one go, in order
+	defer u.awayMu.Unlock()
 	u.mu.Lock()
 	attached := len(u.clients)+u.ircN > 0
 	msg := u.rules.away
@@ -153,6 +155,8 @@ func (u *UserState) ircClient(delta int) {
 }
 
 func (u *UserState) clearAway() {
+	u.awayMu.Lock()
+	defer u.awayMu.Unlock()
 	for _, n := range u.netList() {
 		n.mu.Lock()
 		connected := n.connected

@@ -331,7 +331,10 @@ func (d *Down) writer() {
 func (d *Down) close() {
 	d.once.Do(func() {
 		close(d.closed)
-		if n := d.n; n != nil {
+		d.mu.Lock()
+		n := d.n
+		d.mu.Unlock()
+		if n != nil {
 			// may be called with n.mu held (a full queue in forwardDown):
 			// remove ourselves later instead of locking here
 			go func() {
@@ -640,7 +643,7 @@ func (u *UserState) findNet(s string) *NetConn {
 
 func (d *Down) welcome() bool {
 	if d.netName != "" {
-		d.n = d.u.findNet(d.netName)
+		d.setNet(d.u.findNet(d.netName))
 		if d.n == nil {
 			d.numeric("464", "No network called "+d.netName)
 			d.sendRaw("ERROR :Unknown network")
@@ -652,7 +655,7 @@ func (d *Down) welcome() bool {
 			d.sendRaw("ERROR :No networks yet; add one in the web interface")
 			return false
 		}
-		d.n = nets[0]
+		d.setNet(nets[0])
 	}
 	if d.n == nil { // bouncer control connection
 		d.numeric("001", "Welcome to LoungeChat, "+d.login)
@@ -965,4 +968,12 @@ func (d *Down) adapt(m *irc.Message) string {
 	}
 	out.Tags = tags
 	return out.String()
+}
+
+// setNet binds the client to a network (d.n is read by close() from the
+// writer goroutine).
+func (d *Down) setNet(n *NetConn) {
+	d.mu.Lock()
+	d.n = n
+	d.mu.Unlock()
 }

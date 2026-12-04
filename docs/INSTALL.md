@@ -1,0 +1,171 @@
+# Installing LoungeChat
+
+## Building
+
+You need Go 1.27 or newer, and Node.js 20+ with npm to build the web client.
+The result is one static binary with the web client embedded; Node isn't
+needed at run time.
+
+```sh
+git clone <repository> loungechat && cd loungechat
+make            # = make web server
+```
+
+`make web` builds the client into `internal/web/dist`, `make server` builds
+`./loungechat` (`CGO_ENABLED=0`, so it runs on any Linux of the same
+architecture). Cross-compiling works the usual Go way:
+`GOOS=linux GOARCH=arm64 make server`.
+
+## Layout on a server
+
+LoungeChat resolves relative paths (`dsn`, `uploads.dir`) against its
+working directory. A simple layout:
+
+```
+/opt/loungechat/loungechat        the binary
+/opt/loungechat/config.toml
+/var/lib/loungechat/              working directory: loungechat.db, uploads/ (incl. uploads/avatars/)
+```
+
+Create a system user and the first admin:
+
+```sh
+sudo useradd --system --home /var/lib/loungechat --create-home loungechat
+sudo cp config.example.toml /opt/loungechat/config.toml   # then edit it
+cd /var/lib/loungechat
+sudo -u loungechat /opt/loungechat/loungechat -config /opt/loungechat/config.toml adduser alice -admin
+```
+
+## systemd
+
+```ini
+# /etc/systemd/system/loungechat.service
+[Unit]
+Description=LoungeChat
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=loungechat
+WorkingDirectory=/var/lib/loungechat
+ExecStart=/opt/loungechat/loungechat -config /opt/loungechat/config.toml serve
+Restart=on-failure
+# Hardening (works as is; drop what conflicts with your plugins)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/loungechat
+PrivateTmp=yes
+# Only to run identd on port 113 directly (instead of behind oidentd):
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo systemctl daemon-reload && sudo systemctl enable --now loungechat
+journalctl -u loungechat -f
+```
+
+On shutdown LoungeChat sends `QUIT` to every network and closes attached
+clients cleanly.
+
+## Reverse proxy and HTTPS
+
+Keep `listen = "127.0.0.1:9000"` and put a web server in front for TLS. Then
+set in `config.toml`:
+
+```toml
+secure_cookies = true   # session cookie only over HTTPS
+trust_proxy = true      # real client IPs (login throttling, WEBIRC, sessions list)
+```
+
+The proxy must pass WebSocket upgrades on `/ws` and allow large request
+bodies on `/api/upload` and `/api/avatar` (at least `uploads.max_size_mb`).
+
+### Apache
+
+```apache
+<VirtualHost *:443>
+    ServerName chat.example.org
+    # SSLEngine/certificates as usual (certbot --apache)
+
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass        /ws ws://127.0.0.1:9000/ws
+    ProxyPassReverse /ws ws://127.0.0.1:9000/ws
+    ProxyPass        /   http://127.0.0.1:9000/
+    ProxyPassReverse /   http://127.0.0.1:9000/
+    LimitRequestBody 0
+</VirtualHost>
+```
+
+Needs `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel` and `mod_headers`.
+
+### nginx
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name chat.example.org;
+    # ssl_certificate … (certbot --nginx)
+
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://127.0.0.1:9000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $http_connection;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+### Links in uploads and avatars
+
+Upload and avatar links are built from the request's host and scheme. If
+they come out wrong (another host name, `http` behind a proxy that doesn't
+send `X-Forwarded-Proto`), set `uploads.public_url = "https://chat.example.org"`.
+
+## PostgreSQL
+
+```sh
+sudo -u postgres createuser lounge --pwprompt
+sudo -u postgres createdb -O lounge loungechat
+```
+
+```toml
+[database]
+driver = "postgres"
+dsn = "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
+```
+
+The schema is created on first start. Over a Unix socket:
+`dsn = "postgres:///loungechat?host=/run/postgresql"`.
+
+## Upgrading
+
+Stop the service, replace the binary, start it again. Database migrations
+run automatically on start and only ever add to the schema. Take a backup
+first anyway.
+
+## Backups
+
+Everything lives in two places:
+
+- the database: the SQLite file (copy it while LoungeChat is stopped, or use
+  `sqlite3 loungechat.db ".backup backup.db"` while it runs), or a
+  `pg_dump` of the PostgreSQL database;
+- `uploads.dir`: uploaded files and `avatars/`.
+
+Plus `config.toml`, and client certificates are stored in the database.
+
+## Optional pieces
+
+- **IRC listener** for WeeChat/Goguma/irssi: [IRC-CLIENTS.md](IRC-CLIENTS.md)
+- **Per-user IPv6**, **identd**, **WEBIRC**, **upload hosts**, **plugins**:
+  [ADMIN.md](ADMIN.md)
