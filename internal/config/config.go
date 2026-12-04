@@ -96,6 +96,10 @@ type Config struct {
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
 	WebIRC []WebIRC `toml:"webirc"`
+	// Upstream controls how LoungeChat connects out to IRC servers.
+	Upstream Upstream `toml:"upstream"`
+	// Identd answers RFC 1413 ident queries for LoungeChat's connections.
+	Identd Identd `toml:"identd"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -109,6 +113,7 @@ func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
 	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Previews.Enabled = true
+	c.Identd.Listen = "127.0.0.1:1133"
 	c.Uploads = Uploads{Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Database.Driver = "sqlite"
@@ -129,4 +134,22 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
 	}
 	return c, nil
+}
+
+type Upstream struct {
+	// UserIP lists CIDR pools (at most one per address family). Each user's
+	// connections leave from base+userID, unless an admin set an address.
+	UserIP []string `toml:"user_ip"`
+	// Freebind lets LoungeChat bind pool addresses that aren't configured on
+	// an interface (IP_FREEBIND). Otherwise route the prefix locally:
+	//   ip -6 route add local 2001:db8::/64 dev lo
+	Freebind bool `toml:"freebind"`
+}
+
+type Identd struct {
+	Enabled bool `toml:"enabled"`
+	// Listen is where queries arrive; e.g. "127.0.0.1:1133" with oidentd's
+	// "force forward 127.0.0.1 1133", or ":113" to run standalone (needs
+	// CAP_NET_BIND_SERVICE).
+	Listen string `toml:"listen"`
 }

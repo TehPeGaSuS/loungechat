@@ -160,6 +160,9 @@ var migrations = []string{
 	`ALTER TABLE messages ADD COLUMN msgid TEXT NOT NULL DEFAULT '';
 	CREATE INDEX messages_buffer_time ON messages (buffer_id, time, id);
 	CREATE INDEX messages_msgid ON messages (buffer_id, msgid)`,
+	// bind_ip: outgoing address, set by an admin only (never by the user).
+	`ALTER TABLE users ADD COLUMN bind_ip TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN bind_ip TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -211,6 +214,7 @@ type User struct {
 	Username     string
 	PasswordHash string
 	Admin        bool
+	BindIP       string // admin-assigned outgoing address ("" = pool/system default)
 }
 
 func (s *Store) CreateUser(ctx context.Context, username, hash string, admin bool) (int64, error) {
@@ -233,8 +237,8 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 
 func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin FROM users WHERE username = ?`, username).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users WHERE username = ?`, username).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -242,7 +246,7 @@ func (s *Store) UserByName(ctx context.Context, username string) (*User, error) 
 }
 
 func (s *Store) Users(ctx context.Context) ([]User, error) {
-	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin FROM users ORDER BY id`)
+	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +254,7 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
@@ -355,13 +359,15 @@ type Network struct {
 	// ClientIP/ClientHost are the browser user's address, sent via WEBIRC.
 	ClientIP   string `json:"-"`
 	ClientHost string `json:"-"`
+	// BindIP is the admin-assigned outgoing address for this network only.
+	BindIP string `json:"-"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP)
 	return n, err
 }
 
@@ -630,4 +636,29 @@ func (s *Store) tokens(ctx context.Context, q string, args ...any) ([]string, er
 func (s *Store) DeleteUpload(ctx context.Context, token string) error {
 	_, err := s.exec(ctx, `DELETE FROM uploads WHERE token = ?`, token)
 	return err
+}
+
+// SetUserBindIP sets a user's outgoing address ("" clears it). Admin only.
+func (s *Store) SetUserBindIP(ctx context.Context, username, ip string) error {
+	r, err := s.exec(ctx, `UPDATE users SET bind_ip = ? WHERE username = ?`, ip, username)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetNetworkBindIP sets the outgoing address of one of a user's networks
+// (matched by name, case-insensitively). Admin only.
+func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip string) error {
+	r, err := s.exec(ctx, `UPDATE networks SET bind_ip = ? WHERE LOWER(name) = LOWER(?) AND user_id = (SELECT id FROM users WHERE username = ?)`, ip, network, username)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

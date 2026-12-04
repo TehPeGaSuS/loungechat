@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -31,6 +32,9 @@ commands:
   serve                 run the server
   adduser <name> [-admin]  create a user (password prompted, or read from stdin)
   passwd <name>         change a user's password
+  setip <name> <addr|-> [network]
+                        pin a user's (or one of their networks') outgoing
+                        address; "-" clears it. Admin only: users can't change it.
 `)
 	os.Exit(2)
 }
@@ -78,6 +82,27 @@ func main() {
 			log.Fatalf("passwd: %v", err)
 		}
 		fmt.Println("password changed (existing sessions stay valid)")
+	case "setip":
+		// setip <user> <address|-> [network]: admin-only outgoing address.
+		if len(args) < 3 {
+			usage()
+		}
+		ip := args[2]
+		if ip == "-" {
+			ip = ""
+		} else if _, err := netip.ParseAddr(ip); err != nil {
+			log.Fatalf("setip: %v", err)
+		}
+		ctx := context.Background()
+		if len(args) > 3 {
+			err = st.SetNetworkBindIP(ctx, args[1], args[3], ip)
+		} else {
+			err = st.SetUserBindIP(ctx, args[1], ip)
+		}
+		if err != nil {
+			log.Fatalf("setip: %v", err)
+		}
+		fmt.Println("saved; takes effect on the next (re)connect after restarting loungechat")
 	default:
 		usage()
 	}
@@ -108,7 +133,19 @@ func readPasswordHash() string {
 }
 
 func serve(cfg *config.Config, st *store.Store) {
-	mgr := core.NewManager(cfg, st)
+	mgr, err := core.NewManager(cfg, st)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if cfg.Identd.Enabled {
+		identCtx, stopIdent := context.WithCancel(context.Background())
+		defer stopIdent()
+		go func() {
+			if err := mgr.RunIdentd(identCtx); err != nil {
+				log.Printf("identd: %v", err)
+			}
+		}()
+	}
 	if err := mgr.Start(); err != nil {
 		log.Fatalf("start: %v", err)
 	}

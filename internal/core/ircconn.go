@@ -174,8 +174,16 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.mu.Lock()
 	cfg := *n.cfg
 	n.mu.Unlock()
-	n.status("Connecting to " + cfg.Host + "…")
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS)
+	dial, from, err := n.u.m.dialer(n.u.User, cfg)
+	if err != nil {
+		return err
+	}
+	if from != "" {
+		n.status("Connecting to " + cfg.Host + " from " + from + "…")
+	} else {
+		n.status("Connecting to " + cfg.Host + "…")
+	}
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial)
 	if err != nil {
 		return err
 	}

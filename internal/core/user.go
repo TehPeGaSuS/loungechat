@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/netip"
 	"sort"
 	"strings"
 	"sync"
@@ -410,10 +411,16 @@ type Manager struct {
 	store *store.Store
 	mu    sync.Mutex
 	users map[int64]*UserState
+	pools []netip.Prefix // [upstream] user_ip
+	ident *identTable
 }
 
-func NewManager(cfg *config.Config, st *store.Store) *Manager {
-	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}}
+func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
+	pools, err := parsePools(cfg.Upstream.UserIP)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey]string{}}}, nil
 }
 
 // Start loads every user and connects their enabled networks.

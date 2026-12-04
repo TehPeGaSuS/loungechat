@@ -57,7 +57,7 @@ type wsTransport struct {
 	wbuf []byte
 }
 
-func dialWebSocket(ctx context.Context, rawURL string) (*wsTransport, error) {
+func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc) (*wsTransport, error) {
 	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	c, _, err := websocket.Dial(dctx, rawURL, &websocket.DialOptions{
@@ -65,6 +65,7 @@ func dialWebSocket(ctx context.Context, rawURL string) (*wsTransport, error) {
 		HTTPClient: &http.Client{Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			Proxy:           nil,
+			DialContext:     dial,
 		}},
 	})
 	if err != nil {
@@ -133,21 +134,24 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
-func dialTransport(ctx context.Context, host string, port int, useTLS bool) (transport, string, error) {
+func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc) (transport, string, error) {
 	if isWebSocketURL(host) {
-		t, err := dialWebSocket(ctx, host)
+		t, err := dialWebSocket(ctx, host, dial)
 		return t, host, err
 	}
 	addr := net.JoinHostPort(host, itoa(port))
-	d := net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
-	var c net.Conn
-	var err error
-	if useTLS {
-		c, err = (&tls.Dialer{NetDialer: &d, Config: &tls.Config{ServerName: host}}).DialContext(ctx, "tcp", addr)
-	} else {
-		c, err = d.DialContext(ctx, "tcp", addr)
+	c, err := dial(ctx, "tcp", addr)
+	if err != nil || !useTLS {
+		return c, addr, err
 	}
-	return c, addr, err
+	tc := tls.Client(c, &tls.Config{ServerName: host})
+	hctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if err := tc.HandshakeContext(hctx); err != nil {
+		c.Close()
+		return nil, addr, err
+	}
+	return tc, addr, nil
 }
 
 // resolveClientHost does a forward-confirmed reverse lookup for WEBIRC,
