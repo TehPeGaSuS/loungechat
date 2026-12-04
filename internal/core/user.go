@@ -258,6 +258,7 @@ func (u *UserState) MarkRead(bufferID, msgID int64) {
 	info := n.bufferInfo(b)
 	n.mu.Unlock()
 	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info}) // sync unread across tabs
+	n.notifyRead(b)
 }
 
 func (u *UserState) SetMuted(bufferID int64, muted bool) error {

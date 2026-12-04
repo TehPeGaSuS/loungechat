@@ -39,7 +39,7 @@ const listenerName = "loungechat"
 
 var downCaps = []string{"server-time", "message-tags", "echo-message", "multi-prefix", "away-notify",
 	"account-notify", "account-tag", "extended-join", "chghost", "userhost-in-names", "cap-notify",
-	"invite-notify", "setname", "batch", "sasl=PLAIN", "soju.im/bouncer-networks"}
+	"invite-notify", "setname", "batch", "sasl=PLAIN", "soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker"}
 
 // Down is one attached IRC client.
 type Down struct {
@@ -331,6 +331,16 @@ func (d *Down) handle(m *irc.Message) bool {
 		d.bouncer(m)
 		return true
 	}
+	if d.n != nil {
+		switch m.Command {
+		case "CHATHISTORY":
+			d.chathistory(m)
+			return true
+		case "MARKREAD":
+			d.markread(m)
+			return true
+		}
+	}
 	if d.n == nil {
 		d.numeric("421", m.Command, "This connection isn't bound to a network (use BOUNCER BIND or log in as user/network)")
 		return true
@@ -586,8 +596,13 @@ func (d *Down) attach() {
 	num("002", "Your host is "+srv+", via LoungeChat")
 	num("003", "This server was created at some point")
 	num("004", srv, "loungechat", "iowx", "")
-	toks := append([]string{}, n.isupport...)
-	toks = append(toks, "BOUNCER_NETID="+strconv.FormatInt(n.cfg.ID, 10))
+	var toks []string
+	for _, t := range n.isupport {
+		if !strings.HasPrefix(t, "CHATHISTORY=") && !strings.HasPrefix(t, "MSGREFTYPES=") {
+			toks = append(toks, t)
+		}
+	}
+	toks = append(toks, "BOUNCER_NETID="+strconv.FormatInt(n.cfg.ID, 10), "CHATHISTORY="+strconv.Itoa(downHistoryMax), "MSGREFTYPES=timestamp,msgid")
 	for len(toks) > 0 {
 		k := min(12, len(toks))
 		num("005", append(toks[:k:k], "are supported by this server")...)
@@ -639,6 +654,20 @@ func (d *Down) attach() {
 				names = names[k:]
 			}
 			num("366", b.Name, "End of /NAMES list")
+			if d.hasCap("draft/read-marker") {
+				d.sendRaw(d.markLine(n, b))
+			}
+		}
+		// clients without chathistory get what they haven't read yet
+		if !d.hasCap("draft/chathistory") {
+			for _, b := range chans {
+				d.replayUnread(n, b)
+			}
+			for _, b := range n.buffers {
+				if b.Kind == "query" {
+					d.replayUnread(n, b)
+				}
+			}
 		}
 	}
 	if n.downs == nil {

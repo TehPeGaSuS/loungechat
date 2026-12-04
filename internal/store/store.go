@@ -852,3 +852,64 @@ func (s *Store) DeleteIgnore(ctx context.Context, networkID, id int64) error {
 	_, err := s.exec(ctx, `DELETE FROM ignores WHERE network_id = ? AND id = ?`, networkID, id)
 	return err
 }
+
+// ChatRange returns chat lines (message/action/notice, not ignored) of a
+// buffer strictly between after and before (unix ms; 0 = unbounded),
+// oldest first. newest=true takes the newest `limit` of that range,
+// otherwise the oldest.
+func (s *Store) ChatRange(ctx context.Context, bufferID, after, before int64, limit int, newest bool) ([]Message, error) {
+	if before <= 0 {
+		before = 1 << 62
+	}
+	order := "ASC"
+	if newest {
+		order = "DESC"
+	}
+	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight, msgid FROM messages
+		WHERE buffer_id = ? AND time > ? AND time < ? AND type IN ('message', 'action', 'notice') AND ignored = ''
+		ORDER BY time `+order+`, id `+order+` LIMIT ?`, bufferID, after, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.MsgID); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	if newest {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
+	}
+	return out, rows.Err()
+}
+
+// MessageTimeByRef finds a message of the buffer by its IRC msgid or by
+// LoungeChat's own "lc-<id>" and returns its time.
+func (s *Store) MessageTimeByRef(ctx context.Context, bufferID int64, ref string) (int64, error) {
+	var t int64
+	if id, ok := strings.CutPrefix(ref, "lc-"); ok {
+		err := s.queryRow(ctx, `SELECT time FROM messages WHERE buffer_id = ? AND id = ?`, bufferID, id).Scan(&t)
+		return t, err
+	}
+	err := s.queryRow(ctx, `SELECT time FROM messages WHERE buffer_id = ? AND msgid = ? LIMIT 1`, bufferID, ref).Scan(&t)
+	return t, err
+}
+
+// MessageTime returns a message's time (0 if unknown).
+func (s *Store) MessageTime(ctx context.Context, id int64) int64 {
+	var t int64
+	s.queryRow(ctx, `SELECT time FROM messages WHERE id = ?`, id).Scan(&t)
+	return t
+}
+
+// MessageAtOrBefore returns the id of the newest message at or before t.
+func (s *Store) MessageAtOrBefore(ctx context.Context, bufferID, t int64) int64 {
+	var id int64
+	s.queryRow(ctx, `SELECT id FROM messages WHERE buffer_id = ? AND time <= ? ORDER BY time DESC, id DESC LIMIT 1`, bufferID, t).Scan(&id)
+	return id
+}
