@@ -284,7 +284,8 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .context-menu-divider { height: 1px; margin: 4px 6px; background: var(--border); }
 
 .modal { position: fixed; inset: 0; z-index: 1001; background: var(--backdrop); display: grid; place-items: center; padding: 16px; }
-.modal form { background: var(--bg); border-radius: 14px; padding: 22px; width: min(420px, 100%); box-shadow: 0 20px 50px var(--shadow); }
+.modal form, .modal > [role="dialog"] { background: var(--bg); border-radius: 14px; padding: 22px; width: min(420px, 100%); box-shadow: 0 20px 50px var(--shadow); }
+.modal > .pm-dialog { width: min(620px, 100%); }
 .modal h2 { margin: 0 0 8px; font-size: 18px; }
 .modal p { margin: 0 0 18px; color: var(--muted); }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -527,7 +528,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .link-btn { color: var(--accent); font-weight: 600; margin-left: 6px; text-decoration: underline; }
 
 /* ---------- PM blocker window ---------- */
-.pm-dialog { width: min(620px, 100%); max-height: min(80vh, 760px); overflow-y: auto; }
+.pm-dialog { max-height: min(80vh, 760px); overflow-y: auto; }
 .pm-head { display: flex; align-items: center; justify-content: space-between; }
 .pm-dialog h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
 .pm-dialog h3 .right { margin-left: auto; text-transform: none; letter-spacing: 0; }
@@ -547,3 +548,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .window > .network-form { padding-inline: 0; overflow: hidden; display: flex; flex-direction: column; }
 .network-form .settings-body { flex: 1; }
 .network-form .settings-content { overflow-y: auto; }
+
+.text.blocked { display: flex; flex-direction: column; }
+.blocked-line { display: block; }
+.link-btn.mono { font-family: ui-monospace, monospace; font-weight: 500; margin-left: 2px; }

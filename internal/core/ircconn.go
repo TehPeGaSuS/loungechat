@@ -59,14 +59,15 @@ type NetConn struct {
 	byID         map[int64]*bufState
 
 	// authentication / nick upkeep, reset per connection
-	hasCert   bool            // a client certificate went out with the TLS handshake
-	saslMech  string          // EXTERNAL | PLAIN | ""
-	saslPlain bool            // PLAIN is available as a fallback
-	saslOK    bool            // logged in through SASL
-	nsAlias   string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
-	monitor   bool            // ISUPPORT MONITOR
-	keepOff   bool            // keepnick stood down for this connection (forced rename or /nick)
-	pmReplied map[string]bool // PM blocker auto-reply sent, by folded nick
+	hasCert     bool            // a client certificate went out with the TLS handshake
+	saslMech    string          // EXTERNAL | PLAIN | ""
+	saslPlain   bool            // PLAIN is available as a fallback
+	saslOK      bool            // logged in through SASL
+	nsAlias     string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
+	monitor     bool            // ISUPPORT MONITOR
+	keepOff     bool            // keepnick stood down for this connection (forced rename or /nick)
+	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
+	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -487,6 +488,15 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
 		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym})
+	case "432", "437": // erroneous / held (Q-line, services hold) / temporarily unavailable
+		if !n.connected {
+			n.nick = n.nick + "_"
+			if len(n.nick) > 30 || strings.Count(n.nick, "_") > 3 {
+				n.nick = fmt.Sprintf("lounge%d", time.Now().UnixNano()%100000)
+			}
+			n.conn.Writef("NICK %s", n.nick)
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params[1:], " ")})
 	case "433":
 		if !n.connected {
 			n.nick = n.nick + "_"

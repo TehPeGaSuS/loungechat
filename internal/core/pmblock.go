@@ -5,11 +5,14 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"loungechat/internal/store"
 )
 
 // PM blocker, after WeeChat's query_blocker.pl.
+
+const pmReplyGap = 10 * time.Second
 
 const DefaultPMReply = "[Auto message] I'm using a PM blocker, {nick}. Please ask me on a channel to whitelist you"
 
@@ -49,8 +52,11 @@ func (n *NetConn) blockPM(from, typ, text string, t int64) {
 		text = "\x01ACTION " + text
 	}
 	n.addMsg(n.buffers["*"], &store.Message{Time: t, Type: "blocked", Nick: from, Text: text})
-	if !n.cfg.PMReplyOff && !n.pmReplied[fold(from)] {
+	if !n.cfg.PMReplyOff && !n.pmReplied[fold(from)] && time.Since(n.pmLastReply) >= pmReplyGap {
+		// once per nick and connection, and never more than one per
+		// pmReplyGap overall, so a botnet of nicks can't make us flood off
 		n.pmReplied[fold(from)] = true
+		n.pmLastReply = time.Now()
 		r := strings.TrimSpace(n.cfg.PMReply)
 		if r == "" {
 			r = DefaultPMReply

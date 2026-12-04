@@ -38,6 +38,9 @@ export function findBuffer(id) {
 	return {};
 }
 
+// PM blocker: when each nick's attempt was last copied into the active buffer
+const blockedShown = new Map();
+
 function hist(id) {
 	let h = state.history.get(id);
 	if (!h) {
@@ -122,6 +125,17 @@ function handle(ev) {
 			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
 			if (h.loaded) h.msgs.push(ev.msg);
 			const { buf } = findBuffer(ev.bufferId);
+			// PM blocker (like query_blocker.pl): also show the attempt in the
+			// buffer this tab is looking at. Display-only, never stored.
+			const blkKey = ev.networkId + " " + (ev.msg.nick || "").toLowerCase();
+			if (ev.msg.type === "blocked" && buf && activeId.value !== ev.bufferId && Date.now() - (blockedShown.get(blkKey) || 0) > 60000) {
+				blockedShown.set(blkKey, Date.now());
+				const a = hist(activeId.value);
+				if (a.loaded && findBuffer(activeId.value).buf) {
+					const last = a.msgs[a.msgs.length - 1]?.id || 0;
+					a.msgs.push({ ...ev.msg, id: last + 0.001, local: true });
+				}
+			}
 			if (buf) {
 				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self;
 				if (ev.bufferId === activeId.value && document.hasFocus()) {
@@ -252,6 +266,7 @@ export function loadHistory(id) {
 }
 
 export function markRead(id, msgId) {
+	msgId = Math.floor(msgId); // display-only lines have fractional ids
 	const { buf } = findBuffer(id);
 	if (!buf) return;
 	if (msgId) {

@@ -70,8 +70,11 @@ function Line({ m }) {
 		case "blocked": {
 			const act = m.text.startsWith("\x01ACTION ");
 			const txt = act ? m.text.slice(8) : m.text;
-			body = <><span class="from">⊘</span><span class="text blocked">Held back from {nick}: {act && "* "}{fmt(txt)}
-				<button class="link-btn" onClick={(e) => { e.stopPropagation(); pmWindow.value = findBuffer(activeId.value)?.net?.id; }}>Review…</button></span></>;
+			body = <><span class="from">--</span><span class="text blocked">
+				<span class="blocked-line">{nick} tried to start a query with you: {act && "* "}{fmt(txt)}</span>
+				<span class="blocked-line">to allow the query: <button class="link-btn mono" onClick={(e) => { e.stopPropagation(); send({ type: "input", bufferId: activeId.value, text: "/allow " + m.nick }); }} title="Run it">/allow {m.nick}</button>
+					<button class="link-btn" onClick={(e) => { e.stopPropagation(); pmWindow.value = findBuffer(activeId.value)?.net?.id; }}>Blocked users…</button></span>
+			</span></>;
 			break;
 		}
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
@@ -87,6 +90,7 @@ function Line({ m }) {
 }
 
 function Messages({ bufferId, net, buf }) {
+	tick.value; // subscribe: lines can be added to this buffer without its props changing
 	const ref = useRef();
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
