@@ -404,13 +404,13 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 }
 
 /* ---------- link previews ---------- */
-.previews { flex-basis: 100%; padding: 0 20px 4px calc(16px + 50px + 134px + 11px); display: flex; flex-direction: column; gap: 4px; }
-.preview-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); padding: 1px 6px 1px 2px; border-radius: 5px; max-width: 100%; }
-.preview-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preview-toggle:hover { background: var(--subtle); color: var(--fg); }
-.preview-toggle .icon { transform: rotate(-90deg); transition: transform .15s; flex: none; }
-.preview.open .preview-toggle .icon { transform: none; }
-.preview.open .preview-toggle { margin-bottom: 2px; }
+.previews { flex-basis: 100%; padding: 2px 20px 6px calc(16px + 50px + 134px + 11px); display: flex; flex-direction: column; gap: 6px; }
+.previews:empty { display: none; }
+.preview-toggle { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 4px; vertical-align: -3px;
+	border-radius: 4px; color: var(--muted); opacity: .75; transition: opacity .15s, background-color .15s; }
+.preview-toggle:hover { opacity: 1; background: var(--subtle); color: var(--fg); }
+.preview-toggle .icon { transform: rotate(-90deg); transition: transform .15s; }
+.preview-toggle.opened .icon { transform: none; }
 .preview-media img, .preview-media video { display: block; max-width: min(100%, 480px); max-height: 320px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--subtle); }
 .preview-audio audio { width: min(100%, 420px); }
 .preview-link { display: flex; gap: 12px; max-width: 520px; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--members-bg); color: var(--fg); text-decoration: none; }
@@ -433,10 +433,6 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .input-nick:hover { filter: brightness(1.1); text-decoration: underline; }
 @media (max-width: 768px) { .input-nick { max-width: 90px; padding: 0 8px; } }
 
-.preview.open { display: flex; align-items: flex-start; gap: 2px; }
-.preview.open .preview-toggle { margin: 4px 0 0 -22px; padding: 2px; }
-.preview.open > :not(.preview-toggle) { min-width: 0; }
-@media (max-width: 768px) { .preview.open .preview-toggle { margin-left: 0; } }
 
 input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outline: none; color: var(--fg); font-weight: 700; cursor: text; }
 

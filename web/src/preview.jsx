@@ -1,6 +1,7 @@
 // Link previews (fetched by the server). When the matching setting is off,
 // only a small toggle is shown after the message, like TheLounge.
 import { useEffect, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { Icon } from "./icons.jsx";
@@ -31,7 +32,7 @@ export function extractUrls(text) {
 
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n > 0 ? n + " B" : "");
 
-function Card({ p }) {
+function CardBody({ p }) {
 	switch (p.type) {
 		case "image":
 			return <a href={p.url} target="_blank" rel="noopener noreferrer" class="preview-media"><img src={p.media} alt={p.title || ""} loading="lazy" /></a>;
@@ -64,30 +65,53 @@ function Card({ p }) {
 	}
 }
 
-function One({ msgId, url, onLoad }) {
-	const [p, setP] = useState(undefined);
+// Toggle state is shared by the inline caret and the card list below.
+const openTick = signal(0);
+const resolved = new Map(); // url -> preview|null once loaded
+
+function isOpen(msgId, url, p) {
 	const key = msgId + " " + url;
-	const [, force] = useState(0);
-	useEffect(() => { let alive = true; getPreview(url).then((r) => { if (alive) { setP(r); onLoad?.(); } }); return () => (alive = false); }, [url]);
-	if (!p) return null;
-	const isMedia = ["image", "video", "audio"].includes(p.type);
-	const auto = isMedia ? settings.value.media : settings.value.links;
-	const open = opened.has(key) ? opened.get(key) : auto;
-	const toggle = () => { opened.set(key, !open); force((x) => x + 1); onLoad?.(); };
-	const label = { image: "image", video: "video", audio: "audio", text: "text file", link: "link" }[p.type];
+	if (opened.has(key)) return opened.get(key);
+	return ["image", "video", "audio"].includes(p.type) ? settings.value.media : settings.value.links;
+}
+
+function usePreview(url, onLoad) {
+	const [p, setP] = useState(resolved.get(url));
+	useEffect(() => {
+		if (resolved.has(url)) return;
+		let alive = true;
+		getPreview(url).then((r) => { const had = resolved.has(url); resolved.set(url, r); if (!had) openTick.value++; if (alive) { setP(r); onLoad?.(); } });
+		return () => (alive = false);
+	}, [url]);
+	return p;
+}
+
+// PreviewToggle is the small caret placed right after a link.
+export function PreviewToggle({ msgId, url, onLoad }) {
+	openTick.value; // subscribe
+	const p = usePreview(url, onLoad);
+	if (!serverCfg.value.previews || !p) return null;
+	const open = isOpen(msgId, url, p);
 	return (
-		<div class={`preview ${open ? "open" : ""}`}>
-			<button class="preview-toggle" onClick={toggle} title={open ? "Hide preview" : "Show preview"} aria-expanded={open}>
-				<Icon name="caret" size={13} />{!open && <span>{label} preview{p.title && p.type !== "link" ? ": " + p.title : p.title ? ": " + p.title : ""}</span>}
-			</button>
-			{open && <Card p={p} />}
-		</div>
+		<button class={`preview-toggle ${open ? "opened" : ""}`} aria-expanded={open}
+			aria-label={open ? "Hide preview" : "Show preview"} title={open ? "Hide preview" : "Show preview"}
+			onClick={(e) => { e.stopPropagation(); opened.set(msgId + " " + url, !open); openTick.value++; onLoad?.(); }}>
+			<Icon name="caret" size={12} />
+		</button>
 	);
 }
 
+function Card({ msgId, url }) {
+	openTick.value; // subscribe
+	const p = resolved.get(url);
+	if (!p || !isOpen(msgId, url, p)) return null;
+	return <div class="preview"><CardBody p={p} /></div>;
+}
+
 export function Previews({ msg, onLoad }) {
+	openTick.value;
 	if (!serverCfg.value.previews || !["message", "action", "notice"].includes(msg.type)) return null;
-	const urls = extractUrls(msg.text);
+	const urls = extractUrls(msg.text).filter((u) => resolved.get(u));
 	if (!urls.length) return null;
-	return <div class="previews">{urls.map((u) => <One key={u} msgId={msg.id} url={u} onLoad={onLoad} />)}</div>;
+	return <div class="previews">{urls.map((u) => <Card key={u} msgId={msg.id} url={u} />)}</div>;
 }

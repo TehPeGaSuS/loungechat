@@ -8,7 +8,7 @@ import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { ThemePicker } from "./theme.jsx";
-import { Previews } from "./preview.jsx";
+import { Previews, PreviewToggle } from "./preview.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
@@ -44,12 +44,14 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 let onPreviewLoad = null;
 
 function Line({ m }) {
+	const chat = ["message", "notice", "action"].includes(m.type);
+	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from">{nick}</span><span class="text">{formatIRC(m.text)}</span></>; break;
-		case "notice": body = <><span class="from">-{nick}-</span><span class="text">{formatIRC(m.text)}</span></>; break;
-		case "action": body = <><span class="from">*</span><span class="text">{nick} {formatIRC(m.text)}</span></>; break;
+		case "message": body = <><span class="from">{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "notice": body = <><span class="from">-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from">→</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
 		case "part": body = <><span class="from">←</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
 		case "quit": body = <><span class="from">←</span><span class="text">{nick} quit{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;

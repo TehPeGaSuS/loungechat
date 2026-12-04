@@ -13,7 +13,7 @@ function colour(n) {
 
 const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&][^\s,\x07]{1,199})/gi;
 
-function linkify(text, key) {
+function linkify(text, key, opts) {
 	const out = [];
 	let last = 0;
 	for (const m of text.matchAll(URL_RE)) {
@@ -31,13 +31,16 @@ function linkify(text, key) {
 		if (m.index > last) out.push(text.slice(last, m.index));
 		const href = url.startsWith("www.") ? "https://" + url : url;
 		out.push(<a key={key + "-" + m.index} href={href} target="_blank" rel="noopener noreferrer">{url}</a>);
+		if (opts?.toggle) out.push(opts.toggle(href, key + "-t" + m.index));
 		last = m.index + url.length;
 	}
 	if (last < text.length) out.push(text.slice(last));
 	return out;
 }
 
-export function formatIRC(text) {
+// opts.toggle(url, key) may return an element placed right after each link
+// (the link-preview toggle, as in TheLounge).
+export function formatIRC(text, opts) {
 	if (!text) return null;
 	const parts = [];
 	let st = { b: false, i: false, u: false, s: false, m: false, fg: null, bg: null, rev: false };
@@ -51,7 +54,7 @@ export function formatIRC(text) {
 		if (fg) style.color = fg;
 		if (bg) style.backgroundColor = bg;
 		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m"].filter(Boolean).join(" ");
-		const content = linkify(buf, key);
+		const content = linkify(buf, key, opts);
 		parts.push(cls || fg || bg ? <span key={key} class={cls} style={style}>{content}</span> : <>{content}</>);
 		key++;
 		buf = "";
