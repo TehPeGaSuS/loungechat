@@ -66,7 +66,10 @@ function Line({ m, cont }) {
 	let body;
 	switch (m.type) {
 		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
-		case "notice": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} />-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "notice":
+			// WeeChat 4.8+: -nick- / -nick:@#channel- in the prefix; server notices as "-- server: text"
+			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
+			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}{m.target && <span class="notice-target">:{m.target}</span>}-</span></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
 		case "part": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;

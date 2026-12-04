@@ -763,7 +763,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		default:
 			b = n.getBuffer(from, "query")
 		}
-		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"],
+		tgt := "" // WeeChat-style -nick:target- when the target isn't the buffer
+		if typ == "notice" && b.Kind == "channel" && !strings.EqualFold(target, b.Name) {
+			tgt = target // @#channel (status notice)
+		}
+		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt,
 			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
