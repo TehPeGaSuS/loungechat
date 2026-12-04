@@ -58,6 +58,8 @@ function applyLocal(s) {
 	applyTheme(s.theme);
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
+	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
+	document.documentElement.style.setProperty("--time-ch", String(5 + (s.showSeconds ? 3 : 0) + (s.use12hClock ? 3 : 0)));
 	let el = document.getElementById("user-styles");
 	if (!el) { el = document.createElement("style"); el.id = "user-styles"; document.head.appendChild(el); }
 	el.textContent = s.userStyles || "";
