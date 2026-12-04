@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -14,11 +15,18 @@ import (
 // shows it in the buffer the /whois was typed in (or the server buffer).
 // It reports false for lines it doesn't recognise.
 func (n *NetConn) whoisLine(m *irc.Message, t int64) bool {
-	p := m.Params
-	if len(p) < 2 {
+	if len(m.Params) < 2 {
 		return false
 	}
-	nick := p[1]
+	return n.whoisPrint(m.Params[1], m.Command, t, whoisText(m))
+}
+
+// whoisText is the text after "[nick] " for a WHOIS/WHOWAS reply.
+func whoisText(m *irc.Message) string {
+	p := m.Params
+	if len(p) < 2 {
+		return ""
+	}
 	last := p[len(p)-1]
 	arg := func(i int) string {
 		if i < len(p) {
@@ -51,6 +59,13 @@ func (n *NetConn) whoisLine(m *irc.Message, t int64) bool {
 		} else {
 			text = last
 		}
+	case "344", "569": // nick CC|asn :is connecting from Germany / AS24940 [Hetzner…]
+		text = last + " (" + arg(2) + ")"
+	case "350": // nick gateway host :via gateway
+		text = last
+		if mid := strings.TrimSpace(strings.Join(p[2:len(p)-1], " ")); mid != "" {
+			text += " (" + mid + ")"
+		}
 	case "301":
 		text = "is away: " + last
 	case "318", "369":
@@ -60,7 +75,7 @@ func (n *NetConn) whoisLine(m *irc.Message, t int64) bool {
 	default: // 307 313 320 335 378 379 671 276 310: free text
 		text = last
 	}
-	return n.whoisPrint(nick, m.Command, t, text)
+	return text
 }
 
 // whoisPrint is called from handle (n.mu held).
@@ -86,12 +101,18 @@ func (n *NetConn) whoisPrint(nick, cmd string, t int64, text string) bool {
 
 func humanDur(d time.Duration) string {
 	d = d.Round(time.Second)
-	days := d / (24 * time.Hour)
-	d -= days * 24 * time.Hour
-	h, mi, s := d/time.Hour, (d%time.Hour)/time.Minute, (d%time.Minute)/time.Second
-	out := ""
-	if days > 0 {
-		out = strconv.Itoa(int(days)) + " days, "
+	days := int(d / (24 * time.Hour))
+	d -= time.Duration(days) * 24 * time.Hour
+	unit := func(v int, one, many string) string {
+		if v == 1 {
+			return fmt.Sprintf("%02d %s", v, one)
+		}
+		return fmt.Sprintf("%02d %s", v, many)
 	}
-	return out + strconv.Itoa(int(h)) + " hours " + strconv.Itoa(int(mi)) + " minutes " + strconv.Itoa(int(s)) + " seconds"
+	out := unit(int(d/time.Hour), "hour", "hours") + " " + unit(int(d%time.Hour/time.Minute), "minute", "minutes") + " " +
+		unit(int(d%time.Minute/time.Second), "second", "seconds")
+	if days > 0 {
+		out = fmt.Sprintf("%d %s, ", days, map[bool]string{true: "day", false: "days"}[days == 1]) + out
+	}
+	return out
 }
