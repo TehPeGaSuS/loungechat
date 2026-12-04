@@ -107,6 +107,10 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return fmt.Errorf("/me needs a channel or query")
 		}
 		return n.say(b.Name, "PRIVMSG", "action", args)
+	case "allow":
+		return n.allowCmd(true, args)
+	case "unallow":
+		return n.allowCmd(false, args)
 	case "msg", "query", "q":
 		if err := needArgs("<nick|#channel> [message]"); err != nil {
 			return err
@@ -173,6 +177,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if err := needArgs("<newnick>"); err != nil {
 			return err
 		}
+		n.mu.Lock()
+		n.keepOff = true // the user picks their nick now; keepnick stands down
+		n.mu.Unlock()
 		return n.send("NICK " + first)
 	case "kick":
 		if err := needArgs("<nick> [reason]"); err != nil {

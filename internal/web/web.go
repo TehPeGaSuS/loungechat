@@ -226,8 +226,8 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"defaultNetwork": s.cfg.DefaultNetwork,
 		"uploads":        s.up != nil,
 		"uploadMaxMB":    s.cfg.Uploads.MaxSizeMB,
-		"pasteLines":     s.cfg.Uploads.PasteLines,
-		"previews":       s.pv != nil,
+		"pmReply":        core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
+		"previews": s.pv != nil,
 	})
 }
 
@@ -387,6 +387,24 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
 			}
+		case "pm_list":
+			ev, opErr = us.PMList(m.ID)
+		case "pm_accept", "pm_allow", "pm_dismiss", "pm_revoke":
+			switch m.Type {
+			case "pm_accept":
+				opErr = us.PMAccept(m.ID, m.Username)
+			case "pm_allow":
+				opErr = us.PMAllow(m.ID, m.Username, true)
+			case "pm_revoke":
+				opErr = us.PMAllow(m.ID, m.Username, false)
+			case "pm_dismiss":
+				opErr = us.PMDismiss(m.ID, m.Username)
+			}
+			if opErr == nil {
+				ev, opErr = us.PMList(m.ID)
+			}
+		case "network_pmblock":
+			opErr = us.SetPMBlock(m.ID, m.Muted)
 		case "network_cert":
 			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
 		case "network_remove":

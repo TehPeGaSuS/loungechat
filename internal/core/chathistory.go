@@ -182,6 +182,9 @@ func (n *NetConn) handleTargets(m *irc.Message) {
 	if target == "" || n.isChannel(target) {
 		return // channels are handled on join
 	}
+	if !n.pmAllowed(target) {
+		return // the PM blocker holds these back; don't open conversations for them
+	}
 	b := n.getBuffer(target, "query")
 	n.requestGap(b)
 }

@@ -522,3 +522,28 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .cert-box .fp code { word-break: break-all; font-size: 12px; }
 .advanced .connect-row { align-items: flex-start; }
 .advanced .connect-row > label { padding-top: 10px; }
+
+.text.blocked { color: var(--muted); }
+.link-btn { color: var(--accent); font-weight: 600; margin-left: 6px; text-decoration: underline; }
+
+/* ---------- PM blocker window ---------- */
+.pm-dialog { width: min(620px, 100%); max-height: min(80vh, 760px); overflow-y: auto; }
+.pm-head { display: flex; align-items: center; justify-content: space-between; }
+.pm-dialog h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
+.pm-dialog h3 .right { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.pm-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pm-list li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.pm-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pm-who small { color: var(--muted); font-size: 12px; }
+.pm-last { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+.pm-actions { display: flex; gap: 6px; flex: none; }
+
+.network-form .settings-body { min-height: 0; }
+.network-form .settings-content { max-width: 760px; }
+.network-form .settings-content h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 0 10px; }
+.network-form section .connect-row { align-items: flex-start; }
+.network-form section .connect-row > label { padding-top: 10px; }
+.network-form section .connect-row > label.tls { padding-top: 0; }
+.window > .network-form { padding-inline: 0; overflow: hidden; display: flex; flex-direction: column; }
+.network-form .settings-body { flex: 1; }
+.network-form .settings-content { overflow-y: auto; }

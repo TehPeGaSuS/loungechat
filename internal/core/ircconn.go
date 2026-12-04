@@ -59,12 +59,14 @@ type NetConn struct {
 	byID         map[int64]*bufState
 
 	// authentication / nick upkeep, reset per connection
-	hasCert   bool   // a client certificate went out with the TLS handshake
-	saslMech  string // EXTERNAL | PLAIN | ""
-	saslPlain bool   // PLAIN is available as a fallback
-	saslOK    bool   // logged in through SASL
-	nsAlias   string // services alias in use for IDENTIFY ("NS", then "NICKSERV")
-	monitor   bool   // ISUPPORT MONITOR
+	hasCert   bool            // a client certificate went out with the TLS handshake
+	saslMech  string          // EXTERNAL | PLAIN | ""
+	saslPlain bool            // PLAIN is available as a fallback
+	saslOK    bool            // logged in through SASL
+	nsAlias   string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
+	monitor   bool            // ISUPPORT MONITOR
+	keepOff   bool            // keepnick stood down for this connection (forced rename or /nick)
+	pmReplied map[string]bool // PM blocker auto-reply sent, by folded nick
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -217,7 +219,8 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
-	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor = cert != nil, "", false, false, "", false
+	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff = cert != nil, "", false, false, "", false, false
+	n.pmReplied = map[string]bool{}
 	n.mu.Unlock()
 
 	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
@@ -494,7 +497,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Param(1) + ": " + m.Trailing()})
 	case "731": // RPL_MONOFFLINE: our nick may be free
 		for _, t := range strings.Split(m.Trailing(), ",") {
-			if fold(t) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
+			if !n.keepOff && fold(t) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
 				n.conn.Writef("NICK %s", n.cfg.Nick)
 			}
 		}
@@ -626,8 +629,13 @@ func (n *NetConn) handle(m *irc.Message) {
 			b = n.getBuffer(strings.TrimLeft(target, n.prefixSym), "channel")
 		case from == "" || strings.Contains(from, ".") || target == "*" || (typ == "notice" && n.buffers[fold(from)] == nil && !self):
 			b = srv // server notices and notices from services go to the server buffer
+		case self && typ == "notice" && n.pmReplied[fold(target)] && n.buffers[fold(target)] == nil:
+			return // echo of the PM blocker's auto-reply: don't open a conversation (it would allow them)
 		case self:
 			b = n.getBuffer(target, "query")
+		case typ != "notice" && !n.pmAllowed(from):
+			n.blockPM(from, typ, text, t)
+			return
 		default:
 			b = n.getBuffer(from, "query")
 		}
@@ -831,21 +839,39 @@ func (n *NetConn) identify() {
 }
 
 // keepnick reclaims the configured nick when its holder changes nick or
-// quits, and identifies again once we have it. Caller holds n.mu.
+// quits, and identifies again once we have it. To never loop against
+// services (reclaim -> no identify -> renamed to Guest -> reclaim ...),
+// losing the configured nick to anything but our own reclaim (services
+// rename, SVSNICK, the user's /nick) stops keepnick until the next
+// reconnect: at most one attempt. Caller holds n.mu.
 func (n *NetConn) keepnick(from, newNick string, self bool) {
 	want := n.cfg.Nick
 	if !n.connected || want == "" {
 		return
 	}
 	if self {
-		if fold(newNick) == fold(want) {
+		switch {
+		case fold(newNick) == fold(want):
 			if n.monitor {
 				n.conn.Writef("MONITOR - %s", want)
 			}
 			if n.cfg.ServicesPass != "" && !n.saslOK {
 				n.identify()
 			}
+		case fold(from) == fold(want):
+			// we had it and were moved off it
+			if !n.keepOff {
+				n.keepOff = true
+				if n.monitor {
+					n.conn.Writef("MONITOR - %s", want)
+				}
+				n.addMsg(n.buffers["*"], &store.Message{Time: time.Now().UnixMilli(), Type: "status",
+					Text: "Nick changed away from " + want + "; not reclaiming it again until the next reconnect"})
+			}
 		}
+		return
+	}
+	if n.keepOff {
 		return
 	}
 	if fold(from) == fold(want) && fold(n.nick) != fold(want) && fold(newNick) != fold(want) {

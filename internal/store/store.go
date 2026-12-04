@@ -168,6 +168,10 @@ var migrations = []string{
 	ALTER TABLE networks ADD COLUMN client_cert TEXT NOT NULL DEFAULT '';
 	ALTER TABLE networks ADD COLUMN auto_rejoin BOOLEAN NOT NULL DEFAULT FALSE;
 	ALTER TABLE networks ADD COLUMN join_delay INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE networks ADD COLUMN pm_block BOOLEAN NOT NULL DEFAULT FALSE;
+	ALTER TABLE networks ADD COLUMN pm_allow TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN pm_reply TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE networks ADD COLUMN pm_reply_off BOOLEAN NOT NULL DEFAULT FALSE`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -378,25 +382,32 @@ type Network struct {
 	// JoinDelay: seconds to wait after connecting before joining channels
 	// (WeeChat's autojoin_delay), e.g. to let a vhost or perform apply.
 	JoinDelay int `json:"joinDelay"`
+	// PM blocker (query_blocker.pl): private messages from nicks without an
+	// open conversation and not in PMAllow (one nick per line) are held
+	// back; PMReply is an optional one-time notice to them.
+	PMBlock    bool   `json:"pmBlock"`
+	PMAllow    string `json:"pmAllow"`
+	PMReply    string `json:"pmReply"` // "" = the default text; {nick} = the sender
+	PMReplyOff bool   `json:"pmReplyOff"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff)
 	return n, err
 }
 
 func (s *Store) CreateNetwork(ctx context.Context, n *Network) error {
-	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay).Scan(&n.ID)
+	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff).Scan(&n.ID)
 }
 
 func (s *Store) UpdateNetwork(ctx context.Context, n *Network) error {
-	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=?, perform=?, services_pass=?, auto_rejoin=?, join_delay=? WHERE id=? AND user_id=?`,
-		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.ID, n.UserID)
+	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=?, perform=?, services_pass=?, auto_rejoin=?, join_delay=?, pm_block=?, pm_allow=?, pm_reply=?, pm_reply_off=? WHERE id=? AND user_id=?`,
+		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.ID, n.UserID)
 	return err
 }
 
@@ -720,5 +731,65 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 
 func (s *Store) SetClientCert(ctx context.Context, userID, networkID int64, pem string) error {
 	_, err := s.exec(ctx, `UPDATE networks SET client_cert = ? WHERE id = ? AND user_id = ?`, pem, networkID, userID)
+	return err
+}
+
+// Held-back private messages (PM blocker) live in the server buffer as
+// type "blocked"; actions keep their "\x01ACTION " prefix.
+const actionPrefix = "\x01ACTION "
+
+type BlockedSender struct {
+	Nick     string `json:"nick"`
+	Count    int    `json:"count"`
+	Last     string `json:"last"`
+	LastTime int64  `json:"lastTime"`
+}
+
+func (s *Store) BlockedSenders(ctx context.Context, bufferID int64) ([]BlockedSender, error) {
+	rows, err := s.query(ctx, `SELECT m.nick, c.n, m.text, m.time FROM messages m
+		JOIN (SELECT LOWER(nick) AS k, COUNT(*) AS n, MAX(id) AS last FROM messages WHERE buffer_id = ? AND type = 'blocked' GROUP BY LOWER(nick)) c
+		ON m.id = c.last ORDER BY m.time DESC`, bufferID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []BlockedSender{}
+	for rows.Next() {
+		var b BlockedSender
+		if err := rows.Scan(&b.Nick, &b.Count, &b.Last, &b.LastTime); err != nil {
+			return nil, err
+		}
+		b.Last = strings.TrimPrefix(b.Last, actionPrefix)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// MoveBlocked turns a sender's held messages into normal messages of a
+// conversation buffer (unread, as they were never seen).
+func (s *Store) MoveBlocked(ctx context.Context, fromBuf int64, nick string, toBuf int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	where := ` WHERE buffer_id = ? AND type = 'blocked' AND LOWER(nick) = LOWER(?)`
+	if _, err := tx.ExecContext(ctx, s.q(`UPDATE messages SET buffer_id = ?, type = 'action', text = SUBSTR(text, ?), highlight = ?`+where+` AND SUBSTR(text, 1, ?) = ?`),
+		toBuf, len(actionPrefix)+1, true, fromBuf, nick, len(actionPrefix), actionPrefix); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, s.q(`UPDATE messages SET buffer_id = ?, type = 'message', highlight = ?`+where), toBuf, true, fromBuf, nick); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteBlocked drops a sender's held messages ("" = everyone's).
+func (s *Store) DeleteBlocked(ctx context.Context, bufferID int64, nick string) error {
+	if nick == "" {
+		_, err := s.exec(ctx, `DELETE FROM messages WHERE buffer_id = ? AND type = 'blocked'`, bufferID)
+		return err
+	}
+	_, err := s.exec(ctx, `DELETE FROM messages WHERE buffer_id = ? AND type = 'blocked' AND LOWER(nick) = LOWER(?)`, bufferID, nick)
 	return err
 }

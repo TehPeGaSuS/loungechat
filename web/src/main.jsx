@@ -10,6 +10,7 @@ import "./style.css";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
+import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
@@ -66,6 +67,13 @@ function Line({ m }) {
 		case "topic": body = <><span class="from">•</span><span class="text">{nick} changed the topic to: {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{nick} sets mode {m.text}</span></>; break;
+		case "blocked": {
+			const act = m.text.startsWith("\x01ACTION ");
+			const txt = act ? m.text.slice(8) : m.text;
+			body = <><span class="from">⊘</span><span class="text blocked">Held back from {nick}: {act && "* "}{fmt(txt)}
+				<button class="link-btn" onClick={(e) => { e.stopPropagation(); pmWindow.value = findBuffer(activeId.value)?.net?.id; }}>Review…</button></span></>;
+			break;
+		}
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
 		default: body = <><span class="from">!</span><span class="text">{formatIRC(m.text)}</span></>;
 	}
@@ -371,7 +379,10 @@ function CertBox({ net }) {
 	);
 }
 
+const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onconnect", "On connect"], ["pm", "Private messages"]];
+
 function NetworkForm({ net, onClose }) {
+	const [pane, setPane] = useState("connection");
 	const [defaults, setDefaults] = useState(net || null);
 	useEffect(() => {
 		if (!net) fetch("/api/config").then((r) => r.json()).then((c) => setDefaults({ ...(c.defaultNetwork || {}), nick: state.username, tls: c.defaultNetwork?.tls ?? true }));
@@ -386,6 +397,7 @@ function NetworkForm({ net, onClose }) {
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
 			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
+			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
 		};
 		send({ type: net ? "network_edit" : "network_add", network });
 		onClose();
@@ -396,8 +408,15 @@ function NetworkForm({ net, onClose }) {
 				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
 				<span class="title">{net ? `Edit ${net.name}` : "Connect to network"}</span>
 			</div>
-			<form class="network-form container" onSubmit={submit} autocomplete="off">
-				<h2>Network settings</h2>
+			<form class="network-form" onSubmit={submit} autocomplete="off">
+				<div class="settings-body">
+					<nav class="settings-tabs">
+						{NET_PANES.map(([id, label]) => <button type="button" key={id} class={pane === id ? "active" : ""} onClick={() => setPane(id)}>{label}</button>)}
+					</nav>
+					<div class="settings-content">
+						{/* every pane stays mounted (hidden) so one Save submits them all */}
+						<section hidden={pane !== "connection"}>
+							<h2>Connection</h2>
 				<div class="connect-row"><label>Name</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
 				<div class="connect-row"><label>Server</label>
 					<div class="input-wrap">
@@ -408,15 +427,15 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls} /> Use secure connection (TLS)</label></div>
 				<div class="connect-row"><label /><p class="hint">A <code>ws://</code> or <code>wss://</code> URL connects over WebSocket; port and TLS then come from the URL.</p></div>
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
-				<h2>User preferences</h2>
+						</section>
+						<section hidden={pane !== "identity"}>
+							<h2>Identity</h2>
 				<div class="connect-row"><label>Nick</label><input class="input" name="nick" defaultValue={defaults.nick} required maxLength="100" /></div>
 				<div class="connect-row"><label>Username</label><input class="input" name="username" defaultValue={defaults.username} maxLength="100" /></div>
 				<div class="connect-row"><label>Real name</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
-				<h2>Authentication</h2>
+				<h3>Authentication</h3>
 				<div class="connect-row"><label>SASL account</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
 				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
-				<details class="advanced" open={!!(net && (net.perform || net.hasServicesPass || net.certFP || net.joinDelay || net.autoRejoin))}>
-					<summary>Advanced</summary>
 					<div class="connect-row"><label>Services password</label>
 						<div class="stack">
 							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? "(unchanged)" : ""} />
@@ -425,6 +444,9 @@ function NetworkForm({ net, onClose }) {
 						</div>
 					</div>
 					<div class="connect-row"><label>Client certificate</label>{net ? <CertBox net={net} /> : <p class="hint">Save the network first, then generate or upload a certificate.</p>}</div>
+						</section>
+						<section hidden={pane !== "onconnect"}>
+							<h2>On connect</h2>
 					<div class="connect-row"><label>Perform</label>
 						<div class="stack">
 							<textarea class="input" name="perform" rows="4" spellcheck={false} defaultValue={defaults.perform || ""} placeholder={"/mode $nick +x\n/oper name password"} />
@@ -436,8 +458,24 @@ function NetworkForm({ net, onClose }) {
 							<p class="hint">Wait before joining channels, e.g. until a vhost or perform applies.</p></div>
 					</div>
 					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
-				</details>
+						</section>
+						<section hidden={pane !== "pm"}>
+							<h2>Private messages</h2>
+					<div class="connect-row"><label>PM blocker</label>
+						<div class="stack">
+							<label class="tls"><input name="pmBlock" type="checkbox" defaultChecked={defaults.pmBlock} /> Hold back private messages from nicks without an open conversation</label>
+							<textarea class="input" name="pmAllow" rows="3" spellcheck={false} defaultValue={defaults.pmAllow || ""} placeholder={"Always allowed, one nick per line"} />
+							<label class="tls"><input name="pmReplyOn" type="checkbox" defaultChecked={!defaults.pmReplyOff} /> Reply once per nick and connection</label>
+							<input class="input" name="pmReply" maxLength="300" defaultValue={defaults.pmReply || ""} placeholder={serverCfg.value.pmReply} />
+							<p class="hint">Leave empty for the default shown; <code>{"{nick}"}</code> is the sender's nick.</p>
+							<p class="hint">Held-back messages show in the server buffer with an Allow button. Writing to someone allows them; <code>/allow nick</code>, <code>/unallow nick</code> and <code>/allow</code> (list) work too. Also from the network's right-click menu.</p>
+						</div>
+					</div>
+							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>Review held-back messages…</button></div>}
+						</section>
 				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? "Save" : "Connect"}</button> <button type="button" class="btn btn-plain" onClick={onClose}>Cancel</button></div></div>
+					</div>
+				</div>
 			</form>
 		</div>
 	);
@@ -545,6 +583,7 @@ function App() {
 			<main id="main">{main}</main>
 			<ContextMenu />
 			<ConfirmDialog />
+			<PMWindow />
 			<PasteDialog />
 		</div>
 	);

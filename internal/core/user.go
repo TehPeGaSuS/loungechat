@@ -19,26 +19,27 @@ import (
 
 // Event is a server→client WebSocket message.
 type Event struct {
-	Type      string          `json:"type"`
-	NetworkID int64           `json:"networkId,omitempty"`
-	BufferID  int64           `json:"bufferId,omitempty"`
-	Msg       *store.Message  `json:"msg,omitempty"`
-	Messages  []store.Message `json:"messages,omitempty"`
-	More      bool            `json:"more,omitempty"`
-	Pending   bool            `json:"pending,omitempty"`
-	Buffer    *BufferInfo     `json:"buffer,omitempty"`
-	Network   *NetworkInfo    `json:"network,omitempty"`
-	Networks  []NetworkInfo   `json:"networks,omitempty"`
-	Users     []chanUser      `json:"users,omitempty"`
-	Topic     string          `json:"topic,omitempty"`
-	Connected *bool           `json:"connected,omitempty"`
-	Nick      string          `json:"nick,omitempty"`
-	Username  string          `json:"username,omitempty"`
-	Error     string          `json:"error,omitempty"`
-	Settings  json.RawMessage `json:"settings,omitempty"`
-	Sessions  any             `json:"sessions,omitempty"`
-	Admin     *AdminInfo      `json:"admin,omitempty"`
-	IsAdmin   bool            `json:"isAdmin,omitempty"`
+	Type      string                `json:"type"`
+	NetworkID int64                 `json:"networkId,omitempty"`
+	BufferID  int64                 `json:"bufferId,omitempty"`
+	Msg       *store.Message        `json:"msg,omitempty"`
+	Messages  []store.Message       `json:"messages,omitempty"`
+	More      bool                  `json:"more,omitempty"`
+	Pending   bool                  `json:"pending,omitempty"`
+	Buffer    *BufferInfo           `json:"buffer,omitempty"`
+	Network   *NetworkInfo          `json:"network,omitempty"`
+	Networks  []NetworkInfo         `json:"networks,omitempty"`
+	Users     []chanUser            `json:"users,omitempty"`
+	Topic     string                `json:"topic,omitempty"`
+	Connected *bool                 `json:"connected,omitempty"`
+	Nick      string                `json:"nick,omitempty"`
+	Username  string                `json:"username,omitempty"`
+	Error     string                `json:"error,omitempty"`
+	Settings  json.RawMessage       `json:"settings,omitempty"`
+	Sessions  any                   `json:"sessions,omitempty"`
+	Admin     *AdminInfo            `json:"admin,omitempty"`
+	IsAdmin   bool                  `json:"isAdmin,omitempty"`
+	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
 }
 
 type BufferInfo struct {
@@ -362,6 +363,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		cfg.ServicesPass = upd.ServicesPass
 	}
 	cfg.Perform, cfg.AutoRejoin = upd.Perform, upd.AutoRejoin
+	cfg.PMBlock, cfg.PMAllow, cfg.PMReply, cfg.PMReplyOff = upd.PMBlock, normAllow(upd.PMAllow), strings.TrimSpace(upd.PMReply), upd.PMReplyOff
 	cfg.JoinDelay = max(0, min(upd.JoinDelay, 300))
 	fillNetworkDefaults(&cfg, u.User.Username)
 	if cfg.Host == "" {
@@ -388,6 +390,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 
 func fillNetworkDefaults(cfg *store.Network, username string) {
 	cfg.JoinDelay = max(0, min(cfg.JoinDelay, 300))
+	cfg.PMAllow = normAllow(cfg.PMAllow)
 	if cfg.ServicesPass == "\x00clear" {
 		cfg.ServicesPass = ""
 	}
