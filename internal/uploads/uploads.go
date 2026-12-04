@@ -86,6 +86,7 @@ func cleanName(name string) string {
 func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *store.User) {
 	var prov *config.UploadProvider
 	var prefs Prefs
+	note := ""
 	if s.PrefsFor != nil {
 		prefs = s.PrefsFor(user.ID)
 		prov = s.providers()[prefs.Provider]
@@ -150,13 +151,21 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		name := cleanName(part.FileName())
 		mt := sniff(tmp.Name(), name)
 		link, del, exp, err := s.forward(r.Context(), prov, tmp.Name(), name, mt, prefs)
-		if err != nil {
+		if err == nil {
+			s.st.AddRemoteUpload(r.Context(), &store.RemoteUpload{UserID: user.ID, Provider: prov.ID, URL: link, Name: name, Size: n, DeleteInfo: del, Expires: exp})
+			writeJSON(w, http.StatusOK, map[string]any{"url": link, "name": name, "size": n, "type": mt})
+			return
+		}
+		builtinMax := s.cfg.Uploads.MaxSizeMB << 20
+		if !s.cfg.Uploads.Fallback || r.Context().Err() != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 			return
 		}
-		s.st.AddRemoteUpload(r.Context(), &store.RemoteUpload{UserID: user.ID, Provider: prov.ID, URL: link, Name: name, Size: n, DeleteInfo: del, Expires: exp})
-		writeJSON(w, http.StatusOK, map[string]any{"url": link, "name": name, "size": n, "type": mt})
-		return
+		if n > builtinMax {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("%v (and the file is too big for this server: over %d MB)", err, s.cfg.Uploads.MaxSizeMB)})
+			return
+		}
+		note = fmt.Sprintf("%v. Sent via this server instead.", err)
 	}
 	s.quotaMu.Lock()
 	defer s.quotaMu.Unlock()
@@ -179,7 +188,7 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"url": s.publicURL(r) + "/u/" + token + "/" + url.PathEscape(name), "name": name, "size": n, "type": mt})
+	writeJSON(w, http.StatusOK, map[string]any{"url": s.publicURL(r) + "/u/" + token + "/" + url.PathEscape(name), "name": name, "size": n, "type": mt, "note": note})
 }
 
 func (s *Service) publicURL(r *http.Request) string {

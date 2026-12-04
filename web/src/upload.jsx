@@ -42,7 +42,7 @@ export function uploadFile(file, name = file.name) {
 			let data = {};
 			try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
 			if (xhr.status === 200 && data.url) {
-				drop(id);
+				if (data.note) { update(id, { error: data.note }); drop(id, 8000); } else drop(id);
 				resolve(data.url);
 			} else {
 				const err = data.error || `Upload failed (${xhr.status})`;

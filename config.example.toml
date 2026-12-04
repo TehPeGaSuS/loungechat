@@ -78,6 +78,10 @@ listen = "127.0.0.1:1133"
 # using the server's own address.
 # strict_pools = false
 
+# When a chosen host fails, store the file here instead (within max_size_mb
+# and quota_mb). Default true.
+# fallback = true
+#
 # Third-party upload hosts. Users pick one (Settings → General → Uploads)
 # instead of the built-in storage. Files go through LoungeChat, so upload
 # passwords never reach browsers.

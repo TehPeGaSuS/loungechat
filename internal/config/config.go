@@ -64,6 +64,9 @@ type Uploads struct {
 	// Providers are third-party hosts users can pick instead of the
 	// built-in storage (Settings → General → Uploads).
 	Providers []UploadProvider `toml:"provider"`
+	// Fallback stores the file here when the chosen host fails (within
+	// max_size_mb and the quota). Default true.
+	Fallback bool `toml:"fallback"`
 }
 
 // UploadProvider is a third-party file host defined by the admin.
@@ -153,7 +156,7 @@ func Load(path string) (*Config, error) {
 	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Previews.Enabled = true
 	c.Identd.Listen = "127.0.0.1:1133"
-	c.Uploads = Uploads{Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
+	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -111,7 +112,19 @@ func (s *Service) Providers() []ProviderInfo {
 	return out
 }
 
-var remoteClient = &http.Client{Timeout: 10 * time.Minute}
+// A dead host fails fast; a slow but working one may take long to receive
+// a big file.
+var remoteClient = &http.Client{
+	Timeout: 10 * time.Minute,
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second, // after the file is sent
+		IdleConnTimeout:       60 * time.Second,
+		MaxIdleConns:          10,
+	},
+}
 
 // forward sends the file at path to the provider; returns the public URL,
 // the info needed to delete it later ("" = can't), and the expiry time.
@@ -192,6 +205,10 @@ func (s *Service) forward(ctx context.Context, p *config.UploadProvider, path, n
 	}
 	resp, err := remoteClient.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err // drop Go's `Post "https://…":` prefix
+		}
 		return "", "", 0, fmt.Errorf("%s: %w", p.Label, err)
 	}
 	defer resp.Body.Close()
