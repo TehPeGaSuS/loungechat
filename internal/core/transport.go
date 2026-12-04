@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"io"
+	"loungechat/internal/store"
 	"net"
 	"net/http"
 	"net/url"
@@ -225,4 +227,27 @@ func wsWithPort(raw string, port int) string {
 	}
 	u.Host = net.JoinHostPort(u.Hostname(), itoa(port))
 	return u.String()
+}
+
+// checkServer validates a network's server field. A WebSocket server must
+// be exactly ws://host or wss://host: the port goes in the Port box, and
+// paths, queries and credentials are refused. It is stored without a
+// trailing slash.
+func checkServer(cfg *store.Network) error {
+	h := strings.TrimSpace(cfg.Host)
+	if !isWebSocketURL(strings.ToLower(h)) {
+		if strings.Contains(h, "://") || strings.ContainsAny(h, "/ ?#@") {
+			return fmt.Errorf("server must be a host name, or ws://host / wss://host")
+		}
+		return nil
+	}
+	u, err := url.Parse(strings.TrimSuffix(h, "/"))
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return fmt.Errorf("WebSocket server must be ws://host or wss://host (no path)")
+	}
+	if u.Port() != "" {
+		return fmt.Errorf("put the port in the Port box, not in the WebSocket URL")
+	}
+	cfg.Host = strings.ToLower(u.Scheme) + "://" + u.Host
+	return nil
 }

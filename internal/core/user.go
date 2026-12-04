@@ -349,6 +349,9 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	}
 	cfg.Enabled = true
 	fillNetworkDefaults(cfg, u.User.Username)
+	if err := checkServer(cfg); err != nil {
+		return err
+	}
 	if err := u.m.store.CreateNetwork(context.Background(), cfg); err != nil {
 		return err
 	}
@@ -395,6 +398,9 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	fillNetworkDefaults(&cfg, u.User.Username)
 	if cfg.Host == "" {
 		return fmt.Errorf("host is required")
+	}
+	if err := checkServer(&cfg); err != nil {
+		return err
 	}
 	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
 		return err
