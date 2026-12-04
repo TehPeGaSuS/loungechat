@@ -75,6 +75,12 @@ type NetConn struct {
 	curIgn    string            // ignore mask of the sender of the line being handled
 	curFrom   string
 
+	// IRC listener: attached downstream clients and what they need on attach
+	downs    map[*Down]bool
+	servName string   // upstream server name (001 prefix)
+	isupport []string // upstream ISUPPORT tokens
+	dropDown bool     // the line being handled must not reach downstream clients
+
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -395,6 +401,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 	}
 	defer func() { n.curIgn, n.curFrom = "", "" }()
+	n.dropDown = n.curIgn != ""
+	defer n.forwardDown(m)
 
 	if ref := m.Tags["batch"]; ref != "" {
 		if bi := n.batches[ref]; bi != nil && bi.typ == "chathistory" {
@@ -451,6 +459,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "001":
 		n.nick = m.Param(0)
 		n.connected = true
+		n.isupport = nil
+		if m.Prefix != nil {
+			n.servName = m.Prefix.Name
+		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 		if r := n.u.highlightRules(); r.away != "" && !n.u.hasClients() {
 			n.conn.Writef("AWAY :%s", r.away)
@@ -492,6 +504,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 	case "005":
+		n.isupport = append(n.isupport, m.Params[1:len(m.Params)-1]...)
 		for _, tok := range m.Params[1 : len(m.Params)-1] {
 			k, v, _ := strings.Cut(tok, "=")
 			switch k {

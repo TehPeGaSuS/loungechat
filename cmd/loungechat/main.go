@@ -157,6 +157,11 @@ func serve(cfg *config.Config, st *store.Store) {
 	if err != nil {
 		log.Fatal(err)
 	}
+	go func() {
+		if err := mgr.RunListener(context.Background()); err != nil {
+			log.Printf("IRC listener: %v", err)
+		}
+	}()
 	if cfg.Identd.Enabled {
 		identCtx, stopIdent := context.WithCancel(context.Background())
 		defer stopIdent()

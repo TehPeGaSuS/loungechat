@@ -48,6 +48,7 @@ func (n *NetConn) pmAllowed(nick string) bool {
 // blockPM records a held-back message in the server buffer and sends the
 // optional reply once per nick and connection. Caller holds n.mu.
 func (n *NetConn) blockPM(from, typ, text string, t int64) {
+	n.dropDown = true
 	// Like query_blocker.pl, only the first message of a sender is held and
 	// shown; the rest are dropped until they're accepted or dismissed.
 	srv := n.buffers["*"]

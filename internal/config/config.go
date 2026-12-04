@@ -100,6 +100,8 @@ type Config struct {
 	Upstream Upstream `toml:"upstream"`
 	// Identd answers RFC 1413 ident queries for LoungeChat's connections.
 	Identd Identd `toml:"identd"`
+	// Listener lets IRC clients (WeeChat, Goguma, …) attach to LoungeChat.
+	Listener Listener `toml:"listener"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -144,6 +146,16 @@ type Upstream struct {
 	// an interface (IP_FREEBIND). Otherwise route the prefix locally:
 	//   ip -6 route add local 2001:db8::/64 dev lo
 	Freebind bool `toml:"freebind"`
+}
+
+type Listener struct {
+	// Listen is a plain-text address (e.g. "127.0.0.1:6667"); empty = off.
+	Listen string `toml:"listen"`
+	// ListenTLS is a TLS address (e.g. ":6697"); needs TLSCert/TLSKey.
+	// The files are re-read when they change, so certbot renewals just work.
+	ListenTLS string `toml:"listen_tls"`
+	TLSCert   string `toml:"tls_cert"`
+	TLSKey    string `toml:"tls_key"`
 }
 
 type Identd struct {

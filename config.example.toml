@@ -57,3 +57,13 @@ freebind = false        # bind pool addresses not on an interface (IP_FREEBIND);
 [identd]
 enabled = false
 listen = "127.0.0.1:1133"
+
+# IRC clients (WeeChat, Goguma, irssi, …) can attach to LoungeChat.
+# Log in with SASL PLAIN as user/network (append @device to tell devices
+# apart), or PASS user/network:password. Without a network, clients with
+# soju.im/bouncer-networks (Goguma, WeeChat + soju.py) get every network.
+[listener]
+# listen = "127.0.0.1:6667"
+# listen_tls = ":6697"
+# tls_cert = "/etc/letsencrypt/live/example.org/fullchain.pem"
+# tls_key = "/etc/letsencrypt/live/example.org/privkey.pem"
