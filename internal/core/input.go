@@ -228,9 +228,15 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			ch = b.Name
 		}
 		return n.send("INVITE " + first + " " + ch)
-	case "whois", "wi":
-		if err := needArgs("<nick>"); err != nil {
-			return err
+	case "whois", "wi", "wii":
+		if first == "" && b.Kind == "query" {
+			first = b.Name // in a query: the other person
+		}
+		if first == "" {
+			return fmt.Errorf("usage: /%s <nick>", cmd)
+		}
+		if cmd == "wii" {
+			return n.send("WHOIS " + first + " " + first) // asks their server: idle and sign-on time
 		}
 		return n.send("WHOIS " + first)
 	case "away":

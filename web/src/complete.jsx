@@ -1,0 +1,74 @@
+// Autocomplete popup for the input: /commands at the start of the line,
+// @nicks and #channels anywhere. (Tab still completes nicks inline.)
+
+export const COMMANDS = [
+	["me", "<action>", "Send an action"],
+	["msg", "<nick> <text>", "Private message"],
+	["query", "<nick>", "Open a conversation"],
+	["notice", "<target> <text>", "Send a notice"],
+	["join", "<#channel> [key]", "Join a channel"],
+	["part", "[reason]", "Leave this channel"],
+	["close", "", "Close this buffer"],
+	["topic", "[text]", "Show or set the topic"],
+	["nick", "<new nick>", "Change your nick"],
+	["whois", "<nick>", "User information"],
+	["wi", "<nick>", "Alias of /whois"],
+	["wii", "<nick>", "Whois with idle time (asks their server)"],
+	["away", "[message]", "Set or clear away"],
+	["invite", "<nick> [#channel]", "Invite someone"],
+	["kick", "<nick> [reason]", "Kick from this channel"],
+	["mode", "<modes>", "Set modes"],
+	["op", "<nick…>", "Give operator"],
+	["deop", "<nick…>", "Take operator"],
+	["voice", "<nick…>", "Give voice"],
+	["devoice", "<nick…>", "Take voice"],
+	["banlist", "", "List bans"],
+	["list", "[filter]", "List channels"],
+	["ctcp", "<nick> <what>", "Send a CTCP"],
+	["ignore", "[mask] [duration] [#chan]", "Ignore someone (alone: list)"],
+	["unignore", "<nick|mask|number>", "Remove an ignore"],
+	["allow", "[nick]", "PM blocker: allow (alone: list)"],
+	["unallow", "<nick>", "PM blocker: revoke"],
+	["quote", "<raw line>", "Send a raw IRC line"],
+	["connect", "", "Connect this network"],
+	["disconnect", "", "Disconnect this network"],
+];
+
+// suggest returns {start, end, items:[{label, insert, hint}]} for the word
+// at the caret, or null.
+export function suggest(value, caret, { nicks = [], channels = [], plugins = [] } = {}) {
+	const before = value.slice(0, caret);
+	const m = before.match(/(^|\s)(\S*)$/);
+	const word = m ? m[2] : "";
+	const start = caret - word.length;
+	if (!word) return null;
+	const lw = word.toLowerCase();
+	let items = [];
+	if (start === 0 && word.startsWith("/") && !word.startsWith("//")) {
+		const w = lw.slice(1);
+		items = [...COMMANDS, ...plugins.map((c) => [c, "", "Plugin command"])]
+			.filter(([c]) => c.startsWith(w))
+			.map(([c, usage, desc]) => ({ label: "/" + c, insert: "/" + c + " ", hint: `${usage}${usage ? " — " : ""}${desc}` }));
+		if (items.length === 1 && items[0].label === word) return null; // already typed in full
+	} else if (word.startsWith("@") && word.length >= 1) {
+		const w = lw.slice(1);
+		items = nicks.filter((n) => n.toLowerCase().startsWith(w)).map((n) => ({ label: n, insert: n + " " }));
+	} else if (/^[#&]/.test(word) && word.length >= 2) {
+		items = channels.filter((c) => c.toLowerCase().startsWith(lw) && c.toLowerCase() !== lw).map((c) => ({ label: c, insert: c + " " }));
+	}
+	if (!items.length) return null;
+	return { start, end: caret, items: items.slice(0, 8) };
+}
+
+export function SuggestList({ sug, index, onPick }) {
+	return (
+		<ul class="suggest" role="listbox">
+			{sug.items.map((it, i) => (
+				<li key={it.label} role="option" aria-selected={i === index} class={i === index ? "on" : ""}
+					onMouseDown={(e) => { e.preventDefault(); onPick(i); }}>
+					<span class="sg-label">{it.label}</span>{it.hint && <span class="sg-hint">{it.hint}</span>}
+				</li>
+			))}
+		</ul>
+	);
+}

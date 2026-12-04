@@ -498,6 +498,15 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		switch m.Type {
 		case "input":
 			opErr = us.Input(m.BufferID, m.Text)
+		case "search":
+			h, err := us.Search(m.Text, m.ID, m.BufferID, m.Before)
+			ev, opErr = &h, err
+		case "highlights":
+			h, err := us.Highlights(m.Before)
+			ev, opErr = &h, err
+		case "around":
+			h, err := us.Around(m.BufferID, m.MsgID)
+			ev, opErr = &h, err
 		case "history":
 			h, err := us.History(m.BufferID, m.Before, m.Limit)
 			ev, opErr = &h, err

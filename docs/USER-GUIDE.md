@@ -41,6 +41,9 @@ gives the browser's own menu.
 
 - **Enter** sends, **Shift+Enter** adds a line, **Tab** completes nicks,
   **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query.
+- **Autocomplete:** typing `/` at the start suggests commands with their
+  usage, `@` suggests nicks in the channel, `#` your channels. ↑/↓ to pick,
+  Tab or Enter to insert, Esc to close.
 - Click your nick left of the input to change it.
 - The **emoji** button (desktop) has an Emoticons tab with kaomoji.
 - **Colours and formatting:** the palette button picks colours and
@@ -62,7 +65,8 @@ gives the browser's own menu.
 | `/topic [text]`, `/mode …`, `/invite <nick>`, `/kick <nick> [reason]` | |
 | `/op`, `/deop`, `/voice`, `/devoice <nick…>` | |
 | `/banlist`, `/list` | |
-| `/whois <nick>` (`/wi`), `/away [message]`, `/ctcp <nick> <what>` | |
+| `/whois <nick>` (`/wi`), `/wii <nick>` | User information; `/wii` asks their server too, for idle and sign-on time. In a query the nick can be left out. |
+| `/away [message]`, `/ctcp <nick> <what>` | |
 | `/nick <new>` | |
 | `/ignore [mask] [duration] [#chan…]`, `/unignore <nick\|mask\|number>` | Ignore list; `/ignore` alone lists it. |
 | `/allow [nick]`, `/unallow <nick>` | PM blocker allow list; `/allow` alone lists it. |
@@ -71,6 +75,18 @@ gives the browser's own menu.
 
 Anything else is sent to the server as is, so `/ns identify`, `/cs op` and
 similar work.
+
+## Search and highlights
+
+The **magnifier** in the channel header (or **Ctrl+F**) searches this
+channel, this network or everywhere (**Ctrl+Shift+F** starts with
+everywhere). Add `from:nick` to limit it to one person. The **@** button
+opens **Highlights**: every mention of you across all networks, newest
+first. Click any result to jump to it with the lines around it; **Jump to
+latest messages** takes you back.
+
+When you scroll up in a channel, a **↓** button takes you back to the
+bottom.
 
 ## Uploads
 

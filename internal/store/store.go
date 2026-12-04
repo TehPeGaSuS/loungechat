@@ -231,6 +231,8 @@ var migrations = []string{
 		label TEXT NOT NULL DEFAULT '',
 		created BIGINT NOT NULL
 	)`,
+	// highlights window
+	`CREATE INDEX messages_highlight ON messages (id) WHERE highlight`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1299,6 +1301,117 @@ func (s *Store) AvatarURLs(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// Hit is a search or highlights result: a message and where it was.
+type Hit struct {
+	Message
+	NetworkID int64 `json:"networkId"`
+}
+
+const hitCols = `m.id, m.buffer_id, m.time, m.type, m.nick, m.text, m.self, m.highlight, b.network_id`
+
+func scanHits(rows *sql.Rows) ([]Hit, error) {
+	defer rows.Close()
+	var out []Hit
+	for rows.Next() {
+		var h Hit
+		if err := rows.Scan(&h.ID, &h.BufferID, &h.Time, &h.Type, &h.Nick, &h.Text, &h.Self, &h.Highlight, &h.NetworkID); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// SearchQuery: text to find (case-insensitive), optionally limited to a
+// network, a buffer or a sender. Results are newest first, before the
+// message id Before (0 = from the newest).
+type SearchQuery struct {
+	UserID, NetworkID, BufferID int64
+	Text, From                  string
+	Before                      int64
+	Limit                       int
+}
+
+func likeEscape(s string) string {
+	return "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(s) + "%"
+}
+
+func (s *Store) Search(ctx context.Context, q SearchQuery) ([]Hit, error) {
+	like := "LIKE"
+	if s.postgres {
+		like = "ILIKE"
+	}
+	where := []string{"n.user_id = ?", "m.type IN ('message', 'action', 'notice')", "m.ignored = ''"}
+	args := []any{q.UserID}
+	if q.Text != "" {
+		where = append(where, "m.text "+like+" ? ESCAPE '\\'")
+		args = append(args, likeEscape(q.Text))
+	}
+	if q.From != "" {
+		where = append(where, "LOWER(m.nick) = LOWER(?)")
+		args = append(args, q.From)
+	}
+	if q.NetworkID > 0 {
+		where = append(where, "b.network_id = ?")
+		args = append(args, q.NetworkID)
+	}
+	if q.BufferID > 0 {
+		where = append(where, "m.buffer_id = ?")
+		args = append(args, q.BufferID)
+	}
+	if q.Before > 0 {
+		where = append(where, "m.id < ?")
+		args = append(args, q.Before)
+	}
+	args = append(args, q.Limit)
+	rows, err := s.query(ctx, `SELECT `+hitCols+` FROM messages m JOIN buffers b ON b.id = m.buffer_id JOIN networks n ON n.id = b.network_id
+		WHERE `+strings.Join(where, " AND ")+` ORDER BY m.id DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanHits(rows)
+}
+
+// Highlights lists the user's highlights, newest first.
+func (s *Store) Highlights(ctx context.Context, userID, before int64, limit int) ([]Hit, error) {
+	if before <= 0 {
+		before = 1 << 62
+	}
+	rows, err := s.query(ctx, `SELECT `+hitCols+` FROM messages m JOIN buffers b ON b.id = m.buffer_id JOIN networks n ON n.id = b.network_id
+		WHERE m.highlight AND n.user_id = ? AND m.id < ? AND m.ignored = '' ORDER BY m.id DESC LIMIT ?`, userID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanHits(rows)
+}
+
+// After returns up to limit lines of a buffer from message id (included)
+// onwards, oldest first.
+func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Message, error) {
+	var t int64
+	if err := s.queryRow(ctx, `SELECT time FROM messages WHERE id = ? AND buffer_id = ?`, id, bufferID).Scan(&t); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight, ignored FROM messages
+		WHERE buffer_id = ? AND (time > ? OR (time = ? AND id >= ?)) ORDER BY time, id LIMIT ?`, bufferID, t, t, id, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
 	}
 	return out, rows.Err()
 }

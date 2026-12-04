@@ -24,6 +24,10 @@ type Event struct {
 	BufferID  int64                 `json:"bufferId,omitempty"`
 	Msg       *store.Message        `json:"msg,omitempty"`
 	Messages  []store.Message       `json:"messages,omitempty"`
+	Hits      []store.Hit           `json:"hits,omitempty"`
+	Query     string                `json:"query,omitempty"`
+	MsgID     int64                 `json:"msgId,omitempty"`
+	Newer     bool                  `json:"newer,omitempty"` // around: lines after these exist
 	More      bool                  `json:"more,omitempty"`
 	Pending   bool                  `json:"pending,omitempty"`
 	Buffer    *BufferInfo           `json:"buffer,omitempty"`

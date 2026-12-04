@@ -1,10 +1,12 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
+import { FindPanel } from "./find.jsx";
+import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
@@ -93,7 +95,7 @@ function Line({ m, cont }) {
 		default: body = <><span class="from status-mark">--</span><span class="text">{formatIRC(m.text)}</span></>; // WeeChat's prefixes
 	}
 	return (
-		<div class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
 			{body}
@@ -109,7 +111,7 @@ function ExtLine({ m, cont }) {
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
 	const t = <time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>;
 	return (
-		<div class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+		<div data-id={m.id} class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			{t}
 			<span class="from" />
@@ -130,6 +132,9 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => setReveal(false), [bufferId]);
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
+	const [away, setAway] = useState(false); // scrolled up from the bottom
+	useEffect(() => setAway(false), [bufferId]);
+	const pinLine = useRef(null); // {el, until}: keep a jumped-to line in view while content loads
 	const h = getHistory(bufferId);
 
 	useLayoutEffect(() => { stick.current = true; }, [bufferId]);
@@ -142,7 +147,16 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		const pin = () => { if (stick.current) el.scrollTop = el.scrollHeight; };
+		const pin = () => {
+			const t = pinLine.current;
+			if (t && Date.now() < t.until && t.el.isConnected) t.el.scrollIntoView({ block: "center" });
+			else if (stick.current) el.scrollTop = el.scrollHeight;
+		};
+		// the user taking over ends following a jumped-to line
+		const userScroll = () => { pinLine.current = null; };
+		el.addEventListener("wheel", userScroll, { passive: true });
+		el.addEventListener("touchstart", userScroll, { passive: true });
+		el.addEventListener("keydown", userScroll);
 		el.addEventListener("load", pin, true); // img load events don't bubble: capture
 		el.addEventListener("error", pin, true);
 		document.fonts?.ready.then(pin);
@@ -153,6 +167,22 @@ function Messages({ bufferId, net, buf }) {
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
+		const jt = jumpTarget.value;
+		if (jt && jt.bufferId === bufferId) {
+			const line = el.querySelector(`[data-id="${jt.msgId}"]`);
+			if (line) {
+				jumpTarget.value = null;
+				stick.current = false;
+				line.scrollIntoView({ block: "center" });
+				pinLine.current = { el: line, until: Date.now() + 4000 }; // images loading above keep it centred
+				line.classList.add("jumped");
+				setTimeout(() => line.classList.remove("jumped"), 2500);
+				prevHeight.current = el.scrollHeight;
+				return;
+			}
+		}
+		const pl = pinLine.current;
+		if (pl && Date.now() < pl.until && pl.el.isConnected) { pl.el.scrollIntoView({ block: "center" }); prevHeight.current = el.scrollHeight; return; }
 		if (stick.current) el.scrollTop = el.scrollHeight;
 		else if (prevHeight.current && el.scrollHeight > prevHeight.current && el.scrollTop < 50) {
 			el.scrollTop += el.scrollHeight - prevHeight.current; // keep position after loading older
@@ -161,9 +191,12 @@ function Messages({ bufferId, net, buf }) {
 	});
 	const onScroll = () => {
 		const el = ref.current;
+		if (pinLine.current && Date.now() < pinLine.current.until) return; // following a jumped-to line
 		stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+		const far = el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2;
+		if (far !== away) setAway(far);
 		if (el.scrollTop < 100 && h.more && h.loaded) loadHistory(bufferId);
-		if (stick.current && h.msgs.length) markRead(bufferId, h.msgs[h.msgs.length - 1].id);
+		if (stick.current && h.msgs.length && !h.detached) markRead(bufferId, h.msgs[h.msgs.length - 1].id);
 	};
 
 	let lastDay = "";
@@ -199,6 +232,12 @@ function Messages({ bufferId, net, buf }) {
 				}
 				return items;
 			})()}
+			{h.detached
+				? <button class="jump-latest" onClick={() => { stick.current = true; pinLine.current = null; jumpLatest(bufferId); }}>Jump to latest messages ↓</button>
+				: away && <button class="jump-latest" title="Jump to the bottom" onClick={() => {
+					const el = ref.current; stick.current = true; pinLine.current = null; setAway(false);
+					el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+				}}>↓</button>}
 		</div>
 	);
 }
@@ -335,7 +374,25 @@ function NickButton({ nick, bufferId, onDone }) {
 	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>{nick}</button>;
 }
 
-function Input({ bufferId, nicks, nick }) {
+function Input({ bufferId, nicks, nick, channels }) {
+	const [sug, setSug] = useState(null); // autocomplete popup
+	const [sugI, setSugI] = useState(0);
+	const updateSug = () => {
+		const el = ref.current;
+		if (!el || !settings.value.autocomplete || el.selectionStart !== el.selectionEnd) { setSug(null); return; }
+		const s = suggest(el.value, el.selectionStart, { nicks, channels });
+		setSug(s);
+		setSugI(0);
+	};
+	const pickSug = (i) => {
+		const el = ref.current, it = sug.items[i];
+		el.value = el.value.slice(0, sug.start) + it.insert + el.value.slice(sug.end).replace(/^ /, "");
+		const pos = sug.start + it.insert.length;
+		el.setSelectionRange(pos, pos);
+		setSug(null);
+		resize();
+		el.focus();
+	};
 	const ref = useRef();
 	const histRef = useRef({ list: [], pos: -1 });
 	const tabRef = useRef(null);
@@ -344,7 +401,7 @@ function Input({ bufferId, nicks, nick }) {
 	const fileRef = useRef();
 	const [emojiOpen, setEmojiOpen] = useState(false);
 	const [colorOpen, setColorOpen] = useState(false);
-	useEffect(() => { setEmojiOpen(false); setColorOpen(false); }, [bufferId]);
+	useEffect(() => { setEmojiOpen(false); setColorOpen(false); setSug(null); }, [bufferId]);
 	// emoji: insert as is; emoticons get spaces around them so they stay separate words
 	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
 	const clear = () => { ref.current.value = ""; resize(); };
@@ -359,6 +416,7 @@ function Input({ bufferId, nicks, nick }) {
 		send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);
 		setEmojiOpen(false);
+		setSug(null);
 		const hh = histRef.current;
 		hh.list.push(text);
 		if (hh.list.length > 100) hh.list.shift();
@@ -374,6 +432,15 @@ function Input({ bufferId, nicks, nick }) {
 	};
 	const onKey = (e) => {
 		const el = ref.current;
+		if (sug) {
+			if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+				e.preventDefault();
+				setSugI((sugI + (e.key === "ArrowDown" ? 1 : sug.items.length - 1)) % sug.items.length);
+				return;
+			}
+			if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); pickSug(sugI); return; }
+			if (e.key === "Escape") { e.preventDefault(); setSug(null); return; }
+		}
 		if (e.key === "Enter" && !e.shiftKey) {
 			e.preventDefault();
 			submit();
@@ -421,7 +488,8 @@ function Input({ bufferId, nicks, nick }) {
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
+			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); }} onBlur={() => setSug(null)} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
 					const files = [...(e.clipboardData?.files || [])];
 					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
@@ -603,6 +671,13 @@ function App() {
 			if (last) markRead(activeId.value, last.id);
 		};
 		window.addEventListener("focus", onFocus);
+		const onKeys = (e) => {
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn") {
+				e.preventDefault();
+				ui.value = { ...ui.value, settings: false, panel: { mode: "search", scope: e.shiftKey ? "all" : "buffer" } };
+			}
+		};
+		window.addEventListener("keydown", onKeys);
 		setOnBufferNew(consumePendingQuery);
 		loadServerConfig();
 		return () => window.removeEventListener("focus", onFocus);
@@ -618,6 +693,7 @@ function App() {
 
 	const closeMenu = () => document.body.classList.remove("menu-open");
 	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null, settings: false }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
+	const togglePanel = (mode, scope) => (ui.value = { ...ui.value, panel: ui.value.panel?.mode === mode && !scope ? null : { mode, scope } });
 	const toggleUsers = () => { localStorage.setItem("lc.userlist", showUsers ? "0" : "1"); setShowUsers(!showUsers); };
 	const editNet = ui.value.editNetwork && state.networks.find((n) => n.id === ui.value.editNetwork);
 
@@ -636,6 +712,8 @@ function App() {
 					{buf.kind === "server"
 						? <span class="topic">{net.connected ? `Connected as ${net.currentNick}` : "Disconnected"}</span>
 						: <Topic buf={buf} />}
+					<button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title="Search (Ctrl+F, Ctrl+Shift+F everywhere)" onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
+					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title="Highlights" onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button>
 					<button class="hdr-btn" title="Open the context menu" onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
 					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title="Toggle user list" onClick={toggleUsers}><Icon name="users" size={18} /></button>}
 				</div>
@@ -653,9 +731,12 @@ function App() {
 						}}>
 						<Messages bufferId={buf.id} net={net} buf={buf} />
 						<UploadProgress />
-						<Input bufferId={buf.id} nick={net.currentNick} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
+						<Input bufferId={buf.id} nick={net.currentNick} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])}
+							channels={net.buffers.filter((b) => b.kind === "channel").map((b) => b.name)} />
 					</div>
-					{buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
+					{ui.value.panel
+						? <FindPanel mode={ui.value.panel.mode} initialScope={ui.value.panel.scope} buf={buf} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
+						: buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
 				</div>
 			</div>
 		);

@@ -131,7 +131,7 @@ function handle(ev) {
 			const h = hist(ev.bufferId);
 			const lastId = h.msgs[h.msgs.length - 1]?.id || 0;
 			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
-			if (h.loaded) h.msgs.push(ev.msg);
+			if (h.loaded && !h.detached) h.msgs.push(ev.msg);
 			const { buf } = findBuffer(ev.bufferId);
 			// PM blocker (like query_blocker.pl): also show the attempt in the
 			// buffer this tab is looking at. Display-only, never stored.
@@ -156,6 +156,21 @@ function handle(ev) {
 					notify(buf, ev.msg);
 				}
 			}
+			break;
+		}
+		case "search": case "highlights":
+			findResult.value = { ...ev, hits: findAppend ? [...(findResult.value?.hits || []), ...(ev.hits || [])] : ev.hits || [] };
+			findAppend = false;
+			break;
+		case "around": { // jump to a search result / highlight
+			const h = hist(ev.bufferId);
+			h.msgs = ev.messages || [];
+			h.more = !!ev.more;
+			h.detached = !!ev.newer; // newer lines exist but aren't loaded
+			h.loaded = true;
+			h.loading = false;
+			jumpTarget.value = { bufferId: ev.bufferId, msgId: ev.msgId };
+			setActive(ev.bufferId);
 			break;
 		}
 		case "history": {
@@ -277,6 +292,32 @@ function handle(ev) {
 			break;
 	}
 	bump();
+}
+
+// Search / highlights results and jumping to a message.
+export const findResult = signal(null); // last "search"/"highlights" event
+export const jumpTarget = signal(null); // {bufferId, msgId} to scroll to
+let findAppend = false;
+// find sends a search or highlights request; more = next page (appends).
+export function find(req, more = false) {
+	findAppend = more;
+	if (!more) findResult.value = { type: req.type, loading: true, hits: [] };
+	send(req);
+}
+
+export function jumpTo(bufferId, msgId) {
+	send({ type: "around", bufferId, msgId });
+}
+
+// jumpLatest leaves a jumped-to spot and reloads the newest lines.
+export function jumpLatest(id) {
+	const h = hist(id);
+	h.msgs = [];
+	h.loaded = false;
+	h.more = true;
+	h.detached = false;
+	bump();
+	loadHistory(id);
 }
 
 export function loadHistory(id) {
