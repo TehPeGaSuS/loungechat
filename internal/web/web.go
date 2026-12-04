@@ -265,6 +265,9 @@ type clientMsg struct {
 	Password string `json:"password"`
 	Admin    bool   `json:"admin"`
 	IP       string `json:"ip"`
+	// network_cert
+	PEM      string `json:"pem"`
+	Generate bool   `json:"generate"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +387,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
 			}
+		case "network_cert":
+			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
 		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip":

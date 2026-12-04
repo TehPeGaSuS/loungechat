@@ -342,6 +342,35 @@ function Input({ bufferId, nicks, nick }) {
 	);
 }
 
+// CertBox: generate / upload (ZNC .pem) / remove a client certificate.
+// The private key never comes back to the browser, only fingerprints.
+function CertBox({ net }) {
+	tick.value;
+	const fileRef = useRef();
+	const upload = async (file) => {
+		if (!file) return;
+		const pem = await file.text();
+		send({ type: "network_cert", networkId: net.id, pem });
+	};
+	return (
+		<div class="stack cert-box">
+			{net.certFP ? (
+				<>
+					<div class="fp"><span>SHA-256</span><code>{net.certFP}</code></div>
+					<div class="fp"><span>SHA-512</span><code>{net.certFP512}</code></div>
+					<p class="hint">Register it once with <code>/NS CERT ADD {net.certFP}</code> (the services may want the SHA-512 one). With a certificate, SASL EXTERNAL is tried first and the SASL password stays as a fallback.</p>
+				</>
+			) : <p class="hint">No certificate. Generate one, or upload the <code>.pem</code> you used with ZNC: certificate and unencrypted key concatenated in one file, in either order.</p>}
+			<div class="inline">
+				<button type="button" class="btn btn-small" onClick={() => send({ type: "network_cert", networkId: net.id, generate: true })}>{net.certFP ? "Regenerate" : "Generate"}</button>
+				<button type="button" class="btn btn-small btn-plain" onClick={() => fileRef.current.click()}>Upload .pem…</button>
+				{net.certFP && <button type="button" class="btn btn-small btn-plain danger" onClick={() => send({ type: "network_cert", networkId: net.id, pem: "" })}>Remove</button>}
+				<input ref={fileRef} type="file" accept=".pem,.crt,.key,text/plain" hidden onChange={(e) => { upload(e.currentTarget.files[0]); e.currentTarget.value = ""; }} />
+			</div>
+		</div>
+	);
+}
+
 function NetworkForm({ net, onClose }) {
 	const [defaults, setDefaults] = useState(net || null);
 	useEffect(() => {
@@ -355,6 +384,8 @@ function NetworkForm({ net, onClose }) {
 			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on",
 			nick: f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
+			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
+			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
 		};
 		send({ type: net ? "network_edit" : "network_add", network });
 		onClose();
@@ -384,6 +415,28 @@ function NetworkForm({ net, onClose }) {
 				<h2>Authentication</h2>
 				<div class="connect-row"><label>SASL account</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
 				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
+				<details class="advanced" open={!!(net && (net.perform || net.hasServicesPass || net.certFP || net.joinDelay || net.autoRejoin))}>
+					<summary>Advanced</summary>
+					<div class="connect-row"><label>Services password</label>
+						<div class="stack">
+							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? "(unchanged)" : ""} />
+							<p class="hint">Sent as <code>/NS IDENTIFY</code> only when SASL isn't available or fails.
+								{net?.hasServicesPass && <label class="check"> <input type="checkbox" name="clearServices" /> Remove the saved password</label>}</p>
+						</div>
+					</div>
+					<div class="connect-row"><label>Client certificate</label>{net ? <CertBox net={net} /> : <p class="hint">Save the network first, then generate or upload a certificate.</p>}</div>
+					<div class="connect-row"><label>Perform</label>
+						<div class="stack">
+							<textarea class="input" name="perform" rows="4" spellcheck={false} defaultValue={defaults.perform || ""} placeholder={"/mode $nick +x\n/oper name password"} />
+							<p class="hint">Run after connecting, one per line. <code>/commands</code> work as typed; lines without <code>/</code> are sent raw; <code>$nick</code> is your current nick.</p>
+						</div>
+					</div>
+					<div class="connect-row"><label>Join delay</label>
+						<div class="stack"><div class="inline"><input class="input num" name="joinDelay" type="number" min="0" max="300" defaultValue={defaults.joinDelay || 0} /> seconds</div>
+							<p class="hint">Wait before joining channels, e.g. until a vhost or perform applies.</p></div>
+					</div>
+					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
+				</details>
 				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? "Save" : "Connect"}</button> <button type="button" class="btn btn-plain" onClick={onClose}>Cancel</button></div></div>
 			</form>
 		</div>

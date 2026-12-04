@@ -163,6 +163,11 @@ var migrations = []string{
 	// bind_ip: outgoing address, set by an admin only (never by the user).
 	`ALTER TABLE users ADD COLUMN bind_ip TEXT NOT NULL DEFAULT '';
 	ALTER TABLE networks ADD COLUMN bind_ip TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE networks ADD COLUMN perform TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN services_pass TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN client_cert TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN auto_rejoin BOOLEAN NOT NULL DEFAULT FALSE;
+	ALTER TABLE networks ADD COLUMN join_delay INTEGER NOT NULL DEFAULT 0`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -361,25 +366,37 @@ type Network struct {
 	ClientHost string `json:"-"`
 	// BindIP is the admin-assigned outgoing address for this network only.
 	BindIP string `json:"-"`
+	// Perform: lines sent after connecting (one per line, "/cmd" or raw).
+	Perform string `json:"perform"`
+	// ServicesPass: NickServ password, used only when SASL isn't available
+	// or failed. Write-only from the browser, like the other passwords.
+	ServicesPass string `json:"servicesPass,omitempty"`
+	// ClientCert: PEM certificate + private key for CertFP / SASL EXTERNAL.
+	// Never sent to the browser (CertFP carries the fingerprint).
+	ClientCert string `json:"-"`
+	AutoRejoin bool   `json:"autoRejoin"`
+	// JoinDelay: seconds to wait after connecting before joining channels
+	// (WeeChat's autojoin_delay), e.g. to let a vhost or perform apply.
+	JoinDelay int `json:"joinDelay"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay)
 	return n, err
 }
 
 func (s *Store) CreateNetwork(ctx context.Context, n *Network) error {
-	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost).Scan(&n.ID)
+	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay).Scan(&n.ID)
 }
 
 func (s *Store) UpdateNetwork(ctx context.Context, n *Network) error {
-	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=? WHERE id=? AND user_id=?`,
-		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.ID, n.UserID)
+	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=?, perform=?, services_pass=?, auto_rejoin=?, join_delay=? WHERE id=? AND user_id=?`,
+		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.ID, n.UserID)
 	return err
 }
 
@@ -698,5 +715,10 @@ func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 // upload records go with it (ON DELETE CASCADE).
 func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 	_, err := s.exec(ctx, `DELETE FROM users WHERE id = ?`, userID)
+	return err
+}
+
+func (s *Store) SetClientCert(ctx context.Context, userID, networkID int64, pem string) error {
+	_, err := s.exec(ctx, `UPDATE networks SET client_cert = ? WHERE id = ? AND user_id = ?`, pem, networkID, userID)
 	return err
 }

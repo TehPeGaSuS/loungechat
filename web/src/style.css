@@ -509,3 +509,16 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .admin-add .input { width: 180px; }
 .check { display: inline-flex; gap: 6px; align-items: center; }
 @media (max-width: 768px) { .admin-nets thead { display: none; } .admin-nets tr { display: flex; flex-direction: column; } .admin-nets td { border: 0; padding: 3px 0; } }
+
+/* ---------- network form: Advanced ---------- */
+.advanced { margin-top: 18px; }
+.advanced summary { cursor: pointer; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; padding: 6px 0 12px; }
+.network-form .stack { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.network-form .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.network-form .input.num { width: 90px; }
+.network-form textarea.input { font-family: ui-monospace, monospace; font-size: 13px; resize: vertical; }
+.cert-box .fp { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
+.cert-box .fp span { color: var(--muted); width: 62px; flex: none; }
+.cert-box .fp code { word-break: break-all; font-size: 12px; }
+.advanced .connect-row { align-items: flex-start; }
+.advanced .connect-row > label { padding-top: 10px; }

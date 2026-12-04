@@ -65,6 +65,10 @@ type NetworkInfo struct {
 	PrefixModes string       `json:"prefixModes"`
 	PrefixSyms  string       `json:"prefixSyms"`
 	Buffers     []BufferInfo `json:"buffers"`
+	// write-only secrets are reported as "set", certificates by fingerprint
+	HasServicesPass bool   `json:"hasServicesPass"`
+	CertFP          string `json:"certFP,omitempty"`    // SHA-256
+	CertFP512       string `json:"certFP512,omitempty"` // SHA-512
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -79,7 +83,9 @@ func (n *NetConn) info() NetworkInfo {
 	defer n.mu.Unlock()
 	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, CurrentNick: n.nick,
 		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
-	ni.SASLPass, ni.ServerPass = "", "" // never sent back to the browser
+	ni.HasServicesPass = n.cfg.ServicesPass != ""
+	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
+	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser
 	for _, b := range n.buffers {
 		ni.Buffers = append(ni.Buffers, *n.bufferInfo(b))
 	}
@@ -350,6 +356,13 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	if upd.SASLUser == "" {
 		cfg.SASLPass = ""
 	}
+	if upd.ServicesPass == "\x00clear" {
+		cfg.ServicesPass = ""
+	} else if upd.ServicesPass != "" {
+		cfg.ServicesPass = upd.ServicesPass
+	}
+	cfg.Perform, cfg.AutoRejoin = upd.Perform, upd.AutoRejoin
+	cfg.JoinDelay = max(0, min(upd.JoinDelay, 300))
 	fillNetworkDefaults(&cfg, u.User.Username)
 	if cfg.Host == "" {
 		return fmt.Errorf("host is required")
@@ -374,6 +387,10 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 }
 
 func fillNetworkDefaults(cfg *store.Network, username string) {
+	cfg.JoinDelay = max(0, min(cfg.JoinDelay, 300))
+	if cfg.ServicesPass == "\x00clear" {
+		cfg.ServicesPass = ""
+	}
 	if cfg.Port == 0 && !isWebSocketURL(cfg.Host) {
 		cfg.Port = 6697
 	}

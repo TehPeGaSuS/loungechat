@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"fmt"
 	"log"
@@ -56,6 +57,14 @@ type NetConn struct {
 	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
+
+	// authentication / nick upkeep, reset per connection
+	hasCert   bool   // a client certificate went out with the TLS handshake
+	saslMech  string // EXTERNAL | PLAIN | ""
+	saslPlain bool   // PLAIN is available as a fallback
+	saslOK    bool   // logged in through SASL
+	nsAlias   string // services alias in use for IDENTIFY ("NS", then "NICKSERV")
+	monitor   bool   // ISUPPORT MONITOR
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -183,7 +192,17 @@ func (n *NetConn) session(ctx context.Context) error {
 	} else {
 		n.status("Connecting to " + cfg.Host + "…")
 	}
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial)
+	var cert *tls.Certificate
+	if cfg.ClientCert != "" {
+		if cert, err = parseClientCert(cfg.ClientCert); err != nil {
+			n.status("Client certificate ignored: " + err.Error())
+			cert = nil
+		} else if !cfg.TLS && !strings.HasPrefix(cfg.Host, "wss://") {
+			n.status("Client certificate ignored: the connection isn't TLS")
+			cert = nil
+		}
+	}
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert)
 	if err != nil {
 		return err
 	}
@@ -198,6 +217,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
+	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor = cert != nil, "", false, false, "", false
 	n.mu.Unlock()
 
 	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
@@ -379,12 +399,30 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.handleCap(m)
 	case "AUTHENTICATE":
 		if m.Param(0) == "+" {
-			payload := base64.StdEncoding.EncodeToString([]byte(n.cfg.SASLUser + "\x00" + n.cfg.SASLUser + "\x00" + n.cfg.SASLPass))
-			n.conn.Writef("AUTHENTICATE %s", payload)
+			if n.saslMech == "EXTERNAL" {
+				n.conn.Write("AUTHENTICATE +")
+			} else {
+				payload := base64.StdEncoding.EncodeToString([]byte(n.cfg.SASLUser + "\x00" + n.cfg.SASLUser + "\x00" + n.cfg.SASLPass))
+				n.conn.Writef("AUTHENTICATE %s", payload)
+			}
 		}
+	case "900":
+		n.saslOK = true
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "903", "904", "905", "906", "907":
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
-		n.conn.Write("CAP END")
+		if m.Command == "903" {
+			n.saslOK = true
+		}
+		if (m.Command == "904" || m.Command == "905") && n.saslMech == "EXTERNAL" && n.saslPlain && !n.connected {
+			// certificate not accepted: try the password
+			n.saslMech = "PLAIN"
+			n.conn.Write("AUTHENTICATE PLAIN")
+			return
+		}
+		if !n.connected {
+			n.conn.Write("CAP END")
+		}
 	case "001":
 		n.nick = m.Param(0)
 		n.connected = true
@@ -400,13 +438,32 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 		n.requestTargets()
+		if n.cfg.ServicesPass != "" && !n.saslOK {
+			n.identify()
+		}
+		if n.cfg.Perform != "" {
+			go n.runPerform(n.cfg.Perform)
+		}
+		if fold(n.nick) != fold(n.cfg.Nick) && n.monitor {
+			n.conn.Writef("MONITOR + %s", n.cfg.Nick)
+		}
+		var joins []string
 		for _, b := range n.buffers {
 			if b.Kind == "channel" && b.Joined {
-				if b.ChanKey != "" {
-					n.conn.Writef("JOIN %s %s", b.Name, b.ChanKey)
-				} else {
-					n.conn.Writef("JOIN %s", b.Name)
+				joins = append(joins, strings.TrimSpace(b.Name+" "+b.ChanKey))
+			}
+		}
+		if d := n.cfg.JoinDelay; d > 0 && len(joins) > 0 {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: fmt.Sprintf("Joining channels in %d s", d)})
+			go func() {
+				time.Sleep(time.Duration(d) * time.Second)
+				for _, j := range joins {
+					n.send("JOIN " + j)
 				}
+			}()
+		} else {
+			for _, j := range joins {
+				n.conn.Writef("JOIN %s", j)
 			}
 		}
 	case "005":
@@ -421,6 +478,8 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.chanTypes = v
 			case "CHATHISTORY":
 				n.chLimit = parseChathistoryISupport(v)
+			case "MONITOR":
+				n.monitor = true
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
@@ -429,10 +488,31 @@ func (n *NetConn) handle(m *irc.Message) {
 		if !n.connected {
 			n.nick = n.nick + "_"
 			n.conn.Writef("NICK %s", n.nick)
+		} else if fold(m.Param(1)) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
+			return // a keepnick attempt lost the race: stay quiet
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Param(1) + ": " + m.Trailing()})
+	case "731": // RPL_MONOFFLINE: our nick may be free
+		for _, t := range strings.Split(m.Trailing(), ",") {
+			if fold(t) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
+				n.conn.Writef("NICK %s", n.cfg.Nick)
+			}
+		}
+	case "421":
+		if fold(m.Param(1)) == "ns" && n.nsAlias == "NS" && n.cfg.ServicesPass != "" {
+			n.nsAlias = "NICKSERV"
+			n.conn.Writef("NICKSERV IDENTIFY %s", n.cfg.ServicesPass)
+			return
+		}
+		if fold(m.Param(1)) == "nickserv" && n.nsAlias == "NICKSERV" {
+			n.nsAlias = "none"
+			n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: "This server has no NS or NICKSERV command, so the services password wasn't sent. Use SASL or a client certificate instead."})
+			return
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params[1:], " ")})
 	case "NICK":
 		newNick := m.Param(0)
+		n.keepnick(from, newNick, self)
 		if self {
 			n.nick = newNick
 			n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &n.connected, Nick: n.nick})
@@ -495,9 +575,21 @@ func (n *NetConn) handle(m *irc.Message) {
 		if fold(victim) == fold(n.nick) {
 			clear(b.Users)
 			n.partSelf(b)
+			if n.cfg.AutoRejoin {
+				name, key := b.Name, b.ChanKey
+				go func() {
+					time.Sleep(3 * time.Second)
+					if key != "" {
+						n.send("JOIN " + name + " " + key)
+					} else {
+						n.send("JOIN " + name)
+					}
+				}()
+			}
 		}
 		n.sendUsers(b)
 	case "QUIT":
+		n.keepnick(from, "", false)
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
 				delete(b.Users, fold(from))
@@ -659,9 +751,23 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		for _, c := range all {
 			name, val, _ := strings.Cut(c, "=")
 			for _, w := range wantedCaps {
-				if name == w && (w != "sasl" || (n.cfg.SASLUser != "" && (val == "" || strings.Contains(val, "PLAIN")))) {
-					req = append(req, name)
+				if name != w {
+					continue
 				}
+				if w == "sasl" {
+					mechs := "," + val + ","
+					any := val == ""
+					n.saslPlain = n.cfg.SASLUser != "" && (any || strings.Contains(mechs, ",PLAIN,"))
+					switch {
+					case n.hasCert && (any || strings.Contains(mechs, ",EXTERNAL,")):
+						n.saslMech = "EXTERNAL"
+					case n.saslPlain:
+						n.saslMech = "PLAIN"
+					default:
+						continue
+					}
+				}
+				req = append(req, name)
 			}
 		}
 		if len(req) > 0 {
@@ -684,8 +790,8 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		if n.connected {
 			return
 		}
-		if sasl {
-			n.conn.Write("AUTHENTICATE PLAIN")
+		if sasl && n.saslMech != "" {
+			n.conn.Write("AUTHENTICATE " + n.saslMech)
 		} else {
 			n.conn.Write("CAP END")
 		}
@@ -709,6 +815,67 @@ func (n *NetConn) handleCap(m *irc.Message) {
 	case "DEL":
 		for _, c := range strings.Fields(m.Trailing()) {
 			delete(n.caps, c)
+		}
+	}
+}
+
+// identify logs in through the services alias (never PRIVMSG). Caller holds n.mu.
+func (n *NetConn) identify() {
+	if n.nsAlias == "none" {
+		return
+	}
+	if n.nsAlias == "" {
+		n.nsAlias = "NS"
+	}
+	n.conn.Writef("%s IDENTIFY %s", n.nsAlias, n.cfg.ServicesPass)
+}
+
+// keepnick reclaims the configured nick when its holder changes nick or
+// quits, and identifies again once we have it. Caller holds n.mu.
+func (n *NetConn) keepnick(from, newNick string, self bool) {
+	want := n.cfg.Nick
+	if !n.connected || want == "" {
+		return
+	}
+	if self {
+		if fold(newNick) == fold(want) {
+			if n.monitor {
+				n.conn.Writef("MONITOR - %s", want)
+			}
+			if n.cfg.ServicesPass != "" && !n.saslOK {
+				n.identify()
+			}
+		}
+		return
+	}
+	if fold(from) == fold(want) && fold(n.nick) != fold(want) && fold(newNick) != fold(want) {
+		n.conn.Writef("NICK %s", want)
+	}
+}
+
+// runPerform sends the perform lines through the normal input path, so
+// "/cmd" works as typed; lines without a slash are sent raw.
+func (n *NetConn) runPerform(text string) {
+	time.Sleep(time.Second) // let IDENTIFY land first
+	n.mu.Lock()
+	srv := n.buffers["*"]
+	n.mu.Unlock()
+	if srv == nil {
+		return
+	}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") && !strings.Contains(line, " ") {
+			continue
+		}
+		n.mu.Lock()
+		line = strings.ReplaceAll(line, "$nick", n.nick)
+		n.mu.Unlock()
+		if !strings.HasPrefix(line, "/") {
+			line = "/quote " + line
+		}
+		if err := n.u.Input(srv.ID, line); err != nil {
+			n.status("Perform: " + err.Error())
 		}
 	}
 }
