@@ -1,8 +1,8 @@
 // LoungeChat service worker: app shell cache + Web Push notifications.
-const CACHE = "lc-shell-v1";
+const CACHE = "lc-shell-v2";
 
 self.addEventListener("install", (e) => {
-	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-192.png"])).then(() => self.skipWaiting()));
+	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -25,9 +25,13 @@ self.addEventListener("fetch", (e) => {
 	// the page itself: network first, cached copy when offline
 	if (req.mode === "navigate") {
 		e.respondWith(fetch(req).then((res) => {
-			if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); }
+			// only the app page itself becomes the offline copy, never an
+			// upload, avatar or error page opened in a tab
+			if (url.pathname === "/" && res.ok && (res.headers.get("content-type") || "").startsWith("text/html")) {
+				const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/", copy));
+			}
 			return res;
-		}).catch(() => caches.match("/")));
+		}).catch(() => (url.pathname === "/" ? caches.match("/") : Response.error())));
 	}
 	// everything else (API, uploads, avatars, WebSocket) goes to the network
 });

@@ -17,6 +17,8 @@ export function initPWA() {
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
 	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });
 	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
+	// focus expires on the server unless refreshed (sleeping machines)
+	setInterval(() => { if (document.hasFocus()) report(); }, 60000);
 	document.addEventListener("visibilitychange", report);
 	return report; // call on (re)connect
 }

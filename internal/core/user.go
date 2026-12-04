@@ -134,10 +134,11 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
-	ircN     int              // IRC clients attached through the listener (count as "here")
-	avatar   *string          // own avatar URL, cached (nil = not loaded)
-	awayMu   sync.Mutex       // serialises auto-away decisions + sends (never held with n.mu)
-	focused  map[*Client]bool // windows that have focus (no push while any does)
+	ircN     int                   // IRC clients attached through the listener (count as "here")
+	avatar   *string               // own avatar URL, cached (nil = not loaded)
+	awayMu   sync.Mutex            // serialises auto-away decisions + sends (never held with n.mu)
+	focused  map[*Client]time.Time // windows that reported focus, and when
+	pushQ    chan pushPayload      // push worker queue
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
@@ -158,6 +159,7 @@ func (u *UserState) broadcast(ev Event) {
 		default:
 			c.close()
 			delete(u.clients, c)
+			delete(u.focused, c)
 		}
 	}
 }
@@ -179,6 +181,7 @@ func (u *UserState) Detach(c *Client) {
 	u.mu.Lock()
 	_, was := u.clients[c]
 	delete(u.clients, c)
+	delete(u.focused, c)
 	last := was && len(u.clients)+u.ircN == 0
 	u.mu.Unlock()
 	c.close()

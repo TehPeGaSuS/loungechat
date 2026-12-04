@@ -3,11 +3,16 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"loungechat/internal/preview"
+	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -19,50 +24,75 @@ import (
 // even when LoungeChat isn't open. Sent only while none of the user's
 // windows has focus, so the device you're reading on doesn't buzz.
 
-var vapidOnce sync.Once
+var vapidMu sync.Mutex
 
-// VAPID returns the server's VAPID key pair, creating it on first use.
+// VAPID returns the server's VAPID key pair, creating and storing it on
+// first use. Keys that couldn't be stored aren't used (they'd change at the
+// next restart and invalidate every subscription); it's retried next time.
 func (m *Manager) VAPID() (pub, priv string) {
-	vapidOnce.Do(func() {
-		ctx := context.Background()
-		p1, ok1 := m.store.ServerKV(ctx, "vapid_public")
-		p2, ok2 := m.store.ServerKV(ctx, "vapid_private")
-		if !ok1 || !ok2 {
-			var err error
-			p2, p1, err = webpush.GenerateVAPIDKeys()
-			if err != nil {
-				log.Printf("push: VAPID keys: %v", err)
-				return
-			}
-			m.store.SetServerKV(ctx, "vapid_public", p1)
-			m.store.SetServerKV(ctx, "vapid_private", p2)
+	vapidMu.Lock()
+	defer vapidMu.Unlock()
+	if m.vapidPub != "" {
+		return m.vapidPub, m.vapidPriv
+	}
+	ctx := context.Background()
+	p1, ok1 := m.store.ServerKV(ctx, "vapid_public")
+	p2, ok2 := m.store.ServerKV(ctx, "vapid_private")
+	if !ok1 || !ok2 {
+		priv, pub, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			log.Printf("push: VAPID keys: %v", err)
+			return "", ""
 		}
-		m.vapidPub, m.vapidPriv = p1, p2
-	})
-	return m.vapidPub, m.vapidPriv
+		if err := m.store.SetServerKV(ctx, "vapid_private", priv); err != nil {
+			log.Printf("push: storing VAPID keys: %v", err)
+			return "", ""
+		}
+		if err := m.store.SetServerKV(ctx, "vapid_public", pub); err != nil {
+			log.Printf("push: storing VAPID keys: %v", err)
+			return "", ""
+		}
+		p1, ok1 = m.store.ServerKV(ctx, "vapid_public")
+		p2, ok2 = m.store.ServerKV(ctx, "vapid_private")
+		if !ok1 || !ok2 {
+			return "", ""
+		}
+	}
+	m.vapidPub, m.vapidPriv = p1, p2
+	return p1, p2
 }
+
+// focusTTL: a window reporting focus re-reports every minute; a focus
+// that isn't refreshed (sleeping laptop, dead connection) stops counting.
+const focusTTL = 2 * time.Minute
 
 // SetFocus records whether one of the user's windows has focus.
 func (u *UserState) SetFocus(c *Client, focused bool) {
 	u.mu.Lock()
+	defer u.mu.Unlock()
+	if _, ok := u.clients[c]; !ok {
+		return
+	}
 	if u.focused == nil {
-		u.focused = map[*Client]bool{}
+		u.focused = map[*Client]time.Time{}
 	}
 	if focused {
-		u.focused[c] = true
+		u.focused[c] = time.Now()
 	} else {
 		delete(u.focused, c)
 	}
-	u.mu.Unlock()
 }
 
 func (u *UserState) anyFocused() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	for c := range u.focused {
-		if _, ok := u.clients[c]; ok {
-			return true
+	for c, t := range u.focused {
+		_, live := u.clients[c]
+		if !live || time.Since(t) > focusTTL {
+			delete(u.focused, c)
+			continue
 		}
+		return true
 	}
 	return false
 }
@@ -74,7 +104,30 @@ type pushPayload struct {
 	Tag      string `json:"tag"`
 }
 
-var pushClient = &http.Client{Timeout: 15 * time.Second}
+// pushClient only reaches public addresses on 443 (checked on the resolved
+// address of every connection, so DNS tricks don't help): subscriptions
+// come from users and mustn't become a way to probe internal services.
+var pushClient = &http.Client{
+	Timeout: 15 * time.Second,
+	Transport: &http.Transport{
+		Proxy: nil,
+		DialContext: (&net.Dialer{
+			Timeout: 6 * time.Second,
+			Control: func(network, address string, _ syscall.RawConn) error {
+				ap, err := netip.ParseAddrPort(address)
+				if err != nil || !preview.PublicAddr(ap.Addr()) || ap.Port() != 443 {
+					return fmt.Errorf("refusing to connect to %s", address)
+				}
+				return nil
+			},
+		}).DialContext,
+		TLSHandshakeTimeout:   6 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Second,
+		MaxIdleConns:          10,
+		IdleConnTimeout:       60 * time.Second,
+	},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // maybePush is called for every stored line (caller holds n.mu).
 func (n *NetConn) maybePush(b *bufState, m *store.Message) {
@@ -95,11 +148,31 @@ func (n *NetConn) maybePush(b *bufState, m *store.Message) {
 	if m.Type == "action" {
 		body = "* " + m.Nick + " " + body
 	}
-	if len(body) > 300 {
-		body = body[:300] + "…"
+	if r := []rune(body); len(r) > 200 {
+		body = string(r[:200]) + "…"
 	}
 	p := pushPayload{Title: title, Body: body, BufferID: b.ID, Tag: "lc-" + strconv.FormatInt(b.ID, 10)}
-	go n.u.push(p)
+	n.u.queuePush(p)
+}
+
+// queuePush hands a notification to the user's push worker; when the queue
+// is full (highlight flood, slow push service) it's dropped.
+func (u *UserState) queuePush(p pushPayload) {
+	u.mu.Lock()
+	if u.pushQ == nil {
+		u.pushQ = make(chan pushPayload, 16)
+		go func(q chan pushPayload) {
+			for p := range q {
+				u.push(p)
+			}
+		}(u.pushQ)
+	}
+	q := u.pushQ
+	u.mu.Unlock()
+	select {
+	case q <- p:
+	default:
+	}
 }
 
 func (u *UserState) push(p pushPayload) {

@@ -1167,9 +1167,35 @@ type PushSub struct {
 	Label    string
 }
 
+// ErrPushTaken / ErrPushLimit: see AddPushSub.
+var (
+	ErrPushTaken = errors.New("this device is subscribed by another account")
+	ErrPushLimit = errors.New("too many devices with push notifications (10 at most)")
+)
+
+// AddPushSub stores (or refreshes) a user's subscription. An endpoint that
+// belongs to another account isn't taken over.
 func (s *Store) AddPushSub(ctx context.Context, p PushSub) error {
-	_, err := s.exec(ctx, `INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, label = excluded.label`,
+	var owner int64
+	err := s.queryRow(ctx, `SELECT user_id FROM push_subs WHERE endpoint = ?`, p.Endpoint).Scan(&owner)
+	switch {
+	case err == nil && owner != p.UserID:
+		return ErrPushTaken
+	case err == nil:
+		_, err = s.exec(ctx, `UPDATE push_subs SET p256dh = ?, auth = ?, label = ? WHERE endpoint = ? AND user_id = ?`,
+			p.P256dh, p.Auth, p.Label, p.Endpoint, p.UserID)
+		return err
+	case err != sql.ErrNoRows:
+		return err
+	}
+	var n int
+	if err := s.queryRow(ctx, `SELECT COUNT(*) FROM push_subs WHERE user_id = ?`, p.UserID).Scan(&n); err != nil {
+		return err
+	}
+	if n >= 10 {
+		return ErrPushLimit
+	}
+	_, err = s.exec(ctx, `INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created) VALUES (?, ?, ?, ?, ?, ?)`,
 		p.UserID, p.Endpoint, p.P256dh, p.Auth, p.Label, nowMs())
 	return err
 }
