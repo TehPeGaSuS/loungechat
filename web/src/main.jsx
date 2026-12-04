@@ -1,9 +1,14 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, logout, boot, markRead } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew } from "./state.js";
 import { formatIRC, nickColour } from "./format.jsx";
+import { Icon } from "./icons.jsx";
+import { Sidebar } from "./sidebar.jsx";
+import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
+import { applyTheme, ThemePicker } from "./theme.jsx";
+applyTheme();
 
 function Login() {
 	const [err, setErr] = useState("");
@@ -17,47 +22,22 @@ function Login() {
 		setBusy(false);
 	};
 	return (
-		<form class="login" onSubmit={submit}>
-			<h1>LoungeChat</h1>
-			<input name="username" placeholder="Username" autocomplete="username" required autofocus />
-			<input name="password" type="password" placeholder="Password" autocomplete="current-password" required />
+		<div class="login-page"><form class="login" onSubmit={submit}>
+			<h1>Lounge<b>Chat</b></h1>
+			<input class="input" name="username" placeholder="Username" autocomplete="username" required autofocus />
+			<input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
-			<button disabled={busy}>Log in</button>
-		</form>
+			<button class="btn" disabled={busy}>Log in</button>
+			<ThemePicker label />
+		</form></div>
 	);
 }
 
-function Sidebar({ onPick, onAddNetwork }) {
-	return (
-		<nav class="sidebar">
-			<div class="networks">
-				{state.networks.map((net) => (
-					<section key={net.id} class={net.connected ? "" : "offline"}>
-						{net.buffers.map((b) => (
-							<button key={b.id}
-								class={`buf ${b.kind} ${b.id === activeId.value ? "active" : ""} ${b.kind === "channel" && !b.joined ? "parted" : ""}`}
-								onClick={() => onPick(b.id)}>
-								<span class="name">{b.kind === "server" ? net.name : b.name}</span>
-								{b.highlights > 0 ? <span class="badge hl">{b.highlights}</span>
-									: b.unread > 0 && <span class="badge">{b.unread}</span>}
-							</button>
-						))}
-					</section>
-				))}
-			</div>
-			<footer>
-				<button onClick={onAddNetwork} title="Add network">＋ Network</button>
-				<button onClick={logout} title={`Log out ${state.username}`}>Log out</button>
-			</footer>
-		</nav>
-	);
-}
-
-const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const day = (ms) => new Date(ms).toDateString();
 
 function Line({ m }) {
-	const nick = m.nick && <span class="nick" style={{ color: nickColour(m.nick) }}>{m.nick}</span>;
+	const nick = m.nick && <span class="nick" data-nick={m.nick} style={{ color: nickColour(m.nick) }}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
 		case "message": body = <><span class="from">{nick}</span><span class="text">{formatIRC(m.text)}</span></>; break;
@@ -71,7 +51,7 @@ function Line({ m }) {
 			body = <><span class="from">←</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
 			break;
 		}
-		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span style={{ color: nickColour(m.text) }}>{m.text}</span></span></>; break;
+		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={{ color: nickColour(m.text) }}>{m.text}</span></span></>; break;
 		case "topic": body = <><span class="from">•</span><span class="text">{nick} changed the topic to: {formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{nick} sets mode {m.text}</span></>; break;
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
@@ -85,7 +65,7 @@ function Line({ m }) {
 	);
 }
 
-function Messages({ bufferId }) {
+function Messages({ bufferId, net, buf }) {
 	const ref = useRef();
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
@@ -110,7 +90,7 @@ function Messages({ bufferId }) {
 
 	let lastDay = "";
 	return (
-		<div class="messages" ref={ref} onScroll={onScroll}>
+		<div class="messages" ref={ref} onScroll={onScroll} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
 			{h.loaded && h.more && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
 			{!h.loaded && <p class="loading">Loading…</p>}
 			{h.msgs.map((m) => {
@@ -127,21 +107,36 @@ function Messages({ bufferId }) {
 	);
 }
 
-function UserList({ buf, onQuery }) {
+function onMsgClick(e, net, buf) {
+	const nickEl = e.target.closest("[data-nick]");
+	if (nickEl) return openMenu(e, userMenu(buf, net, nickEl.dataset.nick));
+	const chanEl = e.target.closest("[data-chan]");
+	if (chanEl) return openMenu(e, inlineChannelMenu(net, buf, chanEl.dataset.chan));
+}
+
+function UserList({ buf, net }) {
+	const [q, setQ] = useState("");
 	const rank = (p) => (p ? "~&@%+".indexOf(p[0]) : 9);
 	const users = [...(buf.users || [])].sort((a, b) => {
 		const ra = rank(a.prefix) < 0 ? 8 : rank(a.prefix), rb = rank(b.prefix) < 0 ? 8 : rank(b.prefix);
 		return ra - rb || a.nick.localeCompare(b.nick, undefined, { sensitivity: "base" });
 	});
+	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
 	return (
-		<aside class="users">
-			<header>{users.length} users</header>
-			{users.map((u) => (
-				<button key={u.nick} onDblClick={() => onQuery(u.nick)}>
-					<span class="prefix">{u.prefix?.[0]}</span>
-					<span style={{ color: nickColour(u.nick) }}>{u.nick}</span>
-				</button>
-			))}
+		<aside class="userlist">
+			<div class="count">
+				<input type="search" class="search" placeholder={`Search ${users.length} user${users.length === 1 ? "" : "s"}…`}
+					value={q} onInput={(e) => setQ(e.target.value)} aria-label="Search users" />
+			</div>
+			<div class="names">
+				{shown.map((u) => (
+					<button key={u.nick} class="user" data-nick={u.nick} style={{ color: nickColour(u.nick) }}
+						onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
+						onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
+						<span class="prefix">{u.prefix?.[0]}</span>{u.nick}
+					</button>
+				))}
+			</div>
 		</aside>
 	);
 }
@@ -210,60 +205,78 @@ function Input({ bufferId, nicks }) {
 	return (
 		<form class="input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
 			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send" />
-			<button type="submit" aria-label="Send">➤</button>
+			<button type="submit" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>
 	);
 }
 
-function AddNetwork({ onClose }) {
-	const [defaults, setDefaults] = useState(null);
-	useEffect(() => { fetch("/api/config").then((r) => r.json()).then((c) => setDefaults(c.defaultNetwork || {})); }, []);
+function NetworkForm({ net, onClose }) {
+	const [defaults, setDefaults] = useState(net || null);
+	useEffect(() => {
+		if (!net) fetch("/api/config").then((r) => r.json()).then((c) => setDefaults({ ...(c.defaultNetwork || {}), nick: state.username, tls: c.defaultNetwork?.tls ?? true }));
+	}, [net]);
 	if (!defaults) return null;
 	const submit = (e) => {
 		e.preventDefault();
 		const f = Object.fromEntries(new FormData(e.target));
-		send({ type: "network_add", network: {
-			name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on",
+		const network = {
+			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on",
 			nick: f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
-		} });
+		};
+		send({ type: net ? "network_edit" : "network_add", network });
 		onClose();
 	};
 	return (
-		<div class="modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
-			<form onSubmit={submit}>
-				<h2>Add network</h2>
-				<label>Name <input name="name" defaultValue={defaults.name} /></label>
-				<label>Server <input name="host" defaultValue={defaults.host} required placeholder="irc.example.org or wss://irc.example.org/" /></label>
-				<div class="row">
-					<label>Port <input name="port" type="number" defaultValue={defaults.port || 6697} /></label>
-					<label class="check"><input name="tls" type="checkbox" defaultChecked={defaults.tls ?? true} /> TLS</label>
+		<div class="window" role="tabpanel">
+			<div class="header">
+				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
+				<span class="title">{net ? `Edit ${net.name}` : "Connect to network"}</span>
+			</div>
+			<form class="network-form container" onSubmit={submit} autocomplete="off">
+				<h2>Network settings</h2>
+				<div class="connect-row"><label>Name</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
+				<div class="connect-row"><label>Server</label>
+					<div class="input-wrap">
+						<input class="input" name="host" defaultValue={defaults.host} required placeholder="irc.example.org or wss://irc.example.org/" />
+						<input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} aria-label="Port" />
+					</div>
 				</div>
-				<p class="hint">A <code>ws://</code> or <code>wss://</code> URL connects over WebSocket; port and TLS are then taken from the URL.</p>
-				<label>Nick <input name="nick" defaultValue={state.username} required /></label>
-				<div class="row">
-					<label>Username <input name="username" /></label>
-					<label>Real name <input name="realname" /></label>
-				</div>
-				<label>Server password <input name="serverPass" type="password" autocomplete="off" /></label>
-				<div class="row">
-					<label>SASL account <input name="saslUser" autocomplete="off" /></label>
-					<label>SASL password <input name="saslPass" type="password" autocomplete="off" /></label>
-				</div>
-				<div class="actions">
-					<button type="button" onClick={onClose}>Cancel</button>
-					<button type="submit" class="primary">Connect</button>
-				</div>
+				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls} /> Use secure connection (TLS)</label></div>
+				<div class="connect-row"><label /><p class="hint">A <code>ws://</code> or <code>wss://</code> URL connects over WebSocket; port and TLS then come from the URL.</p></div>
+				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
+				<h2>User preferences</h2>
+				<div class="connect-row"><label>Nick</label><input class="input" name="nick" defaultValue={defaults.nick} required maxLength="100" /></div>
+				<div class="connect-row"><label>Username</label><input class="input" name="username" defaultValue={defaults.username} maxLength="100" /></div>
+				<div class="connect-row"><label>Real name</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
+				<h2>Authentication</h2>
+				<div class="connect-row"><label>SASL account</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
+				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
+				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? "Save" : "Connect"}</button> <button type="button" class="btn btn-plain" onClick={onClose}>Cancel</button></div></div>
 			</form>
 		</div>
 	);
 }
 
+function Topic({ buf }) {
+	const editing = ui.value.editTopic === buf.id;
+	const stop = () => (ui.value = { ...ui.value, editTopic: null });
+	if (editing) {
+		return (
+			<input class="topic-input" defaultValue={buf.topic || ""} placeholder="Set channel topic" autofocus
+				ref={(el) => el && setTimeout(() => el.focus())}
+				onKeyDown={(e) => {
+					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: "/topic " + e.target.value }); stop(); }
+					else if (e.key === "Escape") stop();
+				}} onBlur={stop} />
+		);
+	}
+	return <span class="topic" title={buf.topic} onDblClick={() => buf.kind === "channel" && (ui.value = { ...ui.value, editTopic: buf.id })}>{formatIRC(buf.topic)}</span>;
+}
+
 function App() {
 	tick.value; // subscribe
-	const [drawer, setDrawer] = useState(false);
-	const [showUsers, setShowUsers] = useState(window.innerWidth > 900);
-	const [adding, setAdding] = useState(false);
+	const [showUsers, setShowUsers] = useState(localStorage.getItem("lc.userlist") !== "0" && window.innerWidth > 768);
 
 	useEffect(() => {
 		const onFocus = () => {
@@ -272,6 +285,7 @@ function App() {
 			if (last) markRead(activeId.value, last.id);
 		};
 		window.addEventListener("focus", onFocus);
+		setOnBufferNew(consumePendingQuery);
 		return () => window.removeEventListener("focus", onFocus);
 	}, []);
 
@@ -279,47 +293,64 @@ function App() {
 	if (auth.value === "loggedOut") return <Login />;
 
 	const { net, buf } = findBuffer(activeId.value);
-	const total = state.networks.reduce((a, n) => a + n.buffers.reduce((x, b) => x + b.highlights, 0), 0);
+	const total = state.networks.reduce((a, n) => a + n.buffers.reduce((x, b) => x + (b.muted ? 0 : b.highlights), 0), 0);
 	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — LoungeChat` : "LoungeChat");
 
-	const pick = (id) => { setActive(id); setDrawer(false); };
-	const query = (nick) => send({ type: "input", bufferId: buf.id, text: `/query ${nick}` });
+	const closeMenu = () => document.body.classList.remove("menu-open");
+	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
+	const toggleUsers = () => { localStorage.setItem("lc.userlist", showUsers ? "0" : "1"); setShowUsers(!showUsers); };
+	const editNet = ui.value.editNetwork && state.networks.find((n) => n.id === ui.value.editNetwork);
 
-	return (
-		<div class={`app ${drawer ? "drawer" : ""}`}>
-			<Sidebar onPick={pick} onAddNetwork={() => { setAdding(true); setDrawer(false); }} />
-			<div class="scrim" onClick={() => setDrawer(false)} />
-			<main>
-				<header class="topbar">
-					<button class="menu" onClick={() => setDrawer(!drawer)} aria-label="Menu">☰</button>
-					{buf ? (
-						<>
-							<strong>{buf.kind === "server" ? net.name : buf.name}</strong>
-							<span class="topic" title={buf.topic}>{buf.kind === "server" ? `${net.connected ? "connected as " + net.currentNick : "disconnected"}` : formatIRC(buf.topic)}</span>
-							{buf.kind === "channel" && <button onClick={() => setShowUsers(!showUsers)} title="Toggle user list">👥</button>}
-							{buf.kind === "server"
-								? <button onClick={() => confirm(`Remove network ${net.name}?`) && send({ type: "network_remove", networkId: net.id })} title="Remove network">🗑</button>
-								: <button onClick={() => send({ type: "close", bufferId: buf.id })} title="Close">✕</button>}
-						</>
-					) : <span class="topic">No networks yet — add one.</span>}
-				</header>
+	let main;
+	if (ui.value.connect || editNet) {
+		main = <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
+	} else if (buf) {
+		const title = buf.kind === "server" ? net.name : buf.name;
+		main = (
+			<div class={`window chan-${buf.kind}`} role="tabpanel">
+				<div class="header">
+					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
+					<span class="title" title={title}>{title}</span>
+					{buf.kind === "server"
+						? <span class="topic">{net.connected ? `Connected as ${net.currentNick}` : "Disconnected"}</span>
+						: <Topic buf={buf} />}
+					<button class="hdr-btn" title="Open the context menu" onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
+					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title="Toggle user list" onClick={toggleUsers}><Icon name="users" size={18} /></button>}
+				</div>
 				{connState.value !== "open" && <div class="banner">Reconnecting to LoungeChat…</div>}
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
-				{buf && (
-					<div class="body">
-						<div class="chat">
-							<Messages bufferId={buf.id} />
-							<Input bufferId={buf.id} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
-						</div>
-						{buf.kind === "channel" && showUsers && <UserList buf={buf} onQuery={query} />}
+				<div class="chat-content">
+					<div class="chat">
+						<Messages bufferId={buf.id} net={net} buf={buf} />
+						<Input bufferId={buf.id} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
 					</div>
-				)}
-			</main>
-			{adding && <AddNetwork onClose={() => setAdding(false)} />}
+					{buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
+				</div>
+			</div>
+		);
+	} else {
+		main = (
+			<div class="window">
+				<div class="header">
+					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")}><Icon name="menu" size={18} /></button>
+					<span class="title">Welcome</span>
+				</div>
+				<p class="container">You are not connected to any networks yet. <button class="btn" onClick={() => (ui.value = { ...ui.value, connect: true })}>Connect to a network</button></p>
+			</div>
+		);
+	}
+	return (
+		<div id="viewport">
+			<Sidebar onPick={pick} onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null }; if (window.innerWidth <= 768) closeMenu(); }} />
+			<div id="sidebar-overlay" onClick={closeMenu} />
+			<main id="main">{main}</main>
+			<ContextMenu />
+			<ConfirmDialog />
 		</div>
 	);
 }
 
+if (window.innerWidth > 768) document.body.classList.add("menu-open");
 if ("Notification" in window && Notification.permission === "default") {
 	document.addEventListener("click", () => Notification.requestPermission(), { once: true });
 }

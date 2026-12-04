@@ -182,6 +182,7 @@ type clientMsg struct {
 	MsgID    int64          `json:"msgId"`
 	Network  *store.Network `json:"network"`
 	ID       int64          `json:"networkId"`
+	Muted    bool           `json:"muted"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -203,7 +204,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	client := us.Attach()
+	client := us.Attach(s.clientIP(r))
 	defer us.Detach(client)
 
 	send := make(chan core.Event, 16) // direct replies (history, errors)
@@ -269,6 +270,16 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else {
 				opErr = us.AddNetwork(m.Network, s.clientIP(r))
 			}
+		case "network_edit":
+			if m.Network == nil {
+				opErr = errors.New("missing network")
+			} else {
+				opErr = us.EditNetwork(m.Network)
+			}
+		case "mute":
+			opErr = us.SetMuted(m.BufferID, m.Muted)
+		case "history_clear":
+			opErr = us.ClearHistory(m.BufferID)
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
 		default:

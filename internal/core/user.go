@@ -43,6 +43,7 @@ type BufferInfo struct {
 	Unread     int        `json:"unread"`
 	Highlights int        `json:"highlights"`
 	LastRead   int64      `json:"lastRead"`
+	Muted      bool       `json:"muted"`
 	Users      []chanUser `json:"users,omitempty"`
 }
 
@@ -50,6 +51,9 @@ type NetworkInfo struct {
 	store.Network
 	Connected   bool         `json:"connected"`
 	CurrentNick string       `json:"currentNick"`
+	Secure      bool         `json:"secure"`
+	PrefixModes string       `json:"prefixModes"`
+	PrefixSyms  string       `json:"prefixSyms"`
 	Buffers     []BufferInfo `json:"buffers"`
 }
 
@@ -57,13 +61,14 @@ type NetworkInfo struct {
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
 	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, Topic: b.Topic,
-		Unread: unread, Highlights: hl, LastRead: b.LastRead, Users: usersList(b)}
+		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Users: usersList(b)}
 }
 
 func (n *NetConn) info() NetworkInfo {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, CurrentNick: n.nick}
+	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, CurrentNick: n.nick,
+		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
 	ni.SASLPass, ni.ServerPass = "", "" // never sent back to the browser
 	for _, b := range n.buffers {
 		ni.Buffers = append(ni.Buffers, *n.bufferInfo(b))
@@ -98,6 +103,13 @@ type UserState struct {
 	mu       sync.Mutex
 	clients  map[*Client]struct{}
 	networks map[int64]*NetConn
+	lastIP   string // address of the most recently attached browser
+}
+
+func (u *UserState) LastIP() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.lastIP
 }
 
 func (u *UserState) broadcast(ev Event) {
@@ -113,9 +125,10 @@ func (u *UserState) broadcast(ev Event) {
 	}
 }
 
-func (u *UserState) Attach() *Client {
+func (u *UserState) Attach(ip string) *Client {
 	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{})}
 	u.mu.Lock()
+	u.lastIP = ip
 	u.clients[c] = struct{}{}
 	u.mu.Unlock()
 	return c
@@ -197,6 +210,35 @@ func (u *UserState) MarkRead(bufferID, msgID int64) {
 	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info}) // sync unread across tabs
 }
 
+func (u *UserState) SetMuted(bufferID int64, muted bool) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return fmt.Errorf("no such buffer")
+	}
+	n.mu.Lock()
+	b.Muted = muted
+	u.m.store.SetMuted(context.Background(), b.ID, muted)
+	info := n.bufferInfo(b)
+	n.mu.Unlock()
+	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info})
+	return nil
+}
+
+func (u *UserState) ClearHistory(bufferID int64) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return fmt.Errorf("no such buffer")
+	}
+	if err := u.m.store.ClearHistory(context.Background(), b.ID); err != nil {
+		return err
+	}
+	n.mu.Lock()
+	info := n.bufferInfo(b)
+	n.mu.Unlock()
+	u.broadcast(Event{Type: "history_cleared", NetworkID: n.cfg.ID, BufferID: b.ID, Buffer: info})
+	return nil
+}
+
 func (u *UserState) CloseBuffer(bufferID int64) error {
 	n, b := u.findBuffer(bufferID)
 	if b == nil {
@@ -241,6 +283,51 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	info := n.info()
 	u.broadcast(Event{Type: "network_new", Network: &info})
 	n.start()
+	return nil
+}
+
+// EditNetwork updates a network's settings and reconnects it. Empty
+// passwords keep the stored ones (the browser never receives them).
+func (u *UserState) EditNetwork(upd *store.Network) error {
+	n := u.net(upd.ID)
+	if n == nil {
+		return fmt.Errorf("no such network")
+	}
+	n.mu.Lock()
+	old := *n.cfg
+	n.mu.Unlock()
+	cfg := old
+	cfg.Name, cfg.Host, cfg.Port, cfg.TLS = upd.Name, upd.Host, upd.Port, upd.TLS
+	cfg.Nick, cfg.Username, cfg.Realname, cfg.SASLUser = upd.Nick, upd.Username, upd.Realname, upd.SASLUser
+	if upd.ServerPass != "" {
+		cfg.ServerPass = upd.ServerPass
+	}
+	if upd.SASLPass != "" {
+		cfg.SASLPass = upd.SASLPass
+	}
+	if upd.SASLUser == "" {
+		cfg.SASLPass = ""
+	}
+	fillNetworkDefaults(&cfg, u.User.Username)
+	if cfg.Host == "" {
+		return fmt.Errorf("host is required")
+	}
+	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
+		return err
+	}
+	reconnect := cfg.Host != old.Host || cfg.Port != old.Port || cfg.TLS != old.TLS || cfg.Username != old.Username ||
+		cfg.Realname != old.Realname || cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
+	n.mu.Lock()
+	*n.cfg = cfg
+	n.mu.Unlock()
+	if reconnect && n.cancel != nil {
+		n.stop("Reconnecting")
+		n.start()
+	} else if cfg.Nick != old.Nick {
+		n.send("NICK " + cfg.Nick)
+	}
+	info := n.info()
+	u.broadcast(Event{Type: "network_update", Network: &info})
 	return nil
 }
 

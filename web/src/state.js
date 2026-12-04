@@ -8,6 +8,17 @@ export const connState = signal("connecting"); // connecting | open | closed
 export const activeId = signal(Number(localStorage.getItem("lc.active")) || 0);
 export const lastError = signal("");
 
+// hook for components that react to new buffers (e.g. switch to a new query)
+let onBufferNew = null;
+export const setOnBufferNew = (fn) => (onBufferNew = fn);
+
+export const collapsed = new Set(JSON.parse(localStorage.getItem("lc.collapsed") || "[]"));
+export function toggleCollapsed(netId) {
+	collapsed.has(netId) ? collapsed.delete(netId) : collapsed.add(netId);
+	localStorage.setItem("lc.collapsed", JSON.stringify([...collapsed]));
+	bump();
+}
+
 export const state = {
 	username: "",
 	networks: [], // [{id, name, connected, currentNick, buffers: [...]}]
@@ -101,7 +112,7 @@ function handle(ev) {
 					markRead(ev.bufferId, ev.msg.id);
 				} else if (chat) {
 					buf.unread++;
-					if (ev.msg.highlight) {
+					if (ev.msg.highlight && !buf.muted) {
 						buf.highlights++;
 						notify(buf, ev.msg);
 					}
@@ -119,7 +130,26 @@ function handle(ev) {
 		}
 		case "buffer_new":
 			upsertBuffer(ev.networkId, ev.buffer);
+			onBufferNew?.(ev.buffer);
 			break;
+		case "history_cleared": {
+			const h = hist(ev.bufferId);
+			h.msgs = [];
+			h.more = false;
+			h.loaded = true;
+			upsertBuffer(ev.networkId, ev.buffer);
+			break;
+		}
+		case "network_update": {
+			const net = state.networks.find((n) => n.id === ev.network.id);
+			if (net) Object.assign(net, { ...ev.network, buffers: net.buffers });
+			break;
+		}
+		case "network_prefix": {
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) [net.prefixModes, net.prefixSyms] = ev.topic.split(" ");
+			break;
+		}
 		case "buffer_remove": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) net.buffers = net.buffers.filter((b) => b.id !== ev.bufferId);

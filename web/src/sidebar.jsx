@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout } from "./state.js";
+import { Icon } from "./icons.jsx";
+import { openMenu, channelMenu, closeBuffer, ui } from "./contextmenu.jsx";
+import { ThemePicker } from "./theme.jsx";
+
+const badge = (n) => (n > 999 ? "999+" : n);
+
+function Item({ net, buf, active, onPick, filtering }) {
+	const lobby = buf.kind === "server";
+	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
+		buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
+		lobby && !net.connected && "not-connected", lobby && net.connected && !net.secure && "not-secure"].filter(Boolean).join(" ");
+	const name = lobby ? net.name : buf.name;
+	return (
+		<div class={cls} data-type={buf.kind} role="tab" aria-selected={active} title={name}
+			onClick={() => onPick(buf.id)} onContextMenu={(e) => openMenu(e, channelMenu(buf, net))}>
+			{lobby && !filtering ? (
+				net.buffers.length > 1
+					? <button class="collapse-network" aria-expanded={!collapsed.has(net.id)} aria-label="Collapse"
+						onClick={(e) => { e.stopPropagation(); toggleCollapsed(net.id); }}><Icon name="caret" /></button>
+					: <span class="collapse-network" />
+			) : <Icon name={{ server: "network", channel: "chan", query: "query" }[buf.kind]} class="type" />}
+			<span class="name">{name}</span>
+			{lobby && net.connected && !net.secure && <span title="Insecure connection"><Icon name="unlock" class="state" /></span>}
+			{lobby && !net.connected && <span title="Disconnected"><Icon name="disconnect" class="state" /></span>}
+			{buf.kind === "channel" && !buf.joined && <span title="Not currently joined"><Icon name="disconnect" class="state" /></span>}
+			{buf.unread > 0 && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
+			{lobby && !filtering ? (
+				<button class={`add-channel ${ui.value.joinFor === net.id ? "opened" : ""}`} title="Join a channel…"
+					onClick={(e) => { e.stopPropagation(); ui.value = { ...ui.value, joinFor: ui.value.joinFor === net.id ? null : net.id }; }}>
+					<Icon name="plus" />
+				</button>
+			) : !lobby && !filtering && (
+				<button class="close" title={buf.kind === "channel" ? "Leave" : "Close"} onClick={(e) => { e.stopPropagation(); closeBuffer(buf); }}>
+					<Icon name="close" />
+				</button>
+			)}
+		</div>
+	);
+}
+
+function JoinChannel({ net }) {
+	const close = () => (ui.value = { ...ui.value, joinFor: null });
+	const serverBuf = net.buffers.find((b) => b.kind === "server");
+	const submit = (e) => {
+		e.preventDefault();
+		const f = new FormData(e.target);
+		let chan = f.get("channel").trim();
+		if (!/^[#&!+]/.test(chan)) chan = "#" + chan;
+		const existing = net.buffers.find((b) => b.name.toLowerCase() === chan.toLowerCase());
+		if (existing) setActive(existing.id);
+		send({ type: "input", bufferId: serverBuf.id, text: `/join ${chan} ${f.get("key")}`.trim() });
+		close();
+	};
+	return (
+		<form class="join-form" autocomplete="off" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && close()}>
+			<input name="channel" placeholder="Channel" pattern="[^\s]+" maxLength="200" required autofocus
+				ref={(el) => el && setTimeout(() => el.focus())} title="The channel name may not contain spaces" />
+			<input name="key" type="password" placeholder="Password (optional)" pattern="[^\s]+" maxLength="200" autocomplete="new-password" />
+			<button class="btn btn-small">Join</button>
+		</form>
+	);
+}
+
+function JumpTo({ onPick }) {
+	const [q, setQ] = useState("");
+	const [sel, setSel] = useState(0);
+	const ref = useRef();
+	useEffect(() => {
+		const onKey = (e) => { // Ctrl+K / Cmd+K, as in TL
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ref.current?.focus(); }
+		};
+		document.addEventListener("keydown", onKey);
+		return () => document.removeEventListener("keydown", onKey);
+	}, []);
+	const results = [];
+	if (q) {
+		const needle = q.toLowerCase();
+		for (const net of state.networks) for (const b of net.buffers) {
+			const name = b.kind === "server" ? net.name : b.name;
+			if (name.toLowerCase().includes(needle)) results.push({ net, b });
+		}
+	}
+	const pick = (id) => { setQ(""); ref.current.blur(); onPick(id); };
+	const onKey = (e) => {
+		if (e.key === "ArrowDown") setSel(Math.min(sel + 1, results.length - 1));
+		else if (e.key === "ArrowUp") setSel(Math.max(sel - 1, 0));
+		else if (e.key === "Enter" && results[sel]) pick(results[sel].b.id);
+		else if (e.key === "Escape") { setQ(""); ref.current.blur(); }
+		else return;
+		e.preventDefault();
+	};
+	return (
+		<>
+			<div class="jump-to-input">
+				<Icon name="search" />
+				<input ref={ref} type="search" value={q} placeholder="Jump to..." aria-label="Search among the channel list"
+					onInput={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey} />
+			</div>
+			{q && (
+				<div class="jump-to-results">
+					{results.length ? results.map(({ net, b }, i) => (
+						<div key={b.id} onMouseEnter={() => setSel(i)}>
+							<Item net={net} buf={b} active={i === sel} onPick={pick} filtering />
+						</div>
+					)) : <div class="no-results">No results found.</div>}
+				</div>
+			)}
+		</>
+	);
+}
+
+export function Sidebar({ onPick, onConnect }) {
+	return (
+		<aside id="sidebar">
+			<div class="scrollable-area">
+				<div class="logo-container"><span class="logo">Lounge<b>Chat</b></span></div>
+				{state.networks.length === 0 ? (
+					<div class="empty">You are not connected to any networks yet.</div>
+				) : (
+					<div role="navigation" aria-label="Network and Channel list">
+						<JumpTo onPick={onPick} />
+						<div class="networks">
+							{state.networks.map((net) => {
+								const lobby = net.buffers.find((b) => b.kind === "server");
+								const isCollapsed = collapsed.has(net.id);
+								return (
+									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"}`}>
+										{lobby && <Item net={net} buf={lobby} active={lobby.id === activeId.value} onPick={onPick} />}
+										{ui.value.joinFor === net.id && <JoinChannel net={net} />}
+										<div class="channels">
+											{net.buffers.filter((b) => b.kind !== "server")
+												.filter((b) => !isCollapsed || b.id === activeId.value || b.highlights > 0)
+												.map((b) => <Item key={b.id} net={net} buf={b} active={b.id === activeId.value} onPick={onPick} />)}
+										</div>
+									</div>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			</div>
+			<footer id="footer">
+				<button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>
+				<ThemePicker />
+				<button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>
+			</footer>
+		</aside>
+	);
+}

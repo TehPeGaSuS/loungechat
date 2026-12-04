@@ -11,12 +11,20 @@ function colour(n) {
 	return null;
 }
 
-const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)/gi;
+const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&][^\s,\x07]{1,199})/gi;
 
 function linkify(text, key) {
 	const out = [];
 	let last = 0;
 	for (const m of text.matchAll(URL_RE)) {
+		if (m[2]) { // #channel
+			let chan = m[2].replace(/[.,;:!?'")\]]+$/, "");
+			if (chan.length < 2) continue;
+			if (m.index > last) out.push(text.slice(last, m.index));
+			out.push(<span key={key + "-c" + m.index} class="inline-channel" data-chan={chan}>{chan}</span>);
+			last = m.index + chan.length;
+			continue;
+		}
 		let url = m[0];
 		// trim trailing punctuation that is usually not part of the URL
 		while (/[.,;:!?'")\]]$/.test(url) && !(url.endsWith(")") && url.includes("("))) url = url.slice(0, -1);

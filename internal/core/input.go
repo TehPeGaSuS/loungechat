@@ -197,6 +197,13 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			letter = "v"
 		}
 		return n.send("MODE " + b.Name + " " + sign + strings.Repeat(letter, len(nicks)) + " " + strings.Join(nicks, " "))
+	case "banlist":
+		if b.Kind != "channel" {
+			return fmt.Errorf("/banlist needs a channel")
+		}
+		return n.send("MODE " + b.Name + " +b")
+	case "list":
+		return n.send(strings.TrimSpace("LIST " + args))
 	case "invite":
 		if err := needArgs("<nick> [#channel]"); err != nil {
 			return err
@@ -228,6 +235,11 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		return n.send(args)
 	case "connect":
 		if n.cancel == nil {
+			if ip := n.u.LastIP(); ip != "" { // refresh the WEBIRC address
+				n.mu.Lock()
+				n.cfg.ClientIP, n.cfg.ClientHost = ip, ""
+				n.mu.Unlock()
+			}
 			n.start()
 		}
 		return nil

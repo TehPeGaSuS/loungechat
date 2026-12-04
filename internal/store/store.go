@@ -142,6 +142,7 @@ var migrations = []string{
 	CREATE INDEX messages_buffer_id ON messages (buffer_id, id);`,
 	`ALTER TABLE networks ADD COLUMN client_ip TEXT NOT NULL DEFAULT '';
 	ALTER TABLE networks ADD COLUMN client_host TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE buffers ADD COLUMN muted BOOLEAN NOT NULL DEFAULT FALSE`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -336,10 +337,11 @@ type Buffer struct {
 	Joined    bool
 	ChanKey   string
 	LastRead  int64
+	Muted     bool
 }
 
 func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error) {
-	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
+	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read, muted FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +349,7 @@ func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error)
 	var out []*Buffer
 	for rows.Next() {
 		b := &Buffer{}
-		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead); err != nil {
+		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead, &b.Muted); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -372,6 +374,16 @@ func (s *Store) RenameBuffer(ctx context.Context, id int64, name, key string) er
 
 func (s *Store) SetLastRead(ctx context.Context, id, msgID int64) error {
 	_, err := s.exec(ctx, `UPDATE buffers SET last_read = ? WHERE id = ? AND last_read < ?`, msgID, id, msgID)
+	return err
+}
+
+func (s *Store) SetMuted(ctx context.Context, id int64, muted bool) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET muted = ? WHERE id = ?`, muted, id)
+	return err
+}
+
+func (s *Store) ClearHistory(ctx context.Context, bufferID int64) error {
+	_, err := s.exec(ctx, `DELETE FROM messages WHERE buffer_id = ?`, bufferID)
 	return err
 }
 

@@ -318,6 +318,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
+		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym})
 	case "433":
 		if !n.connected {
 			n.nick = n.nick + "_"
@@ -433,7 +434,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			b = n.getBuffer(from, "query")
 		}
 		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self,
-			Highlight: !self && (b.Kind == "query" || n.isHighlight(text))})
+			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
 			b.Topic = m.Trailing()

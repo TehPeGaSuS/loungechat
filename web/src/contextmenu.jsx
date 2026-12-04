@@ -1,0 +1,214 @@
+// TL-style context menus: an overlay + list positioned at the pointer,
+// keyboard navigable (arrows/Home/End/Enter/Escape), closes on outside click.
+import { signal } from "@preact/signals";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Icon } from "./icons.jsx";
+import { send, setActive } from "./state.js";
+
+export const menu = signal(null); // {x, y, items}
+export const dialog = signal(null); // {title, text, button, onOk}
+export const ui = signal({}); // {editTopic: bufferId, joinFor: networkId, editNetwork: networkId}
+
+export function openMenu(e, items) {
+	e.preventDefault();
+	e.stopPropagation();
+	// Shift+right-click keeps the browser menu, as in the PTirc webchat
+	if (e.shiftKey && e.type === "contextmenu") return;
+	const pos = e.type === "contextmenu" || e.clientX ? { x: e.clientX, y: e.clientY } : (() => {
+		const r = e.currentTarget.getBoundingClientRect();
+		return { x: r.left, y: r.bottom };
+	})();
+	menu.value = { ...pos, items };
+}
+
+export function confirmDialog(title, text, button, onOk) {
+	dialog.value = { title, text, button, onOk };
+}
+
+export function ContextMenu() {
+	const m = menu.value;
+	const ref = useRef();
+	const [pos, setPos] = useState(null);
+	const [active, setActiveItem] = useState(-1);
+	const close = () => { menu.value = null; setPos(null); setActiveItem(-1); };
+
+	useLayoutEffect(() => {
+		if (!m || !ref.current) return;
+		const r = ref.current.getBoundingClientRect();
+		const x = Math.min(m.x, window.innerWidth - r.width - 4);
+		const y = m.y + r.height > window.innerHeight ? Math.max(4, m.y - r.height) : m.y;
+		setPos({ x: Math.max(4, x), y });
+		ref.current.focus();
+	}, [m]);
+	useEffect(() => {
+		if (!m) return;
+		const onResize = () => close();
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, [m]);
+	if (!m) return null;
+
+	const actionable = m.items.map((it, i) => (it.type === "divider" ? -1 : i)).filter((i) => i >= 0);
+	const run = (it) => { close(); it.action?.(); };
+	const onKey = (e) => {
+		const at = actionable.indexOf(active);
+		if (e.key === "Escape") close();
+		else if (e.key === "ArrowDown") setActiveItem(actionable[(at + 1) % actionable.length]);
+		else if (e.key === "ArrowUp") setActiveItem(actionable[(at - 1 + actionable.length) % actionable.length]);
+		else if (e.key === "Home") setActiveItem(actionable[0]);
+		else if (e.key === "End") setActiveItem(actionable[actionable.length - 1]);
+		else if (e.key === "Enter" && active >= 0) run(m.items[active]);
+		else return;
+		e.preventDefault();
+	};
+	return (
+		<div id="context-menu-container" onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }}>
+			<ul id="context-menu" ref={ref} role="menu" tabIndex="-1" onKeyDown={onKey} onClick={(e) => e.stopPropagation()}
+				style={{ left: (pos?.x ?? m.x) + "px", top: (pos?.y ?? m.y) + "px", visibility: pos ? "visible" : "hidden" }}>
+				{m.items.map((it, i) => it.type === "divider"
+					? <li key={i} class="context-menu-divider" />
+					: <li key={i} role="menuitem" class={`context-menu-item ${i === active ? "active" : ""} ${it.title ? "title" : ""}`}
+						onMouseEnter={() => setActiveItem(i)} onClick={() => run(it)}>
+						<Icon name={it.icon} />{it.label}
+					</li>)}
+			</ul>
+		</div>
+	);
+}
+
+export function ConfirmDialog() {
+	const d = dialog.value;
+	if (!d) return null;
+	const close = () => (dialog.value = null);
+	return (
+		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
+			<form class="confirm" onSubmit={(e) => { e.preventDefault(); close(); d.onOk(); }}>
+				<h2>{d.title}</h2>
+				<p>{d.text}</p>
+				<div class="actions">
+					<button type="button" onClick={close}>Cancel</button>
+					<button type="submit" class="primary danger" autofocus>{d.button}</button>
+				</div>
+			</form>
+		</div>
+	);
+}
+
+const input = (bufferId, text) => send({ type: "input", bufferId, text });
+
+// ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
+
+export function channelMenu(buf, net) {
+	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
+	const items = [
+		{ label: buf.kind === "server" ? net.name : buf.name, icon: typeIcon, title: true, action: () => setActive(buf.id) },
+		{ type: "divider" },
+	];
+	if (buf.kind === "server") {
+		items.push(
+			{ label: "Edit this network…", icon: "edit", action: () => (ui.value = { ...ui.value, editNetwork: net.id }) },
+			{ label: "Join a channel…", icon: "plus", action: () => (ui.value = { ...ui.value, joinFor: net.id }) },
+			{ label: "List all channels", icon: "list", action: () => input(buf.id, "/list") },
+			net.connected
+				? { label: "Disconnect", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
+				: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },
+		);
+	}
+	if (buf.kind === "channel") {
+		items.push(
+			{ label: "Edit topic", icon: "edit", action: () => { setActive(buf.id); ui.value = { ...ui.value, editTopic: buf.id }; } },
+			{ label: "List banned users", icon: "list", action: () => input(buf.id, "/banlist") },
+		);
+	}
+	if (buf.kind === "query") {
+		items.push({ label: "User information", icon: "info", action: () => { setActive(buf.id); input(buf.id, "/whois " + buf.name); } });
+	}
+	if (buf.kind !== "server") {
+		items.push({ label: "Clear history", icon: "trash", action: () => confirmDialog("Clear history",
+			`Are you sure you want to clear history for ${buf.name}? This cannot be undone.`, "Clear history",
+			() => send({ type: "history_clear", bufferId: buf.id })) });
+	}
+	const human = { server: "network", channel: "channel", query: "conversation" }[buf.kind];
+	items.push({ label: `${buf.muted ? "Unmute" : "Mute"} ${human}`, icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });
+	if (buf.kind === "server") {
+		items.push({ label: "Remove", icon: "close", action: () => confirmDialog("Remove network",
+			`Are you sure you want to quit and remove ${net.name}? This cannot be undone.`, "Remove network",
+			() => send({ type: "network_remove", networkId: net.id })) });
+	} else {
+		items.push({ label: buf.kind === "channel" ? "Leave" : "Close", icon: "close", action: () => closeBuffer(buf) });
+	}
+	return items;
+}
+
+export function closeBuffer(buf) {
+	if (buf.kind === "channel" && buf.joined) {
+		confirmDialog("Leave channel", `Are you sure you want to leave ${buf.name}?`, "Leave",
+			() => send({ type: "close", bufferId: buf.id }));
+	} else {
+		send({ type: "close", bufferId: buf.id });
+	}
+}
+
+const MODE_NAMES = { "~": "owner", "&": "admin", "@": "operator", "%": "half-op", "+": "voice" };
+
+// userMenu: `buf` is the buffer the menu was opened from (channel or query).
+export function userMenu(buf, net, nick) {
+	const whois = () => {
+		const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
+		if (q) setActive(q.id);
+		input(buf.id, "/whois " + nick);
+	};
+	const items = [
+		{ label: nick, icon: "user", title: true, action: whois },
+		{ type: "divider" },
+		{ label: "User information", icon: "info", action: whois },
+		{ label: "Direct messages", icon: "query", action: () => {
+			const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
+			if (q) setActive(q.id);
+			else { pendingQuery = nick.toLowerCase(); input(buf.id, "/query " + nick); }
+		} },
+	];
+	if (buf.kind !== "channel") return items;
+
+	const syms = net.prefixSyms || "@+";
+	const modes = net.prefixModes || "ov";
+	const me = (buf.users || []).find((u) => u.nick.toLowerCase() === (net.currentNick || "").toLowerCase());
+	const target = (buf.users || []).find((u) => u.nick.toLowerCase() === nick.toLowerCase());
+	const mine = me?.prefix?.[0];
+	if (!mine) return items;
+	// ~ and @ may act on their own level, the others only below (TL's compare())
+	const can = (p1, p2) => ("~@".includes(p1) ? syms.indexOf(p1) <= syms.indexOf(p2) : syms.indexOf(p1) < syms.indexOf(p2));
+	for (let i = 0; i < syms.length; i++) {
+		const sym = syms[i], mode = modes[i], name = MODE_NAMES[sym];
+		if (!name || !can(mine, sym)) continue;
+		const has = target?.prefix?.includes(sym);
+		items.push(has
+			? { label: `Revoke ${name} (-${mode})`, icon: "minus", action: () => input(buf.id, `/mode -${mode} ${nick}`) }
+			: { label: `Give ${name} (+${mode})`, icon: "plus", action: () => input(buf.id, `/mode +${mode} ${nick}`) });
+	}
+	const kickLevel = syms.includes("%") ? "%" : "@";
+	if (syms.indexOf(mine) <= syms.indexOf(kickLevel)) {
+		if (!target?.prefix || can(mine, target.prefix[0])) {
+			items.push({ label: "Kick", icon: "kick", action: () => input(buf.id, "/kick " + nick) });
+		}
+	}
+	return items;
+}
+
+// After "Direct messages" creates a query, switch to it once it appears.
+export let pendingQuery = "";
+export function consumePendingQuery(buffer) {
+	if (pendingQuery && buffer.kind === "query" && buffer.name.toLowerCase() === pendingQuery) {
+		pendingQuery = "";
+		setActive(buffer.id);
+	}
+}
+
+export function inlineChannelMenu(net, fromBuf, chan) {
+	const existing = net.buffers.find((b) => b.kind === "channel" && b.name.toLowerCase() === chan.toLowerCase());
+	if (existing && existing.joined) {
+		return [{ label: "Go to channel", icon: "chan", action: () => setActive(existing.id) }];
+	}
+	return [{ label: "Join channel", icon: "plus", action: () => { if (existing) setActive(existing.id); input(fromBuf.id, "/join " + chan); } }];
+}
+
