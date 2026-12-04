@@ -1,0 +1,604 @@
+package core
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"log"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	"gopkg.in/irc.v4"
+
+	"loungechat/internal/store"
+)
+
+var wantedCaps = []string{"server-time", "message-tags", "away-notify", "chghost", "multi-prefix",
+	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl"}
+
+// chanUser is one member of a channel.
+type chanUser struct {
+	Nick   string `json:"nick"`
+	Prefix string `json:"prefix"` // e.g. "@" or "@+" with multi-prefix
+}
+
+// bufState is the live (non-persisted) state of a buffer.
+type bufState struct {
+	*store.Buffer
+	Topic string
+	Users map[string]*chanUser // key: casefolded nick
+}
+
+// NetConn is one user's always-on connection to one IRC network.
+type NetConn struct {
+	u   *UserState
+	cfg *store.Network
+
+	mu        sync.Mutex
+	conn      *irc.Conn
+	raw       transport
+	connected bool
+	nick      string
+	caps      map[string]bool
+	prefixes  string // mode chars, e.g. "ov"
+	prefixSym string // symbols, e.g. "@+"
+	chanTypes string
+	lsCaps    []string             // accumulated CAP LS entries
+	buffers   map[string]*bufState // key: casefolded name ("*" = server buffer)
+	byID      map[int64]*bufState
+
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func fold(s string) string { return strings.ToLower(s) } // rfc1459 subtleties ignored for now
+
+func (n *NetConn) isChannel(name string) bool {
+	return name != "" && strings.ContainsRune(n.chanTypes, rune(name[0]))
+}
+
+func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
+	n := &NetConn{u: u, cfg: cfg, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
+		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}}
+	for _, b := range bufs {
+		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
+		n.buffers[fold(b.Name)] = bs
+		n.byID[b.ID] = bs
+	}
+	if n.buffers["*"] == nil {
+		n.getBuffer("*", "server")
+	}
+	return n
+}
+
+// getBuffer finds or creates a buffer. Caller must hold n.mu (or be in init).
+func (n *NetConn) getBuffer(name, kind string) *bufState {
+	key := fold(name)
+	if b := n.buffers[key]; b != nil {
+		return b
+	}
+	b := &store.Buffer{NetworkID: n.cfg.ID, Name: name, Kind: kind}
+	if err := n.u.m.store.CreateBuffer(context.Background(), b, key); err != nil {
+		log.Printf("create buffer %s: %v", name, err)
+	}
+	bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
+	n.buffers[key] = bs
+	n.byID[b.ID] = bs
+	if n.done != nil { // only announce after startup
+		n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(bs)})
+	}
+	return bs
+}
+
+func (n *NetConn) start() {
+	ctx, cancel := context.WithCancel(context.Background())
+	n.cancel = cancel
+	n.done = make(chan struct{})
+	go n.loop(ctx)
+}
+
+func (n *NetConn) stop(quitMsg string) {
+	if n.cancel == nil {
+		return
+	}
+	n.cancel()
+	n.mu.Lock()
+	if n.conn != nil {
+		n.conn.Writef("QUIT :%s", quitMsg)
+		n.raw.SetDeadline(time.Now().Add(2 * time.Second))
+		n.raw.Close()
+	}
+	n.mu.Unlock()
+	<-n.done
+	n.cancel = nil
+}
+
+func (n *NetConn) loop(ctx context.Context) {
+	defer close(n.done)
+	backoff := 5 * time.Second
+	for {
+		started := time.Now()
+		err := n.session(ctx)
+		n.setDisconnected(err)
+		if ctx.Err() != nil {
+			return
+		}
+		if time.Since(started) > 2*time.Minute {
+			backoff = 5 * time.Second
+		}
+		n.status(fmt.Sprintf("Reconnecting in %s…", backoff))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff):
+		}
+		backoff = min(backoff*2, 5*time.Minute)
+	}
+}
+
+func (n *NetConn) status(text string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.addMsg(n.buffers["*"], &store.Message{Type: "status", Text: text})
+}
+
+func (n *NetConn) setDisconnected(err error) {
+	n.mu.Lock()
+	n.connected = false
+	n.conn = nil
+	for _, b := range n.buffers {
+		if b.Kind == "channel" {
+			clear(b.Users)
+		}
+	}
+	n.mu.Unlock()
+	if err != nil {
+		n.status("Disconnected: " + err.Error())
+	} else {
+		n.status("Disconnected")
+	}
+	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: new(bool), Nick: n.nick})
+}
+
+func (n *NetConn) session(ctx context.Context) error {
+	n.mu.Lock()
+	cfg := *n.cfg
+	n.mu.Unlock()
+	n.status("Connecting to " + cfg.Host + "…")
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	defer raw.Close()
+	n.status("Connected to " + addr)
+	c := irc.NewConn(raw)
+	n.mu.Lock()
+	n.raw, n.conn = raw, c
+	n.caps = map[string]bool{}
+	n.nick = n.cfg.Nick
+	n.mu.Unlock()
+
+	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
+		host := cfg.ClientHost
+		if host == "" {
+			host = cfg.ClientIP
+		}
+		c.Writef("WEBIRC %s %s %s %s", w.Password, w.Gateway, ircParam(host), ircParam(cfg.ClientIP))
+	}
+	if n.cfg.ServerPass != "" {
+		c.Writef("PASS :%s", n.cfg.ServerPass)
+	}
+	c.Write("CAP LS 302")
+	c.Writef("NICK %s", n.cfg.Nick)
+	c.Writef("USER %s 0 * :%s", n.cfg.Username, n.cfg.Realname)
+
+	go func() { // closing the socket unblocks ReadMessage on cancel
+		<-ctx.Done()
+		raw.Close()
+	}()
+	for {
+		raw.SetReadDeadline(time.Now().Add(4 * time.Minute))
+		m, err := c.ReadMessage()
+		if err != nil {
+			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				return fmt.Errorf("ping timeout")
+			}
+			return err
+		}
+		n.handle(m)
+	}
+}
+
+// send writes a raw line; safe to call from any goroutine.
+func (n *NetConn) send(line string) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.conn == nil {
+		return fmt.Errorf("not connected")
+	}
+	return n.conn.Write(line)
+}
+
+func msgTime(m *irc.Message) int64 {
+	if t, ok := m.Tags["time"]; ok {
+		if ts, err := time.Parse(time.RFC3339Nano, t); err == nil {
+			return ts.UnixMilli()
+		}
+	}
+	return time.Now().UnixMilli()
+}
+
+// addMsg stores and broadcasts a message. Caller holds n.mu.
+func (n *NetConn) addMsg(b *bufState, m *store.Message) {
+	m.BufferID = b.ID
+	if m.Time == 0 {
+		m.Time = time.Now().UnixMilli()
+	}
+	if err := n.u.m.store.AddMessage(context.Background(), m); err != nil {
+		log.Printf("store message: %v", err)
+	}
+	n.u.broadcast(Event{Type: "msg", NetworkID: n.cfg.ID, BufferID: b.ID, Msg: m})
+}
+
+func (n *NetConn) sendUsers(b *bufState) {
+	n.u.broadcast(Event{Type: "users", NetworkID: n.cfg.ID, BufferID: b.ID, Users: usersList(b)})
+}
+
+func usersList(b *bufState) []chanUser {
+	out := make([]chanUser, 0, len(b.Users))
+	for _, u := range b.Users {
+		out = append(out, *u)
+	}
+	return out
+}
+
+func (n *NetConn) splitPrefix(s string) (prefix, nick string) {
+	i := 0
+	for i < len(s) && strings.IndexByte(n.prefixSym, s[i]) >= 0 {
+		i++
+	}
+	return s[:i], s[i:]
+}
+
+func (n *NetConn) isHighlight(text string) bool {
+	return strings.Contains(fold(text), fold(n.nick))
+}
+
+func (n *NetConn) handle(m *irc.Message) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	from := ""
+	if m.Prefix != nil {
+		from = m.Prefix.Name
+	}
+	self := fold(from) == fold(n.nick)
+	t := msgTime(m)
+	srv := n.buffers["*"]
+
+	switch m.Command {
+	case "PING":
+		n.conn.Writef("PONG :%s", m.Trailing())
+	case "CAP":
+		n.handleCap(m)
+	case "AUTHENTICATE":
+		if m.Param(0) == "+" {
+			payload := base64.StdEncoding.EncodeToString([]byte(n.cfg.SASLUser + "\x00" + n.cfg.SASLUser + "\x00" + n.cfg.SASLPass))
+			n.conn.Writef("AUTHENTICATE %s", payload)
+		}
+	case "903", "904", "905", "906", "907":
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+		n.conn.Write("CAP END")
+	case "001":
+		n.nick = m.Param(0)
+		n.connected = true
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+		conn := true
+		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
+		for _, b := range n.buffers {
+			if b.Kind == "channel" && b.Joined {
+				if b.ChanKey != "" {
+					n.conn.Writef("JOIN %s %s", b.Name, b.ChanKey)
+				} else {
+					n.conn.Writef("JOIN %s", b.Name)
+				}
+			}
+		}
+	case "005":
+		for _, tok := range m.Params[1 : len(m.Params)-1] {
+			k, v, _ := strings.Cut(tok, "=")
+			switch k {
+			case "PREFIX":
+				if i := strings.IndexByte(v, ')'); strings.HasPrefix(v, "(") && i > 0 {
+					n.prefixes, n.prefixSym = v[1:i], v[i+1:]
+				}
+			case "CHANTYPES":
+				n.chanTypes = v
+			}
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
+	case "433":
+		if !n.connected {
+			n.nick = n.nick + "_"
+			n.conn.Writef("NICK %s", n.nick)
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Param(1) + ": " + m.Trailing()})
+	case "NICK":
+		newNick := m.Param(0)
+		if self {
+			n.nick = newNick
+			n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &n.connected, Nick: n.nick})
+		}
+		for _, b := range n.buffers {
+			if cu := b.Users[fold(from)]; cu != nil {
+				delete(b.Users, fold(from))
+				cu.Nick = newNick
+				b.Users[fold(newNick)] = cu
+				n.addMsg(b, &store.Message{Time: t, Type: "nick", Nick: from, Text: newNick, Self: self})
+				n.sendUsers(b)
+			}
+		}
+		if q := n.buffers[fold(from)]; q != nil && q.Kind == "query" && n.buffers[fold(newNick)] == nil {
+			delete(n.buffers, fold(from))
+			q.Name = newNick
+			n.buffers[fold(newNick)] = q
+			n.u.m.store.RenameBuffer(context.Background(), q.ID, newNick, fold(newNick))
+			n.addMsg(q, &store.Message{Time: t, Type: "nick", Nick: from, Text: newNick})
+			n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(q)})
+		}
+	case "JOIN":
+		ch := m.Param(0)
+		b := n.getBuffer(ch, "channel")
+		if self {
+			clear(b.Users)
+			if !b.Joined {
+				b.Joined = true
+				n.u.m.store.SetBufferJoined(context.Background(), b.ID, true, b.ChanKey)
+			}
+			n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(b)})
+		}
+		b.Users[fold(from)] = &chanUser{Nick: from}
+		host := ""
+		if m.Prefix.User != "" {
+			host = m.Prefix.User + "@" + m.Prefix.Host
+		}
+		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
+		n.sendUsers(b)
+	case "PART":
+		b := n.buffers[fold(m.Param(0))]
+		if b == nil {
+			return
+		}
+		delete(b.Users, fold(from))
+		n.addMsg(b, &store.Message{Time: t, Type: "part", Nick: from, Text: m.Param(1), Self: self})
+		if self {
+			clear(b.Users)
+			n.partSelf(b)
+		}
+		n.sendUsers(b)
+	case "KICK":
+		b := n.buffers[fold(m.Param(0))]
+		if b == nil {
+			return
+		}
+		victim := m.Param(1)
+		delete(b.Users, fold(victim))
+		n.addMsg(b, &store.Message{Time: t, Type: "kick", Nick: from, Text: victim + " " + m.Param(2), Highlight: fold(victim) == fold(n.nick)})
+		if fold(victim) == fold(n.nick) {
+			clear(b.Users)
+			n.partSelf(b)
+		}
+		n.sendUsers(b)
+	case "QUIT":
+		for _, b := range n.buffers {
+			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
+				delete(b.Users, fold(from))
+				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: m.Trailing()})
+				n.sendUsers(b)
+			}
+		}
+	case "PRIVMSG", "NOTICE":
+		target, text := m.Param(0), m.Trailing()
+		typ := "message"
+		if m.Command == "NOTICE" {
+			typ = "notice"
+		}
+		if strings.HasPrefix(text, "\x01") {
+			ctcp := strings.Trim(text, "\x01")
+			cmd, arg, _ := strings.Cut(ctcp, " ")
+			switch {
+			case cmd == "ACTION":
+				typ, text = "action", arg
+			case m.Command == "PRIVMSG" && cmd == "VERSION":
+				n.conn.Writef("NOTICE %s :\x01VERSION LoungeChat\x01", from)
+				return
+			case m.Command == "PRIVMSG" && cmd == "PING":
+				n.conn.Writef("NOTICE %s :\x01PING %s\x01", from, arg)
+				return
+			default:
+				n.addMsg(srv, &store.Message{Time: t, Type: "ctcp", Nick: from, Text: ctcp})
+				return
+			}
+		}
+		var b *bufState
+		switch {
+		case n.isChannel(strings.TrimLeft(target, n.prefixSym)):
+			b = n.getBuffer(strings.TrimLeft(target, n.prefixSym), "channel")
+		case from == "" || strings.Contains(from, ".") || target == "*" || (typ == "notice" && n.buffers[fold(from)] == nil && !self):
+			b = srv // server notices and notices from services go to the server buffer
+		case self:
+			b = n.getBuffer(target, "query")
+		default:
+			b = n.getBuffer(from, "query")
+		}
+		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self,
+			Highlight: !self && (b.Kind == "query" || n.isHighlight(text))})
+	case "TOPIC":
+		if b := n.buffers[fold(m.Param(0))]; b != nil {
+			b.Topic = m.Trailing()
+			n.addMsg(b, &store.Message{Time: t, Type: "topic", Nick: from, Text: b.Topic})
+			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
+		}
+	case "332":
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			b.Topic = m.Trailing()
+			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
+		}
+	case "353":
+		if b := n.buffers[fold(m.Param(2))]; b != nil {
+			for _, entry := range strings.Fields(m.Trailing()) {
+				p, nickHost := n.splitPrefix(entry)
+				nick, _, _ := strings.Cut(nickHost, "!")
+				b.Users[fold(nick)] = &chanUser{Nick: nick, Prefix: p}
+			}
+		}
+	case "366":
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			n.sendUsers(b)
+		}
+	case "MODE":
+		target := m.Param(0)
+		b := n.buffers[fold(target)]
+		if b == nil || !n.isChannel(target) {
+			n.addMsg(srv, &store.Message{Time: t, Type: "mode", Nick: from, Text: strings.Join(m.Params, " ")})
+			return
+		}
+		n.applyModes(b, m.Params[1:])
+		n.addMsg(b, &store.Message{Time: t, Type: "mode", Nick: from, Text: strings.Join(m.Params[1:], " ")})
+		n.sendUsers(b)
+	case "ERROR":
+		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
+	default:
+		// numerics and anything else: show in the server buffer
+		params := m.Params
+		if len(params) > 0 && len(m.Command) == 3 && m.Command[0] >= '0' && m.Command[0] <= '9' {
+			params = params[1:] // drop our own nick
+		}
+		typ := "status"
+		if m.Command[0] == '4' || m.Command[0] == '5' {
+			typ = "error"
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: typ, Text: strings.Join(params, " ")})
+	}
+}
+
+func (n *NetConn) partSelf(b *bufState) {
+	b.Joined = false
+	n.u.m.store.SetBufferJoined(context.Background(), b.ID, false, b.ChanKey)
+	n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(b)})
+}
+
+// applyModes updates member prefixes for +o/+v style modes; other modes are only displayed.
+func (n *NetConn) applyModes(b *bufState, params []string) {
+	if len(params) == 0 {
+		return
+	}
+	args := params[1:]
+	add := true
+	for _, c := range params[0] {
+		switch {
+		case c == '+':
+			add = true
+		case c == '-':
+			add = false
+		case strings.ContainsRune(n.prefixes, c):
+			if len(args) == 0 {
+				return
+			}
+			nick := args[0]
+			args = args[1:]
+			cu := b.Users[fold(nick)]
+			if cu == nil {
+				continue
+			}
+			sym := n.prefixSym[strings.IndexRune(n.prefixes, c)]
+			has := strings.IndexByte(cu.Prefix, sym) >= 0
+			if add && !has {
+				cu.Prefix += string(sym)
+			} else if !add && has {
+				cu.Prefix = strings.ReplaceAll(cu.Prefix, string(sym), "")
+			}
+			// keep prefixes in rank order
+			var sorted []byte
+			for i := 0; i < len(n.prefixSym); i++ {
+				if strings.IndexByte(cu.Prefix, n.prefixSym[i]) >= 0 {
+					sorted = append(sorted, n.prefixSym[i])
+				}
+			}
+			cu.Prefix = string(sorted)
+		case strings.ContainsRune("beIkfljLqahyH", c): // modes that commonly take args (approximation; CHANMODES not parsed yet)
+			if (add || c != 'l') && len(args) > 0 {
+				args = args[1:]
+			}
+		}
+	}
+}
+
+func (n *NetConn) handleCap(m *irc.Message) {
+	sub := m.Param(1)
+	switch sub {
+	case "LS":
+		if m.Param(2) == "*" { // multiline LS: wait for the last chunk
+			n.lsCaps = append(n.lsCaps, strings.Fields(m.Trailing())...)
+			return
+		}
+		all := append(n.lsCaps, strings.Fields(m.Trailing())...)
+		n.lsCaps = nil
+		var req []string
+		for _, c := range all {
+			name, val, _ := strings.Cut(c, "=")
+			for _, w := range wantedCaps {
+				if name == w && (w != "sasl" || (n.cfg.SASLUser != "" && (val == "" || strings.Contains(val, "PLAIN")))) {
+					req = append(req, name)
+				}
+			}
+		}
+		if len(req) > 0 {
+			n.conn.Writef("CAP REQ :%s", strings.Join(req, " "))
+		} else if !n.connected {
+			n.conn.Write("CAP END")
+		}
+	case "ACK":
+		sasl := false
+		for _, c := range strings.Fields(m.Trailing()) {
+			if strings.HasPrefix(c, "-") {
+				delete(n.caps, c[1:])
+				continue
+			}
+			n.caps[c] = true
+			if c == "sasl" {
+				sasl = true
+			}
+		}
+		if n.connected {
+			return
+		}
+		if sasl {
+			n.conn.Write("AUTHENTICATE PLAIN")
+		} else {
+			n.conn.Write("CAP END")
+		}
+	case "NAK":
+		if !n.connected {
+			n.conn.Write("CAP END")
+		}
+	case "NEW":
+		var req []string
+		for _, c := range strings.Fields(m.Trailing()) {
+			name, _, _ := strings.Cut(c, "=")
+			for _, w := range wantedCaps {
+				if name == w && w != "sasl" {
+					req = append(req, name)
+				}
+			}
+		}
+		if len(req) > 0 {
+			n.conn.Writef("CAP REQ :%s", strings.Join(req, " "))
+		}
+	case "DEL":
+		for _, c := range strings.Fields(m.Trailing()) {
+			delete(n.caps, c)
+		}
+	}
+}

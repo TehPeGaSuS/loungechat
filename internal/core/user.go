@@ -1,0 +1,359 @@
+// Package core holds the per-user runtime: always-on IRC connections and the
+// set of attached web clients that receive their events.
+package core
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"loungechat/internal/config"
+	"loungechat/internal/store"
+)
+
+// Event is a server→client WebSocket message.
+type Event struct {
+	Type      string          `json:"type"`
+	NetworkID int64           `json:"networkId,omitempty"`
+	BufferID  int64           `json:"bufferId,omitempty"`
+	Msg       *store.Message  `json:"msg,omitempty"`
+	Messages  []store.Message `json:"messages,omitempty"`
+	More      bool            `json:"more,omitempty"`
+	Buffer    *BufferInfo     `json:"buffer,omitempty"`
+	Network   *NetworkInfo    `json:"network,omitempty"`
+	Networks  []NetworkInfo   `json:"networks,omitempty"`
+	Users     []chanUser      `json:"users,omitempty"`
+	Topic     string          `json:"topic,omitempty"`
+	Connected *bool           `json:"connected,omitempty"`
+	Nick      string          `json:"nick,omitempty"`
+	Username  string          `json:"username,omitempty"`
+	Error     string          `json:"error,omitempty"`
+}
+
+type BufferInfo struct {
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	Kind       string     `json:"kind"`
+	Joined     bool       `json:"joined"`
+	Topic      string     `json:"topic,omitempty"`
+	Unread     int        `json:"unread"`
+	Highlights int        `json:"highlights"`
+	LastRead   int64      `json:"lastRead"`
+	Users      []chanUser `json:"users,omitempty"`
+}
+
+type NetworkInfo struct {
+	store.Network
+	Connected   bool         `json:"connected"`
+	CurrentNick string       `json:"currentNick"`
+	Buffers     []BufferInfo `json:"buffers"`
+}
+
+// bufferInfo builds the client view of a buffer. Caller holds n.mu.
+func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
+	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
+	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, Topic: b.Topic,
+		Unread: unread, Highlights: hl, LastRead: b.LastRead, Users: usersList(b)}
+}
+
+func (n *NetConn) info() NetworkInfo {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, CurrentNick: n.nick}
+	ni.SASLPass, ni.ServerPass = "", "" // never sent back to the browser
+	for _, b := range n.buffers {
+		ni.Buffers = append(ni.Buffers, *n.bufferInfo(b))
+	}
+	sort.Slice(ni.Buffers, func(i, j int) bool {
+		a, b := ni.Buffers[i], ni.Buffers[j]
+		if (a.Kind == "server") != (b.Kind == "server") {
+			return a.Kind == "server"
+		}
+		if a.Kind != b.Kind {
+			return a.Kind == "channel"
+		}
+		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+	})
+	return ni
+}
+
+// Client is an attached web client. Events are dropped (and the client
+// disconnected) if it falls too far behind.
+type Client struct {
+	C      chan Event
+	Closed chan struct{}
+	once   sync.Once
+}
+
+func (c *Client) close() { c.once.Do(func() { close(c.Closed) }) }
+
+type UserState struct {
+	m    *Manager
+	User store.User
+
+	mu       sync.Mutex
+	clients  map[*Client]struct{}
+	networks map[int64]*NetConn
+}
+
+func (u *UserState) broadcast(ev Event) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for c := range u.clients {
+		select {
+		case c.C <- ev:
+		default:
+			c.close()
+			delete(u.clients, c)
+		}
+	}
+}
+
+func (u *UserState) Attach() *Client {
+	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{})}
+	u.mu.Lock()
+	u.clients[c] = struct{}{}
+	u.mu.Unlock()
+	return c
+}
+
+func (u *UserState) Detach(c *Client) {
+	u.mu.Lock()
+	delete(u.clients, c)
+	u.mu.Unlock()
+	c.close()
+}
+
+func (u *UserState) netList() []*NetConn {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	out := make([]*NetConn, 0, len(u.networks))
+	for _, n := range u.networks {
+		out = append(out, n)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].cfg.ID < out[j].cfg.ID })
+	return out
+}
+
+func (u *UserState) net(id int64) *NetConn {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.networks[id]
+}
+
+// Snapshot is the init payload for a freshly attached client.
+func (u *UserState) Snapshot() Event {
+	ev := Event{Type: "init", Username: u.User.Username, Networks: []NetworkInfo{}}
+	for _, n := range u.netList() {
+		ev.Networks = append(ev.Networks, n.info())
+	}
+	return ev
+}
+
+func (u *UserState) findBuffer(id int64) (*NetConn, *bufState) {
+	for _, n := range u.netList() {
+		n.mu.Lock()
+		b := n.byID[id]
+		n.mu.Unlock()
+		if b != nil {
+			return n, b
+		}
+	}
+	return nil, nil
+}
+
+func (u *UserState) History(bufferID, before int64, limit int) (Event, error) {
+	if _, b := u.findBuffer(bufferID); b == nil {
+		return Event{}, fmt.Errorf("no such buffer")
+	}
+	limit = max(1, min(limit, 500))
+	msgs, err := u.m.store.History(context.Background(), bufferID, before, limit+1)
+	if err != nil {
+		return Event{}, err
+	}
+	more := len(msgs) > limit
+	if more {
+		msgs = msgs[1:]
+	}
+	return Event{Type: "history", BufferID: bufferID, Messages: msgs, More: more}, nil
+}
+
+func (u *UserState) MarkRead(bufferID, msgID int64) {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return
+	}
+	n.mu.Lock()
+	if msgID > b.LastRead {
+		b.LastRead = msgID
+		u.m.store.SetLastRead(context.Background(), b.ID, msgID)
+	}
+	info := n.bufferInfo(b)
+	n.mu.Unlock()
+	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info}) // sync unread across tabs
+}
+
+func (u *UserState) CloseBuffer(bufferID int64) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return fmt.Errorf("no such buffer")
+	}
+	if b.Kind == "server" {
+		return fmt.Errorf("can't close the server buffer; remove the network instead")
+	}
+	if b.Kind == "channel" && b.Joined {
+		n.send("PART " + b.Name)
+	}
+	n.mu.Lock()
+	delete(n.buffers, fold(b.Name))
+	delete(n.byID, b.ID)
+	n.mu.Unlock()
+	if err := u.m.store.DeleteBuffer(context.Background(), b.ID); err != nil {
+		return err
+	}
+	u.broadcast(Event{Type: "buffer_remove", NetworkID: n.cfg.ID, BufferID: b.ID})
+	return nil
+}
+
+// ---- networks ----
+
+// AddNetwork creates and connects a network. clientIP is the browser user's
+// address, kept for WEBIRC.
+func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
+	cfg.UserID = u.User.ID
+	cfg.ClientIP = clientIP
+	if clientIP != "" && u.m.cfg.WebIRCFor(serverHost(cfg.Host)) != nil {
+		cfg.ClientHost = resolveClientHost(clientIP)
+	}
+	cfg.Enabled = true
+	fillNetworkDefaults(cfg, u.User.Username)
+	if err := u.m.store.CreateNetwork(context.Background(), cfg); err != nil {
+		return err
+	}
+	n := newNetConn(u, cfg, nil)
+	u.mu.Lock()
+	u.networks[cfg.ID] = n
+	u.mu.Unlock()
+	info := n.info()
+	u.broadcast(Event{Type: "network_new", Network: &info})
+	n.start()
+	return nil
+}
+
+func fillNetworkDefaults(cfg *store.Network, username string) {
+	if cfg.Port == 0 && !isWebSocketURL(cfg.Host) {
+		cfg.Port = 6697
+	}
+	if cfg.Name == "" {
+		cfg.Name = serverHost(cfg.Host)
+	}
+	if cfg.Nick == "" {
+		cfg.Nick = username
+	}
+	if cfg.Username == "" {
+		cfg.Username = cfg.Nick
+	}
+	if cfg.Realname == "" {
+		cfg.Realname = cfg.Nick
+	}
+}
+
+func (u *UserState) RemoveNetwork(id int64) error {
+	n := u.net(id)
+	if n == nil {
+		return fmt.Errorf("no such network")
+	}
+	n.stop("Network removed")
+	u.mu.Lock()
+	delete(u.networks, id)
+	u.mu.Unlock()
+	if err := u.m.store.DeleteNetwork(context.Background(), u.User.ID, id); err != nil {
+		return err
+	}
+	u.broadcast(Event{Type: "network_remove", NetworkID: id})
+	return nil
+}
+
+// ---- manager ----
+
+type Manager struct {
+	cfg   *config.Config
+	store *store.Store
+	mu    sync.Mutex
+	users map[int64]*UserState
+}
+
+func NewManager(cfg *config.Config, st *store.Store) *Manager {
+	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}}
+}
+
+// Start loads every user and connects their enabled networks.
+func (m *Manager) Start() error {
+	users, err := m.store.Users(context.Background())
+	if err != nil {
+		return err
+	}
+	for _, usr := range users {
+		if _, err := m.load(usr); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Manager) load(usr store.User) (*UserState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if u := m.users[usr.ID]; u != nil {
+		return u, nil
+	}
+	u := &UserState{m: m, User: usr, clients: map[*Client]struct{}{}, networks: map[int64]*NetConn{}}
+	nets, err := m.store.Networks(context.Background(), usr.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, cfg := range nets {
+		bufs, err := m.store.Buffers(context.Background(), cfg.ID)
+		if err != nil {
+			return nil, err
+		}
+		n := newNetConn(u, cfg, bufs)
+		u.networks[cfg.ID] = n
+		if cfg.Enabled {
+			n.start()
+		}
+	}
+	m.users[usr.ID] = u
+	log.Printf("loaded user %s (%d networks)", usr.Username, len(nets))
+	return u, nil
+}
+
+// User returns the runtime state for a user, loading it on first use
+// (e.g. a user created with the CLI while the server runs).
+func (m *Manager) User(usr *store.User) (*UserState, error) { return m.load(*usr) }
+
+func (m *Manager) Shutdown() {
+	m.mu.Lock()
+	users := make([]*UserState, 0, len(m.users))
+	for _, u := range m.users {
+		users = append(users, u)
+	}
+	m.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, u := range users {
+		for _, n := range u.netList() {
+			wg.Add(1)
+			go func() { defer wg.Done(); n.stop("LoungeChat shutting down") }()
+		}
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
+}

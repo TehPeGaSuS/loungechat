@@ -1,0 +1,23 @@
+listen = "127.0.0.1:9000"
+# Set when LoungeChat is behind an HTTPS reverse proxy.
+secure_cookies = false
+
+[database]
+driver = "sqlite"          # or "postgres"
+dsn = "loungechat.db"      # postgres: "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
+
+[default_network]
+name = "Libera.Chat"
+host = "irc.libera.chat"
+port = 6697
+tls = true
+
+# Take the browser IP from X-Forwarded-For (only behind a trusted reverse proxy).
+trust_proxy = false
+
+# WEBIRC: pass the browser user's real IP/hostname to the ircd.
+# The ircd needs a matching webirc/proxy block for this host's IP.
+#[[webirc]]
+#host = "irc.example.org"     # network host, or the host of a wss:// URL
+#password = "secret"
+#gateway = "loungechat"

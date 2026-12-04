@@ -1,0 +1,288 @@
+// Package web serves the SPA, the login API and the WebSocket.
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+	"golang.org/x/crypto/bcrypt"
+
+	"loungechat/internal/config"
+	"loungechat/internal/core"
+	"loungechat/internal/store"
+)
+
+//go:embed all:dist
+var distFS embed.FS
+
+const cookieName = "loungechat_session"
+
+type Server struct {
+	cfg *config.Config
+	st  *store.Store
+	mgr *core.Manager
+
+	// crude per-IP login throttling
+	failMu sync.Mutex
+	fails  map[string][]time.Time
+}
+
+func New(cfg *config.Config, st *store.Store, mgr *core.Manager) *Server {
+	return &Server{cfg: cfg, st: st, mgr: mgr, fails: map[string][]time.Time{}}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("GET /api/config", s.publicConfig)
+	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
+		u, err := s.sessionUser(r)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "admin": u.Admin})
+	})
+	mux.HandleFunc("GET /ws", s.ws)
+	sub, _ := fs.Sub(distFS, "dist")
+	files := http.FileServerFS(sub)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		files.ServeHTTP(w, r)
+	})
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+// clientIP is the browser's address; with trust_proxy, the last X-Forwarded-For hop.
+func (s *Server) clientIP(r *http.Request) string {
+	if s.cfg.TrustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func (s *Server) throttled(ip string) bool {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	cutoff := time.Now().Add(-10 * time.Minute)
+	recent := s.fails[ip][:0]
+	for _, t := range s.fails[ip] {
+		if t.After(cutoff) {
+			recent = append(recent, t)
+		}
+	}
+	s.fails[ip] = recent
+	return len(recent) >= 10
+}
+
+func (s *Server) recordFail(ip string) {
+	s.failMu.Lock()
+	s.fails[ip] = append(s.fails[ip], time.Now())
+	s.failMu.Unlock()
+}
+
+// dummyHash keeps login timing similar for unknown users.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("x"), bcrypt.DefaultCost)
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	ip := s.clientIP(r)
+	if s.throttled(ip) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many failed logins, try again later."})
+		return
+	}
+	var req struct{ Username, Password string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
+		return
+	}
+	u, err := s.st.UserByName(r.Context(), req.Username)
+	hash := dummyHash
+	if err == nil {
+		hash = []byte(u.PasswordHash)
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(req.Password)) != nil || err != nil {
+		s.recordFail(ip)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid username or password."})
+		return
+	}
+	buf := make([]byte, 32)
+	rand.Read(buf)
+	token := base64.RawURLEncoding.EncodeToString(buf)
+	if err := s.st.CreateSession(r.Context(), token, u.ID); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session error"})
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
+		Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 3600})
+	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		s.st.DeleteSession(r.Context(), c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
+	writeJSON(w, http.StatusOK, map[string]string{})
+}
+
+func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"defaultNetwork": s.cfg.DefaultNetwork})
+}
+
+func (s *Server) sessionUser(r *http.Request) (*store.User, error) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return nil, err
+	}
+	return s.st.SessionUser(r.Context(), c.Value)
+}
+
+// clientMsg is a client→server WebSocket message.
+type clientMsg struct {
+	Type     string         `json:"type"`
+	BufferID int64          `json:"bufferId"`
+	Text     string         `json:"text"`
+	Before   int64          `json:"before"`
+	Limit    int            `json:"limit"`
+	MsgID    int64          `json:"msgId"`
+	Network  *store.Network `json:"network"`
+	ID       int64          `json:"networkId"`
+}
+
+func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
+	usr, err := s.sessionUser(r)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	// Same-origin check is done by websocket.Accept (OriginPatterns unset).
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover})
+	if err != nil {
+		return
+	}
+	c.SetReadLimit(64 * 1024)
+	us, err := s.mgr.User(usr)
+	if err != nil {
+		c.Close(websocket.StatusInternalError, "load failed")
+		return
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	client := us.Attach()
+	defer us.Detach(client)
+
+	send := make(chan core.Event, 16) // direct replies (history, errors)
+	go func() {
+		defer cancel()
+		if err := wsjson.Write(ctx, c, us.Snapshot()); err != nil {
+			return
+		}
+		ping := time.NewTicker(30 * time.Second)
+		defer ping.Stop()
+		for {
+			var ev core.Event
+			select {
+			case <-ctx.Done():
+				return
+			case <-client.Closed:
+				c.Close(websocket.StatusPolicyViolation, "too slow")
+				return
+			case <-ping.C:
+				pctx, pc := context.WithTimeout(ctx, 20*time.Second)
+				err := c.Ping(pctx)
+				pc()
+				if err != nil {
+					return
+				}
+				continue
+			case ev = <-client.C:
+			case ev = <-send:
+			}
+			wctx, wc := context.WithTimeout(ctx, 30*time.Second)
+			err := wsjson.Write(wctx, c, ev)
+			wc()
+			if err != nil {
+				return
+			}
+		}
+	}()
+
+	for {
+		var m clientMsg
+		if err := wsjson.Read(ctx, c, &m); err != nil {
+			var ce websocket.CloseError
+			if !errors.As(err, &ce) && ctx.Err() == nil {
+				log.Printf("ws read (%s): %v", usr.Username, err)
+			}
+			return
+		}
+		var ev *core.Event
+		var opErr error
+		switch m.Type {
+		case "input":
+			opErr = us.Input(m.BufferID, m.Text)
+		case "history":
+			h, err := us.History(m.BufferID, m.Before, m.Limit)
+			ev, opErr = &h, err
+		case "read":
+			us.MarkRead(m.BufferID, m.MsgID)
+		case "close":
+			opErr = us.CloseBuffer(m.BufferID)
+		case "network_add":
+			if m.Network == nil || m.Network.Host == "" {
+				opErr = errors.New("host is required")
+			} else {
+				opErr = us.AddNetwork(m.Network, s.clientIP(r))
+			}
+		case "network_remove":
+			opErr = us.RemoveNetwork(m.ID)
+		default:
+			opErr = errors.New("unknown message type " + m.Type)
+		}
+		if opErr != nil {
+			ev = &core.Event{Type: "error", BufferID: m.BufferID, Error: opErr.Error()}
+		}
+		if ev != nil {
+			select {
+			case send <- *ev:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
+}

@@ -1,0 +1,249 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"loungechat/internal/store"
+)
+
+// Input handles a line typed into a buffer: plain text or a /command.
+func (u *UserState) Input(bufferID int64, text string) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return fmt.Errorf("no such buffer")
+	}
+	text = strings.TrimRight(text, "\r\n")
+	if text == "" {
+		return nil
+	}
+	if strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "//") {
+		cmd, args, _ := strings.Cut(text[1:], " ")
+		return n.command(b, strings.ToLower(cmd), strings.TrimSpace(args))
+	}
+	if strings.HasPrefix(text, "//") {
+		text = text[1:]
+	}
+	if b.Kind == "server" {
+		return fmt.Errorf("can't send messages to the server buffer; use /quote for raw commands")
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if err := n.say(b.Name, "PRIVMSG", "message", line); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// maxPayload leaves room for ":nick!user@host PRIVMSG target :" within 512 bytes.
+func (n *NetConn) maxPayload(target string) int {
+	return max(512-2-len(target)-len("PRIVMSG  :")-len(n.nick)-1-10-1-63-1, 100)
+}
+
+// splitText cuts text into pieces of at most limit bytes, on spaces when possible
+// and never inside a UTF-8 sequence.
+func splitText(text string, limit int) []string {
+	var out []string
+	for len(text) > limit {
+		cut := limit
+		for cut > 0 && (text[cut]&0xC0) == 0x80 {
+			cut--
+		}
+		if sp := strings.LastIndexByte(text[:cut], ' '); sp > limit/2 {
+			cut = sp
+		}
+		out = append(out, text[:cut])
+		text = strings.TrimLeft(text[cut:], " ")
+	}
+	return append(out, text)
+}
+
+// say sends PRIVMSG/NOTICE (type "action" wraps CTCP ACTION) and records it
+// locally unless the server echoes it back.
+func (n *NetConn) say(target, verb, typ, text string) error {
+	limit := n.maxPayload(target)
+	if typ == "action" {
+		limit -= 9
+	}
+	for _, part := range splitText(text, limit) {
+		payload := part
+		if typ == "action" {
+			payload = "\x01ACTION " + part + "\x01"
+		}
+		if err := n.send(verb + " " + target + " :" + payload); err != nil {
+			return err
+		}
+		n.mu.Lock()
+		if !n.caps["echo-message"] {
+			kind := "query"
+			if n.isChannel(target) {
+				kind = "channel"
+			}
+			var b *bufState
+			if !n.isChannel(target) && strings.ContainsAny(target, ".*") { // e.g. a server mask; show in server buffer
+				b = n.buffers["*"]
+			} else {
+				b = n.getBuffer(target, kind)
+			}
+			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true})
+		}
+		n.mu.Unlock()
+	}
+	return nil
+}
+
+func (n *NetConn) command(b *bufState, cmd, args string) error {
+	first, rest, _ := strings.Cut(args, " ")
+	needArgs := func(usage string) error {
+		if args == "" {
+			return fmt.Errorf("usage: /%s %s", cmd, usage)
+		}
+		return nil
+	}
+	switch cmd {
+	case "me":
+		if b.Kind == "server" {
+			return fmt.Errorf("/me needs a channel or query")
+		}
+		return n.say(b.Name, "PRIVMSG", "action", args)
+	case "msg", "query", "q":
+		if err := needArgs("<nick|#channel> [message]"); err != nil {
+			return err
+		}
+		if cmd != "msg" && !n.isChannel(first) {
+			n.mu.Lock()
+			n.getBuffer(first, "query")
+			n.mu.Unlock()
+		}
+		if rest == "" {
+			return nil
+		}
+		return n.say(first, "PRIVMSG", "message", rest)
+	case "notice":
+		if err := needArgs("<target> <message>"); err != nil {
+			return err
+		}
+		return n.say(first, "NOTICE", "notice", rest)
+	case "join", "j":
+		if args == "" && b.Kind == "channel" {
+			args = b.Name
+			if b.ChanKey != "" {
+				args += " " + b.ChanKey
+			}
+		}
+		if err := needArgs("<#channel> [key]"); err != nil {
+			return err
+		}
+		if !n.isChannel(first) {
+			first = "#" + first
+		}
+		if rest != "" { // remember the key for rejoin
+			n.mu.Lock()
+			ch := n.getBuffer(first, "channel")
+			ch.ChanKey = rest
+			n.u.m.store.SetBufferJoined(bgCtx, ch.ID, ch.Joined, rest)
+			n.mu.Unlock()
+			return n.send("JOIN " + first + " " + rest)
+		}
+		return n.send("JOIN " + first)
+	case "part", "leave":
+		target, msg := b.Name, args
+		if n.isChannel(first) {
+			target, msg = first, rest
+		}
+		if !n.isChannel(target) {
+			return fmt.Errorf("not a channel")
+		}
+		if msg != "" {
+			return n.send("PART " + target + " :" + msg)
+		}
+		return n.send("PART " + target)
+	case "close":
+		return n.u.CloseBuffer(b.ID)
+	case "topic":
+		if b.Kind != "channel" {
+			return fmt.Errorf("/topic needs a channel")
+		}
+		if args == "" {
+			return n.send("TOPIC " + b.Name)
+		}
+		return n.send("TOPIC " + b.Name + " :" + args)
+	case "nick":
+		if err := needArgs("<newnick>"); err != nil {
+			return err
+		}
+		return n.send("NICK " + first)
+	case "kick":
+		if err := needArgs("<nick> [reason]"); err != nil {
+			return err
+		}
+		return n.send("KICK " + b.Name + " " + first + " :" + rest)
+	case "mode":
+		if args == "" || (!n.isChannel(first) && first != n.nick && b.Kind == "channel") {
+			args = strings.TrimSpace(b.Name + " " + args)
+		}
+		return n.send("MODE " + args)
+	case "op", "deop", "voice", "devoice":
+		if err := needArgs("<nick> [nick…]"); err != nil {
+			return err
+		}
+		nicks := strings.Fields(args)
+		sign, letter := "+", "o"
+		if strings.HasPrefix(cmd, "de") {
+			sign = "-"
+		}
+		if strings.HasSuffix(cmd, "voice") {
+			letter = "v"
+		}
+		return n.send("MODE " + b.Name + " " + sign + strings.Repeat(letter, len(nicks)) + " " + strings.Join(nicks, " "))
+	case "invite":
+		if err := needArgs("<nick> [#channel]"); err != nil {
+			return err
+		}
+		ch := rest
+		if ch == "" {
+			ch = b.Name
+		}
+		return n.send("INVITE " + first + " " + ch)
+	case "whois", "wi":
+		if err := needArgs("<nick>"); err != nil {
+			return err
+		}
+		return n.send("WHOIS " + first)
+	case "away":
+		if args == "" {
+			return n.send("AWAY")
+		}
+		return n.send("AWAY :" + args)
+	case "ctcp":
+		if err := needArgs("<nick> <command> [args]"); err != nil {
+			return err
+		}
+		return n.send("PRIVMSG " + first + " :\x01" + strings.ToUpper(rest) + "\x01")
+	case "quote", "raw":
+		if err := needArgs("<raw IRC line>"); err != nil {
+			return err
+		}
+		return n.send(args)
+	case "connect":
+		if n.cancel == nil {
+			n.start()
+		}
+		return nil
+	case "disconnect", "quit":
+		if args == "" {
+			args = "LoungeChat"
+		}
+		go n.stop(args)
+		return nil
+	default:
+		// Unknown command: pass through as raw IRC (e.g. /ns, /cs aliases on many ircds).
+		if args == "" {
+			return n.send(strings.ToUpper(cmd))
+		}
+		return n.send(strings.ToUpper(cmd) + " " + args)
+	}
+}
+
+var bgCtx = context.Background()

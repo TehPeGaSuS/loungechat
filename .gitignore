@@ -1,0 +1,8 @@
+/loungechat
+/config.toml
+*.db
+*.db-*
+web/node_modules/
+internal/web/dist/*
+!internal/web/dist/.keep
+run/

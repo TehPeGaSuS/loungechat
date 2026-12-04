@@ -1,0 +1,431 @@
+// Package store persists users, networks, buffers and scrollback in
+// SQLite or PostgreSQL through database/sql. Queries are written with "?"
+// placeholders and rebound to "$n" for PostgreSQL.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "modernc.org/sqlite"
+)
+
+var ErrNotFound = errors.New("not found")
+
+type Store struct {
+	db       *sql.DB
+	postgres bool
+}
+
+func Open(driver, dsn string) (*Store, error) {
+	var (
+		db  *sql.DB
+		err error
+	)
+	switch driver {
+	case "sqlite":
+		db, err = sql.Open("sqlite", "file:"+dsn+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)")
+		if err == nil {
+			db.SetMaxOpenConns(1) // single writer; avoids SQLITE_BUSY
+		}
+	case "postgres":
+		db, err = sql.Open("pgx", dsn)
+	default:
+		return nil, fmt.Errorf("unknown driver %q", driver)
+	}
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db, postgres: driver == "postgres"}
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := s.migrate(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+// q rebinds "?" placeholders for PostgreSQL.
+func (s *Store) q(query string) string {
+	if !s.postgres {
+		return query
+	}
+	var b strings.Builder
+	n := 0
+	for _, r := range query {
+		if r == '?' {
+			n++
+			b.WriteByte('$')
+			b.WriteString(strconv.Itoa(n))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func (s *Store) exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return s.db.ExecContext(ctx, s.q(query), args...)
+}
+func (s *Store) queryRow(ctx context.Context, query string, args ...any) *sql.Row {
+	return s.db.QueryRowContext(ctx, s.q(query), args...)
+}
+func (s *Store) query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return s.db.QueryContext(ctx, s.q(query), args...)
+}
+
+func nowMs() int64 { return time.Now().UnixMilli() }
+
+// ---- schema ----
+
+var migrations = []string{
+	`CREATE TABLE users (
+		id {{PK}},
+		username TEXT NOT NULL UNIQUE,
+		password_hash TEXT NOT NULL,
+		admin BOOLEAN NOT NULL DEFAULT FALSE,
+		created_at BIGINT NOT NULL
+	);
+	CREATE TABLE sessions (
+		token TEXT PRIMARY KEY,
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		created_at BIGINT NOT NULL,
+		last_seen BIGINT NOT NULL
+	);
+	CREATE TABLE networks (
+		id {{PK}},
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		host TEXT NOT NULL,
+		port INTEGER NOT NULL,
+		tls BOOLEAN NOT NULL,
+		nick TEXT NOT NULL,
+		username TEXT NOT NULL,
+		realname TEXT NOT NULL,
+		server_pass TEXT NOT NULL DEFAULT '',
+		sasl_user TEXT NOT NULL DEFAULT '',
+		sasl_pass TEXT NOT NULL DEFAULT '',
+		enabled BOOLEAN NOT NULL DEFAULT TRUE
+	);
+	CREATE TABLE buffers (
+		id {{PK}},
+		network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		joined BOOLEAN NOT NULL DEFAULT FALSE,
+		chan_key TEXT NOT NULL DEFAULT '',
+		last_read BIGINT NOT NULL DEFAULT 0,
+		UNIQUE (network_id, name_key)
+	);
+	CREATE TABLE messages (
+		id {{PK}},
+		buffer_id BIGINT NOT NULL REFERENCES buffers(id) ON DELETE CASCADE,
+		time BIGINT NOT NULL,
+		type TEXT NOT NULL,
+		nick TEXT NOT NULL DEFAULT '',
+		text TEXT NOT NULL DEFAULT '',
+		self BOOLEAN NOT NULL DEFAULT FALSE,
+		highlight BOOLEAN NOT NULL DEFAULT FALSE
+	);
+	CREATE INDEX messages_buffer_id ON messages (buffer_id, id);`,
+	`ALTER TABLE networks ADD COLUMN client_ip TEXT NOT NULL DEFAULT '';
+	ALTER TABLE networks ADD COLUMN client_host TEXT NOT NULL DEFAULT ''`,
+}
+
+func (s *Store) migrate(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)`); err != nil {
+		return err
+	}
+	var v int
+	err := s.db.QueryRowContext(ctx, `SELECT version FROM schema_version`).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO schema_version (version) VALUES (0)`); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	pk := "INTEGER PRIMARY KEY AUTOINCREMENT"
+	if s.postgres {
+		pk = "BIGSERIAL PRIMARY KEY"
+	}
+	for i := v; i < len(migrations); i++ {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		for _, stmt := range strings.Split(strings.ReplaceAll(migrations[i], "{{PK}}", pk), ";") {
+			if strings.TrimSpace(stmt) == "" {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("migration %d: %w", i+1, err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, s.q(`UPDATE schema_version SET version = ?`), i+1); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ---- users & sessions ----
+
+type User struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	Admin        bool
+}
+
+func (s *Store) CreateUser(ctx context.Context, username, hash string, admin bool) (int64, error) {
+	var id int64
+	err := s.queryRow(ctx, `INSERT INTO users (username, password_hash, admin, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		username, hash, admin, nowMs()).Scan(&id)
+	return id, err
+}
+
+func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
+	r, err := s.exec(ctx, `UPDATE users SET password_hash = ? WHERE username = ?`, hash, username)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
+	u := &User{}
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin FROM users WHERE username = ?`, username).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}
+
+func (s *Store) Users(ctx context.Context) ([]User, error) {
+	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin FROM users ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CreateSession(ctx context.Context, token string, userID int64) error {
+	_, err := s.exec(ctx, `INSERT INTO sessions (token, user_id, created_at, last_seen) VALUES (?, ?, ?, ?)`, token, userID, nowMs(), nowMs())
+	return err
+}
+
+func (s *Store) SessionUser(ctx context.Context, token string) (*User, error) {
+	u := &User{}
+	err := s.queryRow(ctx, `SELECT u.id, u.username, u.password_hash, u.admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err == nil {
+		s.exec(ctx, `UPDATE sessions SET last_seen = ? WHERE token = ?`, nowMs(), token)
+	}
+	return u, err
+}
+
+func (s *Store) DeleteSession(ctx context.Context, token string) error {
+	_, err := s.exec(ctx, `DELETE FROM sessions WHERE token = ?`, token)
+	return err
+}
+
+// ---- networks ----
+
+type Network struct {
+	ID         int64  `json:"id"`
+	UserID     int64  `json:"-"`
+	Name       string `json:"name"`
+	Host       string `json:"host"`
+	Port       int    `json:"port"`
+	TLS        bool   `json:"tls"`
+	Nick       string `json:"nick"`
+	Username   string `json:"username"`
+	Realname   string `json:"realname"`
+	ServerPass string `json:"serverPass,omitempty"`
+	SASLUser   string `json:"saslUser,omitempty"`
+	SASLPass   string `json:"saslPass,omitempty"`
+	Enabled    bool   `json:"enabled"`
+	// ClientIP/ClientHost are the browser user's address, sent via WEBIRC.
+	ClientIP   string `json:"-"`
+	ClientHost string `json:"-"`
+}
+
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host`
+
+func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
+	n := &Network{}
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost)
+	return n, err
+}
+
+func (s *Store) CreateNetwork(ctx context.Context, n *Network) error {
+	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost).Scan(&n.ID)
+}
+
+func (s *Store) UpdateNetwork(ctx context.Context, n *Network) error {
+	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=? WHERE id=? AND user_id=?`,
+		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.ID, n.UserID)
+	return err
+}
+
+func (s *Store) DeleteNetwork(ctx context.Context, userID, id int64) error {
+	_, err := s.exec(ctx, `DELETE FROM networks WHERE id = ? AND user_id = ?`, id, userID)
+	return err
+}
+
+func (s *Store) Networks(ctx context.Context, userID int64) ([]*Network, error) {
+	rows, err := s.query(ctx, `SELECT `+networkCols+` FROM networks WHERE user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Network
+	for rows.Next() {
+		n, err := scanNetwork(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// ---- buffers ----
+
+type Buffer struct {
+	ID        int64
+	NetworkID int64
+	Name      string
+	Kind      string // "server", "channel", "query"
+	Joined    bool
+	ChanKey   string
+	LastRead  int64
+}
+
+func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error) {
+	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Buffer
+	for rows.Next() {
+		b := &Buffer{}
+		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CreateBuffer(ctx context.Context, b *Buffer, key string) error {
+	return s.queryRow(ctx, `INSERT INTO buffers (network_id, name, name_key, kind, joined, chan_key) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		b.NetworkID, b.Name, key, b.Kind, b.Joined, b.ChanKey).Scan(&b.ID)
+}
+
+func (s *Store) SetBufferJoined(ctx context.Context, id int64, joined bool, chanKey string) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET joined = ?, chan_key = ? WHERE id = ?`, joined, chanKey, id)
+	return err
+}
+
+func (s *Store) RenameBuffer(ctx context.Context, id int64, name, key string) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET name = ?, name_key = ? WHERE id = ?`, name, key, id)
+	return err
+}
+
+func (s *Store) SetLastRead(ctx context.Context, id, msgID int64) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET last_read = ? WHERE id = ? AND last_read < ?`, msgID, id, msgID)
+	return err
+}
+
+func (s *Store) DeleteBuffer(ctx context.Context, id int64) error {
+	_, err := s.exec(ctx, `DELETE FROM buffers WHERE id = ?`, id)
+	return err
+}
+
+// Unread counts unread chat messages and highlights after last_read.
+func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, highlights int, err error) {
+	err = s.queryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN highlight THEN 1 ELSE 0 END), 0) FROM messages
+		WHERE buffer_id = ? AND id > ? AND type IN ('message', 'action', 'notice') AND NOT self`, bufferID, lastRead).Scan(&unread, &highlights)
+	return
+}
+
+// ---- messages ----
+
+type Message struct {
+	ID        int64  `json:"id"`
+	BufferID  int64  `json:"bufferId"`
+	Time      int64  `json:"time"`
+	Type      string `json:"type"`
+	Nick      string `json:"nick,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Self      bool   `json:"self,omitempty"`
+	Highlight bool   `json:"highlight,omitempty"`
+}
+
+func (s *Store) AddMessage(ctx context.Context, m *Message) error {
+	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight).Scan(&m.ID)
+}
+
+// History returns up to limit messages older than before (0 = newest), oldest first.
+func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) ([]Message, error) {
+	if before <= 0 {
+		before = 1 << 62
+	}
+	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight FROM messages
+		WHERE buffer_id = ? AND id < ? ORDER BY id DESC LIMIT ?`, bufferID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out, rows.Err()
+}

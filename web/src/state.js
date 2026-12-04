@@ -1,0 +1,230 @@
+import { signal } from "@preact/signals";
+
+// All mutable client state lives in plain objects; `tick` is bumped after
+// each change so components re-render. Simple and fast enough for chat.
+export const tick = signal(0);
+export const auth = signal("unknown"); // unknown | loggedOut | loggedIn
+export const connState = signal("connecting"); // connecting | open | closed
+export const activeId = signal(Number(localStorage.getItem("lc.active")) || 0);
+export const lastError = signal("");
+
+export const state = {
+	username: "",
+	networks: [], // [{id, name, connected, currentNick, buffers: [...]}]
+	history: new Map(), // bufferId -> {msgs: [], more: bool, loaded: bool, loading: bool}
+};
+
+const bump = () => (tick.value = tick.value + 1);
+
+export function findBuffer(id) {
+	for (const net of state.networks) {
+		const buf = net.buffers.find((b) => b.id === id);
+		if (buf) return { net, buf };
+	}
+	return {};
+}
+
+function hist(id) {
+	let h = state.history.get(id);
+	if (!h) {
+		h = { msgs: [], more: true, loaded: false, loading: false };
+		state.history.set(id, h);
+	}
+	return h;
+}
+export const getHistory = hist;
+
+let ws;
+let retry = 1000;
+
+export function connect() {
+	const proto = location.protocol === "https:" ? "wss:" : "ws:";
+	ws = new WebSocket(`${proto}//${location.host}/ws`);
+	connState.value = "connecting";
+	ws.onopen = () => {
+		retry = 1000;
+		connState.value = "open";
+	};
+	ws.onmessage = (e) => handle(JSON.parse(e.data));
+	ws.onclose = (e) => {
+		connState.value = "closed";
+		if (auth.value !== "loggedIn") return;
+		setTimeout(async () => {
+			// a 401 on the upgrade shows up as a plain close: check the session
+			const r = await fetch("/api/me").catch(() => null);
+			if (r && r.status === 401) auth.value = "loggedOut";
+			else connect();
+		}, retry);
+		retry = Math.min(retry * 2, 30000);
+	};
+}
+
+export function send(obj) {
+	if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function upsertBuffer(netId, info) {
+	const net = state.networks.find((n) => n.id === netId);
+	if (!net) return;
+	const i = net.buffers.findIndex((b) => b.id === info.id);
+	if (i >= 0) net.buffers[i] = { ...net.buffers[i], ...info, users: info.users ?? net.buffers[i].users };
+	else net.buffers.push(info);
+	sortBuffers(net);
+}
+
+function sortBuffers(net) {
+	const rank = { server: 0, channel: 1, query: 2 };
+	net.buffers.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function handle(ev) {
+	switch (ev.type) {
+		case "init": {
+			state.username = ev.username;
+			state.networks = ev.networks || [];
+			state.networks.forEach(sortBuffers);
+			// scrollback may have moved on while we were away: refetch lazily
+			state.history.clear();
+			if (!findBuffer(activeId.value).buf) {
+				activeId.value = state.networks[0]?.buffers[0]?.id || 0;
+			}
+			if (activeId.value) queueMicrotask(() => setActive(activeId.value));
+			break;
+		}
+		case "msg": {
+			const h = hist(ev.bufferId);
+			if (h.loaded) h.msgs.push(ev.msg);
+			const { buf } = findBuffer(ev.bufferId);
+			if (buf) {
+				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self;
+				if (ev.bufferId === activeId.value && document.hasFocus()) {
+					markRead(ev.bufferId, ev.msg.id);
+				} else if (chat) {
+					buf.unread++;
+					if (ev.msg.highlight) {
+						buf.highlights++;
+						notify(buf, ev.msg);
+					}
+				}
+			}
+			break;
+		}
+		case "history": {
+			const h = hist(ev.bufferId);
+			h.msgs = [...(ev.messages || []), ...h.msgs];
+			h.more = !!ev.more;
+			h.loaded = true;
+			h.loading = false;
+			break;
+		}
+		case "buffer_new":
+			upsertBuffer(ev.networkId, ev.buffer);
+			break;
+		case "buffer_remove": {
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) net.buffers = net.buffers.filter((b) => b.id !== ev.bufferId);
+			state.history.delete(ev.bufferId);
+			if (activeId.value === ev.bufferId) setActive(net?.buffers[0]?.id || 0);
+			break;
+		}
+		case "users": {
+			const { buf } = findBuffer(ev.bufferId);
+			if (buf) buf.users = ev.users || [];
+			break;
+		}
+		case "topic": {
+			const { buf } = findBuffer(ev.bufferId);
+			if (buf) buf.topic = ev.topic;
+			break;
+		}
+		case "network_status": {
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) {
+				net.connected = !!ev.connected;
+				net.currentNick = ev.nick;
+				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = []));
+			}
+			break;
+		}
+		case "network_new":
+			ev.network.buffers ??= [];
+			state.networks.push(ev.network);
+			setActive(ev.network.buffers[0]?.id || activeId.value);
+			break;
+		case "network_remove":
+			state.networks = state.networks.filter((n) => n.id !== ev.networkId);
+			if (!findBuffer(activeId.value).buf) setActive(state.networks[0]?.buffers[0]?.id || 0);
+			break;
+		case "error":
+			lastError.value = ev.error;
+			setTimeout(() => lastError.value === ev.error && (lastError.value = ""), 6000);
+			break;
+	}
+	bump();
+}
+
+export function loadHistory(id) {
+	const h = hist(id);
+	if (h.loading || (h.loaded && !h.more)) return;
+	h.loading = true;
+	send({ type: "history", bufferId: id, before: h.msgs[0]?.id || 0, limit: 150 });
+}
+
+export function markRead(id, msgId) {
+	const { buf } = findBuffer(id);
+	if (!buf) return;
+	if (msgId) {
+		if (msgId <= buf.lastRead) return;
+		buf.lastRead = msgId;
+	}
+	buf.unread = 0;
+	buf.highlights = 0;
+	send({ type: "read", bufferId: id, msgId: msgId || 0 });
+	bump();
+}
+
+export function setActive(id) {
+	activeId.value = id;
+	localStorage.setItem("lc.active", String(id));
+	const h = hist(id);
+	if (!h.loaded) loadHistory(id);
+	const last = h.msgs[h.msgs.length - 1];
+	if (last) markRead(id, last.id);
+	bump();
+}
+
+function notify(buf, msg) {
+	if (document.hasFocus() || !("Notification" in window) || Notification.permission !== "granted") return;
+	new Notification(`${msg.nick} in ${buf.name}`, { body: msg.text, tag: `lc-${buf.id}` });
+}
+
+export async function login(username, password) {
+	const r = await fetch("/api/login", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ username, password }),
+	});
+	const data = await r.json();
+	if (!r.ok) throw new Error(data.error || "Login failed");
+	auth.value = "loggedIn";
+	connect();
+}
+
+export async function logout() {
+	auth.value = "loggedOut";
+	await fetch("/api/logout", { method: "POST" });
+	ws?.close();
+	state.networks = [];
+	state.history.clear();
+	bump();
+}
+
+export async function boot() {
+	const r = await fetch("/api/me").catch(() => null);
+	if (r && r.ok) {
+		auth.value = "loggedIn";
+		connect();
+	} else {
+		auth.value = "loggedOut";
+	}
+}

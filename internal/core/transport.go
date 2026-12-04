@@ -1,0 +1,183 @@
+package core
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// transport is what an IRC session runs over: a TCP/TLS socket or a WebSocket.
+type transport interface {
+	io.ReadWriteCloser
+	SetReadDeadline(time.Time) error
+	SetDeadline(time.Time) error
+}
+
+// isWebSocketURL reports whether a network "host" is a ws:// or wss:// URL.
+func isWebSocketURL(host string) bool {
+	return strings.HasPrefix(host, "ws://") || strings.HasPrefix(host, "wss://")
+}
+
+// serverHost is the hostname used for WEBIRC matching and TLS SNI.
+func serverHost(host string) string {
+	if isWebSocketURL(host) {
+		if u, err := url.Parse(host); err == nil {
+			return u.Hostname()
+		}
+	}
+	return host
+}
+
+type timeoutError struct{}
+
+func (timeoutError) Error() string   { return "i/o timeout" }
+func (timeoutError) Timeout() bool   { return true }
+func (timeoutError) Temporary() bool { return true }
+
+// wsTransport adapts an IRCv3 WebSocket (one IRC line per text frame, no CRLF)
+// to the line stream gopkg.in/irc.v4 expects.
+type wsTransport struct {
+	c *websocket.Conn
+
+	rmu      sync.Mutex
+	rbuf     []byte
+	deadline time.Time
+
+	wmu  sync.Mutex
+	wbuf []byte
+}
+
+func dialWebSocket(ctx context.Context, rawURL string) (*wsTransport, error) {
+	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(dctx, rawURL, &websocket.DialOptions{
+		Subprotocols: []string{"text.ircv3.net"},
+		HTTPClient: &http.Client{Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+			Proxy:           nil,
+		}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	c.SetReadLimit(64 * 1024)
+	return &wsTransport{c: c}, nil
+}
+
+func (t *wsTransport) Read(p []byte) (int, error) {
+	t.rmu.Lock()
+	defer t.rmu.Unlock()
+	for len(t.rbuf) == 0 {
+		ctx := context.Background()
+		var cancel context.CancelFunc = func() {}
+		if !t.deadline.IsZero() {
+			ctx, cancel = context.WithDeadline(ctx, t.deadline)
+		}
+		typ, data, err := t.c.Read(ctx)
+		cancel()
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				return 0, timeoutError{}
+			}
+			return 0, err
+		}
+		if typ != websocket.MessageText && typ != websocket.MessageBinary {
+			continue
+		}
+		data = []byte(strings.TrimRight(string(data), "\r\n"))
+		t.rbuf = append(data, '\r', '\n')
+	}
+	n := copy(p, t.rbuf)
+	t.rbuf = t.rbuf[n:]
+	return n, nil
+}
+
+// Write buffers bytes and sends each complete line as its own text frame.
+func (t *wsTransport) Write(p []byte) (int, error) {
+	t.wmu.Lock()
+	defer t.wmu.Unlock()
+	t.wbuf = append(t.wbuf, p...)
+	for {
+		i := strings.IndexByte(string(t.wbuf), '\n')
+		if i < 0 {
+			return len(p), nil
+		}
+		line := strings.TrimRight(string(t.wbuf[:i]), "\r")
+		t.wbuf = t.wbuf[i+1:]
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		err := t.c.Write(ctx, websocket.MessageText, []byte(line))
+		cancel()
+		if err != nil {
+			return 0, err
+		}
+	}
+}
+
+func (t *wsTransport) Close() error { return t.c.Close(websocket.StatusNormalClosure, "") }
+
+func (t *wsTransport) SetReadDeadline(d time.Time) error {
+	t.deadline = d // read under rmu only by Read; races are benign (next read picks it up)
+	return nil
+}
+
+func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
+
+// dialTransport connects to a network over TCP, TLS or WebSocket.
+func dialTransport(ctx context.Context, host string, port int, useTLS bool) (transport, string, error) {
+	if isWebSocketURL(host) {
+		t, err := dialWebSocket(ctx, host)
+		return t, host, err
+	}
+	addr := net.JoinHostPort(host, itoa(port))
+	d := net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
+	var c net.Conn
+	var err error
+	if useTLS {
+		c, err = (&tls.Dialer{NetDialer: &d, Config: &tls.Config{ServerName: host}}).DialContext(ctx, "tcp", addr)
+	} else {
+		c, err = d.DialContext(ctx, "tcp", addr)
+	}
+	return c, addr, err
+}
+
+// resolveClientHost does a forward-confirmed reverse lookup for WEBIRC,
+// falling back to the IP.
+func resolveClientHost(ip string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	names, err := net.DefaultResolver.LookupAddr(ctx, ip)
+	if err == nil {
+		for _, name := range names {
+			name = strings.TrimSuffix(name, ".")
+			addrs, err := net.DefaultResolver.LookupHost(ctx, name)
+			if err != nil {
+				continue
+			}
+			for _, a := range addrs {
+				if a == ip {
+					return name
+				}
+			}
+		}
+	}
+	return ip
+}
+
+// ircParam makes a value safe as a middle IRC parameter (IPv6 "::1" → "0::1").
+func ircParam(s string) string {
+	if strings.HasPrefix(s, ":") {
+		return "0" + s
+	}
+	return s
+}
+func itoa(i int) string { return strconv.Itoa(i) }
