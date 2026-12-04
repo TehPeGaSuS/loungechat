@@ -94,8 +94,17 @@ function handle(ev) {
 			state.username = ev.username;
 			state.networks = ev.networks || [];
 			state.networks.forEach(sortBuffers);
-			// scrollback may have moved on while we were away: refetch lazily
+			// init carries the newest lines of every buffer; older ones are
+			// paged in from the server's database on scroll
 			state.history.clear();
+			for (const net of state.networks) {
+				for (const b of net.buffers) {
+					if (b.messages === undefined && !b.more) continue; // server sent no preload (initial_lines = 0)
+					state.history.set(b.id, { msgs: b.messages || [], more: !!b.more, loaded: true, loading: false });
+					delete b.messages;
+					delete b.more;
+				}
+			}
 			if (!findBuffer(activeId.value).buf) {
 				activeId.value = state.networks[0]?.buffers[0]?.id || 0;
 			}
@@ -104,6 +113,8 @@ function handle(ev) {
 		}
 		case "msg": {
 			const h = hist(ev.bufferId);
+			const lastId = h.msgs[h.msgs.length - 1]?.id || 0;
+			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
 			if (h.loaded) h.msgs.push(ev.msg);
 			const { buf } = findBuffer(ev.bufferId);
 			if (buf) {
@@ -197,7 +208,7 @@ export function loadHistory(id) {
 	const h = hist(id);
 	if (h.loading || (h.loaded && !h.more)) return;
 	h.loading = true;
-	send({ type: "history", bufferId: id, before: h.msgs[0]?.id || 0, limit: 150 });
+	send({ type: "history", bufferId: id, before: h.msgs[0]?.id || 0, limit: 200 });
 }
 
 export function markRead(id, msgId) {

@@ -37,11 +37,20 @@ func (c *Config) WebIRCFor(host string) *WebIRC {
 	return nil
 }
 
+type History struct {
+	// InitialLines is how many recent lines per buffer are sent on login /
+	// reconnect; older lines are fetched from the database on demand.
+	InitialLines int `toml:"initial_lines"`
+	// PageLines is the most lines one "load older" request may return.
+	PageLines int `toml:"page_lines"`
+}
+
 type Config struct {
 	Listen   string   `toml:"listen"`
 	Database Database `toml:"database"`
 	// SecureCookies marks the session cookie Secure (set when served over HTTPS).
-	SecureCookies bool `toml:"secure_cookies"`
+	SecureCookies bool    `toml:"secure_cookies"`
+	History       History `toml:"history"`
 	// TrustProxy takes the client IP from X-Forwarded-For (set when behind a reverse proxy).
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
@@ -57,6 +66,7 @@ type Config struct {
 
 func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
+	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
@@ -64,6 +74,11 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("config %s: %w", path, err)
 		}
 	}
+	c.History.InitialLines = max(0, min(c.History.InitialLines, 2000))
+	if c.History.PageLines <= 0 {
+		c.History.PageLines = 200
+	}
+	c.History.PageLines = min(c.History.PageLines, 1000)
 	switch c.Database.Driver {
 	case "sqlite", "postgres":
 	default:

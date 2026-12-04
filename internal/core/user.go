@@ -45,6 +45,9 @@ type BufferInfo struct {
 	LastRead   int64      `json:"lastRead"`
 	Muted      bool       `json:"muted"`
 	Users      []chanUser `json:"users,omitempty"`
+	// Messages/More are only filled in the init snapshot.
+	Messages []store.Message `json:"messages,omitempty"`
+	More     bool            `json:"more,omitempty"`
 }
 
 type NetworkInfo struct {
@@ -161,8 +164,24 @@ func (u *UserState) net(id int64) *NetConn {
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
 	ev := Event{Type: "init", Username: u.User.Username, Networks: []NetworkInfo{}}
+	lines := u.m.cfg.History.InitialLines
 	for _, n := range u.netList() {
-		ev.Networks = append(ev.Networks, n.info())
+		ni := n.info()
+		if lines > 0 { // DB reads happen outside n.mu
+			for i := range ni.Buffers {
+				b := &ni.Buffers[i]
+				msgs, err := u.m.store.History(context.Background(), b.ID, 0, lines+1)
+				if err != nil {
+					log.Printf("init history %d: %v", b.ID, err)
+					continue
+				}
+				if b.More = len(msgs) > lines; b.More {
+					msgs = msgs[1:]
+				}
+				b.Messages = msgs
+			}
+		}
+		ev.Networks = append(ev.Networks, ni)
 	}
 	return ev
 }
@@ -183,7 +202,7 @@ func (u *UserState) History(bufferID, before int64, limit int) (Event, error) {
 	if _, b := u.findBuffer(bufferID); b == nil {
 		return Event{}, fmt.Errorf("no such buffer")
 	}
-	limit = max(1, min(limit, 500))
+	limit = max(1, min(limit, u.m.cfg.History.PageLines))
 	msgs, err := u.m.store.History(context.Background(), bufferID, before, limit+1)
 	if err != nil {
 		return Event{}, err

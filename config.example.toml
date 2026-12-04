@@ -21,3 +21,10 @@ trust_proxy = false
 #host = "irc.example.org"     # network host, or the host of a wss:// URL
 #password = "secret"
 #gateway = "loungechat"
+
+[history]
+# Lines per buffer sent on login/reconnect; older lines load from the
+# database as you scroll up (like IRCv3 CHATHISTORY BEFORE).
+initial_lines = 100
+# Maximum lines per "load older" request.
+page_lines = 200
