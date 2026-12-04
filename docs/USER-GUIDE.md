@@ -1,0 +1,156 @@
+# User guide
+
+LoungeChat keeps your IRC networks connected while you're away. Close the
+tab, come back later, and everything said in the meantime is there.
+
+## Networks
+
+Add one with the **+** at the bottom of the sidebar. The form has four panes:
+
+- **Connection:** name, server, port, TLS. A `ws://` or `wss://` URL as the
+  server connects over WebSocket.
+- **Identity:** nick, username, real name, server password, SASL account and
+  password, and a **services password** used with `/NS IDENTIFY` on
+  networks without SASL. **Client certificate:** generate one (the form
+  shows its fingerprints and the `/NS CERT ADD` hint) or upload a `.pem`
+  with certificate and unencrypted key concatenated, as ZNC uses. With a
+  certificate, SASL EXTERNAL is tried first.
+- **On connect:** **Perform** (commands run after connecting, one per line;
+  `/commands` as typed, other lines sent raw, `$nick` = your current nick),
+  **join delay** (seconds to wait before joining channels, e.g. until your
+  cloak is set), and **rejoin after kick**.
+- **Blocked users:** the PM blocker for this network (below).
+
+Right-click a network for Edit, Join a channel, List all channels,
+Connect/Disconnect, Mute, Ignored users, Blocked users and Remove.
+
+If your nick is taken when connecting, LoungeChat uses another one and takes
+yours back when it becomes free. If services force a nick change on you, it
+stops trying until the next reconnect, so it doesn't fight a ghost.
+
+## Channels and queries
+
+Right-click (or click) a channel, query or nick for their menus: topic,
+ban list, clear history, mute, leave; user information, direct message,
+op/voice/kick for the modes you're allowed to set, ignore. **Shift+right-click**
+gives the browser's own menu.
+
+`#channels` in messages are clickable. The user list has a search box.
+
+## Writing
+
+- **Enter** sends, **Shift+Enter** adds a line, **Tab** completes nicks,
+  **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query.
+- Click your nick left of the input to change it.
+- The **emoji** button (desktop) has an Emoticons tab with kaomoji.
+- **Colours and formatting** as in other IRC clients (mIRC codes) are shown.
+- **Long pastes** (more than 3 lines by default) offer to go out as a text
+  file link instead of flooding the channel. Lines that do go out are
+  paced, so you're not disconnected for flooding.
+
+### Commands
+
+| Command | |
+|---|---|
+| `/me <action>` | Action. |
+| `/msg <nick> <text>`, `/query <nick>` (`/q`) | Private message; open a query. |
+| `/notice <target> <text>` | Notice. |
+| `/join <#chan> [key]` (`/j`), `/part [reason]` (`/leave`), `/close` | Channels. |
+| `/topic [text]`, `/mode …`, `/invite <nick>`, `/kick <nick> [reason]` | |
+| `/op`, `/deop`, `/voice`, `/devoice <nick…>` | |
+| `/banlist`, `/list` | |
+| `/whois <nick>` (`/wi`), `/away [message]`, `/ctcp <nick> <what>` | |
+| `/nick <new>` | |
+| `/ignore [mask] [duration] [#chan…]`, `/unignore <nick\|mask\|number>` | Ignore list; `/ignore` alone lists it. |
+| `/allow [nick]`, `/unallow <nick>` | PM blocker allow list; `/allow` alone lists it. |
+| `/quote <line>` (`/raw`) | Send a raw IRC line. |
+| `/connect`, `/disconnect` (`/quit`) | |
+
+Anything else is sent to the server as is, so `/ns identify`, `/cs op` and
+similar work.
+
+## Uploads
+
+Upload with the paperclip button, by dragging files onto the window, or by
+pasting an image. The link is inserted into the input.
+
+By default files are stored on this server. If your admin set up other hosts
+(0x0/x0.at, Litterbox, Catbox, Jirafeau…), choose one in **Settings →
+General → Uploads**, along with its options (how long to keep files, a
+download password, one-time downloads…). Files you sent to other hosts are
+listed there, with Delete where the host allows it. If a host is down, the
+file is stored on this server instead and you're told.
+
+## Previews
+
+Links get a small ▸ after them; click it to see a preview (page title and
+image, pictures, videos, audio, text files). Pictures and pages are fetched
+by the server, so the sites never see your IP. **Settings → Appearance**:
+auto-expand media and/or websites.
+
+## PM blocker
+
+Per network, from the network's menu (**Blocked users…**). When on, private
+messages from people you haven't talked to are held back:
+
+- only each person's **first** message is kept, so nobody can flood you;
+- the channel you're looking at shows `nick tried to start a query with
+  you: …` with a clickable `/allow nick` (at most once a minute per nick);
+- they get an automatic reply once per connection, which you can edit or
+  turn off: *"[Auto message] I'm using a PM blocker, {nick}. Please ask me
+  on a channel to whitelist you"*.
+
+In **Blocked users…**: **Accept** allows them and opens a query with their
+first message; **Dismiss** drops it. The allow list is there too, with
+Revoke.
+
+## Ignore list
+
+**Ignored users…** in the network menu, **Ignore user** in a nick's menu, or
+`/ignore`. A rule is a nick, `nick!user@host` or `*!*@host` with `*` and `?`
+wildcards (a nick is turned into `*!*@host` when the host is known), and can
+be limited to some channels, expire, and carry a note.
+
+Ignored messages are **stored but hidden**: a run of them shows as *"3
+ignored messages · Show"*. They never count as unread, highlight or notify,
+and their joins/parts/quits disappear. Ignored private messages go quietly
+to the server buffer. **Settings → Appearance → Show ignored messages**
+always shows them greyed out (handy for channel operators).
+
+## Away
+
+**Settings → General → Away:** *Set me away when I'm not connected* (off by
+default) marks you away on every network while no browser or IRC client is
+attached, with your own message, and back when one connects.
+
+## Avatars
+
+Upload yours in **Settings → Account**; it's shown to others on networks that
+support IRCv3 metadata. Other people's avatars show in messages and the user
+list (people without one get a coloured initial). **Settings → Appearance →
+Show avatars** turns them off.
+
+## Notifications and highlights
+
+**Settings → Notifications:** desktop notifications, sound, notify for all
+messages. Extra **highlight words** and **exceptions** are applied by the
+server, so they count even while you're away. Muted channels and networks
+never notify.
+
+## Plugins
+
+**Settings → Plugins** lists what your admin installed: what each can do,
+its commands and settings. **Load**/**Unload** it for yourself (Global
+plugins are always loaded), and pick **Networks** to limit it to some of
+them: on the others it sees and does nothing.
+
+## Settings sync and sessions
+
+Settings sync across your browsers and devices unless you turn that off in
+**Settings → General**. **Settings → Account** changes your password (which
+signs out your other sessions) and lists your sessions, each with Sign out.
+
+## Using other IRC clients
+
+You can also attach WeeChat, Goguma, irssi and others to your LoungeChat
+account: see [IRC-CLIENTS.md](IRC-CLIENTS.md).

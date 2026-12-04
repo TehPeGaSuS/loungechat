@@ -1,0 +1,197 @@
+# Administration
+
+## Users and admins
+
+Accounts are created by an admin; there's no public sign-up.
+
+From the command line (the server may be running):
+
+```sh
+loungechat adduser alice            # asks for a password (or reads it from stdin)
+loungechat adduser bob -admin
+loungechat passwd alice
+loungechat admin alice on|off       # the last admin can't be demoted
+```
+
+Or in the web interface: **Settings → Users** (admins only). There you can
+add and delete users, grant or revoke admin rights, reset passwords and set
+outgoing addresses. Admin rights are checked on every action, so revoking
+them takes effect immediately. Admins can't remove their own admin rights.
+
+Changing a password signs out the user's other sessions; an admin reset
+signs out all of them. Users see and revoke their own sessions in
+**Settings → Account**. Sessions idle for 180 days expire.
+
+Failed logins are throttled per IP (IPv6 per /64): 10 failures in 10 minutes
+blocks further attempts for a while. Behind a reverse proxy, set
+`trust_proxy = true`, or everyone shares the proxy's address.
+
+## Outgoing addresses
+
+By default every IRC connection leaves from the server's own address. To
+give each user their own address (so a network can ban one user without
+hitting everyone), use pools and/or pins.
+
+**Pools** (`[upstream] user_ip`): user N connects from base + N in the pool of
+the matching address family.
+
+```toml
+[upstream]
+user_ip = ["2001:db8:1::/64"]    # user 7 → 2001:db8:1::7
+```
+
+**Pins** override the pool, for a user or one of their networks:
+
+```sh
+loungechat setip alice 2001:db8:1::beef            # all of alice's networks
+loungechat setip alice 2001:db8:1::cafe Libera     # only her network "Libera"
+loungechat setip alice -                           # clear
+```
+
+The same is available in **Settings → Users**, where changes apply
+immediately (the affected networks reconnect). The CLI needs a restart.
+Users never see or change their addresses.
+
+A pinned address never falls back to the server's own address: a user
+pinned to IPv6 can't connect to an IPv4-only server. With pools, set
+`strict_pools = true` for the same behaviour.
+
+### Making the addresses usable
+
+The kernel must accept connections from those addresses and deliver the
+replies. Route the prefix locally once at boot:
+
+```sh
+ip -6 route add local 2001:db8:1::/64 dev lo
+```
+
+For example as a systemd unit:
+
+```ini
+# /etc/systemd/system/loungechat-route.service
+[Unit]
+Description=Local route for LoungeChat's per-user IPv6 pool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/ip route add local 2001:db8:1::/64 dev lo
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The route alone is enough: `net.ipv6.ip_nonlocal_bind` and `freebind` are
+then unnecessary. `freebind` only helps when the addresses reach the host by
+other means. Your provider must route the prefix to the server (Hetzner,
+OVH and most VPS providers route the /64); if it only answers neighbour
+discovery for configured addresses, you also need proxy NDP (`ndppd`).
+
+If you also run soju with `upstream-user-ip`, give LoungeChat a different
+range: both assign base + user ID, so they'd hand out the same addresses.
+
+Reverse DNS for the range (a wildcard or generated zone) makes the vhosts
+look nicer on networks.
+
+## identd
+
+```toml
+[identd]
+enabled = true
+listen = "127.0.0.1:1133"
+```
+
+It answers with the user's login name (lowercased, `a-z 0-9 - _`, 10
+characters at most), and only to the server the connection goes to.
+Queries from loopback are trusted as coming from a local forwarder.
+
+Behind oidentd, in `/etc/oidentd.conf`:
+
+```
+user loungechat {
+    default {
+        force forward 127.0.0.1 1133
+    }
+}
+```
+
+Or standalone: `listen = ":113"` with `AmbientCapabilities=CAP_NET_BIND_SERVICE`
+in the systemd unit.
+
+## WEBIRC
+
+So a network sees each browser user's real IP and hostname:
+
+```toml
+[[webirc]]
+host = "irc.example.org"
+password = "secret"
+gateway = "loungechat"
+```
+
+The ircd needs a matching block for LoungeChat's IP. The user's address is
+the one their browser connected from (or `X-Forwarded-For` with
+`trust_proxy`). It's saved with the network, so reconnects after a restart
+send it too. WEBIRC overrides the outgoing address as far as the ircd is
+concerned.
+
+## Private addresses
+
+By default users can't connect networks on loopback, private, link-local
+or similar addresses; otherwise they could make the server talk to internal
+services. For an ircd on the same host or LAN:
+
+```toml
+[upstream]
+allow_private = true
+```
+
+## Uploads
+
+Files uploaded to this server are served at `/u/<token>/<name>`, deleted
+after `ttl`, and limited by `max_size_mb` and `quota_mb`. A janitor also
+removes files the database doesn't know about.
+
+Third-party hosts are defined with `[[uploads.provider]]` blocks (see
+[CONFIG.md](CONFIG.md#uploadsprovider)). Users pick one, or this server, in
+**Settings → General → Uploads**, with only the options the host supports.
+They see the files they sent elsewhere, with Delete where the host allows
+it. If a host fails, the file is stored here instead (`fallback = true`),
+within this server's limits.
+
+## Avatars
+
+Users upload their own picture in **Settings → Account**. LoungeChat crops
+it to a square, scales it to 256 px and re-encodes it as JPEG (dropping
+EXIF/GPS data). It's served at `/avatar/<random>.jpg` and published with
+IRCv3 `METADATA` on every network whose server supports `draft/metadata`.
+
+Other people's avatars come from the same metadata. Browsers load them
+through LoungeChat's image-only proxy (login required, 2 MB, images only),
+so avatar URLs can't be used to track your users.
+
+For UnrealIRCd, the `third/metadata` module (or a renamed copy) provides
+`draft/metadata`.
+
+## Plugins
+
+Plugins are installed in `config.toml` (see [PLUGINS.md](PLUGINS.md)):
+
+```toml
+[[plugin]]
+name = "dice"
+command = ["python3", "/opt/loungechat/plugins/dice.py"]
+scopes = ["commands", "send", "print", "events", "storage", "http"]
+```
+
+In **Settings → Plugins** admins switch each plugin between **Global** (on
+for everyone, users can't unload it) and **Per user** (each user loads it).
+Users can limit any plugin, Global ones included, to some of their
+networks. A plugin that crashes is restarted with backoff; its output
+appears in the server log.
+
+Plugins never see passwords, certificates or outgoing addresses, can't act
+for users who haven't loaded them, and can't send `QUIT`, `PASS`, `CAP`,
+`OPER` and similar commands.

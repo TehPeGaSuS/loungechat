@@ -1,0 +1,163 @@
+# Configuration reference
+
+LoungeChat reads one TOML file, `config.toml` in the working directory unless
+`-config` says otherwise. A missing file means all defaults. Every option
+below is optional; the default is shown in brackets.
+
+`config.example.toml` has the same options with short comments.
+
+> **TOML pitfall:** top-level keys (`listen`, `secure_cookies`,
+> `trust_proxy`) must come **before** the first `[section]`. A key written
+> after a section header belongs to that section and is ignored at the top.
+
+Changes need a restart, except for what admins change in the web interface
+(users, admin rights, outgoing addresses, Global plugins).
+
+## Top level
+
+| Key | Default | |
+|---|---|---|
+| `listen` | `"127.0.0.1:9000"` | Address of the web interface. |
+| `secure_cookies` | `false` | Mark the session cookie `Secure`. Set to `true` when served over HTTPS. |
+| `trust_proxy` | `false` | Take the client IP from the last `X-Forwarded-For` hop and the scheme from `X-Forwarded-Proto`. Only behind a reverse proxy you control: otherwise clients can fake their IP. |
+
+## `[database]`
+
+| Key | Default | |
+|---|---|---|
+| `driver` | `"sqlite"` | `sqlite` or `postgres`. |
+| `dsn` | `"loungechat.db"` | SQLite: a file path. PostgreSQL: a URL such as `postgres://lounge:secret@localhost/loungechat?sslmode=disable`. |
+
+The schema is created and migrated automatically on start.
+
+## `[default_network]`
+
+Pre-fills the "Connect to a network" form.
+
+| Key | Default |
+|---|---|
+| `name` | `"Libera.Chat"` |
+| `host` | `"irc.libera.chat"` (a `ws://` or `wss://` URL means IRC over WebSocket) |
+| `port` | `6697` |
+| `tls` | `true` |
+
+## `[history]`
+
+| Key | Default | |
+|---|---|---|
+| `initial_lines` | `100` | Lines per buffer sent to the browser on login and reconnect. Older lines load from the database as you scroll up. `0` loads a buffer only when it's opened. |
+| `page_lines` | `200` | Lines per "load older" request. |
+
+All messages are stored; there's no retention limit yet.
+
+## `[uploads]`
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `true` | File uploads (button, drag and drop, paste, long-paste prompt). |
+| `dir` | `"uploads"` | Where files go. Also holds `avatars/`. |
+| `max_size_mb` | `25` | Largest single file stored on this server. |
+| `quota_mb` | `500` | Total per user on this server. `0` = unlimited. |
+| `ttl` | `"30d"` | Files are deleted this long after upload. `"0"` keeps them. Accepts Go durations plus `d`: `"12h"`, `"7d"`. |
+| `public_url` | `""` | Base for upload and avatar links, e.g. `"https://chat.example.org"`. Empty = taken from the request. |
+| `paste_lines` | `3` | Pastes with more lines offer "send as text file". |
+| `fallback` | `true` | When a user's chosen third-party host fails, store the file here instead (within `max_size_mb` and `quota_mb`) and tell the user. |
+
+### `[[uploads.provider]]`
+
+Third-party hosts users may choose instead of this server (Settings →
+General → Uploads). Files are sent by LoungeChat, so upload passwords and
+custom headers never reach browsers, and the host sees the server's IP.
+Users can always go back to "This server".
+
+Common fields:
+
+| Key | |
+|---|---|
+| `id` | Required. `a-z 0-9 _ -`, up to 32 characters. |
+| `label` | Shown to users (default: the id). |
+| `type` | `0x0`, `litterbox`, `catbox`, `jirafeau` or `custom`. |
+| `url` | Upload endpoint. Optional for `litterbox` and `catbox`. For `jirafeau`, the instance's base URL. |
+| `max_size_mb` | The host's limit (default: Litterbox 1000, Catbox 200, others unlimited here). |
+| `expiry` | Expiry choices offered to users; the first is the default. |
+
+Per type:
+
+| Type | Covers | Expiry values | Extra fields |
+|---|---|---|---|
+| `0x0` | 0x0.st, x0.at / single_php_filehost, envs.sh | hours, e.g. `["24", "168"]` | `secret = true` asks for long, hard-to-guess names. Delete works with the `X-Token` the host returns. |
+| `litterbox` | litterbox.catbox.moe | `1h`, `12h`, `24h`, `72h` (default all four) | — |
+| `catbox` | catbox.moe (permanent) | — | `allow_userhash = true` lets users add their Catbox userhash; their files then go to their account and Delete works. |
+| `jirafeau` | any Jirafeau instance | `minute`, `hour`, `day`, `week`, `fortnight`, `month`, `quarter`, `year`, `none` (default: week, minute, hour, day, month, quarter, year). `time` is always sent, so instances that require it work. | `upload_password`: the instance's upload password. `allow_password = true`: users may set a download password. `allow_one_time = true`: users may ask for one-time downloads. Delete uses Jirafeau's delete code. |
+| `custom` | anything with a multipart upload API | — | `file_field` (default `file`), `fields` (extra form fields), `headers` (e.g. `Authorization`), `response`: how to find the link: `text` (first line, default), `json:path.to.url` (dots, numbers index arrays), or `regex:<pattern with one group>`. |
+
+Timeouts: 10 s to connect, 30 s for the host to start answering after the
+file is sent, 10 min overall.
+
+## `[previews]`
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `true` | Link previews and the media proxy. The server fetches pages and media, so browsers never contact linked sites. Only ports 80, 443, 8080 and 8443 on public addresses. |
+
+Avatars use their own image-only proxy, independent of this setting.
+
+## `[upstream]`
+
+Outgoing connections to IRC servers.
+
+| Key | Default | |
+|---|---|---|
+| `user_ip` | `[]` | Pools, at most one per address family, e.g. `["2001:db8:1::/64", "192.0.2.16/28"]`. Each user connects from base + user ID. See [ADMIN.md](ADMIN.md#outgoing-addresses). |
+| `freebind` | `false` | Bind pool addresses that aren't configured locally (`IP_FREEBIND`). Not needed when the prefix is routed to `lo`. |
+| `strict_pools` | `false` | With pools, refuse an address family the pools don't cover instead of using the server's own address. |
+| `allow_private` | `false` | Let users connect to loopback, LAN, link-local and similar addresses. Off, so users can't make the server talk to internal services. Turn on for an ircd on the same host or LAN. |
+
+Addresses pinned by an admin always win over pools, and never fall back to
+the server's own address.
+
+## `[identd]`
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `false` | RFC 1413 ident: answers with the login name (10 characters at most). |
+| `listen` | `"127.0.0.1:1133"` | Use `:113` to run standalone (needs `CAP_NET_BIND_SERVICE`), or keep the default behind oidentd. |
+
+## `[listener]`
+
+Lets IRC clients attach to LoungeChat. See [IRC-CLIENTS.md](IRC-CLIENTS.md).
+
+| Key | Default | |
+|---|---|---|
+| `listen` | `""` | Plain-text address, e.g. `"127.0.0.1:6667"`. Empty = off. |
+| `listen_tls` | `""` | TLS address, e.g. `":6697"`. Needs both files below. |
+| `tls_cert`, `tls_key` | `""` | PEM files. Re-read when they change, so certbot renewals need no restart. |
+
+## `[[webirc]]`
+
+One block per IRC server that trusts LoungeChat with WEBIRC, so the server
+sees each browser user's IP and hostname instead of LoungeChat's.
+
+| Key | |
+|---|---|
+| `host` | The network's host as entered in the network form, or the host of its `wss://` URL. |
+| `password` | The WEBIRC password from the ircd's config. |
+| `gateway` | Gateway name sent to the ircd (default `loungechat`). |
+
+The ircd needs a matching block for LoungeChat's IP, e.g. UnrealIRCd's
+`webirc { mask …; password …; }` or InspIRCd's `<cgihost type="webirc">`.
+
+## `[[plugin]]`
+
+Plugins installed by the admin. See [PLUGINS.md](PLUGINS.md).
+
+| Key | Default | |
+|---|---|---|
+| `name` | | Required, unique. |
+| `command` | | argv, e.g. `["python3", "/opt/loungechat/plugins/dice.py"]`. |
+| `dir` | | Working directory. |
+| `scopes` | `[]` | What the plugin may do. It gets the intersection of these and what it asks for: `events raw commands send print filter_in filter_out storage http`. |
+| `default_on` | `false` | On for users who never touched it. |
+| `global` | `false` | On for everyone; users can't unload it (they can still limit it to some networks). Admins can also switch this in Settings → Plugins, which overrides the file. |
+| `config` | `{}` | Passed to the plugin as is (API keys…). |
+| `env` | `{}` | Extra environment variables; plugins otherwise get a minimal environment. |

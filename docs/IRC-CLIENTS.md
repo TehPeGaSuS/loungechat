@@ -1,0 +1,104 @@
+# Attaching IRC clients
+
+LoungeChat can act as a bouncer: IRC clients connect to it instead of to the
+networks, and share your connections, history and settings with the web
+interface. Lines you send from one client show up in the others.
+
+The admin enables it in `config.toml`:
+
+```toml
+[listener]
+listen = "127.0.0.1:6667"     # plain text: keep it local or on a VPN
+listen_tls = ":6697"
+tls_cert = "/etc/letsencrypt/live/chat.example.org/fullchain.pem"
+tls_key  = "/etc/letsencrypt/live/chat.example.org/privkey.pem"
+```
+
+The certificate files are re-read when they change. The user running
+LoungeChat needs read access to them (e.g. a certbot deploy hook that
+copies them, or group permissions on `/etc/letsencrypt/archive`).
+
+## Logging in
+
+Use your LoungeChat username and password:
+
+| Method | Username / password |
+|---|---|
+| SASL PLAIN (preferred) | `user/network@device` / your password |
+| Server password (PASS) | `user/network@device:password` |
+
+- `/network` picks one of your networks by name (as shown in the sidebar).
+  Leave it out with clients that support `soju.im/bouncer-networks` to get
+  all your networks over one login.
+- `@device` is optional and tells devices apart (for backlog of clients
+  without chathistory, e.g. `@laptop`, `@phone`).
+
+Without `/network` and without bouncer-networks support, you get your first
+network.
+
+What a client gets when it attaches:
+
+- your current nick, channels, topics and user lists (no new connection to
+  the network is made);
+- **`draft/chathistory`** served from LoungeChat's database, and
+  **`draft/read-marker`** shared with the web interface: reading a channel in
+  one place marks it read everywhere;
+- clients without chathistory get each buffer's unread lines (up to 100) when
+  they attach;
+- your ignore list and PM blocker apply here too.
+
+Adding, editing and removing networks is done in the web interface.
+
+## WeeChat
+
+With the [soju.py](https://github.com/weechat/scripts) script, WeeChat
+creates one server per LoungeChat network automatically:
+
+```
+/script install soju.py
+/server add lounge chat.example.org/6697 -tls
+/set irc.server.lounge.sasl_mechanism plain
+/set irc.server.lounge.sasl_username "alice@laptop"
+/set irc.server.lounge.sasl_password "${sec.data.lounge}"
+/secure set lounge <your password>
+/connect lounge
+```
+
+soju.py then adds one WeeChat server per LoungeChat network, named after it
+(e.g. `Libera`), each bound to that network.
+
+Without soju.py, add one server per network with
+`sasl_username "alice/Libera@laptop"`.
+
+WeeChat supports `draft/chathistory`, so missed lines are filled in when it
+reconnects.
+
+## Goguma
+
+Add a server: host `chat.example.org`, port `6697`, TLS on, username
+`alice@phone`, password your LoungeChat password. Goguma supports
+bouncer-networks, chathistory and read markers, so all your networks appear
+and read state follows the web interface.
+
+## irssi
+
+```
+/network add -sasl_mechanism PLAIN -sasl_username alice/Libera@irssi -sasl_password <password> libera-lc
+/server add -tls -network libera-lc chat.example.org 6697
+/connect libera-lc
+```
+
+irssi has no chathistory, so it gets unread lines when it attaches.
+
+## Other clients
+
+Anything that can do SASL PLAIN or a server password works. Clients that
+support `soju.im/bouncer-networks` (Goguma, gamja, Senpai, WeeChat with
+soju.py…) get all networks over one login; the rest use one login per
+network.
+
+## Limits
+
+Before login, each IP (IPv6 per /64) may have 8 connections and the
+listener 256 overall, and failed logins are throttled like on the web.
+Lines are limited to 8 KiB.
