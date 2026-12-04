@@ -22,6 +22,8 @@ export const DEFAULTS = {
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
 	avatars: true,
+	keepFormat: false, // colour picker: keep the style for next messages
+	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
 	autocomplete: true,
 	nickPostfix: ":",
 	userStyles: "",

@@ -4,6 +4,7 @@ import { tick, auth, connState, activeId, lastError, state, findBuffer, getHisto
 	setActive, send, login, boot, markRead, setOnBufferNew } from "./state.js";
 import { formatIRC, nickColour } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
+import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
@@ -298,7 +299,8 @@ function Input({ bufferId, nicks, nick }) {
 
 	const fileRef = useRef();
 	const [emojiOpen, setEmojiOpen] = useState(false);
-	useEffect(() => setEmojiOpen(false), [bufferId]);
+	const [colorOpen, setColorOpen] = useState(false);
+	useEffect(() => { setEmojiOpen(false); setColorOpen(false); }, [bufferId]);
 	// emoji: insert as is; emoticons get spaces around them so they stay separate words
 	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
 	const clear = () => { ref.current.value = ""; resize(); };
@@ -310,7 +312,9 @@ function Input({ bufferId, nicks, nick }) {
 			pastePrompt.value = { bufferId, text, onDone: clear };
 			return;
 		}
-		send({ type: "input", bufferId, text });
+		send({ type: "input", bufferId, text: applySticky(text) });
+		setColorOpen(false);
+		setEmojiOpen(false);
 		const hh = histRef.current;
 		hh.list.push(text);
 		if (hh.list.length > 100) hh.list.shift();
@@ -329,6 +333,13 @@ function Input({ bufferId, nicks, nick }) {
 		if (e.key === "Enter" && !e.shiftKey) {
 			e.preventDefault();
 			submit();
+			return;
+		}
+		// Ctrl+B/I/U insert the mIRC toggles, as in other IRC clients
+		const fmtKey = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && { b: "\x02", i: "\x1d", u: "\x1f" }[e.key.toLowerCase()];
+		if (fmtKey) {
+			e.preventDefault();
+			insertAtCursor(el, fmtKey, true);
 			return;
 		}
 		if (e.key === "Tab" && settings.value.autocomplete) {
@@ -366,7 +377,7 @@ function Input({ bufferId, nicks, nick }) {
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send"
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
 					const files = [...(e.clipboardData?.files || [])];
 					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
@@ -377,8 +388,12 @@ function Input({ bufferId, nicks, nick }) {
 					<button type="button" class="attach" title="Upload files" aria-label="Upload files" onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
 				</>
 			)}
+			<button type="button" class={`color-btn ${colorOpen ? "active" : ""} ${stickyActive() ? "sticky" : ""}`} title={stickyActive() ? "Colours and formatting (kept for your messages)" : "Colours and formatting"}
+				aria-label="Colours and formatting" aria-expanded={colorOpen}
+				onMouseDown={(e) => e.preventDefault()} onClick={() => { setColorOpen(!colorOpen); setEmojiOpen(false); }}><Icon name="palette" size={18} /></button>
+			{colorOpen && <ColorPopup textarea={ref.current} onClose={() => setColorOpen(false)} />}
 			<button type="button" class={`emoji-btn ${emojiOpen ? "active" : ""}`} title="Emoji" aria-label="Emoji" aria-expanded={emojiOpen}
-				onMouseDown={(e) => e.preventDefault()} onClick={() => setEmojiOpen(!emojiOpen)}><Icon name="smile" size={18} /></button>
+				onMouseDown={(e) => e.preventDefault()} onClick={() => { setEmojiOpen(!emojiOpen); setColorOpen(false); }}><Icon name="smile" size={18} /></button>
 			{emojiOpen && <EmojiPopup onPick={pickEmoji} onClose={() => setEmojiOpen(false)} onFocusInput={() => ref.current?.focus()} />}
 			<button type="submit" class="send" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>

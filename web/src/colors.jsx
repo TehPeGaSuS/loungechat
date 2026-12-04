@@ -1,0 +1,117 @@
+// Colour/format picker for the input (mIRC codes). "Keep for next messages"
+// makes the style stick to everything you send until you reset it.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { settings, setSetting } from "./settings.jsx";
+import { colour, formatIRC } from "./format.jsx";
+import { insertAtCursor } from "./upload.jsx";
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// codes turns a style into the mIRC control codes that start it.
+export function codes(st) {
+	if (!st) return "";
+	let s = (st.b ? "\x02" : "") + (st.i ? "\x1d" : "") + (st.u ? "\x1f" : "") + (st.s ? "\x1e" : "");
+	if (st.fg != null || st.bg != null) s += "\x03" + pad(st.fg ?? 99) + (st.bg != null ? "," + pad(st.bg) : "");
+	return s;
+}
+
+const empty = (st) => !st || (!st.b && !st.i && !st.u && !st.s && st.fg == null && st.bg == null);
+
+// applySticky adds the kept style to each line of a message (not to
+// commands, except the text of /me).
+export function applySticky(text) {
+	const st = settings.value.stickyFormat;
+	if (empty(st)) return text;
+	const pre = codes(st);
+	return text.split("\n").map((line) => {
+		if (!line) return line;
+		if (/^\/me /i.test(line)) return line.slice(0, 4) + pre + line.slice(4);
+		if (line.startsWith("/") && !line.startsWith("//")) return line;
+		return pre + line;
+	}).join("\n");
+}
+
+// inputStyle previews the kept style in the textarea itself.
+export function inputStyle() {
+	const st = settings.value.stickyFormat;
+	if (empty(st)) return undefined;
+	return {
+		color: st.fg != null && st.fg !== 99 ? colour(st.fg) : undefined,
+		background: st.bg != null ? colour(st.bg) : undefined,
+		fontWeight: st.b ? 700 : undefined,
+		fontStyle: st.i ? "italic" : undefined,
+		textDecoration: [st.u && "underline", st.s && "line-through"].filter(Boolean).join(" ") || undefined,
+	};
+}
+
+export const stickyActive = () => !empty(settings.value.stickyFormat);
+
+export function ColorPopup({ textarea, onClose }) {
+	const box = useRef();
+	const keep = !!settings.value.keepFormat;
+	const [target, setTarget] = useState("fg");
+	const [draft, setDraft] = useState(() => (keep && settings.value.stickyFormat) || {});
+	useEffect(() => {
+		const onDoc = (e) => { if (box.current && !box.current.contains(e.target) && !e.target.closest?.(".color-btn")) onClose(); };
+		const onEsc = (e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); textarea?.focus(); } };
+		document.addEventListener("mousedown", onDoc);
+		document.addEventListener("keydown", onEsc);
+		return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onEsc); };
+	}, []);
+
+	// one-off: insert at the cursor / wrap the selection, then close
+	const insertOnce = (st) => {
+		const el = textarea;
+		const { selectionStart: a, selectionEnd: b, value } = el;
+		const sel = value.slice(a, b);
+		const start = codes(st);
+		const text = sel ? start + sel + "\x0f" : start;
+		el.value = value.slice(0, a) + text + value.slice(b);
+		const pos = a + text.length;
+		el.setSelectionRange(pos, pos);
+		el.dispatchEvent(new Event("input"));
+		el.focus();
+		onClose();
+	};
+	const change = (patch) => {
+		const next = { ...draft, ...patch };
+		if (keep) { setDraft(next); setSetting("stickyFormat", empty(next) ? null : next); }
+		else insertOnce(patch);
+	};
+	const toggleKeep = (on) => {
+		setSetting("keepFormat", on);
+		if (!on) { setSetting("stickyFormat", null); setDraft({}); }
+	};
+	const reset = () => {
+		if (keep) { setDraft({}); setSetting("stickyFormat", null); }
+		else insertAtCursor(textarea, "\x0f", true), onClose();
+	};
+	const cur = keep ? draft : {};
+	return (
+		<div class="color-popup" ref={box} role="dialog" aria-label="Colours and formatting" onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
+			<div class="color-head">
+				<div class="segmented small">
+					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>Text</button>
+					<button type="button" class={target === "bg" ? "selected" : ""} onClick={() => setTarget("bg")}>Background</button>
+				</div>
+				<div class="fmt-btns">
+					<button type="button" class={cur.b ? "on" : ""} title="Bold (Ctrl+B)" onClick={() => change({ b: !cur.b })}><b>B</b></button>
+					<button type="button" class={cur.i ? "on" : ""} title="Italic (Ctrl+I)" onClick={() => change({ i: !cur.i })}><i>I</i></button>
+					<button type="button" class={cur.u ? "on" : ""} title="Underline (Ctrl+U)" onClick={() => change({ u: !cur.u })}><u>U</u></button>
+					<button type="button" class={cur.s ? "on" : ""} title="Strikethrough" onClick={() => change({ s: !cur.s })}><s>S</s></button>
+				</div>
+			</div>
+			<div class="swatches">
+				{Array.from({ length: 16 }, (_, n) => (
+					<button type="button" key={n} class={`swatch ${(target === "fg" ? cur.fg : cur.bg) === n ? "on" : ""}`} style={{ background: colour(n) }}
+						title={`${target === "fg" ? "Text" : "Background"} colour ${n}`} onClick={() => change(target === "fg" ? { fg: cur.fg === n && keep ? null : n } : { bg: cur.bg === n && keep ? null : n })} />
+				))}
+			</div>
+			<div class="color-foot">
+				<label class="keep"><input type="checkbox" checked={keep} onChange={(e) => toggleKeep(e.target.checked)} /> Keep for next messages</label>
+				<button type="button" class="btn btn-small btn-plain" onClick={reset}>Reset</button>
+			</div>
+			{keep && !empty(cur) && <div class="color-sample">{formatIRC(codes(cur) + "This is how your messages look")}</div>}
+		</div>
+	);
+}
