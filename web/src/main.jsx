@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, setOnBufferNew } from "./state.js";
-import { formatIRC, nickColour } from "./format.jsx";
+import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
@@ -544,7 +544,7 @@ function Topic({ buf }) {
 				}} onBlur={stop} />
 		);
 	}
-	return <span class="topic" title={buf.topic} onDblClick={() => buf.kind === "channel" && (ui.value = { ...ui.value, editTopic: buf.id })}>{formatIRC(buf.topic)}</span>;
+	return <span class="topic" title={stripIRC(buf.topic || "")} onDblClick={() => buf.kind === "channel" && (ui.value = { ...ui.value, editTopic: buf.id })}>{formatIRC(buf.topic)}</span>;
 }
 
 function App() {

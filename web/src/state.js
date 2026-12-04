@@ -1,3 +1,4 @@
+import { stripIRC } from "./format.jsx";
 import { signal } from "@preact/signals";
 import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
 import { adminInfo } from "./admin.jsx";
@@ -309,7 +310,7 @@ function notify(buf, msg) {
 	playSound();
 	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
 	const title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
-	const n = new Notification(title, { body: msg.text.replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}` });
+	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}` });
 	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
 }
 

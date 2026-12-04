@@ -638,3 +638,5 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .color-foot { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .color-foot .keep { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .color-sample { font-size: 13px; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
+.chat-input .color-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; flex: none; color: var(--muted); background: transparent; border: 0; padding: 0; cursor: pointer; }
+.chat-input .color-btn:hover, .chat-input .color-btn.active { color: var(--fg); background: var(--subtle); }
