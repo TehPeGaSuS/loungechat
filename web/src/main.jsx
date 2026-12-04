@@ -62,8 +62,8 @@ function Line({ m, cont }) {
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
-		case "notice": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "notice": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} />-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
 		case "part": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
@@ -136,6 +136,19 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => {
 		onPreviewLoad = () => requestAnimationFrame(() => { const el = ref.current; if (el && stick.current) el.scrollTop = el.scrollHeight; });
 		return () => (onPreviewLoad = null);
+	}, []);
+	// Content that grows after rendering (avatars and images loading, web
+	// fonts, the window resizing) must not leave us above the bottom.
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const pin = () => { if (stick.current) el.scrollTop = el.scrollHeight; };
+		el.addEventListener("load", pin, true); // img load events don't bubble: capture
+		el.addEventListener("error", pin, true);
+		document.fonts?.ready.then(pin);
+		const ro = new ResizeObserver(pin);
+		ro.observe(el);
+		return () => { el.removeEventListener("load", pin, true); el.removeEventListener("error", pin, true); ro.disconnect(); };
 	}, []);
 	useLayoutEffect(() => {
 		const el = ref.current;
