@@ -150,7 +150,10 @@ them: on the others it sees and does nothing.
 ## Appearance
 
 **Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes),
-font (**Default** or **Monospace** for messages, user list and input),
+message layout (**Compact**: time, nick and message on one line, wrapping
+under the avatar on phones; **Extended**: a header with avatar and nick, then
+that person's messages underneath, grouped while they keep talking), font
+(**Default** or **Monospace** for messages, user list and input),
 timestamps, link previews, status messages (show, condense, hide), coloured
 nicks, avatars, and your own CSS.
 

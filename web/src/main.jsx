@@ -53,8 +53,11 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 let onPreviewLoad = null;
 let lineNet = null; // network of the buffer being rendered (for avatars)
 
-function Line({ m }) {
-	const chat = ["message", "notice", "action"].includes(m.type);
+const CHAT = ["message", "notice", "action"];
+
+function Line({ m, cont }) {
+	const chat = CHAT.includes(m.type);
+	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} />;
 	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
@@ -99,6 +102,27 @@ function Line({ m }) {
 	);
 }
 
+// ExtLine: Extended layout. A header (time, avatar, nick) starts each run of
+// lines from one person; the lines themselves sit underneath.
+function ExtLine({ m, cont }) {
+	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> });
+	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
+	return (
+		<div class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
+			{!cont && <div class="ext-head">
+				<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
+				<Avatar net={lineNet} nick={m.nick} size={18} />{nick}
+			</div>}
+			<div class="ext-body">
+				{cont && <time class="ext-time" title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>}
+				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
+				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
+			</div>
+		</div>
+	);
+}
+
 function Messages({ bufferId, net, buf }) {
 	lineNet = net;
 	tick.value; // subscribe: lines can be added to this buffer without its props changing
@@ -139,6 +163,7 @@ function Messages({ bufferId, net, buf }) {
 			{(() => {
 				// one flat, keyed list
 				const items = [];
+				let prev = null; // previous chat line, for Extended runs
 				for (const g of groupMessages(h.msgs, reveal)) {
 					if (g.hiddenIgnored) {
 						const n = g.hiddenIgnored.length;
@@ -153,8 +178,12 @@ function Messages({ bufferId, net, buf }) {
 					if (d !== lastDay) {
 						lastDay = d;
 						items.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
+						prev = null;
 					}
-					items.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} />);
+					const isChat = !g.msgs && CHAT.includes(g.type);
+					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
+					items.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
+					prev = isChat ? g : null;
 				}
 				return items;
 			})()}

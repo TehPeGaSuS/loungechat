@@ -23,6 +23,7 @@ export const DEFAULTS = {
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
 	avatars: true,
+	layout: "compact", // "compact" | "extended" message layout
 	chatFont: "default", // "default" | "mono": messages, user list and input
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
@@ -56,6 +57,7 @@ function applyLocal(s) {
 	localStorage.setItem("lc.theme", s.theme);
 	applyTheme(s.theme);
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
+	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
 	let el = document.getElementById("user-styles");
 	if (!el) { el = document.createElement("style"); el.id = "user-styles"; document.head.appendChild(el); }
 	el.textContent = s.userStyles || "";
@@ -160,6 +162,13 @@ function Appearance() {
 					</button>
 				))}
 			</div>
+			<h2>Message layout</h2>
+			<div class="segmented">
+				{[["compact", "Compact"], ["extended", "Extended"]].map(([v, l]) => (
+					<button key={v} class={(s.layout || "compact") === v ? "selected" : ""} onClick={() => setSetting("layout", v)}>{l}</button>
+				))}
+			</div>
+			<p class="setting-desc">Compact: time, nick and message on one line. Extended: a name header, then that person's messages underneath.</p>
 			<h2>Font</h2>
 			<div class="segmented">
 				{[["default", "Default"], ["mono", "Monospace"]].map(([v, l]) => (

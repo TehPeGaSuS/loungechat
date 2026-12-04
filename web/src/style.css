@@ -649,3 +649,28 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 /* Monospace font option (Settings > Appearance) */
 html[data-font="mono"] .messages, html[data-font="mono"] .userlist .names, html[data-font="mono"] .chat-input textarea,
 html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
+
+/* ---------- Extended layout ---------- */
+.line.ext { display: block; padding: 0 20px 0 16px; }
+.line.ext:not(.cont) { margin-top: 6px; }
+.ext-head { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+.ext-head time { width: auto; padding: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; order: 3; margin-left: 4px; }
+.ext-head .nick { font-weight: 700; }
+.ext-body { position: relative; padding-left: 24px; }
+.line.ext .text { display: block; padding: 1px 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ext-body .ext-time { position: absolute; left: -12px; width: 34px; top: 3px; font-size: 10.5px; color: var(--muted); visibility: hidden; text-align: right; }
+.line.ext.cont:hover .ext-time { visibility: visible; }
+.line.ext.t-action .text { font-style: italic; }
+html[data-avatars="off"] .ext-body { padding-left: 0; }
+html[data-avatars="off"] .ext-body .ext-time { display: none; }
+
+/* ---------- Compact on narrow screens: wraps under the avatar ---------- */
+@media (max-width: 768px) {
+	.line:not(.ext) { display: block; position: relative; padding: 2px 10px 2px 70px; }
+	.line:not(.ext) time { position: absolute; left: 10px; top: 4px; width: 56px; padding: 0; font-size: 12px; }
+	.line:not(.ext) .from { display: inline; width: auto; max-width: none; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
+	.line:not(.ext) .from .avatar { vertical-align: -3px; margin-right: 4px; }
+	.line:not(.ext) .text { display: inline; padding: 0; border: 0; }
+	.line.ext { padding-left: 10px; padding-right: 10px; }
+	.line.t-condensed:not(.ext) .from { display: inline-flex; vertical-align: middle; padding-right: 4px; }
+}
