@@ -9,6 +9,7 @@ import { avatarColour } from "./format.jsx";
 
 export const myAvatar = signal("");
 const failed = new Set();
+const failedTick = signal(0);
 
 export function avatarURL(net, nick) {
 	if (!net || !nick) return "";
@@ -27,11 +28,15 @@ export function avatarURL(net, nick) {
 
 export function Avatar({ net, nick, size = 20 }) {
 	if (!settings.value.avatars) return null;
+	failedTick.value; // subscribe: re-render when a picture fails
 	const src = avatarURL(net, nick);
 	const style = { width: size + "px", height: size + "px" };
 	if (src) {
+		const raw = net.avatars?.[nick.toLowerCase()] || myAvatar.value;
+		// a broken picture falls back to the letter through a normal re-render
+		// (never by editing the DOM behind Preact's back)
 		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
-			onError={(e) => { failed.add(net.avatars?.[nick.toLowerCase()] || myAvatar.value); e.target.replaceWith(Object.assign(document.createElement("span"), { className: "avatar initial", textContent: initial(nick), style: `width:${size}px;height:${size}px;background:${avatarColour(nick)}` })); }} />;
+			onError={() => { failed.add(raw); failedTick.value++; }} />;
 	}
 	return <span class="avatar initial" style={{ ...style, background: avatarColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
 }
