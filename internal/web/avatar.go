@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -30,6 +31,8 @@ const (
 	avatarMaxInput  = 5 << 20
 	avatarMaxPixels = 16_000_000 // decompression bombs
 )
+
+var avatarMu sync.Mutex
 
 var avatarNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,40}\.jpg$`)
 
@@ -64,6 +67,8 @@ func (s *Server) avatarUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodDelete {
+		avatarMu.Lock()
+		defer avatarMu.Unlock()
 		old := us.AvatarURLForWeb()
 		if err := us.SetAvatar(""); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
@@ -73,6 +78,8 @@ func (s *Server) avatarUpload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"url": ""})
 		return
 	}
+	avatarMu.Lock() // one avatar change at a time: no orphaned files
+	defer avatarMu.Unlock()
 	r.Body = http.MaxBytesReader(w, r.Body, avatarMaxInput+1<<16)
 	f, _, err := r.FormFile("file")
 	if err != nil {
@@ -143,8 +150,8 @@ func decodeAvatar(f io.ReadSeeker) (image.Image, error) {
 	}
 	b := src.Bounds()
 	side := min(b.Dx(), b.Dy())
-	crop := image.Rect(b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2, 0, 0)
-	crop.Max = crop.Min.Add(image.Pt(side, side))
+	x, y := b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2 // centre square
+	crop := image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+side, y+side)}
 	out := image.NewRGBA(image.Rect(0, 0, avatarSize, avatarSize))
 	// white under transparent pixels (JPEG has no alpha)
 	for i := range out.Pix {

@@ -144,7 +144,7 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		return
 	}
 	if n > max {
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", s.cfg.Uploads.MaxSizeMB)})
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", max>>20)})
 		return
 	}
 	if prov != nil {

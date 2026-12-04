@@ -363,6 +363,11 @@ func (s *Service) DeleteRemote(ctx context.Context, userID, id int64) error {
 	var req *http.Request
 	switch kind {
 	case "0x0":
+		fu, e1 := url.Parse(r.URL)
+		pu, e2 := url.Parse(p.URL)
+		if e1 != nil || e2 != nil || fu.Scheme != pu.Scheme || fu.Host != pu.Host {
+			return s.st.DeleteRemoteUpload(ctx, userID, id) // link isn't on the host: just forget it
+		}
 		req, err = http.NewRequestWithContext(ctx, http.MethodPost, r.URL, strings.NewReader(url.Values{"token": {info}, "delete": {""}}.Encode()))
 		if err == nil {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

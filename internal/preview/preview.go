@@ -336,7 +336,11 @@ func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 	if rg := r.Header.Get("Range"); rg != "" && !avatar { // lets video seek
 		req.Header.Set("Range", rg)
 	}
-	resp, err := f.stream.Do(req)
+	client := f.stream
+	if avatar {
+		client = f.client // 15 s overall: a slow host can't hold requests open
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		http.Error(w, "fetch failed", http.StatusBadGateway)
 		return

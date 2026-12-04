@@ -1,116 +1,84 @@
+# LoungeChat configuration. Copy to config.toml and adjust.
+# Every option is optional; the values shown are the defaults unless noted.
+# Full reference: docs/CONFIG.md
+#
+# TOML note: top-level keys must come before the first [section]. A key
+# written after a [section] header belongs to that section.
+
+# Address of the web interface. Keep it on 127.0.0.1 behind a reverse proxy.
 listen = "127.0.0.1:9000"
-# Set when LoungeChat is behind an HTTPS reverse proxy.
+
+# Mark the session cookie Secure. Set to true when users reach LoungeChat
+# over HTTPS (normally: behind a reverse proxy that terminates TLS).
 secure_cookies = false
 
-[database]
-driver = "sqlite"          # or "postgres"
-dsn = "loungechat.db"      # postgres: "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
+# Take the browser's IP from the last X-Forwarded-For hop and the scheme
+# from X-Forwarded-Proto. Only behind a reverse proxy you control.
+trust_proxy = false
 
+
+[database]
+driver = "sqlite"            # or "postgres"
+dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
+
+
+# Pre-filled in the "Connect to a network" form.
 [default_network]
 name = "Libera.Chat"
-host = "irc.libera.chat"
+host = "irc.libera.chat"     # or a ws:// / wss:// URL for IRC over WebSocket
 port = 6697
 tls = true
 
-# Take the browser IP from X-Forwarded-For (only behind a trusted reverse proxy).
-trust_proxy = false
-
-# WEBIRC: pass the browser user's real IP/hostname to the ircd.
-# The ircd needs a matching webirc/proxy block for this host's IP.
-#[[webirc]]
-#host = "irc.example.org"     # network host, or the host of a wss:// URL
-#password = "secret"
-#gateway = "loungechat"
 
 [history]
-# Lines per buffer sent on login/reconnect; older lines load from the
-# database as you scroll up (like IRCv3 CHATHISTORY BEFORE).
+# Lines per buffer sent to the browser on login/reconnect; older lines load
+# from the database as you scroll up. 0 = load a buffer when it's opened.
 initial_lines = 100
-# Maximum lines per "load older" request.
+# Lines per "load older" request.
 page_lines = 200
+
 
 [uploads]
 enabled = true
-dir = "uploads"          # relative to the working directory
-max_size_mb = 25         # per file
-quota_mb = 500           # per user, 0 = unlimited
-ttl = "30d"              # delete after this long ("0" = keep forever); also accepts "12h"
-public_url = ""          # e.g. "https://chat.example.org"; empty = from the request
-paste_lines = 3          # longer pastes offer "send as text file"
+dir = "uploads"              # also holds avatars/ ; relative to the working directory
+max_size_mb = 25             # largest single file on this server
+quota_mb = 500               # per user on this server, 0 = unlimited
+ttl = "30d"                  # delete files after this long ("0" = keep); "12h" works too
+public_url = ""              # base for links, e.g. "https://chat.example.org"; empty = from the request
+paste_lines = 3              # pastes longer than this offer "send as text file"
+fallback = true              # when a third-party host fails, store the file here instead
 
-[previews]
-# Server-side link previews + media proxy (browsers never contact the linked site).
-enabled = true
-
-# Outgoing addresses. Each user connects from base + user ID in the pool of
-# the matching family (user 7 -> 2001:db8:1::7). Pins set with
-# `loungechat setip` win over the pool; a pinned address never falls back to
-# the server's own address for the other family. Users can't change these.
-[upstream]
-user_ip = []            # e.g. ["2001:db8:1::/64", "192.0.2.16/28"]
-freebind = false        # bind pool addresses not on an interface (IP_FREEBIND);
-                        # or route the prefix: ip -6 route add local 2001:db8:1::/64 dev lo
-
-# RFC 1413 ident for LoungeChat's IRC connections (answers with the login
-# name, max 10 chars). Behind oidentd, add to /etc/oidentd.conf:
-#   user <loungechat-unix-user> { default { force forward 127.0.0.1 1133 } }
-[identd]
-enabled = false
-listen = "127.0.0.1:1133"
-
-# IRC clients (WeeChat, Goguma, irssi, …) can attach to LoungeChat.
-# Log in with SASL PLAIN as user/network (append @device to tell devices
-# apart), or PASS user/network:password. Without a network, clients with
-# soju.im/bouncer-networks (Goguma, WeeChat + soju.py) get every network.
-[listener]
-# listen = "127.0.0.1:6667"
-# listen_tls = ":6697"
-# tls_cert = "/etc/letsencrypt/live/example.org/fullchain.pem"
-# tls_key = "/etc/letsencrypt/live/example.org/privkey.pem"
-
-[upstream]
-# user_ip = ["2001:db8:1::/64", "192.0.2.16/28"]   # per-user source addresses
-# freebind = true
-# Let users connect to loopback/LAN networks (e.g. a local ircd). Off by
-# default: otherwise any user could make the server talk to internal services.
-# allow_private = false
-# With pools: refuse an address family the pools don't cover instead of
-# using the server's own address.
-# strict_pools = false
-
-# When a chosen host fails, store the file here instead (within max_size_mb
-# and quota_mb). Default true.
-# fallback = true
+# Third-party hosts users may pick instead of this server (Settings →
+# General → Uploads). Files go through LoungeChat, so upload passwords and
+# tokens never reach browsers. Types: 0x0, litterbox, catbox, jirafeau,
+# custom. See docs/CONFIG.md for every field.
 #
-# Third-party upload hosts. Users pick one (Settings → General → Uploads)
-# instead of the built-in storage. Files go through LoungeChat, so upload
-# passwords never reach browsers.
 # [[uploads.provider]]
 # id = "x0"
 # label = "x0.at"
 # type = "0x0"                 # 0x0.st, x0.at (single_php_filehost), envs.sh…
 # url = "https://x0.at/"
-# expiry = ["24", "168"]       # hours offered to users; first = default
+# expiry = ["24", "168"]       # hours offered to users; the first is the default
 # secret = true                # long, hard-to-guess names
 #
 # [[uploads.provider]]
 # id = "litterbox"
-# type = "litterbox"           # expiry: 1h 12h 24h 72h
+# type = "litterbox"           # temporary: 1h 12h 24h 72h
 #
 # [[uploads.provider]]
 # id = "catbox"
 # type = "catbox"              # permanent
-# allow_userhash = true        # users can add their account hash (enables delete)
+# allow_userhash = true        # users may add their Catbox userhash (enables Delete)
 #
 # [[uploads.provider]]
-# id = "jira"
+# id = "files"
 # label = "Our Jirafeau"
 # type = "jirafeau"
 # url = "https://files.example.org/"
 # upload_password = "secret"   # if the instance has one
 # expiry = ["day", "week", "month"]
 # allow_password = true        # users may set a download password
-# allow_one_time = true
+# allow_one_time = true        # users may ask for one-time downloads
 #
 # [[uploads.provider]]
 # id = "other"
@@ -120,3 +88,67 @@ listen = "127.0.0.1:1133"
 # fields = { private = "1" }
 # headers = { Authorization = "Bearer …" }
 # response = "json:data.url"   # or "text", or "regex:(https://\\S+)"
+
+
+[previews]
+# Server-side link previews and media proxy: browsers never contact the
+# linked sites. Avatars always use their own image-only proxy.
+enabled = true
+
+
+# Outgoing connections to IRC servers.
+[upstream]
+# Per-user source addresses: each user connects from base + user ID in the
+# pool of the matching family (user 7 → 2001:db8:1::7). Addresses pinned by
+# an admin (CLI `setip` or Settings → Users) win over the pool.
+user_ip = []                 # e.g. ["2001:db8:1::/64", "192.0.2.16/28"]
+# Bind pool addresses that aren't local yet (IP_FREEBIND). Not needed when
+# the prefix is routed to lo: ip -6 route add local 2001:db8:1::/64 dev lo
+freebind = false
+# With pools: refuse an address family the pools don't cover, instead of
+# connecting from the server's own address.
+strict_pools = false
+# Let users connect to loopback/LAN/link-local addresses (e.g. an ircd on
+# the same host). Off: otherwise any user could make the server talk to
+# internal services.
+allow_private = false
+
+
+# RFC 1413 ident for LoungeChat's IRC connections: answers with the login
+# name (10 characters at most). Standalone on :113, or behind oidentd:
+#   user <loungechat-unix-user> { default { force forward 127.0.0.1 1133 } }
+[identd]
+enabled = false
+listen = "127.0.0.1:1133"
+
+
+# IRC clients (WeeChat, Goguma, irssi…) can attach to LoungeChat.
+# Log in with SASL PLAIN as user/network (add @device to tell devices
+# apart), or PASS user/network:password. Without /network, clients with
+# soju.im/bouncer-networks get every network. See docs/IRC-CLIENTS.md.
+[listener]
+listen = ""                  # e.g. "127.0.0.1:6667"; empty = off
+listen_tls = ""              # e.g. ":6697"
+tls_cert = ""                # re-read when it changes (certbot renewals just work)
+tls_key = ""
+
+
+# WEBIRC: pass each browser user's real IP/hostname to the ircd. The ircd
+# needs a matching webirc/proxy block for LoungeChat's IP. One block per host.
+# [[webirc]]
+# host = "irc.example.org"     # network host, or the host of a wss:// URL
+# password = "secret"
+# gateway = "loungechat"
+
+
+# Plugins: separate programs talking JSON lines on stdin/stdout. Users turn
+# them on in Settings → Plugins (and can limit them to some networks).
+# See docs/PLUGINS.md.
+# [[plugin]]
+# name = "dice"
+# command = ["python3", "/opt/loungechat/plugins/dice.py"]
+# scopes = ["commands", "send", "print", "filter_out", "events", "storage", "http"]
+# default_on = false           # on for users who never touched it
+# global = false               # on for everyone, users can't unload it (admins can toggle in the web UI)
+# config = { api_key = "…" }   # passed to the plugin as is
+# env = { LANG = "C.UTF-8" }   # the plugin gets a minimal environment otherwise
