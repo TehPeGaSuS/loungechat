@@ -666,8 +666,8 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 
 /* ---------- Compact on narrow screens: wraps under the avatar ---------- */
 @media (max-width: 768px) {
-	.line:not(.ext) { display: block; position: relative; padding: 2px 10px 2px 70px; }
-	.line:not(.ext) time { position: absolute; left: 10px; top: 4px; width: 56px; padding: 0; font-size: 12px; }
+	.line:not(.ext) { display: block; padding: 2px 10px; }
+	.line:not(.ext) time { display: inline; width: auto; padding: 0 5px 0 0; font-size: 13px; }
 	.line:not(.ext) .from { display: inline; width: auto; max-width: none; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
 	.line:not(.ext) .from .avatar { vertical-align: -3px; margin-right: 4px; }
 	.line:not(.ext) .text { display: inline; padding: 0; border: 0; }
@@ -677,5 +677,5 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 	.line.ext .ext-col { border: 0; padding: 1px 0; }
 	.line.ext:not(.cont) .ext-col { padding-top: 8px; }
 	.line.ext .head-time { display: inline; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 2px; }
-	.line.t-condensed:not(.ext) .from { display: inline-flex; vertical-align: middle; padding-right: 4px; }
+	.line.t-condensed:not(.ext) .from { display: inline-flex; vertical-align: -2px; padding-right: 4px; }
 }
