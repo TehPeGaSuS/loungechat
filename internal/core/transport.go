@@ -140,6 +140,7 @@ func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(
 // dialTransport connects to a network over TCP, TLS or WebSocket.
 func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate) (transport, string, error) {
 	if isWebSocketURL(host) {
+		host = wsWithPort(host, port)
 		t, err := dialWebSocket(ctx, host, dial, cert)
 		return t, host, err
 	}
@@ -213,4 +214,15 @@ func ircSafe(s string) string {
 // ircWord also drops spaces (nicks, usernames, channel keys).
 func ircWord(s string) string {
 	return strings.NewReplacer(" ", "", ",", "").Replace(ircSafe(s))
+}
+
+// wsWithPort puts the form's port into a ws(s):// URL that has none
+// ("wss://irc.example.org" + 8097). A port written in the URL wins.
+func wsWithPort(raw string, port int) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Port() != "" || port <= 0 {
+		return raw
+	}
+	u.Host = net.JoinHostPort(u.Hostname(), itoa(port))
+	return u.String()
 }

@@ -545,6 +545,7 @@ const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onc
 
 function NetworkForm({ net, onClose }) {
 	const [pane, setPane] = useState("connection");
+	const [wsScheme, setWsScheme] = useState(((net?.host || "").match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "");
 	const [defaults, setDefaults] = useState(net || null);
 	useEffect(() => {
 		if (!net) fetch("/api/config").then((r) => r.json()).then((c) => setDefaults({ ...(c.defaultNetwork || {}), nick: state.username, tls: c.defaultNetwork?.tls ?? true }));
@@ -582,12 +583,14 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label>Name</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
 				<div class="connect-row"><label>Server</label>
 					<div class="input-wrap">
-						<input class="input" name="host" defaultValue={defaults.host} required placeholder="irc.example.org or wss://irc.example.org/" />
-						<input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} aria-label="Port" />
+						<input class="input" name="host" defaultValue={defaults.host} required placeholder="irc.example.org or wss://irc.example.org/"
+							onInput={(e) => setWsScheme((e.target.value.match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "")} />
 					</div>
 				</div>
-				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls} /> Use secure connection (TLS)</label></div>
-				<div class="connect-row"><label /><p class="hint">A <code>ws://</code> or <code>wss://</code> URL connects over WebSocket; port and TLS then come from the URL.</p></div>
+				<div class="connect-row"><label>Port</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} /></div>
+				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
+					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> Use secure connection (TLS)</label></div>
+				<div class="connect-row"><label /><p class="hint">A <code>ws://</code> or <code>wss://</code> URL connects over WebSocket. TLS then follows the URL (<code>wss://</code> = encrypted); the port box is used unless the URL has its own port. <code>ws://</code> is unencrypted, like a plain-text port.</p></div>
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>
