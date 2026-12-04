@@ -263,7 +263,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .connect-row > .input, .connect-row .input-wrap { flex: 1; min-width: 0; }
 .connect-row .input-wrap { display: flex; gap: 8px; }
 .connect-row .input-wrap .input:first-child { flex: 1; min-width: 0; }
-.connect-row .port { width: 90px; }
+.connect-row .input.port { width: 7em; flex: none; max-width: 7em; }
 .connect-row .tls { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .connect-row .hint { margin: 0; font-size: 13px; color: var(--muted); }
 .window > p.container { color: var(--muted); }
