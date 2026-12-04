@@ -55,11 +55,12 @@ export function uploadFile(file, name = file.name) {
 }
 
 // insertAtCursor puts text into the chat textarea, space-separated (TL behaviour).
-export function insertAtCursor(el, text) {
+// tight=true inserts without padding spaces (emoji).
+export function insertAtCursor(el, text, tight = false) {
 	const { selectionStart: a, selectionEnd: b, value } = el;
 	const before = value.slice(0, a), after = value.slice(b);
-	const pre = before && !/\s$/.test(before) ? " " : "";
-	const post = after && !/^\s/.test(after) ? " " : "";
+	const pre = !tight && before && !/\s$/.test(before) ? " " : "";
+	const post = !tight && after && !/^\s/.test(after) ? " " : "";
 	el.value = before + pre + text + post + after;
 	const pos = (before + pre + text + post).length;
 	el.setSelectionRange(pos, pos);

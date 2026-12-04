@@ -2,6 +2,8 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -12,9 +14,12 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
+	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -120,6 +125,9 @@ func (s *Server) Handler() http.Handler {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if serveGzip(w, r, sub) {
+			return
 		}
 		files.ServeHTTP(w, r)
 	})
@@ -449,4 +457,54 @@ func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, new
 		return err
 	}
 	return s.st.SetPasswordByID(ctx, usr.ID, string(h))
+}
+
+// gzCache holds compressed copies of embedded text assets (built once).
+var gzCache sync.Map // path -> []byte (nil = not worth compressing)
+
+// serveGzip answers with a pre-compressed embedded asset when the browser
+// accepts gzip. Reports whether it handled the request.
+func serveGzip(w http.ResponseWriter, r *http.Request, fsys fs.FS) bool {
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") || r.Header.Get("Range") != "" {
+		return false
+	}
+	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if name == "" {
+		name = "index.html"
+	}
+	ext := path.Ext(name)
+	if ext != ".js" && ext != ".css" && ext != ".json" && ext != ".html" && ext != ".svg" {
+		return false
+	}
+	v, ok := gzCache.Load(name)
+	if !ok {
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return false
+		}
+		var buf bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+		zw.Write(raw)
+		zw.Close()
+		var out []byte
+		if buf.Len() < len(raw) {
+			out = buf.Bytes()
+		}
+		v, _ = gzCache.LoadOrStore(name, out)
+	}
+	gz := v.([]byte)
+	if gz == nil {
+		return false
+	}
+	h := w.Header()
+	h.Set("Content-Encoding", "gzip")
+	h.Set("Vary", "Accept-Encoding")
+	if ct := mime.TypeByExtension(ext); ct != "" {
+		h.Set("Content-Type", ct)
+	}
+	h.Set("Content-Length", strconv.Itoa(len(gz)))
+	if r.Method != http.MethodHead {
+		w.Write(gz)
+	}
+	return true
 }

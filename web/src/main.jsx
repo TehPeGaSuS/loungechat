@@ -9,6 +9,8 @@ import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChan
 import "./style.css";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle } from "./preview.jsx";
+import { EmojiPopup } from "./emoji.jsx";
+import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
@@ -252,6 +254,10 @@ function Input({ bufferId, nicks, nick }) {
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
 	const fileRef = useRef();
+	const [emojiOpen, setEmojiOpen] = useState(false);
+	useEffect(() => setEmojiOpen(false), [bufferId]);
+	// emoji: insert as is; emoticons get spaces around them so they stay separate words
+	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
 	const clear = () => { ref.current.value = ""; resize(); };
 	const submit = () => {
 		const text = ref.current.value;
@@ -328,6 +334,9 @@ function Input({ bufferId, nicks, nick }) {
 					<button type="button" class="attach" title="Upload files" aria-label="Upload files" onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
 				</>
 			)}
+			<button type="button" class={`emoji-btn ${emojiOpen ? "active" : ""}`} title="Emoji" aria-label="Emoji" aria-expanded={emojiOpen}
+				onMouseDown={(e) => e.preventDefault()} onClick={() => setEmojiOpen(!emojiOpen)}><Icon name="smile" size={18} /></button>
+			{emojiOpen && <EmojiPopup onPick={pickEmoji} onClose={() => setEmojiOpen(false)} onFocusInput={() => ref.current?.focus()} />}
 			<button type="submit" class="send" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>
 	);

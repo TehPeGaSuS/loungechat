@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
+    "emoji-picker-element": "^1.30.0",
+    "emoji-picker-element-data": "^1.9.0",
     "preact": "^11.2.0"
   },
   "devDependencies": {
