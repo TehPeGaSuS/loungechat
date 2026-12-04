@@ -102,6 +102,8 @@ type Config struct {
 	Identd Identd `toml:"identd"`
 	// Listener lets IRC clients (WeeChat, Goguma, …) attach to LoungeChat.
 	Listener Listener `toml:"listener"`
+	// Plugins are separate programs speaking JSON lines (see docs/PLUGINS.md).
+	Plugins []Plugin `toml:"plugin"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -146,6 +148,25 @@ type Upstream struct {
 	// an interface (IP_FREEBIND). Otherwise route the prefix locally:
 	//   ip -6 route add local 2001:db8::/64 dev lo
 	Freebind bool `toml:"freebind"`
+}
+
+// Plugin is installed by the admin; each user opts in in Settings → Plugins.
+type Plugin struct {
+	Name    string   `toml:"name"`
+	Command []string `toml:"command"` // argv, e.g. ["python3", "/opt/lc-plugins/dice.py"]
+	Dir     string   `toml:"dir"`     // working directory (optional)
+	// Scopes the admin grants; the plugin gets the intersection with what it
+	// asks for. events raw commands send print filter_in filter_out storage http
+	Scopes []string `toml:"scopes"`
+	// DefaultOn enables the plugin for users who never touched it.
+	DefaultOn bool `toml:"default_on"`
+	// Global plugins are on for every user and can't be turned off by them
+	// (third-party uploads, avatars, network-wide policy…).
+	Global bool `toml:"global"`
+	// Config is passed to the plugin as is (API keys and such).
+	Config map[string]any `toml:"config"`
+	// Env adds environment variables (the plugin gets a minimal environment).
+	Env map[string]string `toml:"env"`
 }
 
 type Listener struct {

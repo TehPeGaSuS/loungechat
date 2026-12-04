@@ -177,6 +177,9 @@ func (n *NetConn) status(text string) {
 }
 
 func (n *NetConn) setDisconnected(err error) {
+	if n.connected {
+		go n.pluginStatus(false)
+	}
 	n.mu.Lock()
 	n.connected = false
 	n.conn = nil
@@ -347,6 +350,7 @@ func (n *NetConn) addMsg(b *bufState, m *store.Message) {
 		log.Printf("store message: %v", err)
 	}
 	n.u.broadcast(Event{Type: "msg", NetworkID: n.cfg.ID, BufferID: b.ID, Msg: m})
+	n.pluginLine(b, m)
 }
 
 func (n *NetConn) sendUsers(b *bufState) {
@@ -403,6 +407,11 @@ func (n *NetConn) handle(m *irc.Message) {
 	defer func() { n.curIgn, n.curFrom = "", "" }()
 	n.dropDown = n.curIgn != ""
 	defer n.forwardDown(m)
+	if !self && n.curIgn == "" && n.filterIn(m, m.Param(0)) {
+		n.dropDown = true
+		return
+	}
+	defer n.pluginRaw(m)
 
 	if ref := m.Tags["batch"]; ref != "" {
 		if bi := n.batches[ref]; bi != nil && bi.typ == "chathistory" {
@@ -469,6 +478,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		conn := true
 		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
+		go n.pluginStatus(true)
 		for _, b := range n.buffers {
 			if b.Kind == "query" {
 				n.requestGap(b)

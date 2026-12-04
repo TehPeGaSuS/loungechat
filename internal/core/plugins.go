@@ -1,0 +1,911 @@
+package core
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"gopkg.in/irc.v4"
+	"loungechat/internal/config"
+	"loungechat/internal/store"
+)
+
+// Plugins, ZNC style: the admin installs them in config.toml with the
+// scopes they may use; users opt in (Settings → Plugins). Each plugin is a
+// separate process speaking JSON lines on stdin/stdout (docs/PLUGINS.md).
+//
+// What a plugin can never reach: passwords, client certificates, bind
+// addresses, the database, other users' data, or users who haven't enabled
+// it. Everything it sends goes through the same paths as the user's own
+// input (paced send queue, no registration commands).
+
+const pluginAPI = 1
+
+var allScopes = []string{"events", "raw", "commands", "send", "print", "filter_in", "filter_out", "storage", "http"}
+
+var pluginNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+type PluginCommand struct {
+	Name  string `json:"name"`
+	Usage string `json:"usage,omitempty"`
+	Help  string `json:"help,omitempty"`
+}
+
+type PluginSetting struct {
+	Key     string   `json:"key"`
+	Label   string   `json:"label"`
+	Type    string   `json:"type"` // text | password | bool | number | select | textarea
+	Default any      `json:"default,omitempty"`
+	Options []string `json:"options,omitempty"`
+	Help    string   `json:"help,omitempty"`
+}
+
+type pluginReg struct {
+	Description string          `json:"description"`
+	Version     string          `json:"version"`
+	Scopes      []string        `json:"scopes"` // asked for
+	Commands    []PluginCommand `json:"commands"`
+	Settings    []PluginSetting `json:"settings"`
+	HTTPPublic  bool            `json:"http_public"` // pages reachable without logging in
+}
+
+type pluginProc struct {
+	m   *Manager
+	cfg config.Plugin
+
+	mu      sync.Mutex
+	in      chan []byte // to the plugin's stdin
+	reg     pluginReg
+	granted map[string]bool
+	running bool
+	global  bool // config's global, overridden by the admin in the web UI
+	pending map[string]chan map[string]json.RawMessage
+	seq     atomic.Int64
+	dropped atomic.Int64
+}
+
+// ---------- process management ----------
+
+func (m *Manager) startPlugins() {
+	m.plugins = map[string]*pluginProc{}
+	globals, _ := m.store.PluginGlobals(context.Background())
+	for _, c := range m.cfg.Plugins {
+		if !pluginNameRe.MatchString(c.Name) || len(c.Command) == 0 {
+			log.Printf("plugin %q: needs a name (a-z, 0-9, _ -) and a command; skipped", c.Name)
+			continue
+		}
+		if m.plugins[c.Name] != nil {
+			log.Printf("plugin %q: duplicate name; skipped", c.Name)
+			continue
+		}
+		p := &pluginProc{m: m, cfg: c, global: c.Global, pending: map[string]chan map[string]json.RawMessage{}}
+		if g, ok := globals[c.Name]; ok {
+			p.global = g
+		}
+		m.plugins[c.Name] = p
+		go p.supervise()
+	}
+}
+
+func (p *pluginProc) logf(format string, a ...any) {
+	log.Printf("plugin %s: "+format, append([]any{p.cfg.Name}, a...)...)
+}
+
+func (p *pluginProc) supervise() {
+	backoff := time.Second
+	for {
+		start := time.Now()
+		err := p.run()
+		p.mu.Lock()
+		p.running = false
+		for id, ch := range p.pending {
+			close(ch)
+			delete(p.pending, id)
+		}
+		p.mu.Unlock()
+		if time.Since(start) > time.Minute {
+			backoff = time.Second
+		}
+		p.logf("exited (%v); restarting in %s", err, backoff)
+		time.Sleep(backoff)
+		backoff = min(backoff*2, time.Minute)
+	}
+}
+
+func (p *pluginProc) run() error {
+	cmd := exec.Command(p.cfg.Command[0], p.cfg.Command[1:]...)
+	cmd.Dir = p.cfg.Dir
+	// minimal environment: nothing of LoungeChat's own leaks in
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "LANG=C.UTF-8", "PYTHONUNBUFFERED=1"}
+	for k, v := range p.cfg.Env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	in := make(chan []byte, 4096)
+	p.mu.Lock()
+	p.in, p.running = in, true
+	p.granted = map[string]bool{}
+	p.reg = pluginReg{}
+	p.mu.Unlock()
+	done := make(chan struct{})
+	go func() { // writer
+		w := bufio.NewWriter(stdin)
+		for {
+			select {
+			case b := <-in:
+				w.Write(b)
+				w.WriteByte('\n')
+				if len(in) == 0 && w.Flush() != nil {
+					cmd.Process.Kill()
+					return
+				}
+			case <-done:
+				stdin.Close()
+				return
+			}
+		}
+	}()
+	go func() { // stderr -> log
+		sc := bufio.NewScanner(stderr)
+		for sc.Scan() {
+			p.logf("%s", sc.Text())
+		}
+	}()
+	p.write(map[string]any{"type": "hello", "api": pluginAPI, "name": p.cfg.Name, "config": p.cfg.Config, "scopes": p.cfg.Scopes})
+	r := bufio.NewReaderSize(stdout, 64*1024)
+	for {
+		line, err := readLimited(r, 1<<20)
+		if err != nil {
+			close(done)
+			cmd.Process.Kill()
+			cmd.Wait()
+			return err
+		}
+		p.dispatch(line)
+	}
+}
+
+// readLimited reads one line, discarding lines longer than max.
+func readLimited(r *bufio.Reader, max int) ([]byte, error) {
+	var buf []byte
+	for {
+		chunk, isPrefix, err := r.ReadLine()
+		if err != nil {
+			return nil, err
+		}
+		if len(buf)+len(chunk) <= max {
+			buf = append(buf, chunk...)
+		} else {
+			buf = buf[:0:0]
+			max = -1 // poisoned: drop the rest
+		}
+		if !isPrefix {
+			if max < 0 {
+				return []byte("{}"), nil
+			}
+			return buf, nil
+		}
+	}
+}
+
+// write queues a message for the plugin (dropped if it can't keep up).
+func (p *pluginProc) write(v any) bool {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return false
+	}
+	p.mu.Lock()
+	in, ok := p.in, p.running
+	p.mu.Unlock()
+	if !ok {
+		return false
+	}
+	select {
+	case in <- b:
+		return true
+	default:
+		if p.dropped.Add(1)%100 == 1 {
+			p.logf("not reading its input fast enough; dropping messages")
+		}
+		return false
+	}
+}
+
+// call sends a request and waits for {"type":"reply","id":…}.
+func (p *pluginProc) call(v map[string]any, timeout time.Duration) (map[string]json.RawMessage, error) {
+	id := strconv.FormatInt(p.seq.Add(1), 36)
+	v["id"] = id
+	ch := make(chan map[string]json.RawMessage, 1)
+	p.mu.Lock()
+	p.pending[id] = ch
+	p.mu.Unlock()
+	defer func() {
+		p.mu.Lock()
+		delete(p.pending, id)
+		p.mu.Unlock()
+	}()
+	if !p.write(v) {
+		return nil, errors.New("plugin not running")
+	}
+	select {
+	case r, ok := <-ch:
+		if !ok {
+			return nil, errors.New("plugin exited")
+		}
+		if e := jsonStr(r["error"]); e != "" {
+			return r, errors.New(e)
+		}
+		return r, nil
+	case <-time.After(timeout):
+		return nil, errors.New("plugin timed out")
+	}
+}
+
+func jsonStr(r json.RawMessage) string {
+	var s string
+	json.Unmarshal(r, &s)
+	return s
+}
+
+func (p *pluginProc) has(scope string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.running && p.granted[scope]
+}
+
+// ---------- per-user opt-in ----------
+
+// pluginState returns the user's enabled flag and settings for a plugin.
+func (u *UserState) pluginState(name string) (bool, map[string]any) {
+	u.mu.Lock()
+	if u.pluginRows == nil {
+		rows, err := u.m.store.PluginUsers(context.Background(), u.User.ID)
+		if err != nil {
+			rows = map[string]store.PluginUser{}
+		}
+		u.pluginRows = rows
+	}
+	row, touched := u.pluginRows[name]
+	u.mu.Unlock()
+	p := u.m.plugins[name]
+	if p == nil {
+		return false, nil
+	}
+	p.mu.Lock()
+	global := p.global
+	p.mu.Unlock()
+	enabled := global || row.Enabled || (!touched && p.cfg.DefaultOn)
+	settings := map[string]any{}
+	json.Unmarshal([]byte(row.Settings), &settings)
+	p.mu.Lock()
+	for _, s := range p.reg.Settings {
+		if _, ok := settings[s.Key]; !ok && s.Default != nil {
+			settings[s.Key] = s.Default
+		}
+	}
+	p.mu.Unlock()
+	return enabled, settings
+}
+
+// activePlugins lists the user's enabled plugins holding a scope.
+func (u *UserState) activePlugins(scope string) []*pluginProc {
+	if len(u.m.plugins) == 0 {
+		return nil
+	}
+	var out []*pluginProc
+	for _, name := range u.m.pluginNames() {
+		p := u.m.plugins[name]
+		if !p.has(scope) {
+			continue
+		}
+		if on, _ := u.pluginState(name); on {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (m *Manager) pluginNames() []string {
+	names := make([]string, 0, len(m.plugins))
+	for n := range m.plugins {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// userByName finds a loaded user.
+func (m *Manager) userByName(name string) *UserState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, u := range m.users {
+		if strings.EqualFold(u.User.Username, name) {
+			return u
+		}
+	}
+	return nil
+}
+
+// ---------- what plugins see ----------
+
+func netJSON(n *NetConn) map[string]any {
+	return map[string]any{"id": n.cfg.ID, "name": n.cfg.Name, "nick": n.nick}
+}
+
+func bufJSON(b *bufState) map[string]any {
+	if b == nil {
+		return nil
+	}
+	return map[string]any{"id": b.ID, "name": b.Name, "kind": b.Kind}
+}
+
+// pluginLine sends a stored line to the user's "events" plugins.
+// Caller holds n.mu.
+func (n *NetConn) pluginLine(b *bufState, m *store.Message) {
+	if m.Type == "plugin" || m.Ignored != "" || m.Type == "blocked" {
+		return
+	}
+	for _, p := range n.u.activePlugins("events") {
+		p.write(map[string]any{"type": "event", "event": "line", "user": n.u.User.Username,
+			"network": netJSON(n), "buffer": bufJSON(b), "msg": m})
+	}
+}
+
+// pluginRaw sends a raw upstream line to "raw" plugins. Caller holds n.mu.
+func (n *NetConn) pluginRaw(m *irc.Message) {
+	if n.dropDown {
+		return // ignored sender / blocked PM: hidden from plugins too
+	}
+	ps := n.u.activePlugins("raw")
+	if len(ps) == 0 {
+		return
+	}
+	line := m.String()
+	for _, p := range ps {
+		p.write(map[string]any{"type": "event", "event": "raw", "user": n.u.User.Username, "network": netJSON(n), "line": line})
+	}
+}
+
+// pluginStatus tells "events" plugins about connects/disconnects.
+func (n *NetConn) pluginStatus(connected bool) {
+	ev := "disconnected"
+	if connected {
+		ev = "connected"
+	}
+	for _, p := range n.u.activePlugins("events") {
+		p.write(map[string]any{"type": "event", "event": ev, "user": n.u.User.Username, "network": netJSON(n)})
+	}
+}
+
+// filterIn lets "filter_in" plugins rewrite or drop an incoming chat line.
+// Caller holds n.mu, so the wait is short.
+func (n *NetConn) filterIn(m *irc.Message, target string) (drop bool) {
+	if m.Command != "PRIVMSG" && m.Command != "NOTICE" || len(m.Params) < 2 {
+		return false
+	}
+	ps := n.u.activePlugins("filter_in")
+	if len(ps) == 0 {
+		return false
+	}
+	from := ""
+	if m.Prefix != nil {
+		from = m.Prefix.String()
+	}
+	for _, p := range ps {
+		r, err := p.call(map[string]any{"type": "filter_in", "user": n.u.User.Username, "network": netJSON(n),
+			"target": target, "from": from, "command": m.Command, "text": m.Trailing(), "tags": m.Tags}, 300*time.Millisecond)
+		if err != nil || r == nil {
+			continue
+		}
+		if string(r["drop"]) == "true" {
+			return true
+		}
+		if t, ok := r["text"]; ok {
+			if s := jsonStr(t); s != "" {
+				m.Params[len(m.Params)-1] = cleanLine(s)
+			}
+		}
+	}
+	return false
+}
+
+// filterOut lets "filter_out" plugins rewrite or drop text the user sends.
+func (u *UserState) filterOut(n *NetConn, target, text string) (string, bool) {
+	for _, p := range u.activePlugins("filter_out") {
+		r, err := p.call(map[string]any{"type": "filter_out", "user": u.User.Username, "network": netJSON(n),
+			"target": target, "text": text}, 2*time.Second)
+		if err != nil || r == nil {
+			continue
+		}
+		if string(r["drop"]) == "true" {
+			return "", true
+		}
+		if t, ok := r["text"]; ok {
+			if s := jsonStr(t); s != "" {
+				text = s
+			}
+		}
+	}
+	return text, false
+}
+
+// pluginCommand runs /cmd if an enabled plugin registered it.
+func (n *NetConn) pluginCommand(b *bufState, cmd, args string) (bool, error) {
+	for _, p := range n.u.activePlugins("commands") {
+		p.mu.Lock()
+		found := false
+		for _, c := range p.reg.Commands {
+			if strings.EqualFold(c.Name, cmd) {
+				found = true
+			}
+		}
+		p.mu.Unlock()
+		if !found {
+			continue
+		}
+		n.mu.Lock()
+		bj := bufJSON(b)
+		nj := netJSON(n)
+		n.mu.Unlock()
+		_, err := p.call(map[string]any{"type": "command", "user": n.u.User.Username, "network": nj,
+			"buffer": bj, "command": strings.ToLower(cmd), "args": args}, 10*time.Second)
+		return true, err
+	}
+	return false, nil
+}
+
+func cleanLine(s string) string {
+	s = strings.NewReplacer("\r", "", "\n", " ", "\x00", "").Replace(s)
+	if len(s) > 4096 {
+		s = s[:4096]
+	}
+	return s
+}
+
+// ---------- what plugins can do ----------
+
+// blocked upstream commands: registration, connection control, anything
+// that would leak or break the session.
+var pluginBlocked = map[string]bool{"PASS": true, "USER": true, "CAP": true, "AUTHENTICATE": true,
+	"QUIT": true, "WEBIRC": true, "SERVER": true, "PONG": true, "PING": true, "OPER": true}
+
+type pluginMsg struct {
+	Type    string          `json:"type"`
+	ID      string          `json:"id"`
+	User    string          `json:"user"`
+	Network int64           `json:"network"`
+	Buffer  int64           `json:"buffer"`
+	Target  string          `json:"target"`
+	Line    string          `json:"line"`
+	Text    string          `json:"text"`
+	Action  bool            `json:"action"`
+	Key     string          `json:"key"`
+	Value   *string         `json:"value"`
+	Prefix  string          `json:"prefix"`
+	Reg     json.RawMessage `json:"-"`
+}
+
+func (p *pluginProc) dispatch(line []byte) {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(line, &raw) != nil {
+		return
+	}
+	typ := jsonStr(raw["type"])
+	if typ == "reply" {
+		id := jsonStr(raw["id"])
+		p.mu.Lock()
+		ch := p.pending[id]
+		p.mu.Unlock()
+		if ch != nil {
+			select {
+			case ch <- raw:
+			default:
+			}
+		}
+		return
+	}
+	if typ == "register" {
+		p.register(line)
+		return
+	}
+	var msg pluginMsg
+	json.Unmarshal(line, &msg)
+	// actions run on their own goroutine: one may wait for a network lock
+	// while a filter on that network waits for this plugin's reply
+	go func() {
+		res, err := p.act(&msg)
+		if msg.ID == "" {
+			if err != nil {
+				p.write(map[string]any{"type": "error", "error": err.Error(), "for": msg.Type})
+			}
+			return
+		}
+		out := map[string]any{"type": "result", "id": msg.ID}
+		for k, v := range res {
+			out[k] = v
+		}
+		if err != nil {
+			out["error"] = err.Error()
+		}
+		p.write(out)
+	}()
+}
+
+func (p *pluginProc) register(line []byte) {
+	var reg pluginReg
+	if err := json.Unmarshal(line, &reg); err != nil {
+		p.logf("bad register: %v", err)
+		return
+	}
+	adminOK := map[string]bool{}
+	for _, s := range p.cfg.Scopes {
+		adminOK[s] = true
+	}
+	granted := map[string]bool{}
+	var refused []string
+	for _, s := range reg.Scopes {
+		if adminOK[s] {
+			granted[s] = true
+		} else {
+			refused = append(refused, s)
+		}
+	}
+	var cmds []PluginCommand
+	for _, c := range reg.Commands {
+		c.Name = strings.ToLower(strings.TrimPrefix(c.Name, "/"))
+		if pluginNameRe.MatchString(c.Name) {
+			cmds = append(cmds, c)
+		}
+	}
+	reg.Commands = cmds
+	p.mu.Lock()
+	p.reg, p.granted = reg, granted
+	p.mu.Unlock()
+	var g []string
+	for s := range granted {
+		g = append(g, s)
+	}
+	sort.Strings(g)
+	p.logf("registered %s (scopes: %s)", reg.Version, strings.Join(g, " "))
+	if len(refused) > 0 {
+		p.logf("scopes not granted by the admin: %s", strings.Join(refused, " "))
+	}
+	p.write(map[string]any{"type": "registered", "scopes": g, "refused": refused})
+}
+
+// act performs one plugin request on behalf of a user who enabled it.
+func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
+	if msg.Type == "log" {
+		p.logf("%s", cleanLine(msg.Text))
+		return nil, nil
+	}
+	if msg.Type == "users" { // who enabled me (names only)
+		var names []string
+		p.m.mu.Lock()
+		users := make([]*UserState, 0, len(p.m.users))
+		for _, u := range p.m.users {
+			users = append(users, u)
+		}
+		p.m.mu.Unlock()
+		for _, u := range users {
+			if on, _ := u.pluginState(p.cfg.Name); on {
+				names = append(names, u.User.Username)
+			}
+		}
+		sort.Strings(names)
+		return map[string]any{"users": names}, nil
+	}
+	u := p.m.userByName(msg.User)
+	if u == nil {
+		return nil, errors.New("unknown user")
+	}
+	on, settings := u.pluginState(p.cfg.Name)
+	if !on {
+		return nil, errors.New("plugin not enabled by this user")
+	}
+	need := map[string]string{"send": "send", "say": "send", "print": "print", "state": "events",
+		"kv_get": "storage", "kv_set": "storage", "kv_delete": "storage", "kv_keys": "storage", "settings": ""}
+	scope, known := need[msg.Type]
+	if !known {
+		return nil, fmt.Errorf("unknown request %q", msg.Type)
+	}
+	if scope != "" && !p.has(scope) {
+		return nil, fmt.Errorf("scope %q not granted", scope)
+	}
+	ctx := context.Background()
+	switch msg.Type {
+	case "settings":
+		return map[string]any{"settings": settings}, nil
+	case "state":
+		return map[string]any{"networks": u.pluginState2()}, nil
+	case "send":
+		n := u.net(msg.Network)
+		if n == nil {
+			return nil, errors.New("no such network")
+		}
+		m, err := irc.ParseMessage(cleanLine(msg.Line))
+		if err != nil {
+			return nil, errors.New("bad IRC line")
+		}
+		if pluginBlocked[strings.ToUpper(m.Command)] {
+			return nil, fmt.Errorf("%s isn't allowed", m.Command)
+		}
+		m.Prefix = nil
+		return nil, n.send(m.String())
+	case "say":
+		n, b := u.findBuffer(msg.Buffer)
+		if b == nil || b.Kind == "server" {
+			return nil, errors.New("no such channel or query")
+		}
+		typ, verb := "message", "PRIVMSG"
+		if msg.Action {
+			typ = "action"
+		}
+		return nil, n.say(b.Name, verb, typ, cleanLine(msg.Text))
+	case "print":
+		n, b := u.findBuffer(msg.Buffer)
+		if b == nil {
+			n = u.net(msg.Network)
+			if n == nil {
+				return nil, errors.New("no such buffer or network")
+			}
+			b = n.buffers["*"]
+		}
+		if !u.printAllowed(p.cfg.Name) {
+			return nil, errors.New("slow down")
+		}
+		n.mu.Lock()
+		n.addMsg(b, &store.Message{Type: "plugin", Nick: p.cfg.Name, Text: cleanLine(msg.Text)})
+		n.mu.Unlock()
+		return nil, nil
+	case "kv_get":
+		v, found, err := p.m.store.PluginKVGet(ctx, u.User.ID, p.cfg.Name, msg.Key)
+		return map[string]any{"value": v, "found": found}, err
+	case "kv_set":
+		if msg.Key == "" || len(msg.Key) > 200 || msg.Value == nil {
+			return nil, errors.New("need key (≤200 bytes) and value")
+		}
+		if int64(len(*msg.Value))+p.m.store.PluginKVSize(ctx, u.User.ID, p.cfg.Name) > 5<<20 {
+			return nil, errors.New("storage quota (5 MiB per user) exceeded")
+		}
+		return nil, p.m.store.PluginKVSet(ctx, u.User.ID, p.cfg.Name, msg.Key, *msg.Value)
+	case "kv_delete":
+		return nil, p.m.store.PluginKVDelete(ctx, u.User.ID, p.cfg.Name, msg.Key)
+	case "kv_keys":
+		keys, err := p.m.store.PluginKVKeys(ctx, u.User.ID, p.cfg.Name, msg.Prefix)
+		return map[string]any{"keys": keys}, err
+	}
+	return nil, nil
+}
+
+// pluginState2 is the user's networks and buffers as plugins see them.
+func (u *UserState) pluginState2() []map[string]any {
+	var out []map[string]any
+	for _, n := range u.netList() {
+		n.mu.Lock()
+		nj := netJSON(n)
+		nj["connected"] = n.connected
+		var bufs []map[string]any
+		for _, b := range n.buffers {
+			bj := bufJSON(b)
+			bj["joined"] = b.Joined
+			if b.Kind == "channel" {
+				bj["topic"] = b.Topic
+				var users []string
+				for _, cu := range b.Users {
+					users = append(users, cu.Prefix+cu.Nick)
+				}
+				sort.Strings(users)
+				bj["users"] = users
+			}
+			bufs = append(bufs, bj)
+		}
+		n.mu.Unlock()
+		sort.Slice(bufs, func(i, j int) bool { return bufs[i]["name"].(string) < bufs[j]["name"].(string) })
+		nj["buffers"] = bufs
+		out = append(out, nj)
+	}
+	return out
+}
+
+// printAllowed rate-limits print to 20 lines per 10 s per plugin and user.
+func (u *UserState) printAllowed(plugin string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.printLog == nil {
+		u.printLog = map[string][]time.Time{}
+	}
+	cut := time.Now().Add(-10 * time.Second)
+	l := u.printLog[plugin][:0]
+	for _, t := range u.printLog[plugin] {
+		if t.After(cut) {
+			l = append(l, t)
+		}
+	}
+	if len(l) >= 20 {
+		u.printLog[plugin] = l
+		return false
+	}
+	u.printLog[plugin] = append(l, time.Now())
+	return true
+}
+
+// ---------- settings UI ----------
+
+type PluginInfo struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Version     string          `json:"version"`
+	Running     bool            `json:"running"`
+	Scopes      []string        `json:"scopes"`
+	Commands    []PluginCommand `json:"commands"`
+	Settings    []PluginSetting `json:"settings"`
+	Values      map[string]any  `json:"values"`
+	Enabled     bool            `json:"enabled"`
+	Global      bool            `json:"global"`
+	HTTP        bool            `json:"http"`
+}
+
+func (u *UserState) PluginList() *Event {
+	out := []PluginInfo{}
+	for _, name := range u.m.pluginNames() {
+		p := u.m.plugins[name]
+		on, vals := u.pluginState(name)
+		p.mu.Lock()
+		info := PluginInfo{Name: name, Description: p.reg.Description, Version: p.reg.Version, Running: p.running,
+			Commands: p.reg.Commands, Settings: p.reg.Settings, Enabled: on, Global: p.global, HTTP: p.granted["http"]}
+		for s := range p.granted {
+			info.Scopes = append(info.Scopes, s)
+		}
+		for _, s := range p.reg.Settings {
+			if s.Type == "password" {
+				if v, _ := vals[s.Key].(string); v != "" {
+					vals[s.Key] = "\x00set" // never sent back; "" keeps it
+				}
+			}
+		}
+		p.mu.Unlock()
+		sort.Strings(info.Scopes)
+		info.Values = vals
+		out = append(out, info)
+	}
+	return &Event{Type: "plugin_list", Plugins: out}
+}
+
+// SetPlugin stores a user's opt-in and settings and tells the plugin.
+func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any) error {
+	p := u.m.plugins[name]
+	if p == nil {
+		return errors.New("no such plugin")
+	}
+	p.mu.Lock()
+	if p.global {
+		enabled = true
+	}
+	p.mu.Unlock()
+	_, old := u.pluginState(name)
+	clean := map[string]any{}
+	p.mu.Lock()
+	for _, s := range p.reg.Settings {
+		v, ok := settings[s.Key]
+		if !ok {
+			v = old[s.Key]
+		}
+		if s.Type == "password" {
+			if str, _ := v.(string); str == "" || str == "\x00set" {
+				v = old[s.Key]
+			}
+		}
+		if str, ok := v.(string); ok && len(str) > 8192 {
+			v = str[:8192]
+		}
+		if v != nil {
+			clean[s.Key] = v
+		}
+	}
+	p.mu.Unlock()
+	b, _ := json.Marshal(clean)
+	if err := u.m.store.SetPluginUser(context.Background(), u.User.ID, store.PluginUser{Plugin: name, Enabled: enabled, Settings: string(b)}); err != nil {
+		return err
+	}
+	u.mu.Lock()
+	u.pluginRows = nil
+	u.mu.Unlock()
+	ev := "user_disabled"
+	if enabled {
+		ev = "user_enabled"
+	}
+	p.write(map[string]any{"type": "event", "event": ev, "user": u.User.Username, "settings": clean})
+	return nil
+}
+
+// ---------- HTTP pages ----------
+
+type PluginHTTPResponse struct {
+	Status      int
+	ContentType string
+	Cache       string
+	Location    string
+	Body        []byte
+}
+
+// PluginHTTP forwards a request to a plugin's pages. u may be nil (public).
+func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query string, body []byte) (*PluginHTTPResponse, error) {
+	p := m.plugins[name]
+	if p == nil || !p.has("http") {
+		return nil, errors.New("not found")
+	}
+	p.mu.Lock()
+	public := p.reg.HTTPPublic
+	p.mu.Unlock()
+	user := ""
+	if u != nil {
+		if on, _ := u.pluginState(name); on {
+			user = u.User.Username
+		}
+	}
+	if user == "" && !public {
+		return nil, errors.New("forbidden")
+	}
+	r, err := p.call(map[string]any{"type": "http", "user": user, "method": method, "path": "/" + strings.TrimPrefix(filepath.ToSlash(path), "/"),
+		"query": query, "body": string(body)}, 15*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	resp := &PluginHTTPResponse{Status: 200, ContentType: "text/html; charset=utf-8"}
+	json.Unmarshal(r["status"], &resp.Status)
+	if ct := jsonStr(r["content_type"]); ct != "" {
+		resp.ContentType = ct
+	}
+	resp.Cache = jsonStr(r["cache_control"])
+	resp.Location = jsonStr(r["location"])
+	resp.Body = []byte(jsonStr(r["body"]))
+	if len(resp.Body) > 8<<20 {
+		resp.Body = resp.Body[:8<<20]
+	}
+	return resp, nil
+}
+
+// SetPluginGlobal switches a plugin between Global (on for everyone) and
+// per user. Admin only; checked by the caller.
+func (m *Manager) SetPluginGlobal(name string, global bool) error {
+	p := m.plugins[name]
+	if p == nil {
+		return errors.New("no such plugin")
+	}
+	if err := m.store.SetPluginGlobal(context.Background(), name, global); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.global = global
+	p.mu.Unlock()
+	p.logf("set to %s by an admin", map[bool]string{true: "global", false: "per user"}[global])
+	return nil
+}

@@ -78,6 +78,7 @@ function Line({ m }) {
 			</span></>;
 			break;
 		}
+		case "plugin": body = <><span class="from plugin-from" title="Shown by a plugin">{m.nick}</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
 		default: body = <><span class="from">!</span><span class="text">{formatIRC(m.text)}</span></>;
 	}

@@ -3,6 +3,7 @@ import { fromServer, settings, playSound, sessions, accountMsg } from "./setting
 import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
+import { pluginList } from "./plugins.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -237,6 +238,9 @@ function handle(ev) {
 			break;
 		case "admin":
 			adminInfo.value = ev.admin;
+			break;
+		case "plugin_list":
+			pluginList.value = ev.plugins || [];
 			break;
 		case "ignore_list":
 			ignoreList.value = { ...ignoreList.value, [ev.networkId]: ev.ignores || [] };

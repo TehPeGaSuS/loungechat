@@ -3,6 +3,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { send, state } from "./state.js";
 import { Users } from "./admin.jsx";
+import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 
@@ -273,7 +274,7 @@ function Account() {
 	);
 }
 
-const TABS = [["appearance", "Appearance", Appearance], ["general", "General", General], ["notifications", "Notifications", Notifications], ["account", "Account", Account]];
+const TABS = [["appearance", "Appearance", Appearance], ["general", "General", General], ["notifications", "Notifications", Notifications], ["account", "Account", Account], ["plugins", "Plugins", Plugins]];
 
 export function SettingsWindow({ onClose }) {
 	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");

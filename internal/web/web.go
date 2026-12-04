@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log"
 	"mime"
@@ -118,6 +119,52 @@ func (s *Server) Handler() http.Handler {
 	}
 	sub, _ := fs.Sub(distFS, "dist")
 	files := http.FileServerFS(sub)
+	// Plugin pages. Served sandboxed (opaque origin): they can't read
+	// LoungeChat's cookies or call its API as the user.
+	pluginPage := func(w http.ResponseWriter, r *http.Request) {
+		var us *core.UserState
+		if u, err := s.sessionUser(r); err == nil {
+			us, _ = s.mgr.User(u)
+		}
+		if r.Method == http.MethodPost && us != nil {
+			if o := r.Header.Get("Origin"); o != "" && o != "null" && !sameOrigin(o, r.Host) {
+				us = nil // cross-site posts are anonymous
+			}
+		}
+		body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		resp, err := s.mgr.PluginHTTP(r.PathValue("name"), us, r.Method, r.PathValue("path"), r.URL.RawQuery, body)
+		if err != nil {
+			code := http.StatusBadGateway
+			switch err.Error() {
+			case "not found":
+				code = http.StatusNotFound
+			case "forbidden":
+				code = http.StatusForbidden
+			}
+			http.Error(w, err.Error(), code)
+			return
+		}
+		h := w.Header()
+		h.Set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups allow-downloads; default-src 'self' data: blob: 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Type", resp.ContentType)
+		if resp.Cache != "" {
+			h.Set("Cache-Control", resp.Cache)
+		} else {
+			h.Set("Cache-Control", "no-store")
+		}
+		if resp.Location != "" && strings.HasPrefix(resp.Location, "/") && !strings.HasPrefix(resp.Location, "//") {
+			h.Set("Location", resp.Location)
+		}
+		if resp.Status < 200 || resp.Status > 599 {
+			resp.Status = 200
+		}
+		w.WriteHeader(resp.Status)
+		w.Write(resp.Body)
+	}
+	mux.HandleFunc("GET /plugins/{name}/{path...}", pluginPage)
+	mux.HandleFunc("POST /plugins/{name}/{path...}", pluginPage)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -273,6 +320,9 @@ type clientMsg struct {
 	Duration string `json:"duration"`
 	Channels string `json:"channels"`
 	Note     string `json:"note"`
+	// plugin_set
+	Plugin  string `json:"plugin"`
+	Enabled bool   `json:"enabled"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -392,6 +442,14 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
 			}
+		case "plugin_list":
+			ev = us.PluginList()
+		case "plugin_set":
+			vals := map[string]any{}
+			json.Unmarshal(m.Settings, &vals)
+			if opErr = us.SetPlugin(m.Plugin, m.Enabled, vals); opErr == nil {
+				ev = us.PluginList()
+			}
 		case "ignore_list":
 			ev, opErr = us.IgnoreList(m.ID)
 		case "ignore_add", "ignore_remove":
@@ -425,6 +483,12 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
+		case "plugin_global":
+			if actor, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !actor.Admin {
+				opErr = errors.New("admins only")
+			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
+				ev = us.PluginList()
+			}
 		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:

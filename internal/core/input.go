@@ -29,6 +29,10 @@ func (u *UserState) Input(bufferID int64, text string) error {
 		return fmt.Errorf("can't send messages to the server buffer; use /quote for raw commands")
 	}
 	for _, line := range strings.Split(text, "\n") {
+		line, drop := u.filterOut(n, b.Name, line)
+		if drop {
+			continue
+		}
 		if err := n.say(b.Name, "PRIVMSG", "message", line); err != nil {
 			return err
 		}
@@ -261,6 +265,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		go n.stop(args)
 		return nil
 	default:
+		if ok, err := n.pluginCommand(b, cmd, args); ok {
+			return err
+		}
 		// Unknown command: pass through as raw IRC (e.g. /ns, /cs aliases on many ircds).
 		if args == "" {
 			return n.send(strings.ToUpper(cmd))

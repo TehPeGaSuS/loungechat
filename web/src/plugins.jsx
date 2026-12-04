@@ -1,0 +1,102 @@
+// Settings → Plugins: the plugins the admin installed; users opt in and
+// fill in each plugin's own settings (declared by the plugin).
+import { signal } from "@preact/signals";
+import { useEffect, useState } from "preact/hooks";
+import { send, state } from "./state.js";
+
+export const pluginList = signal(null);
+
+const SCOPE_LABELS = {
+	events: "sees your messages",
+	raw: "sees raw IRC lines",
+	commands: "adds /commands",
+	send: "can send as you",
+	print: "can show lines in your buffers",
+	filter_in: "can change or hide incoming messages",
+	filter_out: "can change or block what you send",
+	storage: "stores its own data",
+	http: "has its own pages",
+};
+
+function PluginCard({ p }) {
+	const [vals, setVals] = useState(p.values || {});
+	const [dirty, setDirty] = useState(false);
+	useEffect(() => { setVals(p.values || {}); setDirty(false); }, [p]);
+	const set = (k, v) => { setVals({ ...vals, [k]: v }); setDirty(true); };
+	const save = (enabled = p.enabled) => send({ type: "plugin_set", plugin: p.name, enabled, settings: vals });
+	return (
+		<div class={`plugin-card ${p.enabled ? "on" : ""}`}>
+			<div class="plugin-head">
+				<div class="plugin-title">
+					<strong>{p.name}</strong> {p.version && <small class="muted">{p.version}</small>}
+					{!p.running && <span class="pill warn">not running</span>}
+				</div>
+				<div class="segmented small" role="group" aria-label={`Load ${p.name}`}>
+					<button class={p.enabled ? "selected" : ""} onClick={() => !p.enabled && save(true)}>Load</button>
+					<button class={!p.enabled ? "selected" : ""} disabled={p.global} title={p.global ? "Global plugins are loaded for everyone" : undefined}
+						onClick={() => p.enabled && save(false)}>Unload</button>
+				</div>
+				{state.admin ? (
+					<div class="segmented small" role="group" aria-label={`Scope of ${p.name}`} title="Global: loaded for every user, who can't unload it">
+						<button class={p.global ? "selected" : ""} onClick={() => !p.global && send({ type: "plugin_global", plugin: p.name, enabled: true })}>Global</button>
+						<button class={!p.global ? "selected" : ""} onClick={() => p.global && send({ type: "plugin_global", plugin: p.name, enabled: false })}>Per user</button>
+					</div>
+				) : <span class="pill">{p.global ? "Global" : "Per user"}</span>}
+			</div>
+			{p.description && <p class="setting-desc">{p.description}</p>}
+			{p.scopes?.length > 0 && <p class="plugin-scopes">{p.scopes.map((s) => SCOPE_LABELS[s] || s).join(" · ")}</p>}
+			{p.enabled && p.commands?.length > 0 && (
+				<p class="plugin-cmds">{p.commands.map((c) => <code key={c.name} title={c.help}>/{c.name}{c.usage ? " " + c.usage : ""}</code>)}</p>
+			)}
+			{p.enabled && p.http && <p><a href={`/plugins/${p.name}/`} target="_blank" rel="noopener">Open {p.name}'s page ↗</a></p>}
+			{p.enabled && p.settings?.length > 0 && (
+				<form class="plugin-settings" onSubmit={(e) => { e.preventDefault(); save(); setDirty(false); }}>
+					{p.settings.map((s) => {
+						const v = vals[s.key];
+						let input;
+						switch (s.type) {
+							case "bool":
+								input = <input type="checkbox" checked={!!v} onChange={(e) => set(s.key, e.currentTarget.checked)} />;
+								break;
+							case "number":
+								input = <input class="input" type="number" value={v ?? ""} onInput={(e) => set(s.key, Number(e.currentTarget.value))} />;
+								break;
+							case "select":
+								input = <select class="input" value={v ?? ""} onChange={(e) => set(s.key, e.currentTarget.value)}>{(s.options || []).map((o) => <option key={o}>{o}</option>)}</select>;
+								break;
+							case "textarea":
+								input = <textarea class="input" rows="3" value={v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
+								break;
+							case "password":
+								input = <input class="input" type="password" autocomplete="off" placeholder={v === "\u0000set" ? "(saved; type to replace)" : ""} value={v === "\u0000set" ? "" : v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
+								break;
+							default:
+								input = <input class="input" value={v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
+						}
+						return (
+							<label class={`plugin-field ${s.type === "bool" ? "inline" : ""}`} key={s.key}>
+								<span>{s.label || s.key}</span>
+								{input}
+								{s.help && <small class="setting-desc">{s.help}</small>}
+							</label>
+						);
+					})}
+					<button class="btn btn-small" disabled={!dirty}>Save</button>
+				</form>
+			)}
+		</div>
+	);
+}
+
+export function Plugins() {
+	useEffect(() => { send({ type: "plugin_list" }); }, []);
+	const list = pluginList.value;
+	if (!list) return <p class="loading">Loading…</p>;
+	return (
+		<>
+			<h2>Plugins</h2>
+			<p class="setting-desc">Installed by the server admin. Each plugin runs as its own program and only sees what its permissions allow, and only for you once it's loaded. <strong>Global</strong> plugins are loaded for everyone.</p>
+			{list.length === 0 ? <p class="hint">No plugins are installed on this server.</p> : list.map((p) => <PluginCard key={p.name} p={p} />)}
+		</>
+	);
+}

@@ -183,6 +183,26 @@ var migrations = []string{
 		created BIGINT NOT NULL
 	);
 	ALTER TABLE messages ADD COLUMN ignored TEXT NOT NULL DEFAULT ''`,
+	// plugins: per-user opt-in + settings, and a per-user key/value store
+	`CREATE TABLE plugin_users (
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		plugin TEXT NOT NULL,
+		enabled BOOLEAN NOT NULL DEFAULT FALSE,
+		settings TEXT NOT NULL DEFAULT '{}',
+		PRIMARY KEY (user_id, plugin)
+	);
+	CREATE TABLE plugin_kv (
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		plugin TEXT NOT NULL,
+		k TEXT NOT NULL,
+		v TEXT NOT NULL,
+		PRIMARY KEY (user_id, plugin, k)
+	)`,
+	// admin's Global / per-user choice per plugin (overrides config)
+	`CREATE TABLE plugin_admin (
+		plugin TEXT PRIMARY KEY,
+		global BOOLEAN NOT NULL
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -912,4 +932,104 @@ func (s *Store) MessageAtOrBefore(ctx context.Context, bufferID, t int64) int64 
 	var id int64
 	s.queryRow(ctx, `SELECT id FROM messages WHERE buffer_id = ? AND time <= ? ORDER BY time DESC, id DESC LIMIT 1`, bufferID, t).Scan(&id)
 	return id
+}
+
+type PluginUser struct {
+	Plugin   string `json:"plugin"`
+	Enabled  bool   `json:"enabled"`
+	Settings string `json:"settings"` // JSON object
+}
+
+// PluginUsers returns a user's plugin rows (missing plugins = never touched).
+func (s *Store) PluginUsers(ctx context.Context, userID int64) (map[string]PluginUser, error) {
+	rows, err := s.query(ctx, `SELECT plugin, enabled, settings FROM plugin_users WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]PluginUser{}
+	for rows.Next() {
+		var p PluginUser
+		if err := rows.Scan(&p.Plugin, &p.Enabled, &p.Settings); err != nil {
+			return nil, err
+		}
+		out[p.Plugin] = p
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SetPluginUser(ctx context.Context, userID int64, p PluginUser) error {
+	_, err := s.exec(ctx, `INSERT INTO plugin_users (user_id, plugin, enabled, settings) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, plugin) DO UPDATE SET enabled = excluded.enabled, settings = excluded.settings`,
+		userID, p.Plugin, p.Enabled, p.Settings)
+	return err
+}
+
+func (s *Store) PluginKVGet(ctx context.Context, userID int64, plugin, k string) (string, bool, error) {
+	var v string
+	err := s.queryRow(ctx, `SELECT v FROM plugin_kv WHERE user_id = ? AND plugin = ? AND k = ?`, userID, plugin, k).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return v, err == nil, err
+}
+
+func (s *Store) PluginKVSet(ctx context.Context, userID int64, plugin, k, v string) error {
+	_, err := s.exec(ctx, `INSERT INTO plugin_kv (user_id, plugin, k, v) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, plugin, k) DO UPDATE SET v = excluded.v`, userID, plugin, k, v)
+	return err
+}
+
+func (s *Store) PluginKVDelete(ctx context.Context, userID int64, plugin, k string) error {
+	_, err := s.exec(ctx, `DELETE FROM plugin_kv WHERE user_id = ? AND plugin = ? AND k = ?`, userID, plugin, k)
+	return err
+}
+
+func (s *Store) PluginKVKeys(ctx context.Context, userID int64, plugin, prefix string) ([]string, error) {
+	rows, err := s.query(ctx, `SELECT k FROM plugin_kv WHERE user_id = ? AND plugin = ? AND k LIKE ? ORDER BY k LIMIT 1000`,
+		userID, plugin, strings.NewReplacer("%", "", "_", "").Replace(prefix)+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) PluginKVSize(ctx context.Context, userID int64, plugin string) int64 {
+	var n sql.NullInt64
+	s.queryRow(ctx, `SELECT SUM(LENGTH(k) + LENGTH(v)) FROM plugin_kv WHERE user_id = ? AND plugin = ?`, userID, plugin).Scan(&n)
+	return n.Int64
+}
+
+// PluginGlobals returns the admin's Global/per-user choices made in the web UI.
+func (s *Store) PluginGlobals(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.query(ctx, `SELECT plugin, global FROM plugin_admin`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var p string
+		var g bool
+		if err := rows.Scan(&p, &g); err != nil {
+			return nil, err
+		}
+		out[p] = g
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SetPluginGlobal(ctx context.Context, plugin string, global bool) error {
+	_, err := s.exec(ctx, `INSERT INTO plugin_admin (plugin, global) VALUES (?, ?)
+		ON CONFLICT (plugin) DO UPDATE SET global = excluded.global`, plugin, global)
+	return err
 }

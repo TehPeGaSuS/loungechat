@@ -41,6 +41,7 @@ type Event struct {
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
 	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
 	Ignores   []store.Ignore        `json:"ignores,omitempty"`
+	Plugins   []PluginInfo          `json:"plugins,omitempty"`
 }
 
 type BufferInfo struct {
@@ -123,6 +124,9 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
+
+	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
+	printLog   map[string][]time.Time      // plugin print rate limit
 }
 
 func (u *UserState) LastIP() string {
@@ -438,6 +442,8 @@ type Manager struct {
 	users map[int64]*UserState
 	pools []netip.Prefix // [upstream] user_ip
 	ident *identTable
+
+	plugins map[string]*pluginProc
 }
 
 func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
@@ -454,6 +460,7 @@ func (m *Manager) Start() error {
 	if err != nil {
 		return err
 	}
+	m.startPlugins()
 	for _, usr := range users {
 		if _, err := m.load(usr); err != nil {
 			return err
