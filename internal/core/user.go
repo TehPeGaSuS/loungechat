@@ -126,6 +126,7 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
+	ircN     int // IRC clients attached through the listener (count as "here")
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
@@ -154,7 +155,7 @@ func (u *UserState) Attach(ip string) *Client {
 	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{})}
 	u.mu.Lock()
 	u.lastIP = ip
-	first := len(u.clients) == 0
+	first := len(u.clients)+u.ircN == 0
 	u.clients[c] = struct{}{}
 	u.mu.Unlock()
 	if first {
@@ -167,7 +168,7 @@ func (u *UserState) Detach(c *Client) {
 	u.mu.Lock()
 	_, was := u.clients[c]
 	delete(u.clients, c)
-	last := was && len(u.clients) == 0
+	last := was && len(u.clients)+u.ircN == 0
 	u.mu.Unlock()
 	c.close()
 	if last {

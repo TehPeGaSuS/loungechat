@@ -597,3 +597,6 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .remote-uploads li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .remote-uploads li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
 .remote-uploads li small { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.setting-text.disabled { opacity: .55; }
+.setting-text.disabled .input { cursor: not-allowed; }

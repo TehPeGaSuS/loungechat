@@ -30,13 +30,14 @@ export const DEFAULTS = {
 	highlights: "",
 	highlightExceptions: "",
 	// general
+	autoAway: false,
 	awayMessage: "",
 	uploadProvider: "", // "" = built-in
 	uploadExpiry: "",
 	uploadOptions: {},
 };
 // keys the server acts on; always sent even when sync is off
-const SERVER_KEYS = ["highlights", "highlightExceptions", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
+const SERVER_KEYS = ["highlights", "highlightExceptions", "autoAway", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -128,11 +129,11 @@ function Toggle({ k, label, desc }) {
 	);
 }
 
-function Text({ k, label, desc, placeholder, multiline }) {
+function Text({ k, label, desc, placeholder, multiline, disabled }) {
 	const v = settings.value[k];
-	const props = { class: "input", value: v, placeholder, onInput: (e) => setSetting(k, e.target.value) };
+	const props = { class: "input", value: v, placeholder, disabled, onInput: (e) => setSetting(k, e.target.value) };
 	return (
-		<label class="setting-text">
+		<label class={`setting-text ${disabled ? "disabled" : ""}`}>
 			<strong>{label}</strong>
 			{desc && <small>{desc}</small>}
 			{multiline ? <textarea rows="6" spellcheck={false} {...props} /> : <input {...props} />}
@@ -218,10 +219,11 @@ function General() {
 					applyLocal(next);
 					if (on) pushSettings(next);
 				}} />
-				<span><strong>Synchronize settings with other clients</strong><small>Keep your preferences in sync with other browsers and devices. Highlight words and the away message always apply on the server.</small></span>
+				<span><strong>Synchronize settings with other clients</strong><small>Keep your preferences in sync with other browsers and devices. Highlight words and auto-away always apply on the server.</small></span>
 			</label>
 			<h2>Away</h2>
-			<Text k="awayMessage" label="Automatic away message" desc="Set this away message on every network while no browser is connected (empty = never)" placeholder="Away" />
+			<Toggle k="autoAway" label="Set me away when I'm not connected" desc="Marks you away on every network while no browser or IRC client is attached, and back when one connects." />
+			<Text k="awayMessage" label="Away message" desc="Used while you're away (empty = “Away”)" placeholder="Away" disabled={!settings.value.autoAway} />
 			<UploadSettings />
 		</>
 	);

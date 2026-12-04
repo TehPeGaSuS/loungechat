@@ -13,7 +13,8 @@ import (
 type ServerSettings struct {
 	Highlights          string `json:"highlights"`          // comma-separated extra words
 	HighlightExceptions string `json:"highlightExceptions"` // words that suppress a highlight
-	AwayMessage         string `json:"awayMessage"`         // set /away when no browser is attached
+	AutoAway            *bool  `json:"autoAway"`            // set /away when no client is attached (default off)
+	AwayMessage         string `json:"awayMessage"`         // the away reason
 	// third-party upload host chosen in Settings ("" = built-in)
 	UploadProvider string            `json:"uploadProvider"`
 	UploadExpiry   string            `json:"uploadExpiry"`
@@ -80,9 +81,25 @@ func (u *UserState) loadSettings() {
 }
 
 func (u *UserState) applySettings(ss ServerSettings) {
+	away := ""
+	msg := strings.TrimSpace(ss.AwayMessage)
+	// before the switch existed, a non-empty message meant "on"
+	if (ss.AutoAway != nil && *ss.AutoAway) || (ss.AutoAway == nil && msg != "") {
+		away = msg
+		if away == "" {
+			away = "Away"
+		}
+	}
 	u.mu.Lock()
-	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), away: strings.TrimSpace(ss.AwayMessage)}
+	old := u.rules.away
+	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), away: away}
 	u.mu.Unlock()
+	switch {
+	case old != "" && away == "":
+		go u.clearAway() // switched off: don't leave anyone marked away
+	case away != old:
+		go u.updateAway()
+	}
 }
 
 func (u *UserState) highlightRules() highlightRules {
@@ -95,7 +112,7 @@ func (u *UserState) highlightRules() highlightRules {
 // any browser is attached (TheLounge's awayMessage behaviour).
 func (u *UserState) updateAway() {
 	u.mu.Lock()
-	attached := len(u.clients) > 0
+	attached := len(u.clients)+u.ircN > 0
 	msg := u.rules.away
 	u.mu.Unlock()
 	if msg == "" {
@@ -119,5 +136,29 @@ func (u *UserState) updateAway() {
 func (u *UserState) hasClients() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return len(u.clients) > 0
+	return len(u.clients)+u.ircN > 0
+}
+
+// ircClient counts listener clients; the first one in or the last one out
+// flips auto-away. Safe to call with a network lock held.
+func (u *UserState) ircClient(delta int) {
+	u.mu.Lock()
+	before := len(u.clients)+u.ircN > 0
+	u.ircN += delta
+	after := len(u.clients)+u.ircN > 0
+	u.mu.Unlock()
+	if before != after {
+		go u.updateAway()
+	}
+}
+
+func (u *UserState) clearAway() {
+	for _, n := range u.netList() {
+		n.mu.Lock()
+		connected := n.connected
+		n.mu.Unlock()
+		if connected {
+			n.send("AWAY")
+		}
+	}
 }

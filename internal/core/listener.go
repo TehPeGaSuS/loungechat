@@ -44,6 +44,7 @@ var downCaps = []string{"server-time", "message-tags", "echo-message", "multi-pr
 
 // Down is one attached IRC client.
 type Down struct {
+	away   bool // counted in the user's auto-away client count (under n.mu)
 	m      *Manager
 	conn   net.Conn
 	out    chan string
@@ -336,7 +337,12 @@ func (d *Down) close() {
 			go func() {
 				n.mu.Lock()
 				delete(n.downs, d)
+				counted := d.away
+				d.away = false
 				n.mu.Unlock()
+				if counted {
+					n.u.ircClient(-1)
+				}
 			}()
 		}
 		// let queued lines (e.g. ERROR) go out
@@ -769,6 +775,8 @@ func (d *Down) attach() {
 	default:
 	}
 	n.downs[d] = true
+	d.away = true
+	n.u.ircClient(1)
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
 }
 
