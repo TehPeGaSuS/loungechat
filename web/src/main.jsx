@@ -107,15 +107,14 @@ function Line({ m, cont }) {
 function ExtLine({ m, cont }) {
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
+	const t = <time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>;
 	return (
 		<div class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
-			{!cont && <div class="ext-head">
-				<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
-				<Avatar net={lineNet} nick={m.nick} size={18} />{nick}
-			</div>}
-			<div class="ext-body">
-				{cont && <time class="ext-time" title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>}
+			{t}
+			<span class="from" />
+			<div class="ext-col">
+				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}<span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 			</div>

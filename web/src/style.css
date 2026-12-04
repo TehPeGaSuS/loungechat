@@ -651,18 +651,18 @@ html[data-font="mono"] .messages, html[data-font="mono"] .userlist .names, html[
 html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
 
 /* ---------- Extended layout ---------- */
-.line.ext { display: block; padding: 0 20px 0 16px; }
-.line.ext:not(.cont) { margin-top: 6px; }
-.ext-head { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
-.ext-head time { width: auto; padding: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; order: 3; margin-left: 4px; }
-.ext-head .nick { font-weight: 700; }
-.ext-body { position: relative; padding-left: 24px; }
-.line.ext .text { display: block; padding: 1px 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ext-body .ext-time { position: absolute; left: -12px; width: 34px; top: 3px; font-size: 10.5px; color: var(--muted); visibility: hidden; text-align: right; }
-.line.ext.cont:hover .ext-time { visibility: visible; }
+/* desktop: same columns as everything else; the header and the lines sit
+   in the message column */
+.line.ext .ext-col { flex: 1; min-width: 0; padding: 2px 20px 2px 10px; border-left: 1px solid var(--border); }
+.line.ext:not(.cont) .ext-col { padding-top: 8px; }
+.line.ext:not(.cont) > time { padding-top: 8px; }
+.line.ext.cont > time { visibility: hidden; }
+.line.ext.cont:hover > time { visibility: visible; }
+.line.ext .ext-head { display: flex; align-items: center; gap: 6px; margin-bottom: 1px; }
+.line.ext .ext-head .nick { font-weight: 700; }
+.line.ext .head-time { display: none; }
+.line.ext .text { display: block; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .line.ext.t-action .text { font-style: italic; }
-html[data-avatars="off"] .ext-body { padding-left: 0; }
-html[data-avatars="off"] .ext-body .ext-time { display: none; }
 
 /* ---------- Compact on narrow screens: wraps under the avatar ---------- */
 @media (max-width: 768px) {
@@ -671,6 +671,11 @@ html[data-avatars="off"] .ext-body .ext-time { display: none; }
 	.line:not(.ext) .from { display: inline; width: auto; max-width: none; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
 	.line:not(.ext) .from .avatar { vertical-align: -3px; margin-right: 4px; }
 	.line:not(.ext) .text { display: inline; padding: 0; border: 0; }
-	.line.ext { padding-left: 10px; padding-right: 10px; }
+	/* phones: no columns, no indentation */
+	.line.ext { display: block; padding: 0 10px; }
+	.line.ext > time, .line.ext > .from { display: none; }
+	.line.ext .ext-col { border: 0; padding: 1px 0; }
+	.line.ext:not(.cont) .ext-col { padding-top: 8px; }
+	.line.ext .head-time { display: inline; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 2px; }
 	.line.t-condensed:not(.ext) .from { display: inline-flex; vertical-align: middle; padding-right: 4px; }
 }
