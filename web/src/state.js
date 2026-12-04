@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
+import { adminInfo } from "./admin.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -93,6 +94,7 @@ function handle(ev) {
 	switch (ev.type) {
 		case "init": {
 			state.username = ev.username;
+			state.admin = !!ev.isAdmin;
 			fromServer(ev.settings);
 			state.networks = ev.networks || [];
 			state.networks.forEach(sortBuffers);
@@ -216,6 +218,12 @@ function handle(ev) {
 			break;
 		case "settings":
 			fromServer(ev.settings);
+			break;
+		case "admin":
+			adminInfo.value = ev.admin;
+			break;
+		case "admin_flag":
+			state.admin = !!ev.isAdmin;
 			break;
 		case "sessions":
 			sessions.value = ev.sessions || [];

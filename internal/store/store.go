@@ -662,3 +662,41 @@ func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip stri
 	}
 	return nil
 }
+
+func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
+	u := &User{}
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}
+
+func (s *Store) SetAdmin(ctx context.Context, userID int64, admin bool) error {
+	_, err := s.exec(ctx, `UPDATE users SET admin = ? WHERE id = ?`, admin, userID)
+	return err
+}
+
+func (s *Store) SetUserBindIPByID(ctx context.Context, userID int64, ip string) error {
+	_, err := s.exec(ctx, `UPDATE users SET bind_ip = ? WHERE id = ?`, ip, userID)
+	return err
+}
+
+func (s *Store) SetNetworkBindIPByID(ctx context.Context, networkID int64, ip string) error {
+	_, err := s.exec(ctx, `UPDATE networks SET bind_ip = ? WHERE id = ?`, ip, networkID)
+	return err
+}
+
+func (s *Store) CountAdmins(ctx context.Context) (int, error) {
+	var n int
+	err := s.queryRow(ctx, `SELECT COUNT(*) FROM users WHERE admin = ?`, true).Scan(&n)
+	return n, err
+}
+
+// DeleteUser removes a user; sessions, networks, buffers, messages and
+// upload records go with it (ON DELETE CASCADE).
+func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
+	_, err := s.exec(ctx, `DELETE FROM users WHERE id = ?`, userID)
+	return err
+}

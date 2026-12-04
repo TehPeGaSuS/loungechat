@@ -32,6 +32,7 @@ commands:
   serve                 run the server
   adduser <name> [-admin]  create a user (password prompted, or read from stdin)
   passwd <name>         change a user's password
+  admin <name> on|off   grant or revoke admin rights
   setip <name> <addr|-> [network]
                         pin a user's (or one of their networks') outgoing
                         address; "-" clears it. Admin only: users can't change it.
@@ -82,6 +83,25 @@ func main() {
 			log.Fatalf("passwd: %v", err)
 		}
 		fmt.Println("password changed (existing sessions stay valid)")
+	case "admin":
+		// admin <name> on|off
+		if len(args) < 3 || (args[2] != "on" && args[2] != "off") {
+			usage()
+		}
+		ctx := context.Background()
+		u, err := st.UserByName(ctx, args[1])
+		if err != nil {
+			log.Fatalf("admin: %v", err)
+		}
+		if args[2] == "off" && u.Admin {
+			if n, _ := st.CountAdmins(ctx); n <= 1 {
+				log.Fatal("admin: can't remove the last admin")
+			}
+		}
+		if err := st.SetAdmin(ctx, u.ID, args[2] == "on"); err != nil {
+			log.Fatalf("admin: %v", err)
+		}
+		fmt.Printf("%s is %san admin\n", u.Username, map[bool]string{true: "", false: "no longer "}[args[2] == "on"])
 	case "setip":
 		// setip <user> <address|-> [network]: admin-only outgoing address.
 		if len(args) < 3 {

@@ -37,6 +37,8 @@ type Event struct {
 	Error     string          `json:"error,omitempty"`
 	Settings  json.RawMessage `json:"settings,omitempty"`
 	Sessions  any             `json:"sessions,omitempty"`
+	Admin     *AdminInfo      `json:"admin,omitempty"`
+	IsAdmin   bool            `json:"isAdmin,omitempty"`
 }
 
 type BufferInfo struct {
@@ -178,7 +180,8 @@ func (u *UserState) net(id int64) *NetConn {
 
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
-	ev := Event{Type: "init", Username: u.User.Username, Networks: []NetworkInfo{}, Settings: u.SettingsJSON()}
+	me := u.user()
+	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON()}
 	lines := u.m.cfg.History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()

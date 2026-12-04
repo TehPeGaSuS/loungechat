@@ -174,7 +174,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.mu.Lock()
 	cfg := *n.cfg
 	n.mu.Unlock()
-	dial, from, err := n.u.m.dialer(n.u.User, cfg)
+	dial, from, err := n.u.m.dialer(n.u.user(), cfg)
 	if err != nil {
 		return err
 	}

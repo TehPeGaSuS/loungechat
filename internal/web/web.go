@@ -259,6 +259,12 @@ type clientMsg struct {
 	Old      string          `json:"old"`
 	New      string          `json:"new"`
 	Session  string          `json:"session"`
+	// admin ops
+	UserID   int64  `json:"userId"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Admin    bool   `json:"admin"`
+	IP       string `json:"ip"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -380,6 +386,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
+		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip":
+			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
 		}
@@ -507,4 +515,62 @@ func serveGzip(w http.ResponseWriter, r *http.Request, fsys fs.FS) bool {
 		w.Write(gz)
 	}
 	return true
+}
+
+// adminOp runs one admin operation and answers with the refreshed list.
+// Admin status is re-read from the database every time, so a demoted
+// admin loses access immediately.
+func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*core.Event, error) {
+	actor, err := s.st.UserByID(ctx, actorID)
+	if err != nil || !actor.Admin {
+		return nil, errors.New("admins only")
+	}
+	switch m.Type {
+	case "admin_user_add":
+		if len(m.Password) < 6 {
+			return nil, errors.New("passwords must be at least 6 characters")
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
+		if err == nil {
+			err = s.mgr.CreateUser(strings.TrimSpace(m.Username), string(h), m.Admin)
+		}
+		if err != nil {
+			return nil, err
+		}
+	case "admin_user_delete":
+		if m.UserID == actorID {
+			return nil, errors.New("you can't delete your own account here")
+		}
+		if err := s.mgr.DeleteUser(m.UserID); err != nil {
+			return nil, err
+		}
+	case "admin_set_admin":
+		if err := s.mgr.SetAdmin(m.UserID, m.Admin); err != nil {
+			return nil, err
+		}
+	case "admin_set_password":
+		if len(m.Password) < 6 {
+			return nil, errors.New("passwords must be at least 6 characters")
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
+		if err == nil {
+			err = s.st.SetPasswordByID(ctx, m.UserID, string(h))
+		}
+		if err != nil {
+			return nil, err
+		}
+	case "admin_user_ip":
+		if err := s.mgr.SetUserBindIP(m.UserID, strings.TrimSpace(m.IP)); err != nil {
+			return nil, err
+		}
+	case "admin_network_ip":
+		if err := s.mgr.SetNetworkBindIP(m.ID, strings.TrimSpace(m.IP)); err != nil {
+			return nil, err
+		}
+	}
+	info, err := s.mgr.AdminInfo()
+	if err != nil {
+		return nil, err
+	}
+	return &core.Event{Type: "admin", Admin: &info}, nil
 }

@@ -1,7 +1,8 @@
 // User settings: TheLounge's set, stored locally and (with sync) on the server.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
-import { send } from "./state.js";
+import { send, state } from "./state.js";
+import { Users } from "./admin.jsx";
 import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 
@@ -274,7 +275,8 @@ const TABS = [["appearance", "Appearance", Appearance], ["general", "General", G
 
 export function SettingsWindow({ onClose }) {
 	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");
-	const Cur = (TABS.find((t) => t[0] === tab) || TABS[0])[2];
+	const tabs = state.admin ? [...TABS, ["users", "Users", Users]] : TABS;
+	const Cur = (tabs.find((t) => t[0] === tab) || tabs[0])[2];
 	return (
 		<div class="window settings-window">
 			<div class="header">
@@ -285,7 +287,7 @@ export function SettingsWindow({ onClose }) {
 			</div>
 			<div class="settings-body">
 				<nav class="settings-tabs">
-					{TABS.map(([id, label]) => (
+					{tabs.map(([id, label]) => (
 						<button key={id} class={tab === id ? "active" : ""} onClick={() => { setTab(id); localStorage.setItem("lc.settingsTab", id); }}>{label}</button>
 					))}
 				</nav>

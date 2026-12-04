@@ -1,0 +1,251 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"regexp"
+	"sort"
+
+	"loungechat/internal/store"
+)
+
+// Admin operations (web "Users" pane and CLI). Callers must have checked
+// that the acting user is an admin; core re-checks nothing about that.
+
+type AdminNetwork struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Host      string `json:"host"`
+	Connected bool   `json:"connected"`
+	BindIP    string `json:"bindIp"`
+	Effective string `json:"effective"` // what the next connection will use
+}
+
+type AdminUser struct {
+	ID       int64          `json:"id"`
+	Username string         `json:"username"`
+	Admin    bool           `json:"admin"`
+	BindIP   string         `json:"bindIp"`
+	PoolAddr string         `json:"poolAddr"` // slot(s) from [upstream] user_ip
+	Online   int            `json:"online"`   // attached browser tabs
+	Networks []AdminNetwork `json:"networks"`
+}
+
+type AdminInfo struct {
+	Users  []AdminUser `json:"users"`
+	Pools  []string    `json:"pools"`
+	Identd string      `json:"identd"` // listen address, "" when off
+}
+
+func (u *UserState) user() store.User {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.User
+}
+
+func (m *Manager) AdminInfo() (AdminInfo, error) {
+	users, err := m.store.Users(context.Background())
+	if err != nil {
+		return AdminInfo{}, err
+	}
+	info := AdminInfo{Users: []AdminUser{}}
+	for _, p := range m.pools {
+		info.Pools = append(info.Pools, p.String())
+	}
+	if m.cfg.Identd.Enabled {
+		info.Identd = m.cfg.Identd.Listen
+	}
+	for _, usr := range users {
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, Networks: []AdminNetwork{}}
+		pool, _ := m.planFor(store.User{ID: usr.ID}, store.Network{})
+		if pool != nil {
+			au.PoolAddr = pool.desc
+		}
+		m.mu.Lock()
+		us := m.users[usr.ID]
+		m.mu.Unlock()
+		if us != nil {
+			us.mu.Lock()
+			au.Online = len(us.clients)
+			us.mu.Unlock()
+			for _, n := range us.netList() {
+				n.mu.Lock()
+				cfg := *n.cfg
+				conn := n.connected
+				n.mu.Unlock()
+				an := AdminNetwork{ID: cfg.ID, Name: cfg.Name, Host: cfg.Host, Connected: conn, BindIP: cfg.BindIP}
+				if pl, err := m.planFor(usr, cfg); err == nil {
+					an.Effective = pl.desc
+				} else {
+					an.Effective = "error: " + err.Error()
+				}
+				au.Networks = append(au.Networks, an)
+			}
+			sort.Slice(au.Networks, func(i, j int) bool { return au.Networks[i].ID < au.Networks[j].ID })
+		}
+		info.Users = append(info.Users, au)
+	}
+	return info, nil
+}
+
+func checkIP(ip string) (string, error) {
+	if ip == "" {
+		return "", nil
+	}
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Zone() != "" {
+		return "", fmt.Errorf("%q is not an IP address", ip)
+	}
+	return a.Unmap().String(), nil
+}
+
+// restartIf reconnects a user's running networks matching keep.
+func (u *UserState) restartIf(keep func(*store.Network) bool) {
+	for _, n := range u.netList() {
+		n.mu.Lock()
+		hit := keep(n.cfg) && n.cancel != nil
+		n.mu.Unlock()
+		if hit {
+			n.stop("Reconnecting (new address)")
+			n.start()
+		}
+	}
+}
+
+// SetUserBindIP pins (or with "" clears) a user's outgoing address and
+// reconnects the networks that don't have their own pin.
+func (m *Manager) SetUserBindIP(userID int64, ip string) error {
+	ip, err := checkIP(ip)
+	if err != nil {
+		return err
+	}
+	if err := m.store.SetUserBindIPByID(context.Background(), userID, ip); err != nil {
+		return err
+	}
+	if us := m.loaded(userID); us != nil {
+		us.mu.Lock()
+		changed := us.User.BindIP != ip
+		us.User.BindIP = ip
+		us.mu.Unlock()
+		if changed {
+			us.restartIf(func(c *store.Network) bool { return c.BindIP == "" })
+		}
+	}
+	return nil
+}
+
+// SetNetworkBindIP pins (or clears) one network's outgoing address.
+func (m *Manager) SetNetworkBindIP(networkID int64, ip string) error {
+	ip, err := checkIP(ip)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	var target *NetConn
+	for _, us := range m.users {
+		if n := us.net(networkID); n != nil {
+			target = n
+		}
+	}
+	m.mu.Unlock()
+	if target == nil {
+		return errors.New("no such network")
+	}
+	if err := m.store.SetNetworkBindIPByID(context.Background(), networkID, ip); err != nil {
+		return err
+	}
+	target.mu.Lock()
+	changed := target.cfg.BindIP != ip
+	target.cfg.BindIP = ip
+	running := target.cancel != nil
+	target.mu.Unlock()
+	if changed && running {
+		target.stop("Reconnecting (new address)")
+		target.start()
+	}
+	return nil
+}
+
+func (m *Manager) loaded(id int64) *UserState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.users[id]
+}
+
+var validUsername = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
+
+func ValidUsername(s string) bool { return validUsername.MatchString(s) }
+
+func (m *Manager) CreateUser(name, hash string, admin bool) error {
+	if !ValidUsername(name) {
+		return errors.New("usernames are 1-32 letters, digits, '.', '_' or '-'")
+	}
+	if _, err := m.store.UserByName(context.Background(), name); err == nil {
+		return errors.New("that username is taken")
+	}
+	id, err := m.store.CreateUser(context.Background(), name, hash, admin)
+	if err != nil {
+		return err
+	}
+	usr, err := m.store.UserByID(context.Background(), id)
+	if err != nil {
+		return err
+	}
+	_, err = m.load(*usr)
+	return err
+}
+
+// SetAdmin refuses to remove the last admin.
+func (m *Manager) SetAdmin(userID int64, admin bool) error {
+	ctx := context.Background()
+	usr, err := m.store.UserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if usr.Admin && !admin {
+		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
+			return errors.New("can't remove the last admin")
+		}
+	}
+	if err := m.store.SetAdmin(ctx, userID, admin); err != nil {
+		return err
+	}
+	if us := m.loaded(userID); us != nil {
+		us.mu.Lock()
+		us.User.Admin = admin
+		us.mu.Unlock()
+		us.broadcast(Event{Type: "admin_flag", IsAdmin: admin})
+	}
+	return nil
+}
+
+// DeleteUser disconnects everything of a user and removes them.
+func (m *Manager) DeleteUser(userID int64) error {
+	ctx := context.Background()
+	usr, err := m.store.UserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if usr.Admin {
+		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
+			return errors.New("can't delete the last admin")
+		}
+	}
+	m.mu.Lock()
+	us := m.users[userID]
+	delete(m.users, userID)
+	m.mu.Unlock()
+	if us != nil {
+		for _, n := range us.netList() {
+			n.stop("Account removed")
+		}
+		us.mu.Lock()
+		for c := range us.clients {
+			c.close()
+		}
+		us.mu.Unlock()
+	}
+	return m.store.DeleteUser(ctx, userID)
+}
