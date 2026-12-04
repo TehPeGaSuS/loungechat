@@ -1200,3 +1200,79 @@ func (s *Store) DeletePushSub(ctx context.Context, userID int64, endpoint string
 	_, err := s.exec(ctx, `DELETE FROM push_subs WHERE user_id = ? AND endpoint = ?`, userID, endpoint)
 	return err
 }
+
+// PruneMessages deletes lines older than cutoff (unix ms), keeping the newest
+// keep lines of every buffer. Deletes in batches so the database isn't
+// locked for long. Returns how many lines went.
+func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int64, error) {
+	rows, err := s.query(ctx, `SELECT id FROM buffers`)
+	if err != nil {
+		return 0, err
+	}
+	var bufs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		bufs = append(bufs, id)
+	}
+	rows.Close()
+	var total int64
+	for _, b := range bufs {
+		// newest line that may go: the (keep+1)th newest
+		var limit int64 = 1 << 62
+		if keep > 0 {
+			err := s.queryRow(ctx, `SELECT id FROM messages WHERE buffer_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?`, b, keep).Scan(&limit)
+			if err == sql.ErrNoRows {
+				continue // fewer than keep lines
+			} else if err != nil {
+				return total, err
+			}
+		}
+		for {
+			if err := ctx.Err(); err != nil {
+				return total, err
+			}
+			res, err := s.exec(ctx, `DELETE FROM messages WHERE id IN (
+				SELECT id FROM messages WHERE buffer_id = ? AND id <= ? AND time < ? LIMIT 2000)`, b, limit, cutoff)
+			if err != nil {
+				return total, err
+			}
+			n, _ := res.RowsAffected()
+			total += n
+			if n < 2000 {
+				break
+			}
+		}
+	}
+	return total, nil
+}
+
+// PruneRemoteUploads forgets third-party uploads whose expiry has passed.
+func (s *Store) PruneRemoteUploads(ctx context.Context) (int64, error) {
+	res, err := s.exec(ctx, `DELETE FROM remote_uploads WHERE expires > 0 AND expires < ?`, nowMs())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// AvatarURLs lists every user's avatar URL (for orphan cleanup).
+func (s *Store) AvatarURLs(ctx context.Context) ([]string, error) {
+	rows, err := s.query(ctx, `SELECT avatar FROM users WHERE avatar <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}

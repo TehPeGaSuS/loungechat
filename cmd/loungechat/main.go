@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -42,8 +43,13 @@ commands:
 
 func main() {
 	cfgPath := flag.String("config", "config.toml", "path to the config file (missing file = defaults)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = usage
 	flag.Parse()
+	if *showVersion || flag.Arg(0) == "version" {
+		fmt.Println("LoungeChat", core.Version)
+		return
+	}
 	if flag.NArg() < 1 {
 		usage()
 	}
@@ -174,6 +180,9 @@ func serve(cfg *config.Config, st *store.Store) {
 	if err := mgr.Start(); err != nil {
 		log.Fatalf("start: %v", err)
 	}
+	retCtx, stopRet := context.WithCancel(context.Background())
+	defer stopRet()
+	go mgr.RunRetention(retCtx, time.Hour, filepath.Join(cfg.Uploads.Dir, "avatars"))
 	var up *uploads.Service
 	if cfg.Uploads.Enabled {
 		var err error
@@ -200,7 +209,7 @@ func serve(cfg *config.Config, st *store.Store) {
 	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
-		log.Printf("LoungeChat listening on http://%s (%s)", cfg.Listen, cfg.Database.Driver)
+		log.Printf("LoungeChat %s listening on http://%s (%s)", core.Version, cfg.Listen, cfg.Database.Driver)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}

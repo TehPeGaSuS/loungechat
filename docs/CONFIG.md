@@ -48,7 +48,7 @@ Pre-fills the "Connect to a network" form.
 | `initial_lines` | `100` | Lines per buffer sent to the browser on login and reconnect. Older lines load from the database as you scroll up. `0` loads a buffer only when it's opened. |
 | `page_lines` | `200` | Lines per "load older" request. |
 
-All messages are stored; there's no retention limit yet.
+How long history is kept is set in [`[retention]`](#retention).
 
 ## `[uploads]`
 
@@ -93,6 +93,21 @@ Per type:
 
 Timeouts: 10 s to connect, 30 s for the host to start answering after the
 file is sent, 10 min overall.
+
+## `[retention]`
+
+An hourly job (and one at start) cleans up:
+
+| Key | Default | |
+|---|---|---|
+| `messages` | `"0"` (keep forever) | Delete chat history older than this, e.g. `"180d"`. Ignored lines follow the same rule. |
+| `keep_lines` | `200` | Always keep the newest lines of every buffer, whatever their age, so quiet channels don't end up empty. `0` = no exception. |
+
+The same job forgets third-party uploads whose expiry has passed and removes
+avatar files no user uses any more. Files uploaded to this server expire with
+`uploads.ttl`. Deleting is done in small batches; SQLite doesn't shrink the
+file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat
+stopped) after a big first cleanup if you want the space back.
 
 ## `[previews]`
 

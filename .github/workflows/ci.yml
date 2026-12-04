@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lounge
+          POSTGRES_PASSWORD: lctest
+          POSTGRES_DB: loungechat
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lounge"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build web client
+        run: cd web && npm ci --no-audit --no-fund && npm run build
+      - name: gofmt
+        run: test -z "$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }
+      - name: go vet
+        run: go vet ./...
+      - name: Tests (SQLite, race detector)
+        run: go test -race ./...
+      - name: Tests (PostgreSQL)
+        env:
+          LC_TEST_PG: postgres://lounge:lctest@localhost:5432/loungechat?sslmode=disable
+        run: go test ./internal/store/...
+      - name: Build
+        run: make server

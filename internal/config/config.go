@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -123,9 +124,10 @@ type Config struct {
 	Listen   string   `toml:"listen"`
 	Database Database `toml:"database"`
 	// SecureCookies marks the session cookie Secure (set when served over HTTPS).
-	SecureCookies bool    `toml:"secure_cookies"`
-	History       History `toml:"history"`
-	Uploads       Uploads `toml:"uploads"`
+	SecureCookies bool      `toml:"secure_cookies"`
+	History       History   `toml:"history"`
+	Retention     Retention `toml:"retention"`
+	Uploads       Uploads   `toml:"uploads"`
 	// Previews enables server-side link previews and the media proxy.
 	Previews struct {
 		Enabled bool `toml:"enabled"`
@@ -158,11 +160,28 @@ func Load(path string) (*Config, error) {
 	c.Identd.Listen = "127.0.0.1:1133"
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
+	c.Retention.KeepLines = 200
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
-		if _, err := toml.DecodeFile(path, c); err != nil {
+		md, err := toml.DecodeFile(path, c)
+		if err != nil {
 			return nil, fmt.Errorf("config %s: %w", path, err)
+		}
+		for _, k := range md.Undecoded() {
+			ks := k.String()
+			// plugin config/env are free-form
+			if len(k) >= 2 && k[0] == "plugin" && (k[1] == "config" || k[1] == "env") {
+				continue
+			}
+			hint := ""
+			switch k[len(k)-1] {
+			case "listen", "secure_cookies", "trust_proxy":
+				if len(k) > 1 {
+					hint = " (top-level keys must come before the first [section])"
+				}
+			}
+			log.Printf("config %s: unknown key %q ignored%s", path, ks, hint)
 		}
 	}
 	c.History.InitialLines = max(0, min(c.History.InitialLines, 2000))
@@ -176,6 +195,15 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
 	}
 	return c, nil
+}
+
+// Retention: how long chat history is kept. Uploads have their own TTL.
+type Retention struct {
+	// Messages older than this are deleted (0 = keep forever).
+	Messages Duration `toml:"messages"`
+	// The newest KeepLines lines of every buffer are kept regardless of age,
+	// so quiet channels don't end up empty.
+	KeepLines int `toml:"keep_lines"`
 }
 
 type Upstream struct {

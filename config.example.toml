@@ -90,6 +90,14 @@ fallback = true              # when a third-party host fails, store the file her
 # response = "json:data.url"   # or "text", or "regex:(https://\\S+)"
 
 
+[retention]
+# Chat history older than this is deleted, hourly ("0" = keep forever).
+#messages = "180d"
+# ...except the newest lines of every channel/query, whatever their age,
+# so quiet channels keep some context.
+#keep_lines = 200
+# (Uploaded files expire with [uploads] ttl.)
+
 [previews]
 # Server-side link previews and media proxy: browsers never contact the
 # linked sites. Avatars always use their own image-only proxy.

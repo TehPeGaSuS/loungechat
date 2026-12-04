@@ -731,7 +731,7 @@ func (n *NetConn) handle(m *irc.Message) {
 				}
 				n.lastCTCP = time.Now()
 				if cmd == "VERSION" {
-					n.conn.Writef("NOTICE %s :\x01VERSION LoungeChat\x01", from)
+					n.conn.Writef("NOTICE %s :\x01VERSION LoungeChat %s\x01", from, Version)
 				} else {
 					if len(arg) > 64 {
 						arg = arg[:64]
