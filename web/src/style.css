@@ -666,7 +666,8 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 
 /* ---------- Compact on narrow screens: wraps under the avatar ---------- */
 @media (max-width: 768px) {
-	.line:not(.ext) { display: block; padding: 2px 10px; }
+	.line:not(.ext) { display: block; padding: 2px 10px 2px calc(10px + 2em); text-indent: -2em; }
+	.line:not(.ext) > * { text-indent: 0; }
 	.line:not(.ext) time { display: inline; width: auto; padding: 0 5px 0 0; font-size: 13px; }
 	.line:not(.ext) .from { display: inline; width: auto; max-width: none; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
 	.line:not(.ext) .from .avatar { vertical-align: -3px; margin-right: 4px; }
