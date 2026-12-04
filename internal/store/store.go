@@ -793,3 +793,10 @@ func (s *Store) DeleteBlocked(ctx context.Context, bufferID int64, nick string) 
 	_, err := s.exec(ctx, `DELETE FROM messages WHERE buffer_id = ? AND type = 'blocked' AND LOWER(nick) = LOWER(?)`, bufferID, nick)
 	return err
 }
+
+// HasBlocked reports whether a sender already has a held message.
+func (s *Store) HasBlocked(ctx context.Context, bufferID int64, nick string) (bool, error) {
+	var n int
+	err := s.queryRow(ctx, `SELECT COUNT(*) FROM messages WHERE buffer_id = ? AND type = 'blocked' AND LOWER(nick) = LOWER(?)`, bufferID, nick).Scan(&n)
+	return n > 0, err
+}

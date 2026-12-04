@@ -41,17 +41,16 @@ export function PMWindow() {
 					Block private messages from nicks without an open conversation
 				</label>
 
-				<h3>Held back {held.length > 0 && <span class="pill">{held.reduce((a, b) => a + b.count, 0)}</span>}
+				<h3>Held back {held.length > 0 && <span class="pill">{held.length}</span>}
 					{held.length > 1 && <button class="btn btn-small btn-plain danger right" onClick={() => op("pm_dismiss", "")}>Dismiss all</button>}</h3>
-				{held.length === 0 ? <p class="hint">Nothing held back.</p> : (
+				{held.length === 0 ? <p class="hint">Nothing held back. Only the first message of each sender is kept; Accept allows them and opens it as a conversation.</p> : (
 					<ul class="pm-list">
 						{held.map((h) => (
 							<li key={h.nick}>
-								<div class="pm-who"><strong>{h.nick}</strong><small>{h.count} message{h.count > 1 ? "s" : ""} · {ago(h.lastTime)}</small>
+								<div class="pm-who"><strong>{h.nick}</strong><small>{ago(h.lastTime)}</small>
 									<span class="pm-last">{formatIRC(h.last)}</span></div>
 								<div class="pm-actions">
-									<button class="btn btn-small" title="Allow and move the messages into a conversation" onClick={() => op("pm_accept", h.nick)}>Accept</button>
-									<button class="btn btn-small btn-plain" title="Let future messages through; keep these here" onClick={() => op("pm_allow", h.nick)}>Allow only</button>
+									<button class="btn btn-small" title="Allow them and show the message in a conversation" onClick={() => op("pm_accept", h.nick)}>Accept</button>
 									<button class="btn btn-small btn-plain danger" onClick={() => op("pm_dismiss", h.nick)}>Dismiss</button>
 								</div>
 							</li>

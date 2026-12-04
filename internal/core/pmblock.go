@@ -48,10 +48,15 @@ func (n *NetConn) pmAllowed(nick string) bool {
 // blockPM records a held-back message in the server buffer and sends the
 // optional reply once per nick and connection. Caller holds n.mu.
 func (n *NetConn) blockPM(from, typ, text string, t int64) {
-	if typ == "action" {
-		text = "\x01ACTION " + text
+	// Like query_blocker.pl, only the first message of a sender is held and
+	// shown; the rest are dropped until they're accepted or dismissed.
+	srv := n.buffers["*"]
+	if held, _ := n.u.m.store.HasBlocked(context.Background(), srv.ID, from); !held {
+		if typ == "action" {
+			text = "\x01ACTION " + text
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "blocked", Nick: from, Text: text})
 	}
-	n.addMsg(n.buffers["*"], &store.Message{Time: t, Type: "blocked", Nick: from, Text: text})
 	if !n.cfg.PMReplyOff && !n.pmReplied[fold(from)] && time.Since(n.pmLastReply) >= pmReplyGap {
 		// once per nick and connection, and never more than one per
 		// pmReplyGap overall, so a botnet of nicks can't make us flood off

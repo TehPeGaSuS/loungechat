@@ -472,7 +472,7 @@ function NetworkForm({ net, onClose }) {
 							<label class="tls"><input name="pmReplyOn" type="checkbox" defaultChecked={!defaults.pmReplyOff} /> Reply once per nick and connection</label>
 							<input class="input" name="pmReply" maxLength="300" defaultValue={defaults.pmReply || ""} placeholder={serverCfg.value.pmReply} />
 							<p class="hint">Leave empty for the default shown; <code>{"{nick}"}</code> is the sender's nick.</p>
-							<p class="hint">Held-back messages show in the server buffer with an Allow button. Writing to someone allows them; <code>/allow nick</code>, <code>/unallow nick</code> and <code>/allow</code> (list) work too. Also from the network's right-click menu.</p>
+							<p class="hint">Only the first message of each sender is kept (the rest are dropped, like query_blocker.pl) and shown in the server buffer and the buffer you're in. Writing to someone allows them; <code>/allow nick</code>, <code>/unallow nick</code> and <code>/allow</code> (list) work too. Also from the network's right-click menu.</p>
 						</div>
 					</div>
 							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>Review blocked users…</button></div>}
