@@ -437,10 +437,10 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outline: none; color: var(--fg); font-weight: 700; cursor: text; }
 
 .chat-input .attach { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; flex: none; }
-.chat-input .send { display: none; }
+.chat-input button.send { display: none; }
 /* send button only where there's no mouse (phones/tablets) or on narrow screens */
-@media not all and (hover: hover) and (pointer: fine) { .chat-input .send { display: grid; } }
-@media (max-width: 768px) { .chat-input .send { display: grid; } }
+@media not all and (hover: hover) and (pointer: fine) { .chat-input button.send { display: grid; } }
+@media (max-width: 768px) { .chat-input button.send { display: grid; } }
 
 .preview { display: inline-flex; flex-direction: column; max-width: min(100%, 640px); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--members-bg); align-self: flex-start; }
 .preview-bar { display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 10px; font-size: 12.5px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
