@@ -333,7 +333,13 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"defaultNetwork": s.cfg.DefaultNetwork,
 		"uploads":        s.up != nil,
 		"uploadMaxMB":    s.cfg.Uploads.MaxSizeMB,
-		"pmReply":        core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
+		"uploadProviders": func() any {
+			if s.up == nil {
+				return []any{}
+			}
+			return s.up.Providers()
+		}(),
+		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
 		"previews": s.pv != nil,
 	})
 }
@@ -361,6 +367,7 @@ type clientMsg struct {
 	MsgID    int64           `json:"msgId"`
 	Network  *store.Network  `json:"network"`
 	ID       int64           `json:"networkId"`
+	UploadID int64           `json:"uploadId"`
 	Muted    bool            `json:"muted"`
 	Settings json.RawMessage `json:"settings"`
 	Old      string          `json:"old"`
@@ -502,6 +509,22 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			if opErr == nil {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
+			}
+		case "remote_uploads", "remote_upload_delete":
+			if s.up == nil {
+				opErr = errors.New("uploads are disabled")
+				break
+			}
+			if m.Type == "remote_upload_delete" {
+				dctx, dc := context.WithTimeout(r.Context(), 20*time.Second)
+				opErr = s.up.DeleteRemote(dctx, usr.ID, m.UploadID)
+				dc()
+			}
+			if opErr == nil {
+				list, err := s.st.RemoteUploads(r.Context(), usr.ID)
+				if opErr = err; err == nil {
+					ev = &core.Event{Type: "remote_uploads", RemoteUploads: list}
+				}
 			}
 		case "plugin_list":
 			ev = us.PluginList()

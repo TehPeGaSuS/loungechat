@@ -32,6 +32,9 @@ type Service struct {
 	dir string
 
 	quotaMu sync.Mutex // serialises the final quota check + insert
+
+	// PrefsFor returns a user's upload host choice (set by main).
+	PrefsFor func(userID int64) Prefs
 }
 
 func New(cfg *config.Config, st *store.Store) (*Service, error) {
@@ -81,7 +84,16 @@ func cleanName(name string) string {
 
 // HandleUpload accepts one multipart "file" field from a logged-in user.
 func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *store.User) {
+	var prov *config.UploadProvider
+	var prefs Prefs
+	if s.PrefsFor != nil {
+		prefs = s.PrefsFor(user.ID)
+		prov = s.providers()[prefs.Provider]
+	}
 	max := s.cfg.Uploads.MaxSizeMB << 20
+	if prov != nil && prov.MaxSizeMB > 0 {
+		max = prov.MaxSizeMB << 20
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
 	mr, err := r.MultipartReader()
 	if err != nil {
@@ -110,7 +122,7 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		return
 	}
 	quota := s.cfg.Uploads.QuotaMB << 20
-	if quota > 0 && used >= quota {
+	if prov == nil && quota > 0 && used >= quota {
 		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "Upload quota reached; old files are removed automatically after a while."})
 		return
 	}
@@ -132,6 +144,18 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 	}
 	if n > max {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", s.cfg.Uploads.MaxSizeMB)})
+		return
+	}
+	if prov != nil {
+		name := cleanName(part.FileName())
+		mt := sniff(tmp.Name(), name)
+		link, del, exp, err := s.forward(r.Context(), prov, tmp.Name(), name, mt, prefs)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		s.st.AddRemoteUpload(r.Context(), &store.RemoteUpload{UserID: user.ID, Provider: prov.ID, URL: link, Name: name, Size: n, DeleteInfo: del, Expires: exp})
+		writeJSON(w, http.StatusOK, map[string]any{"url": link, "name": name, "size": n, "type": mt})
 		return
 	}
 	s.quotaMu.Lock()

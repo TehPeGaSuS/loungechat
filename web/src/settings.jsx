@@ -6,6 +6,7 @@ import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
+import { UploadSettings } from "./uploadhosts.jsx";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -30,9 +31,12 @@ export const DEFAULTS = {
 	highlightExceptions: "",
 	// general
 	awayMessage: "",
+	uploadProvider: "", // "" = built-in
+	uploadExpiry: "",
+	uploadOptions: {},
 };
 // keys the server acts on; always sent even when sync is off
-const SERVER_KEYS = ["highlights", "highlightExceptions", "awayMessage"];
+const SERVER_KEYS = ["highlights", "highlightExceptions", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -83,7 +87,7 @@ export function setSetting(key, value) {
 	settings.value = next;
 	applyLocal(next);
 	clearTimeout(pushTimer);
-	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" ? 600 : 0);
+	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "uploadOptions" ? 600 : 0);
 }
 
 // ---- helpers used by the message view ----
@@ -218,6 +222,7 @@ function General() {
 			</label>
 			<h2>Away</h2>
 			<Text k="awayMessage" label="Automatic away message" desc="Set this away message on every network while no browser is connected (empty = never)" placeholder="Away" />
+			<UploadSettings />
 		</>
 	);
 }

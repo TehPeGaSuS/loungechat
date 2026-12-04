@@ -184,6 +184,20 @@ func serve(cfg *config.Config, st *store.Store) {
 		defer stopJanitor()
 		go up.RunJanitor(janitorCtx, time.Hour)
 	}
+	if up != nil {
+		up.PrefsFor = func(userID int64) uploads.Prefs {
+			usr, err := st.UserByID(context.Background(), userID)
+			if err != nil {
+				return uploads.Prefs{}
+			}
+			us, err := mgr.User(usr)
+			if err != nil {
+				return uploads.Prefs{}
+			}
+			p, e, o := us.UploadPrefs()
+			return uploads.Prefs{Provider: p, Expiry: e, Options: o}
+		}
+	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("LoungeChat listening on http://%s (%s)", cfg.Listen, cfg.Database.Driver)

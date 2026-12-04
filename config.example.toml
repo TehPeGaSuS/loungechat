@@ -77,3 +77,42 @@ listen = "127.0.0.1:1133"
 # With pools: refuse an address family the pools don't cover instead of
 # using the server's own address.
 # strict_pools = false
+
+# Third-party upload hosts. Users pick one (Settings → General → Uploads)
+# instead of the built-in storage. Files go through LoungeChat, so upload
+# passwords never reach browsers.
+# [[uploads.provider]]
+# id = "x0"
+# label = "x0.at"
+# type = "0x0"                 # 0x0.st, x0.at (single_php_filehost), envs.sh…
+# url = "https://x0.at/"
+# expiry = ["24", "168"]       # hours offered to users; first = default
+# secret = true                # long, hard-to-guess names
+#
+# [[uploads.provider]]
+# id = "litterbox"
+# type = "litterbox"           # expiry: 1h 12h 24h 72h
+#
+# [[uploads.provider]]
+# id = "catbox"
+# type = "catbox"              # permanent
+# allow_userhash = true        # users can add their account hash (enables delete)
+#
+# [[uploads.provider]]
+# id = "jira"
+# label = "Our Jirafeau"
+# type = "jirafeau"
+# url = "https://files.example.org/"
+# upload_password = "secret"   # if the instance has one
+# expiry = ["day", "week", "month"]
+# allow_password = true        # users may set a download password
+# allow_one_time = true
+#
+# [[uploads.provider]]
+# id = "other"
+# type = "custom"
+# url = "https://host.example/api/upload"
+# file_field = "file"
+# fields = { private = "1" }
+# headers = { Authorization = "Bearer …" }
+# response = "json:data.url"   # or "text", or "regex:(https://\\S+)"

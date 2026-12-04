@@ -203,6 +203,18 @@ var migrations = []string{
 		plugin TEXT PRIMARY KEY,
 		global BOOLEAN NOT NULL
 	)`,
+	// uploads sent to third-party hosts (for the list + delete)
+	`CREATE TABLE remote_uploads (
+		id {{PK}},
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		provider TEXT NOT NULL,
+		url TEXT NOT NULL,
+		name TEXT NOT NULL,
+		size BIGINT NOT NULL,
+		delete_info TEXT NOT NULL DEFAULT '',
+		expires BIGINT NOT NULL DEFAULT 0,
+		created BIGINT NOT NULL
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1053,4 +1065,56 @@ func (s *Store) SessionTokens(ctx context.Context, userID int64) ([]string, erro
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+type RemoteUpload struct {
+	ID         int64  `json:"id"`
+	UserID     int64  `json:"-"`
+	Provider   string `json:"provider"`
+	URL        string `json:"url"`
+	Name       string `json:"name"`
+	Size       int64  `json:"size"`
+	DeleteInfo string `json:"-"`
+	CanDelete  bool   `json:"canDelete"`
+	Expires    int64  `json:"expires"`
+	Created    int64  `json:"created"`
+}
+
+func (s *Store) AddRemoteUpload(ctx context.Context, r *RemoteUpload) error {
+	r.Created = nowMs()
+	return s.queryRow(ctx, `INSERT INTO remote_uploads (user_id, provider, url, name, size, delete_info, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		r.UserID, r.Provider, r.URL, r.Name, r.Size, r.DeleteInfo, r.Expires, r.Created).Scan(&r.ID)
+}
+
+func (s *Store) RemoteUploads(ctx context.Context, userID int64) ([]RemoteUpload, error) {
+	// expired ones are just history: drop them
+	s.exec(ctx, `DELETE FROM remote_uploads WHERE expires > 0 AND expires < ?`, nowMs())
+	rows, err := s.query(ctx, `SELECT id, provider, url, name, size, delete_info, expires, created FROM remote_uploads WHERE user_id = ? ORDER BY id DESC LIMIT 200`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []RemoteUpload{}
+	for rows.Next() {
+		var r RemoteUpload
+		if err := rows.Scan(&r.ID, &r.Provider, &r.URL, &r.Name, &r.Size, &r.DeleteInfo, &r.Expires, &r.Created); err != nil {
+			return nil, err
+		}
+		r.UserID, r.CanDelete = userID, r.DeleteInfo != ""
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) RemoteUpload(ctx context.Context, userID, id int64) (*RemoteUpload, error) {
+	r := &RemoteUpload{}
+	err := s.queryRow(ctx, `SELECT id, provider, url, name, size, delete_info, expires, created FROM remote_uploads WHERE user_id = ? AND id = ?`, userID, id).
+		Scan(&r.ID, &r.Provider, &r.URL, &r.Name, &r.Size, &r.DeleteInfo, &r.Expires, &r.Created)
+	r.UserID = userID
+	return r, err
+}
+
+func (s *Store) DeleteRemoteUpload(ctx context.Context, userID, id int64) error {
+	_, err := s.exec(ctx, `DELETE FROM remote_uploads WHERE user_id = ? AND id = ?`, userID, id)
+	return err
 }

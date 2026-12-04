@@ -239,6 +239,9 @@ function handle(ev) {
 		case "admin":
 			adminInfo.value = ev.admin;
 			break;
+		case "remote_uploads":
+			import("./uploadhosts.jsx").then((m) => (m.remoteUploads.value = ev.remoteUploads || []));
+			break;
 		case "plugin_list":
 			pluginList.value = ev.plugins || [];
 			break;

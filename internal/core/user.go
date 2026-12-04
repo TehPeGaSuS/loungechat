@@ -42,6 +42,8 @@ type Event struct {
 	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
 	Ignores   []store.Ignore        `json:"ignores,omitempty"`
 	Plugins   []PluginInfo          `json:"plugins,omitempty"`
+	// third-party uploads (Settings → General → Uploads)
+	RemoteUploads []store.RemoteUpload `json:"remoteUploads,omitempty"`
 }
 
 type BufferInfo struct {

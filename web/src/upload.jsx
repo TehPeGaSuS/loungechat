@@ -24,7 +24,9 @@ export function uploadFile(file, name = file.name) {
 	const id = ++seq;
 	uploads.value = [...uploads.value, { id, name, progress: 0 }];
 	return new Promise((resolve, reject) => {
-		const max = serverCfg.value.uploadMaxMB;
+		const pid = JSON.parse(localStorage.getItem("lc.settings") || "{}").uploadProvider;
+		const prov = (serverCfg.value.uploadProviders || []).find((x) => x.id === pid);
+		const max = prov?.maxSizeMB || serverCfg.value.uploadMaxMB;
 		if (max && file.size > max * 1048576) {
 			const err = `${name} is larger than ${max} MB.`;
 			update(id, { error: err });

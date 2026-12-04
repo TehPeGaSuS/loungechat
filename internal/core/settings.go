@@ -14,6 +14,17 @@ type ServerSettings struct {
 	Highlights          string `json:"highlights"`          // comma-separated extra words
 	HighlightExceptions string `json:"highlightExceptions"` // words that suppress a highlight
 	AwayMessage         string `json:"awayMessage"`         // set /away when no browser is attached
+	// third-party upload host chosen in Settings ("" = built-in)
+	UploadProvider string            `json:"uploadProvider"`
+	UploadExpiry   string            `json:"uploadExpiry"`
+	UploadOptions  map[string]string `json:"uploadOptions"`
+}
+
+// UploadPrefs returns the user's upload host choice.
+func (u *UserState) UploadPrefs() (provider, expiry string, opts map[string]string) {
+	var ss ServerSettings
+	json.Unmarshal(u.SettingsJSON(), &ss)
+	return ss.UploadProvider, ss.UploadExpiry, ss.UploadOptions
 }
 
 // wordsRegexp builds a case-insensitive whole-word matcher for a

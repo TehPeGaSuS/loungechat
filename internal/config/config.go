@@ -61,6 +61,41 @@ type Uploads struct {
 	PublicURL string `toml:"public_url"`
 	// PasteLines: pastes with more lines than this offer "send as file".
 	PasteLines int `toml:"paste_lines"`
+	// Providers are third-party hosts users can pick instead of the
+	// built-in storage (Settings → General → Uploads).
+	Providers []UploadProvider `toml:"provider"`
+}
+
+// UploadProvider is a third-party file host defined by the admin.
+type UploadProvider struct {
+	ID    string `toml:"id"`    // a-z 0-9 _ -
+	Label string `toml:"label"` // shown to users
+	// Type: 0x0 (0x0.st, x0.at / single_php_filehost, envs.sh…), litterbox,
+	// catbox, jirafeau, custom.
+	Type      string `toml:"type"`
+	URL       string `toml:"url"`
+	MaxSizeMB int64  `toml:"max_size_mb"`
+	// Expiry choices offered to users (type-specific values: hours for 0x0,
+	// 1h/12h/24h/72h for litterbox, minute/hour/day/week/month/… for
+	// Jirafeau). The first one is the default.
+	Expiry []string `toml:"expiry"`
+	// 0x0: ask for long, hard-to-guess names.
+	Secret bool `toml:"secret"`
+	// Jirafeau: the instance's upload password, if it has one.
+	UploadPassword string `toml:"upload_password"`
+	// Jirafeau: let users set a download password / one-time download.
+	AllowPassword bool `toml:"allow_password"`
+	AllowOneTime  bool `toml:"allow_one_time"`
+	// Catbox: let users add their own userhash (files go to their account
+	// and can be deleted).
+	AllowUserhash bool `toml:"allow_userhash"`
+	// custom: multipart field for the file, extra fields, headers, and how
+	// to find the URL in the reply: "text" (whole body), "json:a.b.c", or
+	// "regex:<pattern with one group>".
+	FileField string            `toml:"file_field"`
+	Fields    map[string]string `toml:"fields"`
+	Headers   map[string]string `toml:"headers"`
+	Response  string            `toml:"response"`
 }
 
 // Duration parses Go durations plus a "d" (days) suffix.
