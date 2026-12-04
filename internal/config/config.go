@@ -148,6 +148,13 @@ type Upstream struct {
 	// an interface (IP_FREEBIND). Otherwise route the prefix locally:
 	//   ip -6 route add local 2001:db8::/64 dev lo
 	Freebind bool `toml:"freebind"`
+	// AllowPrivate lets users connect networks on loopback/LAN/link-local
+	// addresses. Off by default: otherwise any user could make the server
+	// talk to internal services (Redis, SMTP, cloud metadata…).
+	AllowPrivate bool `toml:"allow_private"`
+	// StrictPools: when a pool has no range for an address family, refuse
+	// that family instead of using the server's own address.
+	StrictPools bool `toml:"strict_pools"`
 }
 
 // Plugin is installed by the admin; each user opts in in Settings → Plugins.

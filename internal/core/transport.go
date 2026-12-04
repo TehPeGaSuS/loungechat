@@ -193,3 +193,24 @@ func ircParam(s string) string {
 	return s
 }
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// writeDeadline bounds every write to the upstream server, so a server that
+// stops reading can't block a goroutine (holding the network lock) forever.
+type writeDeadline struct{ transport }
+
+func (w writeDeadline) Write(p []byte) (int, error) {
+	if c, ok := w.transport.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		c.SetWriteDeadline(time.Now().Add(30 * time.Second))
+	}
+	return w.transport.Write(p)
+}
+
+// ircSafe strips what could end or split an IRC line.
+func ircSafe(s string) string {
+	return strings.NewReplacer("\r", "", "\n", "", "\x00", "").Replace(s)
+}
+
+// ircWord also drops spaces (nicks, usernames, channel keys).
+func ircWord(s string) string {
+	return strings.NewReplacer(" ", "", ",", "").Replace(ircSafe(s))
+}

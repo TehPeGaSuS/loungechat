@@ -101,6 +101,9 @@ func (n *NetConn) handleBatch(m *irc.Message) {
 		if len(m.Params) > 2 {
 			bi.target = m.Params[2]
 		}
+		if len(n.batches) >= 64 {
+			return // a server opening batches forever
+		}
 		n.batches[ref[1:]] = bi
 		return
 	}
@@ -160,6 +163,12 @@ func (n *NetConn) handleHistoryLine(m *irc.Message, bi *batchInfo) {
 	kind := "query"
 	if n.isChannel(target) {
 		kind = "channel"
+	}
+	if bi.target != "" && fold(target) != fold(bi.target) {
+		return // only the target we asked for
+	}
+	if kind == "query" && n.buffers[fold(target)] == nil && !n.pmAllowed(target) {
+		return // history must not open (and so allow) a blocked conversation
 	}
 	b := n.getBuffer(target, kind)
 	msg := &store.Message{BufferID: b.ID, Time: msgTime(m), Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"],

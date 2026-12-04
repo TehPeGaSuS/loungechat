@@ -61,6 +61,9 @@ func (n *NetConn) blockPM(from, typ, text string, t int64) {
 	if !n.cfg.PMReplyOff && !n.pmReplied[fold(from)] && time.Since(n.pmLastReply) >= pmReplyGap {
 		// once per nick and connection, and never more than one per
 		// pmReplyGap overall, so a botnet of nicks can't make us flood off
+		if len(n.pmReplied) > 5000 {
+			clear(n.pmReplied)
+		}
 		n.pmReplied[fold(from)] = true
 		n.pmLastReply = time.Now()
 		r := strings.TrimSpace(n.cfg.PMReply)

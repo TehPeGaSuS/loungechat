@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/netip"
 	"os"
 	"sort"
 	"strconv"
@@ -160,11 +161,49 @@ func (m *Manager) RunListener(ctx context.Context) error {
 var (
 	downFailMu sync.Mutex
 	downFails  = map[string][]time.Time{}
+	bcryptSem  = make(chan struct{}, 4)
+	preAuthMu  sync.Mutex
+	preAuth    = map[string]int{} // unregistered connections per IP
+	preAuthAll int
 )
+
+// ipKey buckets IPv6 by /64 (one host can hold a whole /64).
+func ipKey(ip string) string {
+	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return ip
+}
+
+// preAuthTake admits an unregistered connection: at most 8 per IP (or /64)
+// and 256 overall.
+func preAuthTake(ip string) bool {
+	preAuthMu.Lock()
+	defer preAuthMu.Unlock()
+	k := ipKey(ip)
+	if preAuth[k] >= 8 || preAuthAll >= 256 {
+		return false
+	}
+	preAuth[k]++
+	preAuthAll++
+	return true
+}
+
+func preAuthDone(ip string) {
+	preAuthMu.Lock()
+	defer preAuthMu.Unlock()
+	k := ipKey(ip)
+	if preAuth[k]--; preAuth[k] <= 0 {
+		delete(preAuth, k)
+	}
+	preAuthAll--
+}
 
 func downThrottled(ip string) bool {
 	downFailMu.Lock()
 	defer downFailMu.Unlock()
+	ip = ipKey(ip)
 	cut := time.Now().Add(-10 * time.Minute)
 	l := downFails[ip][:0]
 	for _, t := range downFails[ip] {
@@ -172,13 +211,20 @@ func downThrottled(ip string) bool {
 			l = append(l, t)
 		}
 	}
+	if len(l) == 0 {
+		delete(downFails, ip)
+		return false
+	}
 	downFails[ip] = l
 	return len(l) >= 10
 }
 
 func downFail(ip string) {
 	downFailMu.Lock()
-	downFails[ip] = append(downFails[ip], time.Now())
+	downFails[ipKey(ip)] = append(downFails[ipKey(ip)], time.Now())
+	if len(downFails) > 100000 { // rotating addresses: forget the oldest state
+		clear(downFails)
+	}
 	downFailMu.Unlock()
 }
 
@@ -194,7 +240,25 @@ func (m *Manager) serveDown(c net.Conn) {
 		d.sendRaw("ERROR :Too many failed logins, try again later")
 		return
 	}
+	if !preAuthTake(ip) {
+		d.sendRaw("ERROR :Too many connections from your address")
+		return
+	}
+	counted := true
+	defer func() {
+		if counted {
+			preAuthDone(ip)
+		}
+	}()
 	r := bufio.NewReaderSize(c, 8192)
+	readLine := func() (string, error) {
+		// at most 8 KiB per line: ReadSlice never grows the buffer
+		b, err := r.ReadSlice('\n')
+		if err == bufio.ErrBufferFull {
+			return "", errors.New("line too long")
+		}
+		return string(b), err
+	}
 	reg := time.Now().Add(60 * time.Second)
 	lastIn := time.Now()
 	pinged := false
@@ -204,7 +268,7 @@ func (m *Manager) serveDown(c net.Conn) {
 			dl = reg
 		}
 		c.SetReadDeadline(dl)
-		line, err := r.ReadString('\n')
+		line, err := readLine()
 		if err != nil {
 			var ne net.Error
 			if errors.As(err, &ne) && ne.Timeout() && d.registered && !pinged && time.Since(lastIn) < 200*time.Second {
@@ -228,6 +292,10 @@ func (m *Manager) serveDown(c net.Conn) {
 		}
 		if !d.handle(msg) {
 			return
+		}
+		if counted && d.registered {
+			counted = false
+			preAuthDone(ip)
 		}
 	}
 }
@@ -263,9 +331,13 @@ func (d *Down) close() {
 	d.once.Do(func() {
 		close(d.closed)
 		if n := d.n; n != nil {
-			n.mu.Lock()
-			delete(n.downs, d)
-			n.mu.Unlock()
+			// may be called with n.mu held (a full queue in forwardDown):
+			// remove ourselves later instead of locking here
+			go func() {
+				n.mu.Lock()
+				delete(n.downs, d)
+				n.mu.Unlock()
+			}()
 		}
 		// let queued lines (e.g. ERROR) go out
 		time.AfterFunc(200*time.Millisecond, func() { d.conn.Close() })
@@ -296,10 +368,18 @@ func (d *Down) servName() string {
 }
 
 func (d *Down) curNick() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.nick == "" {
 		return "*"
 	}
 	return d.nick
+}
+
+func (d *Down) setNick(nick string) {
+	d.mu.Lock()
+	d.nick = nick
+	d.mu.Unlock()
 }
 
 func (d *Down) numeric(code string, params ...string) {
@@ -355,7 +435,7 @@ func (d *Down) register(m *irc.Message) bool {
 	case "PASS":
 		d.pass = m.Param(0)
 	case "NICK":
-		d.nick = m.Param(0)
+		d.setNick(ircWord(m.Param(0)))
 	case "USER":
 		d.userField = m.Param(0)
 	case "AUTHENTICATE":
@@ -371,7 +451,7 @@ func (d *Down) register(m *irc.Message) bool {
 	default:
 		d.numeric("451", "You have not registered")
 	}
-	if d.nick == "" || d.userField == "" || (d.capNeg && !d.capEnd) {
+	if d.curNick() == "*" || d.userField == "" || (d.capNeg && !d.capEnd) {
 		return true
 	}
 	if !d.authed {
@@ -397,6 +477,11 @@ func parseLogin(s string) (user, network, client string) {
 }
 
 func (d *Down) checkLogin(login, pw string) bool {
+	if downThrottled(d.ip) {
+		return false
+	}
+	bcryptSem <- struct{}{} // bounded parallel password checks
+	defer func() { <-bcryptSem }()
 	user, netName, client := parseLogin(login)
 	u, err := d.m.store.UserByName(context.Background(), user)
 	hash := []byte(dummyDownHash)
@@ -450,6 +535,11 @@ func (d *Down) saslStep(m *irc.Message) bool {
 	}
 	if arg != "+" {
 		d.saslBuf += arg
+	}
+	if len(d.saslBuf) > 2048 {
+		d.saslBuf = ""
+		d.numeric("904", "SASL message too long")
+		return true
 	}
 	if len(arg) == 400 {
 		return true // more chunks follow
@@ -587,11 +677,11 @@ func (d *Down) attach() {
 		ps[len(ps)-1] = ":" + ps[len(ps)-1]
 		d.send(":%s %s %s", srv, code, strings.Join(ps, " "))
 	}
-	if d.nick != "" && d.nick != nick {
+	if old := d.curNick(); old != "*" && old != nick {
 		// some clients only learn their nick from NICK, not from 001
-		defer d.send(":%s NICK :%s", d.nick, nick)
+		defer d.send(":%s NICK :%s", old, nick)
 	}
-	d.nick = nick
+	d.setNick(nick)
 	num("001", "Welcome to LoungeChat ("+n.cfg.Name+"), "+nick)
 	num("002", "Your host is "+srv+", via LoungeChat")
 	num("003", "This server was created at some point")
@@ -672,6 +762,11 @@ func (d *Down) attach() {
 	}
 	if n.downs == nil {
 		n.downs = map[*Down]bool{}
+	}
+	select {
+	case <-d.closed:
+		return // went away during the replay
+	default:
 	}
 	n.downs[d] = true
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
@@ -774,9 +869,9 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 	n.dropDown = false
 	if m.Command == "001" { // reconnected upstream, maybe with another nick
 		for d := range n.downs {
-			if d.nick != n.nick {
-				d.send(":%s NICK :%s", d.nick, n.nick)
-				d.nick = n.nick
+			if old := d.curNick(); old != n.nick {
+				d.send(":%s NICK :%s", old, n.nick)
+				d.setNick(n.nick)
 			}
 		}
 	}
@@ -802,7 +897,7 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 		}
 		if l := d.adapt(m); l != "" {
 			if m.Command == "NICK" && self {
-				d.nick = n.nick
+				d.setNick(n.nick)
 			}
 			d.sendRaw(l)
 		}
@@ -829,7 +924,7 @@ func (d *Down) adapt(m *irc.Message) string {
 			return ""
 		}
 	case "INVITE":
-		if !d.hasCap("invite-notify") && fold(m.Param(0)) != fold(d.nick) {
+		if !d.hasCap("invite-notify") && fold(m.Param(0)) != fold(d.curNick()) {
 			return ""
 		}
 	case "TAGMSG":

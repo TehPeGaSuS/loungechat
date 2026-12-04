@@ -74,6 +74,8 @@ type NetConn struct {
 	hosts     map[string]string // folded nick -> user@host, for ignore masks
 	curIgn    string            // ignore mask of the sender of the line being handled
 	curFrom   string
+	lastCTCP  time.Time
+	kicks     map[string][]time.Time // auto-rejoin backoff, by folded channel
 
 	// IRC listener: attached downstream clients and what they need on attach
 	downs    map[*Down]bool
@@ -226,7 +228,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	}
 	defer raw.Close()
 	n.status("Connected to " + addr)
-	c := irc.NewConn(raw)
+	c := irc.NewConn(writeDeadline{raw})
 	n.mu.Lock()
 	n.raw, n.conn = raw, c
 	n.caps = map[string]bool{}
@@ -389,6 +391,13 @@ func stripFormatting(s string) string { return formatting.ReplaceAllString(s, ""
 func (n *NetConn) handle(m *irc.Message) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	defer func() {
+		// a malformed line from a hostile server must never take the
+		// whole process (every user) down
+		if r := recover(); r != nil {
+			log.Printf("network %d: dropped bad line %q: %v", n.cfg.ID, m.String(), r)
+		}
+	}()
 	from := ""
 	if m.Prefix != nil {
 		from = m.Prefix.Name
@@ -499,7 +508,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		var joins []string
 		for _, b := range n.buffers {
 			if b.Kind == "channel" && b.Joined {
-				joins = append(joins, strings.TrimSpace(b.Name+" "+b.ChanKey))
+				joins = append(joins, strings.TrimSpace(ircWord(b.Name)+" "+ircWord(b.ChanKey)))
 			}
 		}
 		if d := n.cfg.JoinDelay; d > 0 && len(joins) > 0 {
@@ -516,7 +525,12 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 	case "005":
-		n.isupport = append(n.isupport, m.Params[1:len(m.Params)-1]...)
+		if len(m.Params) < 3 {
+			break
+		}
+		if len(n.isupport) < 200 {
+			n.isupport = append(n.isupport, m.Params[1:len(m.Params)-1]...)
+		}
 		for _, tok := range m.Params[1 : len(m.Params)-1] {
 			k, v, _ := strings.Cut(tok, "=")
 			switch k {
@@ -546,6 +560,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "433":
 		if !n.connected {
 			n.nick = n.nick + "_"
+			if len(n.nick) > 30 || strings.Count(n.nick, "_") > 3 {
+				n.nick = fmt.Sprintf("lounge%d", time.Now().UnixNano()%100000)
+			}
 			n.conn.Writef("NICK %s", n.nick)
 		} else if fold(m.Param(1)) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
 			return // a keepnick attempt lost the race: stay quiet
@@ -607,6 +624,9 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 			n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(b)})
 		}
+		if from == "" || m.Prefix == nil {
+			return
+		}
 		b.Users[fold(from)] = &chanUser{Nick: from}
 		host := ""
 		if m.Prefix.User != "" {
@@ -637,7 +657,20 @@ func (n *NetConn) handle(m *irc.Message) {
 		if fold(victim) == fold(n.nick) {
 			clear(b.Users)
 			n.partSelf(b)
-			if n.cfg.AutoRejoin {
+			if n.kicks == nil {
+				n.kicks = map[string][]time.Time{}
+			}
+			var recent []time.Time
+			for _, k := range n.kicks[fold(b.Name)] {
+				if time.Since(k) < 10*time.Minute {
+					recent = append(recent, k)
+				}
+			}
+			n.kicks[fold(b.Name)] = append(recent, time.Now())
+			if n.cfg.AutoRejoin && len(recent) >= 3 {
+				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Kicked 4 times in 10 minutes: not rejoining automatically"})
+			}
+			if n.cfg.AutoRejoin && len(recent) < 3 {
 				name, key := b.Name, b.ChanKey
 				go func() {
 					time.Sleep(3 * time.Second)
@@ -674,11 +707,21 @@ func (n *NetConn) handle(m *irc.Message) {
 			switch {
 			case cmd == "ACTION":
 				typ, text = "action", arg
-			case m.Command == "PRIVMSG" && cmd == "VERSION":
-				n.conn.Writef("NOTICE %s :\x01VERSION LoungeChat\x01", from)
-				return
-			case m.Command == "PRIVMSG" && cmd == "PING":
-				n.conn.Writef("NOTICE %s :\x01PING %s\x01", from, arg)
+			case m.Command == "PRIVMSG" && (cmd == "VERSION" || cmd == "PING"):
+				// answer private CTCPs only, at most one every 2 s, so a
+				// channel full of pingers can't flood us off the network
+				if n.isChannel(strings.TrimLeft(target, n.prefixSym)) || time.Since(n.lastCTCP) < 2*time.Second || from == "" || strings.ContainsAny(from, " :") {
+					return
+				}
+				n.lastCTCP = time.Now()
+				if cmd == "VERSION" {
+					n.conn.Writef("NOTICE %s :\x01VERSION LoungeChat\x01", from)
+				} else {
+					if len(arg) > 64 {
+						arg = arg[:64]
+					}
+					n.conn.Writef("NOTICE %s :\x01PING %s\x01", from, ircSafe(arg))
+				}
 				return
 			default:
 				n.addMsg(srv, &store.Message{Time: t, Type: "ctcp", Nick: from, Text: ctcp})

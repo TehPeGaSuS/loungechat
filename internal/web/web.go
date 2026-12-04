@@ -18,6 +18,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"strconv"
@@ -51,6 +52,55 @@ type Server struct {
 	// crude per-IP login throttling
 	failMu sync.Mutex
 	fails  map[string][]time.Time
+
+	// open WebSockets by session token, closed when the session ends
+	liveMu sync.Mutex
+	live   map[string]map[*int]context.CancelFunc
+}
+
+func (s *Server) liveAdd(token string, cancel context.CancelFunc) func() {
+	k := new(int)
+	s.liveMu.Lock()
+	if s.live == nil {
+		s.live = map[string]map[*int]context.CancelFunc{}
+	}
+	if s.live[token] == nil {
+		s.live[token] = map[*int]context.CancelFunc{}
+	}
+	s.live[token][k] = cancel
+	s.liveMu.Unlock()
+	return func() {
+		s.liveMu.Lock()
+		delete(s.live[token], k)
+		if len(s.live[token]) == 0 {
+			delete(s.live, token)
+		}
+		s.liveMu.Unlock()
+	}
+}
+
+// endSession deletes a session and closes its open WebSockets.
+func (s *Server) endSession(ctx context.Context, token string) {
+	s.st.DeleteSession(ctx, token)
+	s.liveMu.Lock()
+	for _, c := range s.live[token] {
+		c()
+	}
+	s.liveMu.Unlock()
+}
+
+// endUserSessions ends all of a user's sessions except keep ("" = all).
+func (s *Server) endUserSessions(ctx context.Context, userID int64, keep string) error {
+	toks, err := s.st.SessionTokens(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, t := range toks {
+		if t != keep {
+			s.endSession(ctx, t)
+		}
+	}
+	return nil
 }
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
@@ -108,7 +158,7 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			// CSRF: the cookie is SameSite=Lax, but also require same-origin fetches.
-			if o := r.Header.Get("Origin"); o != "" && !sameOrigin(o, r.Host) {
+			if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
 				return
 			}
@@ -123,7 +173,9 @@ func (s *Server) Handler() http.Handler {
 	// LoungeChat's cookies or call its API as the user.
 	pluginPage := func(w http.ResponseWriter, r *http.Request) {
 		var us *core.UserState
-		if u, err := s.sessionUser(r); err == nil {
+		// pages opened from another site are anonymous (plugin GETs that
+		// change state can't be triggered by a link elsewhere)
+		if u, err := s.sessionUser(r); err == nil && r.Header.Get("Sec-Fetch-Site") != "cross-site" {
 			us, _ = s.mgr.User(u)
 		}
 		if r.Method == http.MethodPost && us != nil {
@@ -207,6 +259,7 @@ func (s *Server) clientIP(r *http.Request) string {
 func (s *Server) throttled(ip string) bool {
 	s.failMu.Lock()
 	defer s.failMu.Unlock()
+	ip = ipBucket(ip)
 	cutoff := time.Now().Add(-10 * time.Minute)
 	recent := s.fails[ip][:0]
 	for _, t := range s.fails[ip] {
@@ -214,13 +267,20 @@ func (s *Server) throttled(ip string) bool {
 			recent = append(recent, t)
 		}
 	}
+	if len(recent) == 0 {
+		delete(s.fails, ip)
+		return false
+	}
 	s.fails[ip] = recent
 	return len(recent) >= 10
 }
 
 func (s *Server) recordFail(ip string) {
 	s.failMu.Lock()
-	s.fails[ip] = append(s.fails[ip], time.Now())
+	if len(s.fails) > 100000 {
+		clear(s.fails) // address rotation: start over rather than grow
+	}
+	s.fails[ipBucket(ip)] = append(s.fails[ipBucket(ip)], time.Now())
 	s.failMu.Unlock()
 }
 
@@ -262,7 +322,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
-		s.st.DeleteSession(r.Context(), c.Value)
+		s.endSession(r.Context(), c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 	writeJSON(w, http.StatusOK, map[string]string{})
@@ -346,6 +406,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	defer s.liveAdd(token, cancel)()
 	client := us.Attach(s.clientIP(r))
 	defer us.Detach(client)
 
@@ -429,7 +490,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				opErr = us.SetSettings(m.Settings)
 			}
 		case "password":
-			opErr = s.changePassword(r.Context(), usr, m.Old, m.New)
+			opErr = s.changePassword(context.WithValue(r.Context(), tokenKey{}, token), usr, m.Old, m.New)
 			if opErr == nil {
 				ev = &core.Event{Type: "password_changed"}
 			}
@@ -535,7 +596,7 @@ func (s *Server) sessionList(ctx context.Context, userID int64, current string) 
 // session when id is "others".
 func (s *Server) revokeSession(ctx context.Context, userID int64, current, id string) error {
 	if id == "others" {
-		return s.st.DeleteOtherSessions(ctx, userID, current)
+		return s.endUserSessions(ctx, userID, current)
 	}
 	list, err := s.st.Sessions(ctx, userID)
 	if err != nil {
@@ -546,7 +607,8 @@ func (s *Server) revokeSession(ctx context.Context, userID int64, current, id st
 			if x.Token == current {
 				return errors.New("use Sign out for the current session")
 			}
-			return s.st.DeleteUserSession(ctx, userID, x.Token)
+			s.endSession(ctx, x.Token)
+			return nil
 		}
 	}
 	return errors.New("no such session")
@@ -567,7 +629,15 @@ func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, new
 	if err != nil {
 		return err
 	}
-	return s.st.SetPasswordByID(ctx, usr.ID, string(h))
+	if err := s.st.SetPasswordByID(ctx, usr.ID, string(h)); err != nil {
+		return err
+	}
+	// a new password signs out every other session (current one stays)
+	cur := ""
+	if tok, ok := ctx.Value(tokenKey{}).(string); ok {
+		cur = tok
+	}
+	return s.endUserSessions(ctx, usr.ID, cur)
 }
 
 // gzCache holds compressed copies of embedded text assets (built once).
@@ -648,6 +718,9 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 			return nil, err
 		}
 	case "admin_set_admin":
+		if m.UserID == actorID && !m.Admin {
+			return nil, errors.New("you can't remove your own admin rights")
+		}
 		if err := s.mgr.SetAdmin(m.UserID, m.Admin); err != nil {
 			return nil, err
 		}
@@ -657,7 +730,9 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		}
 		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
 		if err == nil {
-			err = s.st.SetPasswordByID(ctx, m.UserID, string(h))
+			if err = s.st.SetPasswordByID(ctx, m.UserID, string(h)); err == nil {
+				err = s.endUserSessions(ctx, m.UserID, "")
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -687,3 +762,14 @@ func localPath(loc string) bool {
 	u, err := url.Parse(loc)
 	return err == nil && u.Scheme == "" && u.Host == ""
 }
+
+// ipBucket groups IPv6 addresses by /64 for throttling.
+func ipBucket(ip string) string {
+	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return ip
+}
+
+type tokenKey struct{}

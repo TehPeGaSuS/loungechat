@@ -51,6 +51,7 @@ type cacheEntry struct {
 
 type Fetcher struct {
 	client *http.Client
+	stream *http.Client // media proxy: no overall timeout (long videos)
 	mu     sync.Mutex
 	cache  map[string]cacheEntry
 	// Local resolves URLs served by this LoungeChat (uploads) without HTTP.
@@ -58,7 +59,9 @@ type Fetcher struct {
 }
 
 // publicAddr rejects loopback, private, link-local, CGNAT, multicast, etc.
-func publicAddr(ip netip.Addr) bool {
+// PublicAddr reports whether an address is globally routable (not loopback,
+// private, link-local, CGNAT, …).
+func PublicAddr(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
 		return false
@@ -87,7 +90,7 @@ func New() *Fetcher {
 		// so DNS rebinding and redirects to internal hosts are caught too.
 		Control: func(network, address string, _ syscall.RawConn) error {
 			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !publicAddr(ap.Addr()) {
+			if err != nil || !PublicAddr(ap.Addr()) || !webPort(ap.Port()) {
 				return fmt.Errorf("refusing to connect to %s", address)
 			}
 			return nil
@@ -101,8 +104,18 @@ func New() *Fetcher {
 		MaxIdleConns:          20,
 		IdleConnTimeout:       30 * time.Second,
 	}
+	redirects := func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return errors.New("bad redirect scheme")
+		}
+		return nil
+	}
 	return &Fetcher{
-		cache: map[string]cacheEntry{},
+		stream: &http.Client{Transport: tr, CheckRedirect: redirects},
+		cache:  map[string]cacheEntry{},
 		client: &http.Client{
 			Transport: tr,
 			Timeout:   15 * time.Second,
@@ -317,7 +330,7 @@ func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) {
 	if rg := r.Header.Get("Range"); rg != "" { // lets video seek
 		req.Header.Set("Range", rg)
 	}
-	resp, err := f.client.Do(req)
+	resp, err := f.stream.Do(req)
 	if err != nil {
 		http.Error(w, "fetch failed", http.StatusBadGateway)
 		return
@@ -345,4 +358,14 @@ func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	io.Copy(w, io.LimitReader(resp.Body, max))
+}
+
+// webPort limits previews to usual web ports, so links can't be used to
+// probe other services from the server.
+func webPort(p uint16) bool {
+	switch p {
+	case 80, 443, 8080, 8443:
+		return true
+	}
+	return false
 }

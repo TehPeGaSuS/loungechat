@@ -364,6 +364,9 @@ func (s *Store) SetPasswordByID(ctx context.Context, userID int64, hash string) 
 
 func (s *Store) SessionUser(ctx context.Context, token string) (*User, error) {
 	u := &User{}
+	// sessions idle for 180 days are gone (the cookie lives as long)
+	cut := nowMs() - 180*24*3600*1000
+	s.exec(ctx, `DELETE FROM sessions WHERE last_seen < ?`, cut)
 	err := s.queryRow(ctx, `SELECT u.id, u.username, u.password_hash, u.admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token).
 		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -1032,4 +1035,22 @@ func (s *Store) SetPluginGlobal(ctx context.Context, plugin string, global bool)
 	_, err := s.exec(ctx, `INSERT INTO plugin_admin (plugin, global) VALUES (?, ?)
 		ON CONFLICT (plugin) DO UPDATE SET global = excluded.global`, plugin, global)
 	return err
+}
+
+// SessionTokens lists a user's session tokens.
+func (s *Store) SessionTokens(ctx context.Context, userID int64) ([]string, error) {
+	rows, err := s.query(ctx, `SELECT token FROM sessions WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }

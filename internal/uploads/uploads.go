@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -29,6 +30,8 @@ type Service struct {
 	cfg *config.Config
 	st  *store.Store
 	dir string
+
+	quotaMu sync.Mutex // serialises the final quota check + insert
 }
 
 func New(cfg *config.Config, st *store.Store) (*Service, error) {
@@ -131,9 +134,13 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", s.cfg.Uploads.MaxSizeMB)})
 		return
 	}
-	if quota > 0 && used+n > quota {
-		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "This file would exceed your upload quota."})
-		return
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if quota > 0 { // re-check: parallel uploads may have used it up meanwhile
+		if used, err = s.st.UploadUsage(r.Context(), user.ID); err != nil || used+n > quota {
+			writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "This file would exceed your upload quota."})
+			return
+		}
 	}
 
 	name := cleanName(part.FileName())

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -35,14 +34,31 @@ func normMask(m string) string {
 	return m
 }
 
+// maskMatch is an IRC glob: only * and ? are special (no character
+// classes, "/" is an ordinary character), case-insensitive.
 func maskMatch(mask, full string) bool {
-	ok, err := path.Match(fold(mask), fold(full))
-	// path.Match treats '/' and '[' specially; IRC masks rarely contain them,
-	// fall back to a plain comparison if the pattern is malformed.
-	if err != nil {
-		return fold(mask) == fold(full)
+	p, s := []rune(fold(mask)), []rune(fold(full))
+	pi, si, star, mark := 0, 0, -1, 0
+	for si < len(s) {
+		switch {
+		case pi < len(p) && (p[pi] == '?' || p[pi] == s[si]):
+			pi++
+			si++
+		case pi < len(p) && p[pi] == '*':
+			star, mark = pi, si
+			pi++
+		case star >= 0:
+			pi = star + 1
+			mark++
+			si = mark
+		default:
+			return false
+		}
 	}
-	return ok
+	for pi < len(p) && p[pi] == '*' {
+		pi++
+	}
+	return pi == len(p)
 }
 
 // loadIgnores caches the network's rules. Caller holds n.mu.
@@ -101,6 +117,9 @@ func (n *NetConn) ignoredBy(nick, userhost, target string) string {
 func (n *NetConn) noteHost(p *irc.Prefix) {
 	if p == nil || p.User == "" || p.Host == "" || p.Name == "" {
 		return
+	}
+	if len(n.hosts) > 50000 {
+		clear(n.hosts) // huge, long-lived connection: start over
 	}
 	n.hosts[fold(p.Name)] = p.User + "@" + p.Host
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"loungechat/internal/preview"
 	"math/big"
 	"net"
 	"net/netip"
@@ -56,15 +57,17 @@ func poolAddr(p netip.Prefix, id int64) (netip.Addr, error) {
 
 // bindPlan says which local address to use for each address family.
 type bindPlan struct {
-	v4, v6   netip.Addr
-	strict4  bool // an admin pinned an address: never fall back to the system default
-	strict6  bool
-	freebind bool
-	desc     string
+	v4, v6       netip.Addr
+	allowPrivate bool
+	strictPools  bool
+	strict4      bool // an admin pinned an address: never fall back to the system default
+	strict6      bool
+	freebind     bool
+	desc         string
 }
 
 func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
-	pl := &bindPlan{freebind: m.cfg.Upstream.Freebind}
+	pl := &bindPlan{freebind: m.cfg.Upstream.Freebind, allowPrivate: m.cfg.Upstream.AllowPrivate}
 	pin := n.BindIP
 	if pin == "" {
 		pin = u.BindIP
@@ -83,6 +86,7 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 		pl.desc = a.String()
 		return pl, nil
 	}
+	pl.strictPools = m.cfg.Upstream.StrictPools && len(m.pools) > 0
 	for _, p := range m.pools {
 		a, err := poolAddr(p, u.ID)
 		if err != nil {
@@ -107,7 +111,13 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 var errNoFamily = errors.New("no bind address for this address family")
 
 // control binds the socket to the planned address for its family.
-func (pl *bindPlan) control(network, _ string, rc syscall.RawConn) error {
+func (pl *bindPlan) control(network, address string, rc syscall.RawConn) error {
+	if !pl.allowPrivate {
+		// runs on every resolved address, so DNS tricks don't get around it
+		if ap, err := netip.ParseAddrPort(address); err != nil || !preview.PublicAddr(ap.Addr()) {
+			return fmt.Errorf("%s is a private address (the admin can allow it: [upstream] allow_private)", address)
+		}
+	}
 	var a netip.Addr
 	var strict bool
 	switch network {
@@ -117,7 +127,7 @@ func (pl *bindPlan) control(network, _ string, rc syscall.RawConn) error {
 		a, strict = pl.v6, pl.strict6
 	}
 	if !a.IsValid() {
-		if strict || (pl.strict4 || pl.strict6) {
+		if strict || pl.strict4 || pl.strict6 || pl.strictPools {
 			// the admin pinned an address of the other family: don't leak
 			// the server's own address
 			return errNoFamily
@@ -160,6 +170,13 @@ func (m *Manager) dialer(u store.User, n store.Network) (dialFunc, string, error
 	ident := identName(u.Username)
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
+		if err == nil && !pl.allowPrivate {
+			// belt and braces for transports that don't use our Control
+			if ap, e := netip.ParseAddrPort(c.RemoteAddr().String()); e == nil && !preview.PublicAddr(ap.Addr()) {
+				c.Close()
+				return nil, fmt.Errorf("%s is a private address", ap.Addr())
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -171,22 +188,38 @@ func (m *Manager) dialer(u store.User, n store.Network) (dialFunc, string, error
 
 type identKey struct{ local, remote int }
 
+type identEntry struct {
+	rip  netip.Addr // the IRC server's address
+	name string
+}
+
 type identTable struct {
 	mu sync.Mutex
-	m  map[identKey]string
+	m  map[identKey][]identEntry
 }
 
 type identConn struct {
 	net.Conn
 	t    *identTable
 	k    identKey
+	rip  netip.Addr
 	once sync.Once
 }
 
 func (c *identConn) Close() error {
 	c.once.Do(func() {
 		c.t.mu.Lock()
-		delete(c.t.m, c.k)
+		l := c.t.m[c.k][:0]
+		for _, e := range c.t.m[c.k] {
+			if e.rip != c.rip {
+				l = append(l, e)
+			}
+		}
+		if len(l) == 0 {
+			delete(c.t.m, c.k)
+		} else {
+			c.t.m[c.k] = l
+		}
 		c.t.mu.Unlock()
 	})
 	return c.Conn.Close()
@@ -198,18 +231,26 @@ func (t *identTable) track(c net.Conn, name string) net.Conn {
 	if !ok1 || !ok2 {
 		return c
 	}
+	rip, _ := netip.AddrFromSlice(ra.IP)
+	rip = rip.Unmap()
 	k := identKey{la.Port, ra.Port}
 	t.mu.Lock()
-	t.m[k] = name
+	t.m[k] = append(t.m[k], identEntry{rip, name})
 	t.mu.Unlock()
-	return &identConn{Conn: c, t: t, k: k}
+	return &identConn{Conn: c, t: t, k: k, rip: rip}
 }
 
-func (t *identTable) lookup(local, remote int) (string, bool) {
+// lookup answers only the server we're connected to; a loopback querier is
+// trusted as a local forwarder (oidentd "force forward").
+func (t *identTable) lookup(local, remote int, querier netip.Addr) (string, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	n, ok := t.m[identKey{local, remote}]
-	return n, ok
+	for _, e := range t.m[identKey{local, remote}] {
+		if querier.IsLoopback() || e.rip == querier {
+			return e.name, true
+		}
+	}
+	return "", false
 }
 
 // identName turns a login name into an ident reply (ircds keep ~10 chars).
@@ -247,7 +288,15 @@ func (m *Manager) RunIdentd(ctx context.Context) error {
 			}
 			continue
 		}
-		go m.identServe(c)
+		select {
+		case identSem <- struct{}{}:
+			go func() {
+				defer func() { <-identSem }()
+				m.identServe(c)
+			}()
+		default:
+			c.Close() // flood: drop
+		}
 	}
 }
 
@@ -273,9 +322,12 @@ func (m *Manager) identServe(c net.Conn) {
 		fmt.Fprintf(c, "%s : ERROR : INVALID-PORT\r\n", q)
 		return
 	}
-	if name, ok := m.ident.lookup(lp, rp); ok {
+	q4, _ := netip.ParseAddrPort(c.RemoteAddr().String())
+	if name, ok := m.ident.lookup(lp, rp, q4.Addr().Unmap()); ok {
 		fmt.Fprintf(c, "%d, %d : USERID : UNIX : %s\r\n", lp, rp, name)
 		return
 	}
 	fmt.Fprintf(c, "%d, %d : ERROR : NO-USER\r\n", lp, rp)
 }
+
+var identSem = make(chan struct{}, 64)

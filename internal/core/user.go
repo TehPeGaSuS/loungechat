@@ -395,6 +395,11 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 }
 
 func fillNetworkDefaults(cfg *store.Network, username string) {
+	// values written straight into registration lines: one word / one line
+	cfg.Nick, cfg.Username = ircWord(cfg.Nick), ircWord(cfg.Username)
+	cfg.Realname, cfg.ServerPass = ircSafe(cfg.Realname), ircSafe(cfg.ServerPass)
+	cfg.ServicesPass, cfg.PMReply = ircSafe(cfg.ServicesPass), ircSafe(cfg.PMReply)
+	cfg.Host = strings.TrimSpace(ircSafe(cfg.Host))
 	cfg.JoinDelay = max(0, min(cfg.JoinDelay, 300))
 	cfg.PMAllow = normAllow(cfg.PMAllow)
 	if cfg.ServicesPass == "\x00clear" {
@@ -451,7 +456,7 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey]string{}}}, nil
+	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey][]identEntry{}}}, nil
 }
 
 // Start loads every user and connects their enabled networks.

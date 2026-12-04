@@ -67,3 +67,13 @@ listen = "127.0.0.1:1133"
 # listen_tls = ":6697"
 # tls_cert = "/etc/letsencrypt/live/example.org/fullchain.pem"
 # tls_key = "/etc/letsencrypt/live/example.org/privkey.pem"
+
+[upstream]
+# user_ip = ["2001:db8:1::/64", "192.0.2.16/28"]   # per-user source addresses
+# freebind = true
+# Let users connect to loopback/LAN networks (e.g. a local ircd). Off by
+# default: otherwise any user could make the server talk to internal services.
+# allow_private = false
+# With pools: refuse an address family the pools don't cover instead of
+# using the server's own address.
+# strict_pools = false
