@@ -1,0 +1,293 @@
+// Package uploads stores user files on disk, serves them under /u/, and
+// runs the janitor (TTL expiry, orphan cleanup in both directions).
+package uploads
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"mime"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode"
+
+	"loungechat/internal/config"
+	"loungechat/internal/store"
+)
+
+type Service struct {
+	cfg *config.Config
+	st  *store.Store
+	dir string
+}
+
+func New(cfg *config.Config, st *store.Store) (*Service, error) {
+	dir, err := filepath.Abs(cfg.Uploads.Dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, err
+	}
+	return &Service{cfg: cfg, st: st, dir: dir}, nil
+}
+
+func (s *Service) path(token string) string { return filepath.Join(s.dir, token) }
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+// cleanName keeps a filename readable but safe for URLs and headers.
+func cleanName(name string) string {
+	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("._-+", r):
+			b.WriteRune(r)
+		case r == ' ':
+			b.WriteByte('_')
+		}
+	}
+	out := strings.Trim(b.String(), ".")
+	if out == "" {
+		out = "file"
+	}
+	if len(out) > 100 {
+		ext := filepath.Ext(out)
+		if len(ext) > 12 {
+			ext = ""
+		}
+		out = out[:100-len(ext)] + ext
+	}
+	return out
+}
+
+// HandleUpload accepts one multipart "file" field from a logged-in user.
+func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *store.User) {
+	max := s.cfg.Uploads.MaxSizeMB << 20
+	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expected multipart upload"})
+		return
+	}
+	var part interface {
+		io.Reader
+		FileName() string
+	}
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no file in upload"})
+			return
+		}
+		if p.FormName() == "file" {
+			part = p
+			break
+		}
+	}
+
+	used, err := s.st.UploadUsage(r.Context(), user.ID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return
+	}
+	quota := s.cfg.Uploads.QuotaMB << 20
+	if quota > 0 && used >= quota {
+		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "Upload quota reached; old files are removed automatically after a while."})
+		return
+	}
+
+	tok := make([]byte, 12)
+	rand.Read(tok)
+	token := base64.RawURLEncoding.EncodeToString(tok)
+	tmp, err := os.CreateTemp(s.dir, ".upload-*")
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	defer os.Remove(tmp.Name()) // no-op after the rename
+	n, err := io.Copy(tmp, io.LimitReader(part, max+1))
+	tmp.Close()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "upload interrupted"})
+		return
+	}
+	if n > max {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", s.cfg.Uploads.MaxSizeMB)})
+		return
+	}
+	if quota > 0 && used+n > quota {
+		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "This file would exceed your upload quota."})
+		return
+	}
+
+	name := cleanName(part.FileName())
+	mt := sniff(tmp.Name(), name)
+	if err := os.Rename(tmp.Name(), s.path(token)); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	up := &store.Upload{UserID: user.ID, Token: token, Name: name, MIME: mt, Size: n}
+	if err := s.st.AddUpload(r.Context(), up); err != nil {
+		os.Remove(s.path(token))
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"url": s.publicURL(r) + "/u/" + token + "/" + url.PathEscape(name), "name": name, "size": n, "type": mt})
+}
+
+func (s *Service) publicURL(r *http.Request) string {
+	if s.cfg.Uploads.PublicURL != "" {
+		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")
+	}
+	scheme := "http"
+	if r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
+}
+
+// sniff picks a MIME type from content, falling back to the extension.
+func sniff(path, name string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	defer f.Close()
+	buf := make([]byte, 512)
+	n, _ := f.Read(buf)
+	mt := http.DetectContentType(buf[:n])
+	if strings.HasPrefix(mt, "application/octet-stream") || strings.HasPrefix(mt, "text/plain") {
+		if byExt := mime.TypeByExtension(strings.ToLower(filepath.Ext(name))); byExt != "" {
+			if strings.HasPrefix(mt, "text/plain") && !strings.HasPrefix(byExt, "text/") {
+				return mt // don't let an extension upgrade text into something active
+			}
+			return byExt
+		}
+	}
+	return mt
+}
+
+// inlineSafe types are shown in the browser; everything else downloads.
+func inlineSafe(mt string) bool {
+	base, _, _ := strings.Cut(mt, ";")
+	switch {
+	case strings.HasPrefix(base, "image/") && base != "image/svg+xml":
+		return true
+	case strings.HasPrefix(base, "video/"), strings.HasPrefix(base, "audio/"):
+		return true
+	case base == "text/plain", base == "application/pdf":
+		return true
+	}
+	return false
+}
+
+// Serve handles GET /u/{token}/{name}. Links are public: they get posted to IRC.
+func (s *Service) Serve(w http.ResponseWriter, r *http.Request) {
+	token := r.PathValue("token")
+	up, err := s.st.UploadByToken(r.Context(), token)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(s.path(up.Token))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "public, max-age=86400")
+	mt := up.MIME
+	disposition := "attachment"
+	if inlineSafe(mt) {
+		disposition = "inline"
+	}
+	if strings.HasPrefix(mt, "text/") {
+		mt = "text/plain; charset=utf-8" // never render uploaded HTML/JS
+	}
+	h.Set("Content-Type", mt)
+	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": up.Name}))
+	http.ServeContent(w, r, "", time.UnixMilli(up.CreatedAt), f)
+}
+
+// RunJanitor removes expired uploads and orphans every interval until ctx ends.
+func (s *Service) RunJanitor(ctx context.Context, interval time.Duration) {
+	s.sweep(ctx)
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.sweep(ctx)
+		}
+	}
+}
+
+func (s *Service) sweep(ctx context.Context) {
+	removed := 0
+	if ttl := s.cfg.Uploads.TTL.Duration; ttl > 0 {
+		expired, err := s.st.ExpiredUploads(ctx, time.Now().Add(-ttl).UnixMilli())
+		if err != nil {
+			log.Printf("janitor: %v", err)
+			return
+		}
+		for _, tok := range expired {
+			if err := os.Remove(s.path(tok)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				log.Printf("janitor: remove %s: %v", tok, err)
+				continue
+			}
+			s.st.DeleteUpload(ctx, tok)
+			removed++
+		}
+	}
+	// Orphans: rows without a file, and files without a row.
+	tokens, err := s.st.AllUploadTokens(ctx)
+	if err != nil {
+		log.Printf("janitor: %v", err)
+		return
+	}
+	known := make(map[string]bool, len(tokens))
+	for _, tok := range tokens {
+		known[tok] = true
+		if _, err := os.Stat(s.path(tok)); errors.Is(err, os.ErrNotExist) {
+			s.st.DeleteUpload(ctx, tok)
+			removed++
+		}
+	}
+	entries, _ := os.ReadDir(s.dir)
+	for _, e := range entries {
+		name := e.Name()
+		info, err := e.Info()
+		if err != nil || e.IsDir() {
+			continue
+		}
+		stale := strings.HasPrefix(name, ".upload-") && time.Since(info.ModTime()) > time.Hour // interrupted uploads
+		if stale || (!strings.HasPrefix(name, ".") && !known[name]) {
+			os.Remove(filepath.Join(s.dir, name))
+			removed++
+		}
+	}
+	if removed > 0 {
+		log.Printf("janitor: removed %d upload(s)", removed)
+	}
+}

@@ -317,3 +317,28 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 	.connect-row > label:first-child { width: auto; text-align: left; }
 	.chat-input { margin: 0 8px max(8px, env(safe-area-inset-bottom)); }
 }
+
+/* ---------- uploads ---------- */
+.chat-input .attach { background: transparent; color: var(--muted); }
+.chat-input .attach:hover { color: var(--fg); background: var(--subtle); }
+.chat.dragging { position: relative; }
+.chat.dragging::after {
+	content: "Drop files to upload"; position: absolute; inset: 8px; display: grid; place-items: center; z-index: 5;
+	border: 2px dashed var(--accent); border-radius: 12px; font-weight: 600; color: var(--accent);
+	background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none;
+}
+.upload-progress { margin: 0 12px 6px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.upload-item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius); background: var(--subtle); }
+.upload-item.error { color: var(--danger); }
+.upload-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.upload-bar span { display: block; height: 100%; background: var(--button-bg); transition: width .15s; }
+.modal form.paste-dialog { width: min(640px, 100%); }
+.paste-preview {
+	max-height: 40vh; overflow: auto; margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius);
+	background: var(--subtle); border: 1px solid var(--border); font: 12.5px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.paste-name { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
+.paste-name .input { flex: 1; }
+.modal .actions .primary { display: inline-flex; align-items: center; gap: 6px; }
+.modal .actions button[disabled] { opacity: .6; cursor: progress; }

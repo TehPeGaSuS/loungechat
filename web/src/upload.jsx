@@ -1,0 +1,131 @@
+// File uploads (button, drag & drop, clipboard) and the IRCCloud-style
+// "send long paste as a text file" prompt.
+import { signal } from "@preact/signals";
+import { useState } from "preact/hooks";
+import { send } from "./state.js";
+import { Icon } from "./icons.jsx";
+
+export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
+export const uploads = signal([]); // [{id, name, progress, error}]
+export const pastePrompt = signal(null); // {bufferId, text, onDone}
+
+export async function loadServerConfig() {
+	try {
+		serverCfg.value = await (await fetch("/api/config")).json();
+	} catch { /* keep defaults */ }
+}
+
+let seq = 0;
+const update = (id, patch) => (uploads.value = uploads.value.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+const drop = (id, ms = 0) => setTimeout(() => (uploads.value = uploads.value.filter((u) => u.id !== id)), ms);
+
+// uploadFile resolves to the public URL, or rejects with a readable error.
+export function uploadFile(file, name = file.name) {
+	const id = ++seq;
+	uploads.value = [...uploads.value, { id, name, progress: 0 }];
+	return new Promise((resolve, reject) => {
+		const max = serverCfg.value.uploadMaxMB;
+		if (max && file.size > max * 1048576) {
+			const err = `${name} is larger than ${max} MB.`;
+			update(id, { error: err });
+			drop(id, 5000);
+			return reject(new Error(err));
+		}
+		const fd = new FormData();
+		fd.append("file", file, name);
+		const xhr = new XMLHttpRequest();
+		xhr.open("POST", "/api/upload");
+		xhr.upload.onprogress = (e) => e.lengthComputable && update(id, { progress: e.loaded / e.total });
+		xhr.onload = () => {
+			let data = {};
+			try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+			if (xhr.status === 200 && data.url) {
+				drop(id);
+				resolve(data.url);
+			} else {
+				const err = data.error || `Upload failed (${xhr.status})`;
+				update(id, { error: err });
+				drop(id, 6000);
+				reject(new Error(err));
+			}
+		};
+		xhr.onerror = () => { update(id, { error: "Network error" }); drop(id, 6000); reject(new Error("Network error")); };
+		xhr.send(fd);
+	});
+}
+
+// insertAtCursor puts text into the chat textarea, space-separated (TL behaviour).
+export function insertAtCursor(el, text) {
+	const { selectionStart: a, selectionEnd: b, value } = el;
+	const before = value.slice(0, a), after = value.slice(b);
+	const pre = before && !/\s$/.test(before) ? " " : "";
+	const post = after && !/^\s/.test(after) ? " " : "";
+	el.value = before + pre + text + post + after;
+	const pos = (before + pre + text + post).length;
+	el.setSelectionRange(pos, pos);
+	el.dispatchEvent(new Event("input"));
+	el.focus();
+}
+
+export async function uploadFiles(files, textarea) {
+	for (const f of files) {
+		try {
+			const url = await uploadFile(f);
+			if (textarea) insertAtCursor(textarea, url);
+		} catch { /* shown in the progress list */ }
+	}
+}
+
+export function UploadProgress() {
+	if (!uploads.value.length) return null;
+	return (
+		<div class="upload-progress">
+			{uploads.value.map((u) => (
+				<div key={u.id} class={`upload-item ${u.error ? "error" : ""}`}>
+					<span class="upload-name">{u.error ? u.error : u.name}</span>
+					{!u.error && <span class="upload-bar"><span style={{ width: `${Math.round(u.progress * 100)}%` }} /></span>}
+				</div>
+			))}
+		</div>
+	);
+}
+
+export function PasteDialog() {
+	const p = pastePrompt.value;
+	const [name, setName] = useState("paste.txt");
+	const [busy, setBusy] = useState(false);
+	if (!p) return null;
+	const lines = p.text.split("\n");
+	const close = () => { pastePrompt.value = null; setBusy(false); setName("paste.txt"); };
+	const asFile = async () => {
+		setBusy(true);
+		let fname = name.trim() || "paste.txt";
+		if (!/\.[a-z0-9]{1,8}$/i.test(fname)) fname += ".txt";
+		try {
+			const url = await uploadFile(new Blob([p.text], { type: "text/plain" }), fname);
+			const first = lines.find((l) => l.trim())?.trim() || "";
+			const preview = first.length > 60 ? first.slice(0, 57) + "…" : first;
+			send({ type: "input", bufferId: p.bufferId, text: `${url} (${lines.length} lines${preview ? `: ${preview}` : ""})` });
+			p.onDone?.();
+			close();
+		} catch {
+			setBusy(false);
+		}
+	};
+	const asLines = () => { send({ type: "input", bufferId: p.bufferId, text: p.text }); p.onDone?.(); close(); };
+	return (
+		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
+			<form class="paste-dialog" onSubmit={(e) => { e.preventDefault(); asFile(); }}>
+				<h2>Send {lines.length} lines?</h2>
+				<p>Long pastes flood the channel and are slowed down by the server. Send it as a text file link instead?</p>
+				<pre class="paste-preview">{p.text.length > 4000 ? p.text.slice(0, 4000) + "\n…" : p.text}</pre>
+				<label class="paste-name">File name <input class="input" value={name} onInput={(e) => setName(e.target.value)} /></label>
+				<div class="actions">
+					<button type="button" onClick={close}>Cancel</button>
+					<button type="button" onClick={asLines}>Send as {lines.length} lines</button>
+					<button type="submit" class="primary" disabled={busy} autofocus><Icon name="upload" /> {busy ? "Uploading…" : "Send as text file"}</button>
+				</div>
+			</form>
+		</div>
+	);
+}

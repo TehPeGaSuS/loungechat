@@ -8,6 +8,7 @@ import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { applyTheme, ThemePicker } from "./theme.jsx";
+import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 applyTheme();
 
 function Login() {
@@ -147,9 +148,16 @@ function Input({ bufferId, nicks }) {
 	const tabRef = useRef(null);
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
+	const fileRef = useRef();
+	const clear = () => { ref.current.value = ""; resize(); };
 	const submit = () => {
 		const text = ref.current.value;
 		if (!text.trim()) return;
+		const lines = text.split("\n").length;
+		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && !text.startsWith("/")) {
+			pastePrompt.value = { bufferId, text, onDone: clear };
+			return;
+		}
 		send({ type: "input", bufferId, text });
 		const hh = histRef.current;
 		hh.list.push(text);
@@ -204,7 +212,17 @@ function Input({ bufferId, nicks }) {
 	};
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send" />
+			{serverCfg.value.uploads && (
+				<>
+					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], ref.current); e.target.value = ""; }} />
+					<button type="button" class="attach" title="Upload files" aria-label="Upload files" onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
+				</>
+			)}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send"
+				onPaste={(e) => {
+					const files = [...(e.clipboardData?.files || [])];
+					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
+				}} />
 			<button type="submit" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>
 	);
@@ -276,6 +294,7 @@ function Topic({ buf }) {
 
 function App() {
 	tick.value; // subscribe
+	const [dragging, setDragging] = useState(false);
 	const [showUsers, setShowUsers] = useState(localStorage.getItem("lc.userlist") !== "0" && window.innerWidth > 768);
 
 	useEffect(() => {
@@ -286,6 +305,7 @@ function App() {
 		};
 		window.addEventListener("focus", onFocus);
 		setOnBufferNew(consumePendingQuery);
+		loadServerConfig();
 		return () => window.removeEventListener("focus", onFocus);
 	}, []);
 
@@ -320,8 +340,17 @@ function App() {
 				{connState.value !== "open" && <div class="banner">Reconnecting to LoungeChat…</div>}
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
 				<div class="chat-content">
-					<div class="chat">
+					<div class={`chat ${dragging ? "dragging" : ""}`}
+						onDragOver={(e) => { if (serverCfg.value.uploads && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+						onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+						onDrop={(e) => {
+							setDragging(false);
+							if (!e.dataTransfer.files.length || !serverCfg.value.uploads) return;
+							e.preventDefault();
+							uploadFiles([...e.dataTransfer.files], document.querySelector(".chat-input textarea"));
+						}}>
 						<Messages bufferId={buf.id} net={net} buf={buf} />
+						<UploadProgress />
 						<Input bufferId={buf.id} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
 					</div>
 					{buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
@@ -346,6 +375,7 @@ function App() {
 			<main id="main">{main}</main>
 			<ContextMenu />
 			<ConfirmDialog />
+			<PasteDialog />
 		</div>
 	);
 }

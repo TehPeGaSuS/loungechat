@@ -143,6 +143,17 @@ var migrations = []string{
 	`ALTER TABLE networks ADD COLUMN client_ip TEXT NOT NULL DEFAULT '';
 	ALTER TABLE networks ADD COLUMN client_host TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE buffers ADD COLUMN muted BOOLEAN NOT NULL DEFAULT FALSE`,
+	`CREATE TABLE uploads (
+		id {{PK}},
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		token TEXT NOT NULL UNIQUE,
+		name TEXT NOT NULL,
+		mime TEXT NOT NULL,
+		size BIGINT NOT NULL,
+		created_at BIGINT NOT NULL
+	);
+	CREATE INDEX uploads_user ON uploads (user_id);
+	CREATE INDEX uploads_created ON uploads (created_at)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -440,4 +451,69 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 		out[i], out[j] = out[j], out[i]
 	}
 	return out, rows.Err()
+}
+
+// ---- uploads ----
+
+type Upload struct {
+	ID        int64
+	UserID    int64
+	Token     string
+	Name      string
+	MIME      string
+	Size      int64
+	CreatedAt int64
+}
+
+func (s *Store) AddUpload(ctx context.Context, u *Upload) error {
+	u.CreatedAt = nowMs()
+	return s.queryRow(ctx, `INSERT INTO uploads (user_id, token, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		u.UserID, u.Token, u.Name, u.MIME, u.Size, u.CreatedAt).Scan(&u.ID)
+}
+
+func (s *Store) UploadByToken(ctx context.Context, token string) (*Upload, error) {
+	u := &Upload{}
+	err := s.queryRow(ctx, `SELECT id, user_id, token, name, mime, size, created_at FROM uploads WHERE token = ?`, token).
+		Scan(&u.ID, &u.UserID, &u.Token, &u.Name, &u.MIME, &u.Size, &u.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}
+
+func (s *Store) UploadUsage(ctx context.Context, userID int64) (int64, error) {
+	var n int64
+	err := s.queryRow(ctx, `SELECT COALESCE(SUM(size), 0) FROM uploads WHERE user_id = ?`, userID).Scan(&n)
+	return n, err
+}
+
+// ExpiredUploads returns tokens of uploads created before cutoff (ms).
+func (s *Store) ExpiredUploads(ctx context.Context, cutoff int64) ([]string, error) {
+	return s.tokens(ctx, `SELECT token FROM uploads WHERE created_at < ?`, cutoff)
+}
+
+func (s *Store) AllUploadTokens(ctx context.Context) ([]string, error) {
+	return s.tokens(ctx, `SELECT token FROM uploads`)
+}
+
+func (s *Store) tokens(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := s.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteUpload(ctx context.Context, token string) error {
+	_, err := s.exec(ctx, `DELETE FROM uploads WHERE token = ?`, token)
+	return err
 }

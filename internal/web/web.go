@@ -12,6 +12,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"loungechat/internal/config"
 	"loungechat/internal/core"
 	"loungechat/internal/store"
+	"loungechat/internal/uploads"
 )
 
 //go:embed all:dist
@@ -31,6 +33,7 @@ var distFS embed.FS
 const cookieName = "loungechat_session"
 
 type Server struct {
+	up  *uploads.Service // nil when uploads are disabled
 	cfg *config.Config
 	st  *store.Store
 	mgr *core.Manager
@@ -40,8 +43,8 @@ type Server struct {
 	fails  map[string][]time.Time
 }
 
-func New(cfg *config.Config, st *store.Store, mgr *core.Manager) *Server {
-	return &Server{cfg: cfg, st: st, mgr: mgr, fails: map[string][]time.Time{}}
+func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
+	return &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -58,6 +61,23 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "admin": u.Admin})
 	})
 	mux.HandleFunc("GET /ws", s.ws)
+	if s.up != nil {
+		mux.HandleFunc("POST /api/upload", func(w http.ResponseWriter, r *http.Request) {
+			u, err := s.sessionUser(r)
+			if err != nil {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+				return
+			}
+			// CSRF: the cookie is SameSite=Lax, but also require same-origin fetches.
+			if o := r.Header.Get("Origin"); o != "" && !sameOrigin(o, r.Host) {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
+				return
+			}
+			s.up.HandleUpload(w, r, u)
+		})
+		mux.HandleFunc("GET /u/{token}/{name}", s.up.Serve)
+		mux.HandleFunc("GET /u/{token}", s.up.Serve)
+	}
 	sub, _ := fs.Sub(distFS, "dist")
 	files := http.FileServerFS(sub)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +181,17 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"defaultNetwork": s.cfg.DefaultNetwork})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"defaultNetwork": s.cfg.DefaultNetwork,
+		"uploads":        s.up != nil,
+		"uploadMaxMB":    s.cfg.Uploads.MaxSizeMB,
+		"pasteLines":     s.cfg.Uploads.PasteLines,
+	})
+}
+
+func sameOrigin(origin, host string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && strings.EqualFold(u.Host, host)
 }
 
 func (s *Server) sessionUser(r *http.Request) (*store.User, error) {

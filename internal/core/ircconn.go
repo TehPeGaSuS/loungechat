@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/time/rate"
 	"gopkg.in/irc.v4"
 
 	"loungechat/internal/store"
@@ -46,6 +47,7 @@ type NetConn struct {
 	prefixSym string // symbols, e.g. "@+"
 	chanTypes string
 	lsCaps    []string             // accumulated CAP LS entries
+	outq      chan string          // user-originated lines, paced by the send queue
 	buffers   map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID      map[int64]*bufState
 
@@ -194,8 +196,20 @@ func (n *NetConn) session(ctx context.Context) error {
 	c.Writef("NICK %s", n.cfg.Nick)
 	c.Writef("USER %s 0 * :%s", n.cfg.Username, n.cfg.Realname)
 
+	sessCtx, endSess := context.WithCancel(ctx)
+	defer endSess()
+	outq := make(chan string, 2000)
+	n.mu.Lock()
+	n.outq = outq
+	n.mu.Unlock()
+	defer func() {
+		n.mu.Lock()
+		n.outq = nil
+		n.mu.Unlock()
+	}()
+	go n.sendLoop(sessCtx, c, outq)
 	go func() { // closing the socket unblocks ReadMessage on cancel
-		<-ctx.Done()
+		<-sessCtx.Done()
 		raw.Close()
 	}()
 	for {
@@ -211,14 +225,49 @@ func (n *NetConn) session(ctx context.Context) error {
 	}
 }
 
-// send writes a raw line; safe to call from any goroutine.
+// send queues a user-originated line; safe to call from any goroutine.
+// Protocol replies (PONG, CAP, ...) bypass the queue via n.conn directly.
 func (n *NetConn) send(line string) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.conn == nil {
+	q := n.outq
+	n.mu.Unlock()
+	if q == nil {
 		return fmt.Errorf("not connected")
 	}
-	return n.conn.Write(line)
+	select {
+	case q <- line:
+		return nil
+	default:
+		return fmt.Errorf("send queue full, slow down")
+	}
+}
+
+// Pacing: a short burst, then about one line per second, which keeps us
+// under typical ircd fakelag / excess-flood limits (UnrealIRCd adds ~1 s of
+// lag per short line and stops reading a client ~10 s ahead).
+const (
+	sendBurst    = 6
+	sendInterval = 1100 * time.Millisecond
+)
+
+func (n *NetConn) sendLoop(ctx context.Context, c *irc.Conn, q chan string) {
+	lim := rate.NewLimiter(rate.Every(sendInterval), sendBurst)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case line := <-q:
+			if err := lim.Wait(ctx); err != nil {
+				return
+			}
+			n.mu.Lock()
+			err := c.Write(line)
+			n.mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}
 }
 
 func msgTime(m *irc.Message) int64 {

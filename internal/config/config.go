@@ -3,7 +3,9 @@ package config
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BurntSushi/toml"
 )
@@ -45,12 +47,47 @@ type History struct {
 	PageLines int `toml:"page_lines"`
 }
 
+type Uploads struct {
+	Enabled bool   `toml:"enabled"`
+	Dir     string `toml:"dir"`
+	// MaxSizeMB is the largest single file.
+	MaxSizeMB int64 `toml:"max_size_mb"`
+	// QuotaMB is the total a user may store (0 = unlimited).
+	QuotaMB int64 `toml:"quota_mb"`
+	// TTL deletes files this long after upload ("0" = keep forever).
+	TTL Duration `toml:"ttl"`
+	// PublicURL is the base for links (e.g. "https://chat.example.org");
+	// empty = derived from the request.
+	PublicURL string `toml:"public_url"`
+	// PasteLines: pastes with more lines than this offer "send as file".
+	PasteLines int `toml:"paste_lines"`
+}
+
+// Duration parses Go durations plus a "d" (days) suffix.
+type Duration struct{ time.Duration }
+
+func (d *Duration) UnmarshalText(b []byte) error {
+	s := string(b)
+	if strings.HasSuffix(s, "d") {
+		n, err := strconv.Atoi(strings.TrimSuffix(s, "d"))
+		if err != nil {
+			return err
+		}
+		d.Duration = time.Duration(n) * 24 * time.Hour
+		return nil
+	}
+	v, err := time.ParseDuration(s)
+	d.Duration = v
+	return err
+}
+
 type Config struct {
 	Listen   string   `toml:"listen"`
 	Database Database `toml:"database"`
 	// SecureCookies marks the session cookie Secure (set when served over HTTPS).
 	SecureCookies bool    `toml:"secure_cookies"`
 	History       History `toml:"history"`
+	Uploads       Uploads `toml:"uploads"`
 	// TrustProxy takes the client IP from X-Forwarded-For (set when behind a reverse proxy).
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
@@ -67,6 +104,8 @@ type Config struct {
 func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
 	c.History = History{InitialLines: 100, PageLines: 200}
+	c.Uploads = Uploads{Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
+		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {

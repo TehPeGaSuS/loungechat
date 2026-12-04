@@ -28,3 +28,12 @@ trust_proxy = false
 initial_lines = 100
 # Maximum lines per "load older" request.
 page_lines = 200
+
+[uploads]
+enabled = true
+dir = "uploads"          # relative to the working directory
+max_size_mb = 25         # per file
+quota_mb = 500           # per user, 0 = unlimited
+ttl = "30d"              # delete after this long ("0" = keep forever); also accepts "12h"
+public_url = ""          # e.g. "https://chat.example.org"; empty = from the request
+paste_lines = 3          # longer pastes offer "send as text file"

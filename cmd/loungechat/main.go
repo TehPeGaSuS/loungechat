@@ -20,6 +20,7 @@ import (
 	"loungechat/internal/config"
 	"loungechat/internal/core"
 	"loungechat/internal/store"
+	"loungechat/internal/uploads"
 	"loungechat/internal/web"
 )
 
@@ -111,7 +112,17 @@ func serve(cfg *config.Config, st *store.Store) {
 	if err := mgr.Start(); err != nil {
 		log.Fatalf("start: %v", err)
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	var up *uploads.Service
+	if cfg.Uploads.Enabled {
+		var err error
+		if up, err = uploads.New(cfg, st); err != nil {
+			log.Fatalf("uploads: %v", err)
+		}
+		janitorCtx, stopJanitor := context.WithCancel(context.Background())
+		defer stopJanitor()
+		go up.RunJanitor(janitorCtx, time.Hour)
+	}
+	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("LoungeChat listening on http://%s (%s)", cfg.Listen, cfg.Database.Driver)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
