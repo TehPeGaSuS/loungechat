@@ -719,7 +719,7 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 /* pinned channels: a small pin before the name, a divider after the last one */
 .channel-list-item.is-pinned + .channel-list-item:not(.is-pinned) { margin-top: 6px; position: relative; }
 .channel-list-item.is-pinned + .channel-list-item:not(.is-pinned)::before { content: ""; position: absolute; left: 12px; right: 12px; top: -4px; border-top: 1px solid var(--border); }
-.channel-list-item.is-pinned .name::after { content: "📌"; font-size: 10px; margin-left: 5px; opacity: .55; filter: grayscale(1); }
+.channel-list-item .flag { width: 13px; height: 13px; opacity: .6; flex: none; }
 
 /* help window */
 .help-window .container { overflow-y: auto; }

@@ -22,6 +22,8 @@ function Item({ net, buf, active, onPick, filtering }) {
 					: <span class="collapse-network" />
 			) : <Icon name={{ server: "network", channel: "chan", query: "query" }[buf.kind]} class="type" />}
 			<span class="name">{name}</span>
+			{buf.pinned > 0 && !lobby && <span title="Pinned"><Icon name="pin" class="state flag" /></span>}
+			{buf.muted && <span title="Muted"><Icon name="mute" class="state flag" /></span>}
 			{lobby && net.connected && !net.secure && <span title="Insecure connection"><Icon name="unlock" class="state" /></span>}
 			{lobby && !net.connected && <span title="Disconnected"><Icon name="disconnect" class="state" /></span>}
 			{buf.kind === "channel" && !buf.joined && <span title="Not currently joined"><Icon name="disconnect" class="state" /></span>}
