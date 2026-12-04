@@ -59,6 +59,7 @@ type NetConn struct {
 	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
+	whoisTo      map[string]int64 // folded nick → buffer the /whois was typed in
 
 	// authentication / nick upkeep, reset per connection
 	hasCert     bool            // a client certificate went out with the TLS handshake
@@ -805,6 +806,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.addMsg(srv, &store.Message{Time: t, Type: "motd", Text: m.Trailing()})
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
+	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401":
+		if n.whoisLine(m, t) {
+			return
+		}
+		fallthrough
 	default:
 		// numerics and anything else: show in the server buffer
 		params := m.Params

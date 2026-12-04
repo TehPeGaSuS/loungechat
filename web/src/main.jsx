@@ -78,6 +78,7 @@ function Line({ m, cont }) {
 		}
 		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span></span></>; break;
 		case "topic": body = <><span class="from">•</span><span class="text">{nick} changed the topic to: {formatIRC(m.text)}</span></>; break;
+		case "whois": body = <><span class="from status-mark">--</span><span class="text">[<span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>] {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{nick} sets mode {m.text}</span></>; break;
 		case "blocked": {
