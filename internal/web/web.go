@@ -365,6 +365,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"previews":       s.pv != nil,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
 		"brand":          s.brandConfig(),
+		"version":        core.Version,
 	})
 }
 
@@ -526,6 +527,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else {
 				opErr = us.EditNetwork(m.Network)
 			}
+		case "pin":
+			opErr = us.SetPinned(m.BufferID, m.Muted) // reuses the boolean field
 		case "mute":
 			opErr = us.SetMuted(m.BufferID, m.Muted)
 		case "history_clear":

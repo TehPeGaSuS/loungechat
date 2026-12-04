@@ -6,6 +6,7 @@ import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
+import { HelpWindow } from "./help.jsx";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
@@ -695,13 +696,15 @@ function App() {
 	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — ${brand().name}` : brand().name);
 
 	const closeMenu = () => document.body.classList.remove("menu-open");
-	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null, settings: false }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
+	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null, settings: false, help: false }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
 	const togglePanel = (mode, scope) => (ui.value = { ...ui.value, panel: ui.value.panel?.mode === mode && !scope ? null : { mode, scope } });
 	const toggleUsers = () => { localStorage.setItem("lc.userlist", showUsers ? "0" : "1"); setShowUsers(!showUsers); };
 	const editNet = ui.value.editNetwork && state.networks.find((n) => n.id === ui.value.editNetwork);
 
 	let main;
-	if (ui.value.settings) {
+	if (ui.value.help) {
+		main = <HelpWindow onClose={() => (ui.value = { ...ui.value, help: false })} />;
+	} else if (ui.value.settings) {
 		main = <SettingsWindow onClose={() => (ui.value = { ...ui.value, settings: false })} />;
 	} else if (ui.value.connect || editNet) {
 		main = <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
@@ -756,8 +759,8 @@ function App() {
 	}
 	return (
 		<div id="viewport">
-			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: true, connect: false, editNetwork: null }; if (window.innerWidth <= 768) closeMenu(); }}
-				onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null, settings: false }; if (window.innerWidth <= 768) closeMenu(); }} />
+			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: true, connect: false, editNetwork: null, help: false }; if (window.innerWidth <= 768) closeMenu(); }}
+				onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null, settings: false, help: false }; if (window.innerWidth <= 768) closeMenu(); }} />
 			<div id="sidebar-overlay" onClick={closeMenu} />
 			<main id="main">{main}</main>
 			<ContextMenu />

@@ -233,6 +233,8 @@ var migrations = []string{
 	)`,
 	// highlights window
 	`CREATE INDEX messages_highlight ON messages (id) WHERE highlight`,
+	// pinned channels: 0 = not pinned, else the pin time (order of pinning)
+	`ALTER TABLE buffers ADD COLUMN pinned BIGINT NOT NULL DEFAULT 0`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -508,10 +510,11 @@ type Buffer struct {
 	ChanKey   string
 	LastRead  int64
 	Muted     bool
+	Pinned    int64
 }
 
 func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error) {
-	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read, muted FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
+	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read, muted, pinned FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
 	if err != nil {
 		return nil, err
 	}
@@ -519,7 +522,7 @@ func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error)
 	var out []*Buffer
 	for rows.Next() {
 		b := &Buffer{}
-		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead, &b.Muted); err != nil {
+		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead, &b.Muted, &b.Pinned); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -551,6 +554,11 @@ func (s *Store) SetLastRead(ctx context.Context, id, msgID int64) error {
 		(SELECT time FROM messages WHERE id = ?) > (SELECT time FROM messages WHERE id = buffers.last_read) OR
 		((SELECT time FROM messages WHERE id = ?) = (SELECT time FROM messages WHERE id = buffers.last_read) AND ? > buffers.last_read))`,
 		msgID, id, msgID, msgID, msgID)
+	return err
+}
+
+func (s *Store) SetPinned(ctx context.Context, id, pinned int64) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET pinned = ? WHERE id = ?`, pinned, id)
 	return err
 }
 

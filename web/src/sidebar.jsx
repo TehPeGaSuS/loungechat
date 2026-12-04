@@ -9,7 +9,7 @@ const badge = (n) => (n > 999 ? "999+" : n);
 function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
 	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
-		buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
+		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
 		lobby && !net.connected && "not-connected", lobby && net.connected && !net.secure && "not-secure"].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;
 	return (
@@ -144,6 +144,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 			<footer id="footer">
 				<button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>
 				<button class={`icon ${ui.value.settings ? "active" : ""}`} title="Settings" onClick={onSettings}><Icon name="settings" size={18} /></button>
+				<button class={`icon ${ui.value.help ? "active" : ""}`} title="Help" onClick={() => { ui.value = { ...ui.value, help: true, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
 				<button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>
 			</footer>
 		</aside>

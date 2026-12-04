@@ -61,6 +61,7 @@ type BufferInfo struct {
 	Highlights int        `json:"highlights"`
 	LastRead   int64      `json:"lastRead"`
 	Muted      bool       `json:"muted"`
+	Pinned     int64      `json:"pinned,omitempty"`
 	Users      []chanUser `json:"users,omitempty"`
 	// Messages/More are only filled in the init snapshot.
 	Messages []store.Message `json:"messages,omitempty"`
@@ -86,7 +87,7 @@ type NetworkInfo struct {
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
 	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, Topic: b.Topic,
-		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Users: usersList(b)}
+		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: usersList(b)}
 }
 
 func (n *NetConn) info() NetworkInfo {
@@ -294,6 +295,28 @@ func (u *UserState) SetMuted(bufferID int64, muted bool) error {
 	n.mu.Lock()
 	b.Muted = muted
 	u.m.store.SetMuted(context.Background(), b.ID, muted)
+	info := n.bufferInfo(b)
+	n.mu.Unlock()
+	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info})
+	return nil
+}
+
+// SetPinned pins a channel or query to the top of its network's list.
+func (u *UserState) SetPinned(bufferID int64, pinned bool) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
+		return fmt.Errorf("no such buffer")
+	}
+	n.mu.Lock()
+	if b.Kind == "server" {
+		n.mu.Unlock()
+		return fmt.Errorf("the server buffer is always first")
+	}
+	b.Pinned = 0
+	if pinned {
+		b.Pinned = time.Now().UnixMilli()
+	}
+	u.m.store.SetPinned(context.Background(), b.ID, b.Pinned)
 	info := n.bufferInfo(b)
 	n.mu.Unlock()
 	u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: info})

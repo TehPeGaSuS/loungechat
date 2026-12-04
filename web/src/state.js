@@ -98,7 +98,10 @@ function upsertBuffer(netId, info) {
 
 function sortBuffers(net) {
 	const rank = { server: 0, channel: 1, query: 2 };
-	net.buffers.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+	// server first, then pinned (in pin order), then channels, then queries
+	const key = (b) => (b.kind === "server" ? 0 : b.pinned ? 1 : 1 + rank[b.kind]);
+	net.buffers.sort((a, b) => key(a) - key(b) || (a.pinned && b.pinned ? a.pinned - b.pinned : 0) ||
+		a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 function handle(ev) {

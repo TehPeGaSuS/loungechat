@@ -136,6 +136,9 @@ export function channelMenu(buf, net) {
 			() => send({ type: "history_clear", bufferId: buf.id })) });
 	}
 	const human = { server: "network", channel: "channel", query: "conversation" }[buf.kind];
+	if (buf.kind !== "server") {
+		items.push({ label: buf.pinned ? "Unpin" : "Pin to top", icon: "pin", action: () => send({ type: "pin", bufferId: buf.id, muted: !buf.pinned }) });
+	}
 	items.push({ label: `${buf.muted ? "Unmute" : "Mute"} ${human}`, icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });
 	if (buf.kind === "server") {
 		items.push({ label: "Remove", icon: "close", action: () => confirmDialog("Remove network",

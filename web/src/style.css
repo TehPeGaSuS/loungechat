@@ -715,3 +715,18 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 .suggest li.on, .suggest li:hover { background: var(--subtle); }
 .sg-label { font-weight: 600; }
 .sg-hint { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+
+/* pinned channels: a small pin before the name, a divider after the last one */
+.channel-list-item.is-pinned + .channel-list-item:not(.is-pinned) { margin-top: 6px; position: relative; }
+.channel-list-item.is-pinned + .channel-list-item:not(.is-pinned)::before { content: ""; position: absolute; left: 12px; right: 12px; top: -4px; border-top: 1px solid var(--border); }
+.channel-list-item.is-pinned .name::after { content: "📌"; font-size: 10px; margin-left: 5px; opacity: .55; filter: grayscale(1); }
+
+/* help window */
+.help-window .container { overflow-y: auto; }
+.help h2 { font-size: 15px; margin: 22px 0 8px; }
+.help-about { color: var(--muted); }
+.help-table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.help-table td { padding: 5px 10px 5px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.help-table td:first-child { white-space: nowrap; width: 1%; }
+.help kbd { font: 12px ui-monospace, monospace; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--subtle); }
+@media (max-width: 768px) { .help-table td:first-child { white-space: normal; } }
