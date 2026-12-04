@@ -40,6 +40,7 @@ type Event struct {
 	Avatar    string                `json:"avatar,omitempty"`
 	Username  string                `json:"username,omitempty"`
 	Error     string                `json:"error,omitempty"`
+	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`

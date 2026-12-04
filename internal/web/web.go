@@ -636,7 +636,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = errors.New("unknown message type " + m.Type)
 		}
 		if opErr != nil {
-			ev = &core.Event{Type: "error", BufferID: m.BufferID, Error: opErr.Error()}
+			ev = &core.Event{Type: "error", BufferID: m.BufferID, Error: opErr.Error(), Re: m.Type}
 		}
 		if ev != nil {
 			select {

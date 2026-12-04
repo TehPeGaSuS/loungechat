@@ -152,6 +152,7 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
+		let alive = true;
 		const pin = () => {
 			const t = pinLine.current;
 			if (t && Date.now() < t.until && t.el.isConnected) t.el.scrollIntoView({ block: "center" });
@@ -162,12 +163,17 @@ function Messages({ bufferId, net, buf }) {
 		el.addEventListener("wheel", userScroll, { passive: true });
 		el.addEventListener("touchstart", userScroll, { passive: true });
 		el.addEventListener("keydown", userScroll);
+		el.addEventListener("pointerdown", userScroll);
 		el.addEventListener("load", pin, true); // img load events don't bubble: capture
 		el.addEventListener("error", pin, true);
-		document.fonts?.ready.then(pin);
+		document.fonts?.ready.then(() => alive && pin());
 		const ro = new ResizeObserver(pin);
 		ro.observe(el);
-		return () => { el.removeEventListener("load", pin, true); el.removeEventListener("error", pin, true); ro.disconnect(); };
+		return () => {
+			alive = false;
+			el.removeEventListener("load", pin, true); el.removeEventListener("error", pin, true); ro.disconnect();
+			for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) el.removeEventListener(ev, userScroll);
+		};
 	}, []);
 	useLayoutEffect(() => {
 		const el = ref.current;
@@ -185,6 +191,7 @@ function Messages({ bufferId, net, buf }) {
 				prevHeight.current = el.scrollHeight;
 				return;
 			}
+			jumpTarget.value = null; // not shown (e.g. hidden as ignored): don't jump later
 		}
 		const pl = pinLine.current;
 		if (pl && Date.now() < pl.until && pl.el.isConnected) { pl.el.scrollIntoView({ block: "center" }); prevHeight.current = el.scrollHeight; return; }
@@ -382,12 +389,14 @@ function NickButton({ nick, bufferId, onDone }) {
 function Input({ bufferId, nicks, nick, channels }) {
 	const [sug, setSug] = useState(null); // autocomplete popup
 	const [sugI, setSugI] = useState(0);
+	const sugMoved = useRef(false); // Enter picks a suggestion only after ↑/↓
 	const updateSug = () => {
 		const el = ref.current;
 		if (!el || !settings.value.autocomplete || el.selectionStart !== el.selectionEnd) { setSug(null); return; }
 		const s = suggest(el.value, el.selectionStart, { nicks, channels });
 		setSug(s);
 		setSugI(0);
+		sugMoved.current = false;
 	};
 	const pickSug = (i) => {
 		const el = ref.current, it = sug.items[i];
@@ -441,9 +450,10 @@ function Input({ bufferId, nicks, nick, channels }) {
 			if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 				e.preventDefault();
 				setSugI((sugI + (e.key === "ArrowDown" ? 1 : sug.items.length - 1)) % sug.items.length);
+				sugMoved.current = true;
 				return;
 			}
-			if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); pickSug(sugI); return; }
+			if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && sugMoved.current)) { e.preventDefault(); pickSug(sugI); return; }
 			if (e.key === "Escape") { e.preventDefault(); setSug(null); return; }
 		}
 		if (e.key === "Enter" && !e.shiftKey) {
@@ -676,7 +686,7 @@ function App() {
 		const onFocus = () => {
 			const h = getHistory(activeId.value);
 			const last = h.msgs[h.msgs.length - 1];
-			if (last) markRead(activeId.value, last.id);
+			if (last && !h.detached) markRead(activeId.value, last.id);
 		};
 		window.addEventListener("focus", onFocus);
 		const onKeys = (e) => {

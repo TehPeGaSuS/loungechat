@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"loungechat/internal/store"
 )
@@ -235,12 +236,14 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if first == "" {
 			return fmt.Errorf("usage: /%s <nick>", cmd)
 		}
-		n.mu.Lock()
-		if n.whoisTo == nil {
-			n.whoisTo = map[string]int64{}
+		if !strings.Contains(first, ",") {
+			n.mu.Lock()
+			if n.whoisTo == nil || len(n.whoisTo) >= 64 {
+				n.whoisTo = map[string]whoisReq{}
+			}
+			n.whoisTo[fold(first)] = whoisReq{buf: b.ID, at: time.Now()}
+			n.mu.Unlock()
 		}
-		n.whoisTo[fold(first)] = b.ID
-		n.mu.Unlock()
 		if cmd == "wii" {
 			return n.send("WHOIS " + first + " " + first) // asks their server: idle and sign-on time
 		}

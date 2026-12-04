@@ -63,8 +63,10 @@ func whoisText(m *irc.Message) string {
 		text = last + " (" + arg(2) + ")"
 	case "350": // nick gateway host :via gateway
 		text = last
-		if mid := strings.TrimSpace(strings.Join(p[2:len(p)-1], " ")); mid != "" {
-			text += " (" + mid + ")"
+		if len(p) > 3 {
+			if mid := strings.TrimSpace(strings.Join(p[2:len(p)-1], " ")); mid != "" {
+				text += " (" + mid + ")"
+			}
 		}
 	case "301":
 		text = "is away: " + last
@@ -78,10 +80,20 @@ func whoisText(m *irc.Message) string {
 	return text
 }
 
+type whoisReq struct {
+	buf int64
+	at  time.Time
+}
+
 // whoisPrint is called from handle (n.mu held).
 func (n *NetConn) whoisPrint(nick, cmd string, t int64, text string) bool {
 	key := fold(nick)
-	id, asked := n.whoisTo[key]
+	req, asked := n.whoisTo[key]
+	if asked && time.Since(req.at) > time.Minute {
+		delete(n.whoisTo, key)
+		asked = false
+	}
+	id := req.buf
 	if !asked && (cmd == "301" || cmd == "401") {
 		return false // away reply to a message, or "no such nick" from /msg
 	}

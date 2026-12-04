@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/coder/websocket"
 )
@@ -236,7 +237,7 @@ func wsWithPort(raw string, port int) string {
 func checkServer(cfg *store.Network) error {
 	h := strings.TrimSpace(cfg.Host)
 	if !isWebSocketURL(strings.ToLower(h)) {
-		if strings.Contains(h, "://") || strings.ContainsAny(h, "/ ?#@") {
+		if strings.Contains(h, "://") || strings.ContainsAny(h, "/ ?#@\t\r\n\x00") || strings.IndexFunc(h, unicode.IsControl) >= 0 {
 			return fmt.Errorf("server must be a host name, or ws://host / wss://host")
 		}
 		return nil

@@ -46,15 +46,18 @@ export function suggest(value, caret, { nicks = [], channels = [], plugins = [] 
 	let items = [];
 	if (start === 0 && word.startsWith("/") && !word.startsWith("//")) {
 		const w = lw.slice(1);
+		const seen = new Set();
 		items = [...COMMANDS, ...plugins.map((c) => [c, "", "Plugin command"])]
-			.filter(([c]) => c.startsWith(w))
+			.filter(([c]) => c.startsWith(w) && !seen.has(c) && seen.add(c))
 			.map(([c, usage, desc]) => ({ label: "/" + c, insert: "/" + c + " ", hint: `${usage}${usage ? " — " : ""}${desc}` }));
 		if (items.length === 1 && items[0].label === word) return null; // already typed in full
 	} else if (word.startsWith("@") && word.length >= 1) {
 		const w = lw.slice(1);
+		if (nicks.some((n) => n.toLowerCase() === w)) return null; // already complete
 		items = nicks.filter((n) => n.toLowerCase().startsWith(w)).map((n) => ({ label: n, insert: n + " " }));
 	} else if (/^[#&]/.test(word) && word.length >= 2) {
-		items = channels.filter((c) => c.toLowerCase().startsWith(lw) && c.toLowerCase() !== lw).map((c) => ({ label: c, insert: c + " " }));
+		if (channels.some((c) => c.toLowerCase() === lw)) return null; // already complete
+		items = channels.filter((c) => c.toLowerCase().startsWith(lw)).map((c) => ({ label: c, insert: c + " " }));
 	}
 	if (!items.length) return null;
 	return { start, end: caret, items: items.slice(0, 8) };

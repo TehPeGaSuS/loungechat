@@ -59,7 +59,7 @@ type NetConn struct {
 	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
-	whoisTo      map[string]int64 // folded nick → buffer the /whois was typed in
+	whoisTo      map[string]whoisReq // folded nick → buffer the /whois was typed in
 
 	// authentication / nick upkeep, reset per connection
 	hasCert     bool            // a client certificate went out with the TLS handshake
@@ -242,6 +242,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.olderPending = map[string]bool{}
 	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff = cert != nil, "", false, false, "", false, false
 	n.pmReplied = map[string]bool{}
+	n.whoisTo = map[string]whoisReq{}
 	n.hosts = map[string]string{}
 	n.mu.Unlock()
 

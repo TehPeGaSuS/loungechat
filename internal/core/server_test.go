@@ -21,7 +21,7 @@ func TestCheckServer(t *testing.T) {
 			t.Errorf("%q: got %q, %v", in, n.Host, err)
 		}
 	}
-	for _, in := range []string{"wss://irc.example.org:8097", "wss://u:p@irc.example.org", "wss://irc.example.org:", "wss://irc.example.org:8000/webirc", "wss://", "https://irc.example.org", "irc.example.org/x"} {
+	for _, in := range []string{"wss://irc.example.org:8097", "wss://u:p@irc.example.org", "wss://irc.example.org:", "wss://irc.example.org:8000/webirc", "wss://", "https://irc.example.org", "irc.example.org/x", "irc.example.org\r\nQUIT"} {
 		if err := checkServer(&store.Network{Host: in}); err == nil {
 			t.Errorf("%q accepted", in)
 		}

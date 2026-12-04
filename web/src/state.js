@@ -149,7 +149,7 @@ function handle(ev) {
 			}
 			if (buf) {
 				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self && !ev.msg.ignored;
-				if (ev.bufferId === activeId.value && document.hasFocus()) {
+				if (ev.bufferId === activeId.value && document.hasFocus() && !h.detached) {
 					markRead(ev.bufferId, ev.msg.id);
 				} else if (chat) {
 					buf.unread++;
@@ -161,12 +161,16 @@ function handle(ev) {
 			}
 			break;
 		}
-		case "search": case "highlights":
-			findResult.value = { ...ev, hits: findAppend ? [...(findResult.value?.hits || []), ...(ev.hits || [])] : ev.hits || [] };
-			findAppend = false;
+		case "search": case "highlights": {
+			if (findPending > 0) findPending--;
+			if (findPending > 0 || ev.type !== findResult.value?.type) break; // a newer request is on its way
+			const append = findResult.value?.loadingMore;
+			findResult.value = { ...ev, hits: append ? [...(findResult.value?.hits || []), ...(ev.hits || [])] : ev.hits || [] };
 			break;
+		}
 		case "around": { // jump to a search result / highlight
 			const h = hist(ev.bufferId);
+			if (h.loading) h.stale = (h.stale || 0) + 1; // its reply belongs to the old window
 			h.msgs = ev.messages || [];
 			h.more = !!ev.more;
 			h.detached = !!ev.newer; // newer lines exist but aren't loaded
@@ -178,6 +182,7 @@ function handle(ev) {
 		}
 		case "history": {
 			const h = hist(ev.bufferId);
+			if (h.stale) { h.stale--; break; }
 			const have = new Set(h.msgs.map((m) => m.id));
 			h.msgs = [...(ev.messages || []).filter((m) => !have.has(m.id)), ...h.msgs];
 			h.more = !!ev.more || !!ev.pending;
@@ -289,6 +294,12 @@ function handle(ev) {
 			accountMsg.value = { ok: "Password changed." };
 			break;
 		case "error":
+			if ((ev.re === "search" || ev.re === "highlights") && findPending > 0) {
+				findPending--;
+				if (!findPending) findResult.value = { type: ev.re, hits: findResult.value?.hits || [], error: ev.error };
+				break;
+			}
+			if (ev.re === "around") jumpTarget.value = null;
 			if (/password/i.test(ev.error) && !ev.bufferId) { accountMsg.value = { error: ev.error }; break; }
 			lastError.value = ev.error;
 			setTimeout(() => lastError.value === ev.error && (lastError.value = ""), 6000);
@@ -300,11 +311,12 @@ function handle(ev) {
 // Search / highlights results and jumping to a message.
 export const findResult = signal(null); // last "search"/"highlights" event
 export const jumpTarget = signal(null); // {bufferId, msgId} to scroll to
-let findAppend = false;
+let findPending = 0; // replies still expected; only the last one is shown
 // find sends a search or highlights request; more = next page (appends).
 export function find(req, more = false) {
-	findAppend = more;
-	if (!more) findResult.value = { type: req.type, loading: true, hits: [] };
+	if (more && (findPending || findResult.value?.loadingMore)) return; // one page at a time
+	findPending++;
+	findResult.value = more ? { ...findResult.value, loadingMore: true } : { type: req.type, loading: true, hits: [] };
 	send(req);
 }
 
@@ -315,10 +327,13 @@ export function jumpTo(bufferId, msgId) {
 // jumpLatest leaves a jumped-to spot and reloads the newest lines.
 export function jumpLatest(id) {
 	const h = hist(id);
+	if (h.loading) h.stale = (h.stale || 0) + 1;
 	h.msgs = [];
 	h.loaded = false;
 	h.more = true;
 	h.detached = false;
+	h.loading = false;
+	h.waiting = false;
 	bump();
 	loadHistory(id);
 }
@@ -350,7 +365,7 @@ export function setActive(id) {
 	const h = hist(id);
 	if (!h.loaded) loadHistory(id);
 	const last = h.msgs[h.msgs.length - 1];
-	if (last) markRead(id, last.id);
+	if (last && !h.detached) markRead(id, last.id);
 	bump();
 }
 

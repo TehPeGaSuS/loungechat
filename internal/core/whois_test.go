@@ -30,6 +30,7 @@ func TestWhoisFormat(t *testing.T) {
 	if got := humanDur(90061e9); got != "1 day, 01 hour 01 minute 01 second" {
 		t.Errorf("idle: %q", got)
 	}
+	whoisText(irc.MustParseMessage(":s 350 me x :y")) // must not panic
 	for line, want := range cases {
 		m := irc.MustParseMessage(line)
 		got := whoisText(m)

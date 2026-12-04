@@ -24,6 +24,7 @@ function mark(text, q) {
 
 function Hits({ res, query, onPick, empty }) {
 	if (!res || res.loading) return <p class="find-note">Searching…</p>;
+	if (res.error && !res.hits.length) return <p class="find-note err">{res.error}</p>;
 	if (!res.hits.length) return <p class="find-note">{empty}</p>;
 	let lastDay = "";
 	return (
@@ -47,7 +48,7 @@ function Hits({ res, query, onPick, empty }) {
 					</>
 				);
 			})}
-			{res.more && <li><button class="btn btn-small btn-plain find-more" onClick={() => onPick(null)}>Load more</button></li>}
+			{res.more && <li><button class="btn btn-small btn-plain find-more" disabled={res.loadingMore} onClick={() => onPick(null)}>{res.loadingMore ? "Loading…" : "Load more"}</button></li>}
 		</ul>
 	);
 }
@@ -73,7 +74,12 @@ export function FindPanel({ mode, buf, net, initialScope, onClose }) {
 	}, []);
 	const run = (e) => { e?.preventDefault(); if (q.trim()) find(req()); };
 	const pick = (h) => {
-		if (!h) { const last = res.hits[res.hits.length - 1]; find(req(last.id), true); return; }
+		if (!h) { // next page of what is shown, not of what the form says now
+			const before = res.hits[res.hits.length - 1].id;
+			find(mode === "highlights" ? { type: "highlights", before }
+				: { type: "search", text: res.query, bufferId: res.bufferId || 0, networkId: res.networkId || 0, before }, true);
+			return;
+		}
 		jumpTo(h.bufferId, h.id);
 		if (window.innerWidth <= 768) onClose();
 	};
