@@ -59,7 +59,7 @@ function Line({ m, cont }) {
 	const chat = CHAT.includes(m.type);
 	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} />;
 	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> } : undefined);
-	const nick = m.nick && <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>;
+	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
 		case "message": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;

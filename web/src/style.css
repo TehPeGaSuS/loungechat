@@ -612,6 +612,11 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .avatar.big { width: 72px; height: 72px; font-size: 32px; margin: 0; }
 .userlist .user { display: flex; align-items: center; }
 .line .from .avatar { margin-right: 5px; }
+/* desktop nick column: avatar centred on the nick; long nicks are cut with
+   "…" instead of pushing the avatar into the timestamp */
+.line .from:has(.avatar) { display: flex; justify-content: flex-end; align-items: center; padding-left: 8px; }
+.line .from:has(.avatar) .nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line .from .nick { line-height: 1.5; }
 .avatar-settings { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
 .avatar-settings > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .avatar-settings small { flex-basis: 100%; }
