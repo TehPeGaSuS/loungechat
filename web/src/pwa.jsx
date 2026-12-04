@@ -1,0 +1,74 @@
+// PWA: service worker, focus reporting (no push while a window has focus),
+// Web Push subscription, and opening a buffer from a notification.
+import { useEffect, useState } from "preact/hooks";
+import { send, activeId, setActive } from "./state.js";
+import { serverCfg } from "./upload.jsx";
+
+const swOK = "serviceWorker" in navigator;
+export const pushSupported = swOK && "PushManager" in window && window.isSecureContext;
+
+export function initPWA() {
+	if (swOK) navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
+	// a notification click asks an open window to switch buffer
+	if (swOK) navigator.serviceWorker.addEventListener("message", (e) => {
+		if (e.data?.type === "open-buffer") setActive(e.data.bufferId);
+	});
+	const q = new URLSearchParams(location.search).get("buffer");
+	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
+	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });
+	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
+	document.addEventListener("visibilitychange", report);
+	return report; // call on (re)connect
+}
+
+const b64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+const enc = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function currentSub() {
+	const reg = await navigator.serviceWorker.ready;
+	return reg.pushManager.getSubscription();
+}
+
+function device() {
+	const ua = navigator.userAgent;
+	const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
+	const br = /Firefox\//.test(ua) ? "Firefox" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+	return os ? `${br} on ${os}` : br;
+}
+
+export function PushSettings() {
+	const [on, setOn] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+	useEffect(() => { if (pushSupported) currentSub().then((s) => setOn(!!s)).catch(() => {}); }, []);
+	if (!pushSupported) {
+		return <p class="hint">{window.isSecureContext ? "This browser doesn't support push notifications." : "Push notifications need HTTPS."}</p>;
+	}
+	const toggle = async (want) => {
+		setBusy(true); setErr("");
+		try {
+			if (want) {
+				if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked for this site.");
+				const reg = await navigator.serviceWorker.ready;
+				const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(serverCfg.value.vapidPublicKey) });
+				send({ type: "push_subscribe", endpoint: sub.endpoint, p256dh: enc(sub.getKey("p256dh")), auth: enc(sub.getKey("auth")), label: device() });
+				setOn(true);
+			} else {
+				const sub = await currentSub();
+				if (sub) { send({ type: "push_unsubscribe", endpoint: sub.endpoint }); await sub.unsubscribe(); }
+				setOn(false);
+			}
+		} catch (e) { setErr(e.message || String(e)); }
+		setBusy(false);
+	};
+	return (
+		<>
+			<label class="setting-toggle">
+				<input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+				<span><strong>Push notifications on this device</strong>
+					<small>Highlights and private messages, even when LoungeChat is closed. Not sent while LoungeChat has focus on any of your devices.</small></span>
+			</label>
+			{err && <p class="hint error">{err}</p>}
+		</>
+	);
+}

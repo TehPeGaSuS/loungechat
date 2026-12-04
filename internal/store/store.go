@@ -219,6 +219,18 @@ var migrations = []string{
 	`ALTER TABLE plugin_users ADD COLUMN networks TEXT NOT NULL DEFAULT ''`,
 	// the user's own avatar (public URL, "" = none)
 	`ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`,
+	// server-wide key/value (VAPID keys…)
+	`CREATE TABLE server_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+	// Web Push subscriptions, one per device
+	`CREATE TABLE push_subs (
+		id {{PK}},
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		endpoint TEXT NOT NULL UNIQUE,
+		p256dh TEXT NOT NULL,
+		auth TEXT NOT NULL,
+		label TEXT NOT NULL DEFAULT '',
+		created BIGINT NOT NULL
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1132,5 +1144,59 @@ func (s *Store) Avatar(ctx context.Context, userID int64) string {
 
 func (s *Store) SetAvatar(ctx context.Context, userID int64, url string) error {
 	_, err := s.exec(ctx, `UPDATE users SET avatar = ? WHERE id = ?`, url, userID)
+	return err
+}
+
+func (s *Store) ServerKV(ctx context.Context, k string) (string, bool) {
+	var v string
+	err := s.queryRow(ctx, `SELECT v FROM server_kv WHERE k = ?`, k).Scan(&v)
+	return v, err == nil
+}
+
+func (s *Store) SetServerKV(ctx context.Context, k, v string) error {
+	_, err := s.exec(ctx, `INSERT INTO server_kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v`, k, v)
+	return err
+}
+
+type PushSub struct {
+	ID       int64
+	UserID   int64
+	Endpoint string
+	P256dh   string
+	Auth     string
+	Label    string
+}
+
+func (s *Store) AddPushSub(ctx context.Context, p PushSub) error {
+	_, err := s.exec(ctx, `INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, label = excluded.label`,
+		p.UserID, p.Endpoint, p.P256dh, p.Auth, p.Label, nowMs())
+	return err
+}
+
+func (s *Store) PushSubs(ctx context.Context, userID int64) ([]PushSub, error) {
+	rows, err := s.query(ctx, `SELECT id, endpoint, p256dh, auth, label FROM push_subs WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PushSub
+	for rows.Next() {
+		p := PushSub{UserID: userID}
+		if err := rows.Scan(&p.ID, &p.Endpoint, &p.P256dh, &p.Auth, &p.Label); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// DeletePushSub removes a subscription; userID 0 = any user (expired endpoints).
+func (s *Store) DeletePushSub(ctx context.Context, userID int64, endpoint string) error {
+	if userID == 0 {
+		_, err := s.exec(ctx, `DELETE FROM push_subs WHERE endpoint = ?`, endpoint)
+		return err
+	}
+	_, err := s.exec(ctx, `DELETE FROM push_subs WHERE user_id = ? AND endpoint = ?`, userID, endpoint)
 	return err
 }

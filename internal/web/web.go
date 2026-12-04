@@ -105,6 +105,10 @@ func (s *Server) endUserSessions(ctx context.Context, userID int64, keep string)
 	return nil
 }
 
+func init() {
+	mime.AddExtensionType(".webmanifest", "application/manifest+json")
+}
+
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
 	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}, avatars: preview.New()}
 	if cfg.Previews.Enabled {
@@ -352,7 +356,8 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 			return s.up.Providers()
 		}(),
 		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
-		"previews": s.pv != nil,
+		"previews":       s.pv != nil,
+		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
 	})
 }
 
@@ -371,16 +376,22 @@ func (s *Server) sessionUser(r *http.Request) (*store.User, error) {
 
 // clientMsg is a client→server WebSocket message.
 type clientMsg struct {
-	Type     string          `json:"type"`
-	BufferID int64           `json:"bufferId"`
-	Text     string          `json:"text"`
-	Before   int64           `json:"before"`
-	Limit    int             `json:"limit"`
-	MsgID    int64           `json:"msgId"`
-	Network  *store.Network  `json:"network"`
-	ID       int64           `json:"networkId"`
-	UploadID int64           `json:"uploadId"`
-	Networks []int64         `json:"networks"` // plugin_set: nil = unchanged, [] = all
+	Type     string         `json:"type"`
+	BufferID int64          `json:"bufferId"`
+	Text     string         `json:"text"`
+	Before   int64          `json:"before"`
+	Limit    int            `json:"limit"`
+	MsgID    int64          `json:"msgId"`
+	Network  *store.Network `json:"network"`
+	ID       int64          `json:"networkId"`
+	UploadID int64          `json:"uploadId"`
+	Networks []int64        `json:"networks"` // plugin_set: nil = unchanged, [] = all
+	// Web Push / focus
+	Endpoint string          `json:"endpoint"`
+	P256dh   string          `json:"p256dh"`
+	Auth     string          `json:"auth"`
+	Label    string          `json:"label"`
+	Focused  bool            `json:"focused"`
 	Muted    bool            `json:"muted"`
 	Settings json.RawMessage `json:"settings"`
 	Old      string          `json:"old"`
@@ -523,6 +534,20 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				list, _ := s.sessionList(r.Context(), usr.ID, token)
 				ev = &core.Event{Type: "sessions", Sessions: list}
 			}
+		case "focus":
+			us.SetFocus(client, m.Focused)
+		case "push_subscribe":
+			if !strings.HasPrefix(m.Endpoint, "https://") || len(m.Endpoint) > 1024 || m.P256dh == "" || m.Auth == "" || len(m.P256dh) > 200 || len(m.Auth) > 100 {
+				opErr = errors.New("bad push subscription")
+			} else {
+				label := m.Label
+				if len(label) > 100 {
+					label = label[:100]
+				}
+				opErr = s.st.AddPushSub(r.Context(), store.PushSub{UserID: usr.ID, Endpoint: m.Endpoint, P256dh: m.P256dh, Auth: m.Auth, Label: label})
+			}
+		case "push_unsubscribe":
+			opErr = s.st.DeletePushSub(r.Context(), usr.ID, m.Endpoint)
 		case "remote_uploads", "remote_upload_delete":
 			if s.up == nil {
 				opErr = errors.New("uploads are disabled")

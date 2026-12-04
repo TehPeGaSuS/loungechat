@@ -357,6 +357,7 @@ func (n *NetConn) addMsg(b *bufState, m *store.Message) {
 	}
 	n.u.broadcast(Event{Type: "msg", NetworkID: n.cfg.ID, BufferID: b.ID, Msg: m})
 	n.pluginLine(b, m)
+	n.maybePush(b, m)
 }
 
 func (n *NetConn) sendUsers(b *bufState) {

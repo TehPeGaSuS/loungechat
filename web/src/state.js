@@ -57,6 +57,9 @@ export const getHistory = hist;
 let ws;
 let retry = 1000;
 
+let onOpenHook = null;
+export const setOnOpen = (f) => { onOpenHook = f; };
+
 export function connect() {
 	const proto = location.protocol === "https:" ? "wss:" : "ws:";
 	ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -64,6 +67,7 @@ export function connect() {
 	ws.onopen = () => {
 		retry = 1000;
 		connState.value = "open";
+		onOpenHook?.();
 	};
 	ws.onmessage = (e) => handle(JSON.parse(e.data));
 	ws.onclose = (e) => {

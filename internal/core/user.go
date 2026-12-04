@@ -134,9 +134,10 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
-	ircN     int        // IRC clients attached through the listener (count as "here")
-	avatar   *string    // own avatar URL, cached (nil = not loaded)
-	awayMu   sync.Mutex // serialises auto-away decisions + sends (never held with n.mu)
+	ircN     int              // IRC clients attached through the listener (count as "here")
+	avatar   *string          // own avatar URL, cached (nil = not loaded)
+	awayMu   sync.Mutex       // serialises auto-away decisions + sends (never held with n.mu)
+	focused  map[*Client]bool // windows that have focus (no push while any does)
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
@@ -454,12 +455,13 @@ func (u *UserState) RemoveNetwork(id int64) error {
 // ---- manager ----
 
 type Manager struct {
-	cfg   *config.Config
-	store *store.Store
-	mu    sync.Mutex
-	users map[int64]*UserState
-	pools []netip.Prefix // [upstream] user_ip
-	ident *identTable
+	vapidPub, vapidPriv string
+	cfg                 *config.Config
+	store               *store.Store
+	mu                  sync.Mutex
+	users               map[int64]*UserState
+	pools               []netip.Prefix // [upstream] user_ip
+	ident               *identTable
 
 	plugins map[string]*pluginProc
 }

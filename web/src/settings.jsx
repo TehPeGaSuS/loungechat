@@ -8,6 +8,7 @@ import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
 import { AvatarSettings } from "./avatars.jsx";
+import { PushSettings } from "./pwa.jsx";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -202,6 +203,7 @@ function Notifications() {
 				<span><strong>Enable browser notifications</strong>
 					<small>{perm === "denied" ? "Notifications are blocked in this browser's site settings." : perm === "unsupported" ? "This browser does not support notifications." : "Notify on highlights and private messages while the tab is not focused"}</small></span>
 			</label>
+			<PushSettings />
 			<Toggle k="notification" label="Enable notification sound" />
 			<div class="setting-row"><button class="btn btn-small btn-plain" onClick={() => { const o = settings.value.notification; settings.value = { ...settings.value, notification: true }; playSound(); settings.value = { ...settings.value, notification: o }; }}>Play sound</button></div>
 			<Toggle k="notifyAllMessages" label="Enable notification for all messages" desc="Not only highlights and private messages" />

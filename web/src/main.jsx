@@ -1,9 +1,10 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
+import { initPWA } from "./pwa.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
@@ -641,5 +642,6 @@ function App() {
 }
 
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
+setOnOpen(initPWA());
 boot();
 render(<App />, document.getElementById("app"));
