@@ -600,3 +600,9 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 
 .setting-text.disabled { opacity: .55; }
 .setting-text.disabled .input { cursor: not-allowed; }
+
+.plugin-nets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.plugin-nets .muted { margin-right: 4px; }
+.chip { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+.chip:hover { background: var(--subtle); }
+.chip.selected { background: var(--accent, #50a656); border-color: transparent; color: #fff; }

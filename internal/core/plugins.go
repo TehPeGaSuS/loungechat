@@ -316,6 +316,47 @@ func (u *UserState) pluginState(name string) (bool, map[string]any) {
 }
 
 // activePlugins lists the user's enabled plugins holding a scope.
+// pluginNets returns the networks a plugin may act on for this user
+// (nil = all of them).
+func (u *UserState) pluginNets(name string) map[int64]bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.pluginRows == nil {
+		return nil // pluginState loads the cache; until then: no restriction known
+	}
+	row := u.pluginRows[name]
+	if row.Networks == "" {
+		return nil
+	}
+	out := map[int64]bool{}
+	for _, f := range strings.Split(row.Networks, ",") {
+		if id, err := strconv.ParseInt(strings.TrimSpace(f), 10, 64); err == nil {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// pluginOn reports whether a plugin is on for this user on network n.
+func (u *UserState) pluginOn(name string, n *NetConn) bool {
+	if on, _ := u.pluginState(name); !on {
+		return false
+	}
+	nets := u.pluginNets(name)
+	return nets == nil || (n != nil && nets[n.cfg.ID])
+}
+
+// activePluginsOn is activePlugins limited to the plugins allowed on n.
+func (u *UserState) activePluginsOn(n *NetConn, scope string) []*pluginProc {
+	var out []*pluginProc
+	for _, p := range u.activePlugins(scope) {
+		if nets := u.pluginNets(p.cfg.Name); nets == nil || nets[n.cfg.ID] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (u *UserState) activePlugins(scope string) []*pluginProc {
 	if len(u.m.plugins) == 0 {
 		return nil
@@ -373,7 +414,7 @@ func (n *NetConn) pluginLine(b *bufState, m *store.Message) {
 	if m.Type == "plugin" || m.Ignored != "" || m.Type == "blocked" {
 		return
 	}
-	for _, p := range n.u.activePlugins("events") {
+	for _, p := range n.u.activePluginsOn(n, "events") {
 		p.write(map[string]any{"type": "event", "event": "line", "user": n.u.User.Username,
 			"network": netJSON(n), "buffer": bufJSON(b), "msg": m})
 	}
@@ -384,7 +425,7 @@ func (n *NetConn) pluginRaw(m *irc.Message) {
 	if n.dropDown {
 		return // ignored sender / blocked PM: hidden from plugins too
 	}
-	ps := n.u.activePlugins("raw")
+	ps := n.u.activePluginsOn(n, "raw")
 	if len(ps) == 0 {
 		return
 	}
@@ -400,7 +441,7 @@ func (n *NetConn) pluginStatus(connected bool, nj map[string]any) {
 	if connected {
 		ev = "connected"
 	}
-	for _, p := range n.u.activePlugins("events") {
+	for _, p := range n.u.activePluginsOn(n, "events") {
 		p.write(map[string]any{"type": "event", "event": ev, "user": n.u.User.Username, "network": nj})
 	}
 }
@@ -411,7 +452,7 @@ func (n *NetConn) filterIn(m *irc.Message, target string) (drop bool) {
 	if m.Command != "PRIVMSG" && m.Command != "NOTICE" || len(m.Params) < 2 {
 		return false
 	}
-	ps := n.u.activePlugins("filter_in")
+	ps := n.u.activePluginsOn(n, "filter_in")
 	if len(ps) == 0 {
 		return false
 	}
@@ -453,7 +494,7 @@ func (n *NetConn) filterIn(m *irc.Message, target string) (drop bool) {
 
 // filterOut lets "filter_out" plugins rewrite or drop text the user sends.
 func (u *UserState) filterOut(n *NetConn, target, text string) (string, bool) {
-	for _, p := range u.activePlugins("filter_out") {
+	for _, p := range u.activePluginsOn(n, "filter_out") {
 		r, err := p.call(map[string]any{"type": "filter_out", "user": u.User.Username, "network": netJSON(n),
 			"target": target, "text": text}, 2*time.Second)
 		if err != nil || r == nil {
@@ -473,7 +514,7 @@ func (u *UserState) filterOut(n *NetConn, target, text string) (string, bool) {
 
 // pluginCommand runs /cmd if an enabled plugin registered it.
 func (n *NetConn) pluginCommand(b *bufState, cmd, args string) (bool, error) {
-	for _, p := range n.u.activePlugins("commands") {
+	for _, p := range n.u.activePluginsOn(n, "commands") {
 		p.mu.Lock()
 		found := false
 		for _, c := range p.reg.Commands {
@@ -659,10 +700,10 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 	case "settings":
 		return map[string]any{"settings": settings}, nil
 	case "state":
-		return map[string]any{"networks": u.pluginState2()}, nil
+		return map[string]any{"networks": u.pluginState2(p.cfg.Name)}, nil
 	case "send":
 		n := u.net(msg.Network)
-		if n == nil {
+		if n == nil || !u.pluginOn(p.cfg.Name, n) {
 			return nil, errors.New("no such network")
 		}
 		m, err := irc.ParseMessage(cleanLine(msg.Line))
@@ -676,7 +717,7 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 		return nil, n.send(m.String())
 	case "say":
 		n, b := u.findBuffer(msg.Buffer)
-		if b == nil || b.Kind == "server" {
+		if b == nil || b.Kind == "server" || !u.pluginOn(p.cfg.Name, n) {
 			return nil, errors.New("no such channel or query")
 		}
 		typ, verb := "message", "PRIVMSG"
@@ -691,6 +732,9 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 			if n == nil {
 				return nil, errors.New("no such buffer or network")
 			}
+		}
+		if !u.pluginOn(p.cfg.Name, n) {
+			return nil, errors.New("no such buffer or network")
 		}
 		if !u.printAllowed(p.cfg.Name) {
 			return nil, errors.New("slow down")
@@ -723,9 +767,13 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 }
 
 // pluginState2 is the user's networks and buffers as plugins see them.
-func (u *UserState) pluginState2() []map[string]any {
+func (u *UserState) pluginState2(plugin string) []map[string]any {
 	var out []map[string]any
+	nets := u.pluginNets(plugin)
 	for _, n := range u.netList() {
+		if nets != nil && !nets[n.cfg.ID] {
+			continue
+		}
 		n.mu.Lock()
 		nj := netJSON(n)
 		nj["connected"] = n.connected
@@ -788,6 +836,7 @@ type PluginInfo struct {
 	Enabled     bool            `json:"enabled"`
 	Global      bool            `json:"global"`
 	HTTP        bool            `json:"http"`
+	Networks    []int64         `json:"networks"` // empty = all networks
 }
 
 func (u *UserState) PluginList() *Event {
@@ -811,13 +860,18 @@ func (u *UserState) PluginList() *Event {
 		p.mu.Unlock()
 		sort.Strings(info.Scopes)
 		info.Values = vals
+		info.Networks = []int64{}
+		for id := range u.pluginNets(name) {
+			info.Networks = append(info.Networks, id)
+		}
+		sort.Slice(info.Networks, func(i, j int) bool { return info.Networks[i] < info.Networks[j] })
 		out = append(out, info)
 	}
 	return &Event{Type: "plugin_list", Plugins: out}
 }
 
 // SetPlugin stores a user's opt-in and settings and tells the plugin.
-func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any) error {
+func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any, networks []int64) error {
 	p := u.m.plugins[name]
 	if p == nil {
 		return errors.New("no such plugin")
@@ -858,7 +912,18 @@ func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any
 	}
 	p.mu.Unlock()
 	b, _ := json.Marshal(clean)
-	if err := u.m.store.SetPluginUser(context.Background(), u.User.ID, store.PluginUser{Plugin: name, Enabled: enabled, Settings: string(b)}); err != nil {
+	// only this user's own networks; none listed = all
+	var ids []string
+	for _, id := range networks {
+		if u.net(id) != nil {
+			ids = append(ids, strconv.FormatInt(id, 10))
+		}
+	}
+	nets := strings.Join(ids, ",")
+	if networks == nil && touched {
+		nets = row.Networks // not part of this request: keep it
+	}
+	if err := u.m.store.SetPluginUser(context.Background(), u.User.ID, store.PluginUser{Plugin: name, Enabled: enabled, Settings: string(b), Networks: nets}); err != nil {
 		return err
 	}
 	u.mu.Lock()

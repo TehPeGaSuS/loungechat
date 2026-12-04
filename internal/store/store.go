@@ -215,6 +215,8 @@ var migrations = []string{
 		expires BIGINT NOT NULL DEFAULT 0,
 		created BIGINT NOT NULL
 	)`,
+	// networks a plugin may act on for a user ("" = all; else comma-separated ids)
+	`ALTER TABLE plugin_users ADD COLUMN networks TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -953,11 +955,12 @@ type PluginUser struct {
 	Plugin   string `json:"plugin"`
 	Enabled  bool   `json:"enabled"`
 	Settings string `json:"settings"` // JSON object
+	Networks string `json:"networks"` // "" = all, else comma-separated network ids
 }
 
 // PluginUsers returns a user's plugin rows (missing plugins = never touched).
 func (s *Store) PluginUsers(ctx context.Context, userID int64) (map[string]PluginUser, error) {
-	rows, err := s.query(ctx, `SELECT plugin, enabled, settings FROM plugin_users WHERE user_id = ?`, userID)
+	rows, err := s.query(ctx, `SELECT plugin, enabled, settings, networks FROM plugin_users WHERE user_id = ?`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -965,7 +968,7 @@ func (s *Store) PluginUsers(ctx context.Context, userID int64) (map[string]Plugi
 	out := map[string]PluginUser{}
 	for rows.Next() {
 		var p PluginUser
-		if err := rows.Scan(&p.Plugin, &p.Enabled, &p.Settings); err != nil {
+		if err := rows.Scan(&p.Plugin, &p.Enabled, &p.Settings, &p.Networks); err != nil {
 			return nil, err
 		}
 		out[p.Plugin] = p
@@ -974,9 +977,9 @@ func (s *Store) PluginUsers(ctx context.Context, userID int64) (map[string]Plugi
 }
 
 func (s *Store) SetPluginUser(ctx context.Context, userID int64, p PluginUser) error {
-	_, err := s.exec(ctx, `INSERT INTO plugin_users (user_id, plugin, enabled, settings) VALUES (?, ?, ?, ?)
-		ON CONFLICT (user_id, plugin) DO UPDATE SET enabled = excluded.enabled, settings = excluded.settings`,
-		userID, p.Plugin, p.Enabled, p.Settings)
+	_, err := s.exec(ctx, `INSERT INTO plugin_users (user_id, plugin, enabled, settings, networks) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (user_id, plugin) DO UPDATE SET enabled = excluded.enabled, settings = excluded.settings, networks = excluded.networks`,
+		userID, p.Plugin, p.Enabled, p.Settings, p.Networks)
 	return err
 }
 

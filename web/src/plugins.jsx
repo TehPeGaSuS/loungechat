@@ -18,6 +18,25 @@ const SCOPE_LABELS = {
 	http: "has its own pages",
 };
 
+// Which networks the plugin may act on. None picked = all (new ones too).
+function NetworkPicker({ p }) {
+	const picked = p.networks || [];
+	const setNets = (networks) => send({ type: "plugin_set", plugin: p.name, enabled: p.enabled, settings: p.values || {}, networks });
+	const toggle = (id) => setNets(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+	if (state.networks.length < 2 && !picked.length) return null;
+	return (
+		<div class="plugin-nets">
+			<span class="muted">Networks</span>
+			<button class={`chip ${picked.length ? "" : "selected"}`} onClick={() => picked.length && setNets([])}
+				title="Every network, including ones you add later">All</button>
+			{state.networks.map((n) => (
+				<button key={n.id} class={`chip ${picked.includes(n.id) ? "selected" : ""}`} onClick={() => toggle(n.id)}
+					title={picked.includes(n.id) ? `Stop using ${p.name} on ${n.name}` : `Use ${p.name} only on the picked networks`}>{n.name}</button>
+			))}
+		</div>
+	);
+}
+
 function PluginCard({ p }) {
 	const [vals, setVals] = useState(p.values || {});
 	const [dirty, setDirty] = useState(false);
@@ -45,6 +64,7 @@ function PluginCard({ p }) {
 			</div>
 			{p.description && <p class="setting-desc">{p.description}</p>}
 			{p.scopes?.length > 0 && <p class="plugin-scopes">{p.scopes.map((s) => SCOPE_LABELS[s] || s).join(" · ")}</p>}
+			{p.enabled && <NetworkPicker p={p} />}
 			{p.enabled && p.commands?.length > 0 && (
 				<p class="plugin-cmds">{p.commands.map((c) => <code key={c.name} title={c.help}>/{c.name}{c.usage ? " " + c.usage : ""}</code>)}</p>
 			)}

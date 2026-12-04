@@ -124,3 +124,12 @@ values are never sent back to the browser.
 
 Register again at any time to change commands or settings. Read stdin
 continuously: messages to a plugin that falls behind are dropped.
+
+## Networks
+
+Each user can limit a plugin to some of their networks (Settings → Plugins →
+Networks; none picked = all, including networks added later). On other
+networks the plugin gets no events, raw lines or filter calls, its
+`/commands` fall through to the server, `say`/`print`/`send` are refused,
+and `state` only lists the allowed networks. Global plugins can be narrowed
+the same way by each user.

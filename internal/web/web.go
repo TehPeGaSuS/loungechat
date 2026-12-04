@@ -368,6 +368,7 @@ type clientMsg struct {
 	Network  *store.Network  `json:"network"`
 	ID       int64           `json:"networkId"`
 	UploadID int64           `json:"uploadId"`
+	Networks []int64         `json:"networks"` // plugin_set: nil = unchanged, [] = all
 	Muted    bool            `json:"muted"`
 	Settings json.RawMessage `json:"settings"`
 	Old      string          `json:"old"`
@@ -531,7 +532,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		case "plugin_set":
 			vals := map[string]any{}
 			json.Unmarshal(m.Settings, &vals)
-			if opErr = us.SetPlugin(m.Plugin, m.Enabled, vals); opErr == nil {
+			if opErr = us.SetPlugin(m.Plugin, m.Enabled, vals, m.Networks); opErr == nil {
 				ev = us.PluginList()
 			}
 		case "ignore_list":
