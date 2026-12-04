@@ -103,3 +103,11 @@ export function nickColour(nick) {
 	for (const ch of nick.toLowerCase()) h = (h * 31 + ch.codePointAt(0)) | 0;
 	return `hsl(${Math.abs(h) % 360} 55% var(--nick-l))`;
 }
+
+// Background for letter avatars: the nick's hue, dark enough for white text
+// on every theme.
+export function avatarColour(nick) {
+	let h = 0;
+	for (const ch of nick.toLowerCase()) h = (h * 31 + ch.codePointAt(0)) | 0;
+	return `hsl(${Math.abs(h) % 360} 50% 40%)`;
+}

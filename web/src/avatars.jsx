@@ -5,7 +5,7 @@ import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { state } from "./state.js";
 import { settings } from "./settings.jsx";
-import { nickColour } from "./format.jsx";
+import { avatarColour } from "./format.jsx";
 
 export const myAvatar = signal("");
 const failed = new Set();
@@ -31,9 +31,9 @@ export function Avatar({ net, nick, size = 20 }) {
 	const style = { width: size + "px", height: size + "px" };
 	if (src) {
 		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
-			onError={(e) => { failed.add(net.avatars?.[nick.toLowerCase()] || myAvatar.value); e.target.replaceWith(Object.assign(document.createElement("span"), { className: "avatar initial", textContent: initial(nick), style: `width:${size}px;height:${size}px;background:${nickColour(nick)}` })); }} />;
+			onError={(e) => { failed.add(net.avatars?.[nick.toLowerCase()] || myAvatar.value); e.target.replaceWith(Object.assign(document.createElement("span"), { className: "avatar initial", textContent: initial(nick), style: `width:${size}px;height:${size}px;background:${avatarColour(nick)}` })); }} />;
 	}
-	return <span class="avatar initial" style={{ ...style, background: nickColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
+	return <span class="avatar initial" style={{ ...style, background: avatarColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
 }
 
 const initial = (nick) => (nick.replace(/^[^A-Za-z0-9]+/, "")[0] || nick[0] || "?").toUpperCase();
@@ -73,7 +73,7 @@ export function AvatarSettings() {
 		<>
 			<h2>Avatar</h2>
 			<div class="avatar-settings">
-				{myAvatar.value ? <img class="avatar big" src={myAvatar.value} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: nickColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
+				{myAvatar.value ? <img class="avatar big" src={myAvatar.value} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
 				<div>
 					<label class="btn btn-small">{busy ? "Uploading…" : myAvatar.value ? "Change…" : "Upload…"}
 						<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>

@@ -608,7 +608,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .chip.selected { background: var(--accent, #50a656); border-color: transparent; color: #fff; }
 
 .avatar { display: inline-block; border-radius: 50%; object-fit: cover; flex: none; vertical-align: middle; margin-right: 6px; }
-.avatar.initial { display: inline-grid; place-items: center; color: #fff; font-weight: 700; line-height: 1; }
+.avatar.initial { display: inline-grid; place-items: center; color: #fff; font-weight: 700; line-height: 1; text-shadow: 0 1px 1px rgb(0 0 0 / 25%); }
 .avatar.big { width: 72px; height: 72px; font-size: 32px; margin: 0; }
 .userlist .user { display: flex; align-items: center; }
 .line .from .avatar { margin-right: 5px; }
