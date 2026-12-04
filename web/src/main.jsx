@@ -58,12 +58,12 @@ function Line({ m }) {
 		case "message": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "notice": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
-		case "join": body = <><span class="from">→</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
-		case "part": body = <><span class="from">←</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
-		case "quit": body = <><span class="from">←</span><span class="text">{nick} quit{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
+		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
+		case "part": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
+		case "quit": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} quit{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
 		case "kick": {
 			const [victim, ...reason] = m.text.split(" ");
-			body = <><span class="from">←</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
 			break;
 		}
 		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span></span></>; break;

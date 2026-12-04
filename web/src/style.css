@@ -618,3 +618,5 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 
 .line .from.err-mark { color: var(--error, #e5534b); font-weight: 700; }
 .line .from.status-mark { color: var(--muted); }
+.line .from.join-mark { color: #3fb950; }
+.line .from.leave-mark { color: #e5534b; }
