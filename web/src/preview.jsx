@@ -43,11 +43,6 @@ function CardBody({ p }) {
 		case "text":
 			return (
 				<div class="preview-text">
-					<div class="preview-text-head">
-						<Icon name="list" size={14} /><span>{p.title}</span>
-						<small>{p.lines} line{p.lines === 1 ? "" : "s"}{p.size ? " · " + fmtSize(p.size) : ""}</small>
-						<a href={p.url} target="_blank" rel="noopener noreferrer">Open</a>
-					</div>
 					<pre>{p.text}{p.lines > 40 ? "\n…" : ""}</pre>
 				</div>
 			);
@@ -105,7 +100,19 @@ function Card({ msgId, url }) {
 	openTick.value; // subscribe
 	const p = resolved.get(url);
 	if (!p || !isOpen(msgId, url, p)) return null;
-	return <div class="preview"><CardBody p={p} /></div>;
+	const close = () => { opened.set(msgId + " " + url, false); openTick.value++; };
+	const label = p.type === "link" ? p.site : p.title || p.site;
+	const meta = [p.type === "text" && p.lines ? `${p.lines} line${p.lines === 1 ? "" : "s"}` : "", p.size > 0 ? fmtSize(p.size) : ""].filter(Boolean).join(" · ");
+	return (
+		<div class={`preview preview-${p.type}`}>
+			<div class="preview-bar" onClick={(e) => e.target === e.currentTarget && close()} title="Click to collapse">
+				<a class="preview-open" href={p.url} target="_blank" rel="noopener noreferrer">Open</a>
+				<span class="preview-label" onClick={close}>{label}{meta && <small>{meta}</small>}</span>
+				<button class="preview-close" onClick={close} aria-label="Close preview" title="Close preview"><Icon name="close" size={14} /></button>
+			</div>
+			<CardBody p={p} />
+		</div>
+	);
 }
 
 export function Previews({ msg, onLoad }) {
