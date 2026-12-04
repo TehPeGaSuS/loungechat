@@ -113,7 +113,7 @@ export function channelMenu(buf, net) {
 			net.pmBlock
 				? { label: "Allow private messages", icon: "query", action: () => send({ type: "network_pmblock", networkId: net.id, muted: false }) }
 				: { label: "Block private messages", icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },
-			{ label: "Private messages…", icon: "list", action: () => (pmWindow.value = net.id) },
+			{ label: "Blocked users…", icon: "list", action: () => (pmWindow.value = net.id) },
 			net.connected
 				? { label: "Disconnect", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
 				: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },

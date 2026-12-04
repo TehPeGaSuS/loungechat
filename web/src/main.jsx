@@ -379,7 +379,7 @@ function CertBox({ net }) {
 	);
 }
 
-const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onconnect", "On connect"], ["pm", "Private messages"]];
+const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onconnect", "On connect"], ["pm", "Blocked users"]];
 
 function NetworkForm({ net, onClose }) {
 	const [pane, setPane] = useState("connection");
@@ -460,7 +460,7 @@ function NetworkForm({ net, onClose }) {
 					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
 						</section>
 						<section hidden={pane !== "pm"}>
-							<h2>Private messages</h2>
+							<h2>Blocked users</h2>
 					<div class="connect-row"><label>PM blocker</label>
 						<div class="stack">
 							<label class="tls"><input name="pmBlock" type="checkbox" defaultChecked={defaults.pmBlock} /> Hold back private messages from nicks without an open conversation</label>
@@ -471,7 +471,7 @@ function NetworkForm({ net, onClose }) {
 							<p class="hint">Held-back messages show in the server buffer with an Allow button. Writing to someone allows them; <code>/allow nick</code>, <code>/unallow nick</code> and <code>/allow</code> (list) work too. Also from the network's right-click menu.</p>
 						</div>
 					</div>
-							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>Review held-back messages…</button></div>}
+							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>Review blocked users…</button></div>}
 						</section>
 				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? "Save" : "Connect"}</button> <button type="button" class="btn btn-plain" onClick={onClose}>Cancel</button></div></div>
 					</div>

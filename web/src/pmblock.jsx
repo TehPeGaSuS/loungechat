@@ -31,9 +31,9 @@ export function PMWindow() {
 	const op = (type, nick) => send({ type, networkId: id, username: nick });
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<div class="paste-dialog pm-dialog" role="dialog" aria-label="Private messages">
+			<div class="paste-dialog pm-dialog" role="dialog" aria-label="Blocked users">
 				<div class="pm-head">
-					<h2>Private messages on {net.name}</h2>
+					<h2>Blocked users on {net.name}</h2>
 					<button class="hdr-btn" onClick={close} aria-label="Close"><Icon name="close" size={18} /></button>
 				</div>
 				<label class="tls">
