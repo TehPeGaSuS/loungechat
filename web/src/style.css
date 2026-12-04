@@ -252,7 +252,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .userlist .names { flex: 1; overflow-y: auto; padding: 6px; }
 .userlist .user { display: flex; width: 100%; padding: 2px 8px; border-radius: 6px; text-align: left; font-weight: 500; }
 .userlist .user:hover { background: var(--subtle); }
-.userlist .prefix { width: 14px; color: var(--muted); font-weight: 600; }
+.userlist .prefix { color: var(--muted); font-weight: 600; }
 
 /* ---------- network form ---------- */
 .container { width: min(760px, 100%); margin: 0 auto; padding: 10px 24px 40px; }
@@ -645,3 +645,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .brand-img img { display: block; max-height: 32px; max-width: 180px; object-fit: contain; }
 .login-logo.brand-img img { max-height: 64px; max-width: 260px; margin: 0 auto; }
 .login-text { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: center; white-space: pre-line; }
+
+/* Monospace font option (Settings > Appearance) */
+html[data-font="mono"] .messages, html[data-font="mono"] .userlist .names, html[data-font="mono"] .chat-input textarea,
+html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 13.5px; }

@@ -43,7 +43,10 @@ gives the browser's own menu.
   **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query.
 - Click your nick left of the input to change it.
 - The **emoji** button (desktop) has an Emoticons tab with kaomoji.
-- **Colours and formatting** as in other IRC clients (mIRC codes) are shown.
+- **Colours and formatting:** the palette button picks colours and
+  bold/italic/underline/strike for the selection; **Keep for next messages**
+  applies the style to everything you send until you reset it. Ctrl+B/I/U
+  work too.
 - **Long pastes** (more than 3 lines by default) offer to go out as a text
   file link instead of flooding the channel. Lines that do go out are
   paced, so you're not disconnected for flooding.
@@ -143,6 +146,13 @@ never notify.
 its commands and settings. **Load**/**Unload** it for yourself (Global
 plugins are always loaded), and pick **Networks** to limit it to some of
 them: on the others it sees and does nothing.
+
+## Appearance
+
+**Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes),
+font (**Default** or **Monospace** for messages, user list and input),
+timestamps, link previews, status messages (show, condense, hide), coloured
+nicks, avatars, and your own CSS.
 
 ## Settings sync and sessions
 

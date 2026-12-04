@@ -23,6 +23,7 @@ export const DEFAULTS = {
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
 	avatars: true,
+	chatFont: "default", // "default" | "mono": messages, user list and input
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
 	autocomplete: true,
@@ -54,6 +55,7 @@ function applyLocal(s) {
 	localStorage.setItem("lc.settings", JSON.stringify(s));
 	localStorage.setItem("lc.theme", s.theme);
 	applyTheme(s.theme);
+	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
 	let el = document.getElementById("user-styles");
 	if (!el) { el = document.createElement("style"); el.id = "user-styles"; document.head.appendChild(el); }
 	el.textContent = s.userStyles || "";
@@ -156,6 +158,12 @@ function Appearance() {
 					<button key={v} class={`theme-swatch ${s.theme === v ? "selected" : ""}`} data-preview={v} onClick={() => setSetting("theme", v)}>
 						<span class="sw" data-swatch={v} />{l}
 					</button>
+				))}
+			</div>
+			<h2>Font</h2>
+			<div class="segmented">
+				{[["default", "Default"], ["mono", "Monospace"]].map(([v, l]) => (
+					<button key={v} class={(s.chatFont || "default") === v ? "selected" : ""} onClick={() => setSetting("chatFont", v)}>{l}</button>
 				))}
 			</div>
 			<h2>Messages</h2>
