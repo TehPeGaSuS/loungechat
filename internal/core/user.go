@@ -61,7 +61,7 @@ type BufferInfo struct {
 	Highlights int        `json:"highlights"`
 	LastRead   int64      `json:"lastRead"`
 	Muted      bool       `json:"muted"`
-	Pinned     int64      `json:"pinned,omitempty"`
+	Pinned     int64      `json:"pinned"`
 	Users      []chanUser `json:"users,omitempty"`
 	// Messages/More are only filled in the init snapshot.
 	Messages []store.Message `json:"messages,omitempty"`
