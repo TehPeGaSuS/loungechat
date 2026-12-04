@@ -8,8 +8,8 @@ tab, come back later, and everything said in the meantime is there.
 Add one with the **+** at the bottom of the sidebar. The form has four panes:
 
 - **Connection:** name, server, port, TLS. A `ws://` or `wss://` URL as the
-  server connects over WebSocket (`wss://` = TLS). Enter only `wss://host` or
-  `ws://host`, with no port or path; the port goes in the Port box.
+  server connects over WebSocket (`wss://` = TLS). Enter `wss://host` or
+  `wss://host/path`, without a port; the port goes in the Port box.
 - **Identity:** nick, username, real name, server password, SASL account and
   password, and a **services password** used with `/NS IDENTIFY` on
   networks without SASL. **Client certificate:** generate one (the form
