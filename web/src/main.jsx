@@ -203,7 +203,7 @@ function Input({ bufferId, nicks }) {
 		}
 	};
 	return (
-		<form class="input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
 			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send" />
 			<button type="submit" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>

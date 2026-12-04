@@ -205,8 +205,8 @@ body.menu-open #sidebar { display: flex; }
 .join-form .btn { align-self: flex-end; }
 
 #footer { display: flex; justify-content: center; gap: 4px; padding: 6px; border-top: 1px solid color-mix(in srgb, var(--sidebar-strong) 8%, transparent); }
-#footer button { width: 42px; height: 36px; display: grid; place-items: center; border-radius: var(--radius); color: var(--sidebar-fg); }
-#footer button:hover, #footer button.active { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+#footer > button, #footer .theme-picker > button { width: 42px; height: 36px; display: grid; place-items: center; border-radius: var(--radius); color: var(--sidebar-fg); }
+#footer > button:hover, #footer .theme-picker > button:hover, #footer .theme-picker > button.active { background: var(--sidebar-hover); color: var(--sidebar-strong); }
 
 /* ---------- window ---------- */
 .window { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
@@ -241,10 +241,10 @@ body.menu-open .window { border-radius: 12px 0 0 12px; box-shadow: -2px 0 12px v
 .more, .loading { display: block; margin: 6px auto; color: var(--accent); font-size: 13px; }
 .f-b { font-weight: 700; } .f-i { font-style: italic; } .f-u { text-decoration: underline; } .f-s { text-decoration: line-through; } .f-m { font-family: ui-monospace, monospace; }
 
-.input { display: flex; align-items: flex-end; gap: 6px; margin: 0 12px 12px; padding: 6px 6px 6px 12px; padding-bottom: 6px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); }
-form.input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.input textarea { flex: 1; resize: none; border: 0; outline: none; background: transparent; padding: 6px 0; max-height: 160px; line-height: 1.45; }
-.input button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--button-bg); color: var(--button-fg); }
+.chat-input { display: flex; align-items: flex-end; gap: 6px; margin: 0 12px 12px; padding: 6px 6px 6px 12px; padding-bottom: 6px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); }
+form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.chat-input textarea { flex: 1; resize: none; border: 0; outline: none; background: transparent; padding: 6px 0; max-height: 160px; line-height: 1.45; }
+.chat-input button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--button-bg); color: var(--button-fg); }
 
 .userlist { width: 190px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--members-bg); font-size: 14px; }
 .userlist .count { padding: 8px; border-bottom: 1px solid var(--border); }
@@ -255,7 +255,8 @@ form.input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .userlist .prefix { width: 14px; color: var(--muted); font-weight: 600; }
 
 /* ---------- network form ---------- */
-.container { width: min(760px, 100%); margin: 0 auto; padding: 10px 24px 40px; overflow-y: auto; }
+.container { width: min(760px, 100%); margin: 0 auto; padding: 10px 24px 40px; }
+.window > .network-form { flex: 1; min-height: 0; overflow-y: auto; width: 100%; padding-inline: max(24px, calc((100% - 712px) / 2)); }
 .network-form h2 { font-size: 18px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 28px 0 12px; font-weight: 600; }
 .connect-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
 .connect-row > label:first-child { width: 130px; flex: none; text-align: right; color: var(--muted); font-size: 14px; }
@@ -293,10 +294,10 @@ form.input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .primary.danger { background: var(--danger); color: #fff; }
 
 .theme-picker { position: relative; }
-.theme-picker ul { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); list-style: none; margin: 0; padding: 5px; min-width: 170px;
+.theme-picker ul { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); list-style: none; margin: 0; padding: 5px; min-width: 170px; max-height: min(70vh, 480px); overflow-y: auto;
 	background: var(--menu-bg); color: var(--fg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); z-index: 50; }
 .login .theme-picker ul { bottom: auto; top: calc(100% + 6px); }
-.theme-picker li button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.theme-picker li button { display: block; width: 100%; white-space: nowrap; text-align: left; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
 .theme-picker li button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .theme-picker li button.selected { font-weight: 700; }
 .login .theme-picker > button { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; padding: 4px 8px; border-radius: 6px; }
@@ -314,5 +315,5 @@ form.input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px col
 	.userlist { position: fixed; right: 0; top: 50px; bottom: 0; z-index: 15; box-shadow: -4px 0 16px var(--shadow); }
 	.connect-row { flex-direction: column; align-items: stretch; gap: 4px; }
 	.connect-row > label:first-child { width: auto; text-align: left; }
-	.input { margin: 0 8px max(8px, env(safe-area-inset-bottom)); }
+	.chat-input { margin: 0 8px max(8px, env(safe-area-inset-bottom)); }
 }
