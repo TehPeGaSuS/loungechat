@@ -24,6 +24,7 @@ type Event struct {
 	Msg       *store.Message  `json:"msg,omitempty"`
 	Messages  []store.Message `json:"messages,omitempty"`
 	More      bool            `json:"more,omitempty"`
+	Pending   bool            `json:"pending,omitempty"`
 	Buffer    *BufferInfo     `json:"buffer,omitempty"`
 	Network   *NetworkInfo    `json:"network,omitempty"`
 	Networks  []NetworkInfo   `json:"networks,omitempty"`
@@ -212,7 +213,8 @@ func (u *UserState) findBuffer(id int64) (*NetConn, *bufState) {
 }
 
 func (u *UserState) History(bufferID, before int64, limit int) (Event, error) {
-	if _, b := u.findBuffer(bufferID); b == nil {
+	n, b := u.findBuffer(bufferID)
+	if b == nil {
 		return Event{}, fmt.Errorf("no such buffer")
 	}
 	limit = max(1, min(limit, u.m.cfg.History.PageLines))
@@ -224,7 +226,11 @@ func (u *UserState) History(bufferID, before int64, limit int) (Event, error) {
 	if more {
 		msgs = msgs[1:]
 	}
-	return Event{Type: "history", BufferID: bufferID, Messages: msgs, More: more}, nil
+	ev := Event{Type: "history", BufferID: bufferID, Messages: msgs, More: more}
+	if !more && n.RequestOlder(b) {
+		ev.Pending = true // the server is fetching older lines; "history_more" follows
+	}
+	return ev, nil
 }
 
 func (u *UserState) MarkRead(bufferID, msgID int64) {

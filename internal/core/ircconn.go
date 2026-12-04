@@ -17,7 +17,7 @@ import (
 	"loungechat/internal/store"
 )
 
-var wantedCaps = []string{"server-time", "message-tags", "away-notify", "chghost", "multi-prefix",
+var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathistory", "away-notify", "chghost", "multi-prefix",
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl"}
 
 // chanUser is one member of a channel.
@@ -38,19 +38,24 @@ type NetConn struct {
 	u   *UserState
 	cfg *store.Network
 
-	mu        sync.Mutex
-	conn      *irc.Conn
-	raw       transport
-	connected bool
-	nick      string
-	caps      map[string]bool
-	prefixes  string // mode chars, e.g. "ov"
-	prefixSym string // symbols, e.g. "@+"
-	chanTypes string
-	lsCaps    []string             // accumulated CAP LS entries
-	outq      chan string          // user-originated lines, paced by the send queue
-	buffers   map[string]*bufState // key: casefolded name ("*" = server buffer)
-	byID      map[int64]*bufState
+	mu           sync.Mutex
+	conn         *irc.Conn
+	raw          transport
+	connected    bool
+	nick         string
+	caps         map[string]bool
+	prefixes     string // mode chars, e.g. "ov"
+	prefixSym    string // symbols, e.g. "@+"
+	chanTypes    string
+	lsCaps       []string // accumulated CAP LS entries
+	outq         chan string
+	chLimit      int // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
+	batches      map[string]*batchInfo
+	gapAsked     map[*bufState]bool   // gap fill requested this connection
+	remoteDone   map[*bufState]bool   // server has nothing older
+	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
+	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
+	byID         map[int64]*bufState
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -181,6 +186,10 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.raw, n.conn = raw, c
 	n.caps = map[string]bool{}
 	n.nick = n.cfg.Nick
+	n.batches = map[string]*batchInfo{}
+	n.gapAsked = map[*bufState]bool{}
+	n.remoteDone = map[*bufState]bool{}
+	n.olderPending = map[string]bool{}
 	n.mu.Unlock()
 
 	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
@@ -334,7 +343,28 @@ func (n *NetConn) handle(m *irc.Message) {
 	t := msgTime(m)
 	srv := n.buffers["*"]
 
+	if ref := m.Tags["batch"]; ref != "" {
+		if bi := n.batches[ref]; bi != nil && bi.typ == "chathistory" {
+			n.handleHistoryLine(m, bi)
+			return
+		}
+	}
+
 	switch m.Command {
+	case "BATCH":
+		n.handleBatch(m)
+	case "CHATHISTORY":
+		if m.Param(0) == "TARGETS" {
+			n.handleTargets(m)
+		}
+	case "FAIL":
+		if m.Param(0) == "CHATHISTORY" {
+			if len(m.Params) > 2 {
+				delete(n.olderPending, fold(m.Params[2]))
+			}
+			return // e.g. not allowed for this target; not worth a status line
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params, " ")})
 	case "PING":
 		n.conn.Writef("PONG :%s", m.Trailing())
 	case "CAP":
@@ -357,6 +387,12 @@ func (n *NetConn) handle(m *irc.Message) {
 		conn := true
 		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
 		for _, b := range n.buffers {
+			if b.Kind == "query" {
+				n.requestGap(b)
+			}
+		}
+		n.requestTargets()
+		for _, b := range n.buffers {
 			if b.Kind == "channel" && b.Joined {
 				if b.ChanKey != "" {
 					n.conn.Writef("JOIN %s %s", b.Name, b.ChanKey)
@@ -375,6 +411,8 @@ func (n *NetConn) handle(m *irc.Message) {
 				}
 			case "CHANTYPES":
 				n.chanTypes = v
+			case "CHATHISTORY":
+				n.chLimit = parseChathistoryISupport(v)
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
@@ -493,7 +531,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		default:
 			b = n.getBuffer(from, "query")
 		}
-		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self,
+		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"],
 			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
@@ -517,6 +555,7 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "366":
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			n.sendUsers(b)
+			n.requestGap(b)
 		}
 	case "MODE":
 		target := m.Param(0)

@@ -157,6 +157,9 @@ var migrations = []string{
 	`ALTER TABLE users ADD COLUMN settings TEXT NOT NULL DEFAULT '{}';
 	ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT '';
 	ALTER TABLE sessions ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE messages ADD COLUMN msgid TEXT NOT NULL DEFAULT '';
+	CREATE INDEX messages_buffer_time ON messages (buffer_id, time, id);
+	CREATE INDEX messages_msgid ON messages (buffer_id, msgid)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -441,8 +444,15 @@ func (s *Store) RenameBuffer(ctx context.Context, id int64, name, key string) er
 	return err
 }
 
+// SetLastRead moves the read marker forward. Messages are ordered by
+// (time, id): history backfilled from the server can have a higher id than
+// newer local messages, so ids alone are not chronological.
 func (s *Store) SetLastRead(ctx context.Context, id, msgID int64) error {
-	_, err := s.exec(ctx, `UPDATE buffers SET last_read = ? WHERE id = ? AND last_read < ?`, msgID, id, msgID)
+	_, err := s.exec(ctx, `UPDATE buffers SET last_read = ? WHERE id = ? AND (
+		last_read = 0 OR NOT EXISTS (SELECT 1 FROM messages r WHERE r.id = buffers.last_read) OR
+		(SELECT time FROM messages WHERE id = ?) > (SELECT time FROM messages WHERE id = buffers.last_read) OR
+		((SELECT time FROM messages WHERE id = ?) = (SELECT time FROM messages WHERE id = buffers.last_read) AND ? > buffers.last_read))`,
+		msgID, id, msgID, msgID, msgID)
 	return err
 }
 
@@ -463,8 +473,15 @@ func (s *Store) DeleteBuffer(ctx context.Context, id int64) error {
 
 // Unread counts unread chat messages and highlights after last_read.
 func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, highlights int, err error) {
+	var rt, rid int64 = -1, 0
+	if lastRead > 0 {
+		if err := s.queryRow(ctx, `SELECT time, id FROM messages WHERE id = ?`, lastRead).Scan(&rt, &rid); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, 0, err
+		}
+	}
 	err = s.queryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN highlight THEN 1 ELSE 0 END), 0) FROM messages
-		WHERE buffer_id = ? AND id > ? AND type IN ('message', 'action', 'notice') AND NOT self`, bufferID, lastRead).Scan(&unread, &highlights)
+		WHERE buffer_id = ? AND (time > ? OR (time = ? AND id > ?)) AND type IN ('message', 'action', 'notice') AND NOT self`,
+		bufferID, rt, rt, rid).Scan(&unread, &highlights)
 	return
 }
 
@@ -479,20 +496,59 @@ type Message struct {
 	Text      string `json:"text,omitempty"`
 	Self      bool   `json:"self,omitempty"`
 	Highlight bool   `json:"highlight,omitempty"`
+	MsgID     string `json:"-"`
 }
 
 func (s *Store) AddMessage(ctx context.Context, m *Message) error {
-	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight).Scan(&m.ID)
+	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID).Scan(&m.ID)
 }
 
-// History returns up to limit messages older than before (0 = newest), oldest first.
+// HasMessage reports whether a history line is already stored: by msgid
+// when the server provides one, otherwise by time+nick+text (±1 s, since
+// a live copy may have been stamped locally).
+func (s *Store) HasMessage(ctx context.Context, m *Message) (bool, error) {
+	var n int
+	var err error
+	if m.MsgID != "" {
+		err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages WHERE buffer_id = ? AND msgid = ?`, m.BufferID, m.MsgID).Scan(&n)
+		if err != nil || n > 0 {
+			return n > 0, err
+		}
+	}
+	err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages WHERE buffer_id = ? AND type = ? AND nick = ? AND text = ? AND time BETWEEN ? AND ?`,
+		m.BufferID, m.Type, m.Nick, m.Text, m.Time-1000, m.Time+1000).Scan(&n)
+	return n > 0, err
+}
+
+// LastChatTime is the newest message/notice/action time in a buffer (0 if none).
+func (s *Store) LastChatTime(ctx context.Context, bufferID int64) (int64, error) {
+	var t int64
+	err := s.queryRow(ctx, `SELECT COALESCE(MAX(time), 0) FROM messages WHERE buffer_id = ? AND type IN ('message', 'action', 'notice')`, bufferID).Scan(&t)
+	return t, err
+}
+
+// OldestChatTime is the oldest message time in a buffer (0 if none).
+func (s *Store) OldestChatTime(ctx context.Context, bufferID int64) (int64, error) {
+	var t int64
+	err := s.queryRow(ctx, `SELECT COALESCE(MIN(time), 0) FROM messages WHERE buffer_id = ? AND type IN ('message', 'action', 'notice')`, bufferID).Scan(&t)
+	return t, err
+}
+
+// History returns up to limit messages older than message id before
+// (0 = newest), oldest first, in (time, id) order.
 func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) ([]Message, error) {
-	if before <= 0 {
-		before = 1 << 62
+	bt, bid := int64(1<<62), int64(1<<62)
+	if before > 0 {
+		if err := s.queryRow(ctx, `SELECT time, id FROM messages WHERE id = ? AND buffer_id = ?`, before, bufferID).Scan(&bt, &bid); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, nil
+			}
+			return nil, err
+		}
 	}
 	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight FROM messages
-		WHERE buffer_id = ? AND id < ? ORDER BY id DESC LIMIT ?`, bufferID, before, limit)
+		WHERE buffer_id = ? AND (time < ? OR (time = ? AND id < ?)) ORDER BY time DESC, id DESC LIMIT ?`, bufferID, bt, bt, bid, limit)
 	if err != nil {
 		return nil, err
 	}

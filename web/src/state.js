@@ -135,10 +135,26 @@ function handle(ev) {
 		}
 		case "history": {
 			const h = hist(ev.bufferId);
-			h.msgs = [...(ev.messages || []), ...h.msgs];
-			h.more = !!ev.more;
+			const have = new Set(h.msgs.map((m) => m.id));
+			h.msgs = [...(ev.messages || []).filter((m) => !have.has(m.id)), ...h.msgs];
+			h.more = !!ev.more || !!ev.pending;
+			h.waiting = !!ev.pending; // server is fetching older lines via CHATHISTORY
 			h.loaded = true;
 			h.loading = false;
+			break;
+		}
+		case "history_more": { // CHATHISTORY BEFORE finished
+			upsertBuffer(ev.networkId, ev.buffer);
+			const h = hist(ev.bufferId);
+			h.waiting = false;
+			h.more = !!ev.more;
+			if (ev.more && h.loaded) loadHistory(ev.bufferId);
+			break;
+		}
+		case "buffer_reload": { // missed lines arrived via CHATHISTORY
+			upsertBuffer(ev.networkId, ev.buffer);
+			state.history.set(ev.bufferId, { msgs: [], more: true, loaded: false, loading: false });
+			if (ev.bufferId === activeId.value) loadHistory(ev.bufferId);
 			break;
 		}
 		case "buffer_new":
@@ -218,7 +234,7 @@ function handle(ev) {
 
 export function loadHistory(id) {
 	const h = hist(id);
-	if (h.loading || (h.loaded && !h.more)) return;
+	if (h.loading || h.waiting || (h.loaded && !h.more)) return;
 	h.loading = true;
 	send({ type: "history", bufferId: id, before: h.msgs[0]?.id || 0, limit: 200 });
 }
@@ -227,7 +243,7 @@ export function markRead(id, msgId) {
 	const { buf } = findBuffer(id);
 	if (!buf) return;
 	if (msgId) {
-		if (msgId <= buf.lastRead) return;
+		if (msgId === buf.lastRead) return; // ids aren't chronological once history is backfilled
 		buf.lastRead = msgId;
 	}
 	buf.unread = 0;

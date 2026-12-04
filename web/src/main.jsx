@@ -104,7 +104,8 @@ function Messages({ bufferId, net, buf }) {
 	let lastDay = "";
 	return (
 		<div class="messages" ref={ref} onScroll={onScroll} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
-			{h.loaded && h.more && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
+			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
+			{h.waiting && <p class="loading">Fetching older messages from the server…</p>}
 			{!h.loaded && <p class="loading">Loading…</p>}
 			{groupMessages(h.msgs).map((g) => {
 				const out = [];
@@ -219,6 +220,29 @@ function UserList({ buf, net }) {
 	);
 }
 
+// NickButton shows the current nick; click to edit it in place.
+function NickButton({ nick, bufferId, onDone }) {
+	const [editing, setEditing] = useState(false);
+	if (editing) {
+		const finish = (save, value) => {
+			setEditing(false);
+			const v = (value || "").trim();
+			if (save && v && v !== nick && !/\s/.test(v)) send({ type: "input", bufferId, text: "/nick " + v });
+			onDone?.();
+		};
+		return (
+			<input class="input-nick editing" defaultValue={nick} maxLength="64" aria-label="New nick" spellcheck={false}
+				ref={(el) => el && !el.dataset.f && (el.dataset.f = "1", setTimeout(() => { el.focus(); el.select(); }))}
+				onKeyDown={(e) => {
+					if (e.key === "Enter") { e.preventDefault(); finish(true, e.currentTarget.value); }
+					else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+				}}
+				onBlur={(e) => finish(true, e.currentTarget.value)} />
+		);
+	}
+	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>{nick}</button>;
+}
+
 function Input({ bufferId, nicks, nick }) {
 	const ref = useRef();
 	const histRef = useRef({ list: [], pos: -1 });
@@ -290,25 +314,19 @@ function Input({ bufferId, nicks, nick }) {
 	};
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-			{nick && (
-				<button type="button" class="input-nick" title="Change nick" style={colour(nick)}
-					onClick={() => {
-						const v = prompt("New nick", nick);
-						if (v && v.trim() && v.trim() !== nick) send({ type: "input", bufferId, text: "/nick " + v.trim() });
-					}}>{nick}</button>
-			)}
+			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send"
+				onPaste={(e) => {
+					const files = [...(e.clipboardData?.files || [])];
+					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
+				}} />
 			{serverCfg.value.uploads && (
 				<>
 					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], ref.current); e.target.value = ""; }} />
 					<button type="button" class="attach" title="Upload files" aria-label="Upload files" onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
 				</>
 			)}
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={resize} placeholder="Message… (/help for commands)" enterkeyhint="send"
-				onPaste={(e) => {
-					const files = [...(e.clipboardData?.files || [])];
-					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
-				}} />
-			<button type="submit" aria-label="Send"><Icon name="send" size={16} /></button>
+			<button type="submit" class="send" aria-label="Send"><Icon name="send" size={16} /></button>
 		</form>
 	);
 }
