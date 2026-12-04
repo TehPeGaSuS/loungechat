@@ -71,7 +71,8 @@ type pluginProc struct {
 	reg     pluginReg
 	granted map[string]bool
 	running bool
-	global  bool // config's global, overridden by the admin in the web UI
+	slowTil time.Time // filter_in skipped until then after a timeout
+	global  bool      // config's global, overridden by the admin in the web UI
 	pending map[string]chan map[string]json.RawMessage
 	seq     atomic.Int64
 	dropped atomic.Int64
@@ -394,13 +395,13 @@ func (n *NetConn) pluginRaw(m *irc.Message) {
 }
 
 // pluginStatus tells "events" plugins about connects/disconnects.
-func (n *NetConn) pluginStatus(connected bool) {
+func (n *NetConn) pluginStatus(connected bool, nj map[string]any) {
 	ev := "disconnected"
 	if connected {
 		ev = "connected"
 	}
 	for _, p := range n.u.activePlugins("events") {
-		p.write(map[string]any{"type": "event", "event": ev, "user": n.u.User.Username, "network": netJSON(n)})
+		p.write(map[string]any{"type": "event", "event": ev, "user": n.u.User.Username, "network": nj})
 	}
 }
 
@@ -418,9 +419,23 @@ func (n *NetConn) filterIn(m *irc.Message, target string) (drop bool) {
 	if m.Prefix != nil {
 		from = m.Prefix.String()
 	}
+	deadline := time.Now().Add(400 * time.Millisecond) // for all filters of one line
 	for _, p := range ps {
+		p.mu.Lock()
+		slow := time.Now().Before(p.slowTil)
+		p.mu.Unlock()
+		left := time.Until(deadline)
+		if slow || left <= 0 {
+			continue
+		}
 		r, err := p.call(map[string]any{"type": "filter_in", "user": n.u.User.Username, "network": netJSON(n),
-			"target": target, "from": from, "command": m.Command, "text": m.Trailing(), "tags": m.Tags}, 300*time.Millisecond)
+			"target": target, "from": from, "command": m.Command, "text": m.Trailing(), "tags": m.Tags}, min(left, 300*time.Millisecond))
+		if err != nil && err.Error() == "plugin timed out" {
+			p.mu.Lock()
+			p.slowTil = time.Now().Add(time.Minute)
+			p.mu.Unlock()
+			p.logf("filter_in timed out; skipping its filter for a minute")
+		}
 		if err != nil || r == nil {
 			continue
 		}
@@ -449,7 +464,7 @@ func (u *UserState) filterOut(n *NetConn, target, text string) (string, bool) {
 		}
 		if t, ok := r["text"]; ok {
 			if s := jsonStr(t); s != "" {
-				text = s
+				text = cleanLine(s)
 			}
 		}
 	}
@@ -676,12 +691,14 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 			if n == nil {
 				return nil, errors.New("no such buffer or network")
 			}
-			b = n.buffers["*"]
 		}
 		if !u.printAllowed(p.cfg.Name) {
 			return nil, errors.New("slow down")
 		}
 		n.mu.Lock()
+		if b == nil {
+			b = n.buffers["*"]
+		}
 		n.addMsg(b, &store.Message{Type: "plugin", Nick: p.cfg.Name, Text: cleanLine(msg.Text)})
 		n.mu.Unlock()
 		return nil, nil
@@ -805,14 +822,23 @@ func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any
 	if p == nil {
 		return errors.New("no such plugin")
 	}
-	p.mu.Lock()
-	if p.global {
-		enabled = true
-	}
-	p.mu.Unlock()
 	_, old := u.pluginState(name)
-	clean := map[string]any{}
+	u.mu.Lock()
+	row, touched := u.pluginRows[name]
+	u.mu.Unlock()
 	p.mu.Lock()
+	global, registered := p.global, len(p.reg.Settings) > 0
+	if global {
+		// saving settings of a Global plugin isn't an opt-in: keep the
+		// user's own choice for when it goes back to per user
+		enabled = touched && row.Enabled
+	}
+	clean := map[string]any{}
+	if !registered && touched {
+		// not running / not registered yet: we don't know its settings,
+		// keep what's stored instead of wiping it
+		json.Unmarshal([]byte(row.Settings), &clean)
+	}
 	for _, s := range p.reg.Settings {
 		v, ok := settings[s.Key]
 		if !ok {
@@ -839,7 +865,7 @@ func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any
 	u.pluginRows = nil
 	u.mu.Unlock()
 	ev := "user_disabled"
-	if enabled {
+	if enabled || global {
 		ev = "user_enabled"
 	}
 	p.write(map[string]any{"type": "event", "event": ev, "user": u.User.Username, "settings": clean})
@@ -903,9 +929,32 @@ func (m *Manager) SetPluginGlobal(name string, global bool) error {
 	if err := m.store.SetPluginGlobal(context.Background(), name, global); err != nil {
 		return err
 	}
+	m.mu.Lock()
+	users := make([]*UserState, 0, len(m.users))
+	for _, u := range m.users {
+		users = append(users, u)
+	}
+	m.mu.Unlock()
+	before := map[*UserState]bool{}
+	for _, u := range users {
+		before[u], _ = u.pluginState(name)
+	}
 	p.mu.Lock()
 	p.global = global
 	p.mu.Unlock()
+	for _, u := range users {
+		now, settings := u.pluginState(name)
+		if now != before[u] {
+			ev := "user_disabled"
+			if now {
+				ev = "user_enabled"
+			}
+			p.write(map[string]any{"type": "event", "event": ev, "user": u.User.Username, "settings": settings})
+		}
+		if ev := u.PluginList(); ev != nil {
+			u.broadcast(*ev) // open Settings panes refresh
+		}
+	}
 	p.logf("set to %s by an admin", map[bool]string{true: "global", false: "per user"}[global])
 	return nil
 }

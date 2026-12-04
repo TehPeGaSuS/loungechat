@@ -177,10 +177,10 @@ func (n *NetConn) status(text string) {
 }
 
 func (n *NetConn) setDisconnected(err error) {
-	if n.connected {
-		go n.pluginStatus(false)
-	}
 	n.mu.Lock()
+	if n.connected {
+		go n.pluginStatus(false, netJSON(n))
+	}
 	n.connected = false
 	n.conn = nil
 	for _, b := range n.buffers {
@@ -286,6 +286,8 @@ func (n *NetConn) session(ctx context.Context) error {
 // send queues a user-originated line; safe to call from any goroutine.
 // Protocol replies (PONG, CAP, ...) bypass the queue via n.conn directly.
 func (n *NetConn) send(line string) error {
+	// one call = one IRC line, whoever built it
+	line = strings.NewReplacer("\r", "", "\n", " ", "\x00", "").Replace(line)
 	n.mu.Lock()
 	q := n.outq
 	n.mu.Unlock()
@@ -478,7 +480,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		conn := true
 		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
-		go n.pluginStatus(true)
+		go n.pluginStatus(true, netJSON(n))
 		for _, b := range n.buffers {
 			if b.Kind == "query" {
 				n.requestGap(b)

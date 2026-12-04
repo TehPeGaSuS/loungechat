@@ -154,7 +154,7 @@ func (s *Server) Handler() http.Handler {
 		} else {
 			h.Set("Cache-Control", "no-store")
 		}
-		if resp.Location != "" && strings.HasPrefix(resp.Location, "/") && !strings.HasPrefix(resp.Location, "//") {
+		if localPath(resp.Location) {
 			h.Set("Location", resp.Location)
 		}
 		if resp.Status < 200 || resp.Status > 599 {
@@ -676,4 +676,14 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		return nil, err
 	}
 	return &core.Event{Type: "admin", Admin: &info}, nil
+}
+
+// localPath accepts only same-site absolute paths ("/x"), refusing
+// "//host", "/\\host", schemes and backslashes anywhere.
+func localPath(loc string) bool {
+	if !strings.HasPrefix(loc, "/") || strings.HasPrefix(loc, "//") || strings.ContainsAny(loc, "\\\r\n") {
+		return false
+	}
+	u, err := url.Parse(loc)
+	return err == nil && u.Scheme == "" && u.Host == ""
 }

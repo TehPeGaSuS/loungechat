@@ -986,8 +986,8 @@ func (s *Store) PluginKVDelete(ctx context.Context, userID int64, plugin, k stri
 }
 
 func (s *Store) PluginKVKeys(ctx context.Context, userID int64, plugin, prefix string) ([]string, error) {
-	rows, err := s.query(ctx, `SELECT k FROM plugin_kv WHERE user_id = ? AND plugin = ? AND k LIKE ? ORDER BY k LIMIT 1000`,
-		userID, plugin, strings.NewReplacer("%", "", "_", "").Replace(prefix)+"%")
+	rows, err := s.query(ctx, `SELECT k FROM plugin_kv WHERE user_id = ? AND plugin = ? AND SUBSTR(k, 1, LENGTH(?)) = ? ORDER BY k LIMIT 1000`,
+		userID, plugin, prefix, prefix)
 	if err != nil {
 		return nil, err
 	}

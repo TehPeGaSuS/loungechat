@@ -87,12 +87,19 @@ Requests that need an answer carry an `id`; answer with
    "cache_control":"max-age=60","location":"/plugins/dice/other"}
 ```
 
+Pages are sandboxed, so the browser doesn't send LoungeChat's session
+cookie with their own `POST`s or `fetch()` calls: those arrive with
+`user: ""`. Use GET links (or `http_public` plus your own token) for
+anything interactive.
+
 `user` is `""` for visitors who aren't logged in (only reaching the plugin
 when it registered `"http_public": true`).
 
 ## Requests to LoungeChat
 
 Add an `id` to get `{"type":"result","id":…}` back (with `error` on failure).
+Requests run concurrently: wait for a request's result before sending one
+that depends on it.
 
 ```json
 {"type":"register","version":"1.0","description":"…","scopes":[…],
