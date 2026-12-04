@@ -53,6 +53,8 @@ type Server struct {
 	failMu sync.Mutex
 	fails  map[string][]time.Time
 
+	avatars *preview.Fetcher // image-only proxy for other people's avatars
+
 	// open WebSockets by session token, closed when the session ends
 	liveMu sync.Mutex
 	live   map[string]map[*int]context.CancelFunc
@@ -104,7 +106,7 @@ func (s *Server) endUserSessions(ctx context.Context, userID int64, keep string)
 }
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
-	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}}
+	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}, avatars: preview.New()}
 	if cfg.Previews.Enabled {
 		srv.pv = preview.New()
 		if up != nil {
@@ -150,6 +152,16 @@ func (s *Server) Handler() http.Handler {
 			s.pv.Proxy(w, r)
 		})
 	}
+	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
+	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
+	mux.HandleFunc("GET /avatar/{name}", s.avatarServe)
+	mux.HandleFunc("GET /api/avatar-img", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := s.sessionUser(r); err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		s.avatars.ProxyAvatar(w, r)
+	})
 	if s.up != nil {
 		mux.HandleFunc("POST /api/upload", func(w http.ResponseWriter, r *http.Request) {
 			u, err := s.sessionUser(r)

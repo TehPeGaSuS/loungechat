@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, setOnBufferNew } from "./state.js";
 import { formatIRC, nickColour } from "./format.jsx";
+import { Avatar, myAvatar } from "./avatars.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
@@ -46,6 +47,7 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 
 // Previews load after the line renders; keep the view pinned to the bottom.
 let onPreviewLoad = null;
+let lineNet = null; // network of the buffer being rendered (for avatars)
 
 function Line({ m }) {
 	const chat = ["message", "notice", "action"].includes(m.type);
@@ -53,8 +55,8 @@ function Line({ m }) {
 	const nick = m.nick && <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from">{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
-		case "notice": body = <><span class="from">-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "message": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "notice": body = <><span class="from"><Avatar net={lineNet} nick={m.nick} size={18} />-{nick}-</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from">→</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
 		case "part": body = <><span class="from">←</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
@@ -80,7 +82,8 @@ function Line({ m }) {
 		}
 		case "plugin": body = <><span class="from plugin-from" title="Shown by a plugin">{m.nick}</span><span class="text">{fmt(m.text)}</span></>; break;
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
-		default: body = <><span class="from">!</span><span class="text">{formatIRC(m.text)}</span></>;
+		case "error": body = <><span class="from err-mark" title="Error">=!=</span><span class="text">{formatIRC(m.text)}</span></>; break;
+		default: body = <><span class="from status-mark">--</span><span class="text">{formatIRC(m.text)}</span></>; // WeeChat's prefixes
 	}
 	return (
 		<div class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
@@ -93,6 +96,7 @@ function Line({ m }) {
 }
 
 function Messages({ bufferId, net, buf }) {
+	lineNet = net;
 	tick.value; // subscribe: lines can be added to this buffer without its props changing
 	const ref = useRef();
 	const [reveal, setReveal] = useState(false); // "Show" on an ignored-messages marker
@@ -255,7 +259,7 @@ function UserList({ buf, net }) {
 					<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
 						onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 						onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
-						<span class="prefix">{u.prefix?.[0]}</span>{u.nick}
+						<Avatar net={net} nick={u.nick} size={20} /><span class="prefix">{u.prefix?.[0]}</span>{u.nick}
 					</button>
 				))}
 			</div>

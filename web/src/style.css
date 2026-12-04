@@ -606,3 +606,15 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .chip { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
 .chip:hover { background: var(--subtle); }
 .chip.selected { background: var(--accent, #50a656); border-color: transparent; color: #fff; }
+
+.avatar { display: inline-block; border-radius: 50%; object-fit: cover; flex: none; vertical-align: middle; margin-right: 6px; }
+.avatar.initial { display: inline-grid; place-items: center; color: #fff; font-weight: 700; line-height: 1; }
+.avatar.big { width: 72px; height: 72px; font-size: 32px; margin: 0; }
+.userlist .user { display: flex; align-items: center; }
+.line .from .avatar { margin-right: 5px; }
+.avatar-settings { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
+.avatar-settings > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.avatar-settings small { flex-basis: 100%; }
+
+.line .from.err-mark { color: var(--error, #e5534b); font-weight: 700; }
+.line .from.status-mark { color: var(--muted); }

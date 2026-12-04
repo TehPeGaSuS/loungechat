@@ -217,6 +217,8 @@ var migrations = []string{
 	)`,
 	// networks a plugin may act on for a user ("" = all; else comma-separated ids)
 	`ALTER TABLE plugin_users ADD COLUMN networks TEXT NOT NULL DEFAULT ''`,
+	// the user's own avatar (public URL, "" = none)
+	`ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1119,5 +1121,16 @@ func (s *Store) RemoteUpload(ctx context.Context, userID, id int64) (*RemoteUplo
 
 func (s *Store) DeleteRemoteUpload(ctx context.Context, userID, id int64) error {
 	_, err := s.exec(ctx, `DELETE FROM remote_uploads WHERE user_id = ? AND id = ?`, userID, id)
+	return err
+}
+
+func (s *Store) Avatar(ctx context.Context, userID int64) string {
+	var v string
+	s.queryRow(ctx, `SELECT avatar FROM users WHERE id = ?`, userID).Scan(&v)
+	return v
+}
+
+func (s *Store) SetAvatar(ctx context.Context, userID int64, url string) error {
+	_, err := s.exec(ctx, `UPDATE users SET avatar = ? WHERE id = ?`, url, userID)
 	return err
 }

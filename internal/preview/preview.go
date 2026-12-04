@@ -316,7 +316,13 @@ done:
 func ProxyURL(raw string) string { return "/api/proxy?url=" + url.QueryEscape(raw) }
 
 // Proxy streams remote image/video/audio for previews (max 25 MB).
-func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) {
+func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) { f.proxy(w, r, false) }
+
+// ProxyAvatar serves a remote avatar: images only, at most 2 MB, cached
+// for a day. Viewers' addresses never reach the avatar's host.
+func (f *Fetcher) ProxyAvatar(w http.ResponseWriter, r *http.Request) { f.proxy(w, r, true) }
+
+func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 	raw := r.URL.Query().Get("url")
 	if _, err := checkURL(raw); err != nil {
 		http.Error(w, "bad url", http.StatusBadRequest)
@@ -327,7 +333,7 @@ func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad url", http.StatusBadRequest)
 		return
 	}
-	if rg := r.Header.Get("Range"); rg != "" { // lets video seek
+	if rg := r.Header.Get("Range"); rg != "" && !avatar { // lets video seek
 		req.Header.Set("Range", rg)
 	}
 	resp, err := f.stream.Do(req)
@@ -341,7 +347,14 @@ func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not media", http.StatusUnsupportedMediaType)
 		return
 	}
-	const max = 25 << 20
+	max := int64(25 << 20)
+	if avatar {
+		max = 2 << 20
+		if !strings.HasPrefix(mt, "image/") {
+			http.Error(w, "not an image", http.StatusUnsupportedMediaType)
+			return
+		}
+	}
 	if resp.ContentLength > max {
 		http.Error(w, "too large", http.StatusRequestEntityTooLarge)
 		return

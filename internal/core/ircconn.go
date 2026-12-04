@@ -19,7 +19,8 @@ import (
 )
 
 var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathistory", "away-notify", "chghost", "multi-prefix",
-	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl"}
+	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
+	"draft/metadata", "draft/metadata-notify-2"}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -36,8 +37,9 @@ type bufState struct {
 
 // NetConn is one user's always-on connection to one IRC network.
 type NetConn struct {
-	u   *UserState
-	cfg *store.Network
+	avatars map[string]string // folded nick → avatar URL (draft/metadata)
+	u       *UserState
+	cfg     *store.Network
 
 	mu           sync.Mutex
 	conn         *irc.Conn
@@ -487,6 +489,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		if r := n.u.highlightRules(); r.away != "" && !n.u.hasClients() {
 			n.conn.Writef("AWAY :%s", r.away)
 		}
+		n.avatars = map[string]string{}
+		n.metadataStart()
 		conn := true
 		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
 		go n.pluginStatus(true, netJSON(n))
@@ -586,8 +590,18 @@ func (n *NetConn) handle(m *irc.Message) {
 			return
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params[1:], " ")})
+	case "METADATA":
+		// :x METADATA <target> <key> <visibility> [:<value>]
+		n.metadata(m.Param(0), m.Param(1), m.Params[min(3, len(m.Params)-1):], len(m.Params) >= 4)
+	case "762", "766", "770", "771", "772", "774":
+		// replies to our own METADATA SUB/SET: nothing for the user to see
+	case "761": // RPL_KEYVALUE: <me> <target> <key> <visibility> [:<value>]
+		if len(m.Params) >= 3 {
+			n.metadata(m.Param(1), m.Param(2), m.Params[min(4, len(m.Params)-1):], len(m.Params) >= 5)
+		}
 	case "NICK":
 		newNick := m.Param(0)
+		n.avatarRename(from, newNick)
 		if uh := n.hosts[fold(from)]; uh != "" {
 			n.hosts[fold(newNick)] = uh
 		}
@@ -685,6 +699,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.sendUsers(b)
 	case "QUIT":
 		n.keepnick(from, "", false)
+		n.avatarSet(from, "")
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
 				delete(b.Users, fold(from))

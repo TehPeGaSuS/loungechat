@@ -1,0 +1,113 @@
+package core
+
+import (
+	"context"
+	"strings"
+)
+
+// Avatars come from IRCv3 metadata (the "avatar" key), on networks whose
+// server offers draft/metadata. The browser loads other people's pictures
+// through LoungeChat's image proxy, so their hosts never see viewers.
+
+const maxAvatars = 20000
+
+// metadataStart subscribes to avatars and publishes ours. Caller holds n.mu.
+func (n *NetConn) metadataStart() {
+	if !n.caps["draft/metadata"] {
+		return
+	}
+	n.conn.Writef("METADATA * SUB avatar")
+	if url := n.u.avatarURL(); url != "" {
+		n.conn.Writef("METADATA * SET avatar :%s", ircSafe(url))
+	}
+}
+
+// metadata handles one key/value. Caller holds n.mu.
+func (n *NetConn) metadata(target, key string, rest []string, hasValue bool) {
+	if key != "avatar" || target == "" || target == "*" || n.isChannel(target) {
+		return
+	}
+	val := ""
+	if hasValue && len(rest) > 0 {
+		val = rest[len(rest)-1]
+	}
+	if !strings.HasPrefix(val, "https://") && !strings.HasPrefix(val, "http://") {
+		val = ""
+	}
+	if len(val) > 400 {
+		val = ""
+	}
+	n.avatarSet(target, val)
+}
+
+// avatarSet records (or clears) a nick's avatar and tells browsers.
+// Caller holds n.mu.
+func (n *NetConn) avatarSet(nick, url string) {
+	if n.avatars == nil {
+		n.avatars = map[string]string{}
+	}
+	k := fold(nick)
+	if n.avatars[k] == url {
+		return
+	}
+	if url == "" {
+		if _, ok := n.avatars[k]; !ok {
+			return
+		}
+		delete(n.avatars, k)
+	} else {
+		if len(n.avatars) >= maxAvatars {
+			return
+		}
+		n.avatars[k] = url
+	}
+	n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: nick, Avatar: url})
+}
+
+func (n *NetConn) avatarRename(from, to string) {
+	if url, ok := n.avatars[fold(from)]; ok && fold(from) != fold(to) {
+		delete(n.avatars, fold(from))
+		n.avatars[fold(to)] = url
+		n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: from, Avatar: ""})
+		n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: to, Avatar: url})
+	}
+}
+
+func (u *UserState) avatarURL() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.avatar == nil {
+		v := u.m.store.Avatar(context.Background(), u.User.ID)
+		u.avatar = &v
+	}
+	return *u.avatar
+}
+
+// SetAvatar stores the user's avatar URL and publishes it on every network
+// that supports metadata ("" removes it).
+func (u *UserState) SetAvatar(url string) error {
+	if err := u.m.store.SetAvatar(context.Background(), u.User.ID, url); err != nil {
+		return err
+	}
+	u.mu.Lock()
+	u.avatar = &url
+	u.mu.Unlock()
+	for _, n := range u.netList() {
+		n.mu.Lock()
+		ok := n.connected && n.caps["draft/metadata"]
+		n.mu.Unlock()
+		if !ok {
+			continue
+		}
+		if url == "" {
+			n.send("METADATA * SET avatar")
+		} else {
+			n.send("METADATA * SET avatar :" + ircSafe(url))
+		}
+	}
+	u.broadcast(Event{Type: "my_avatar", Avatar: url})
+	return nil
+}
+
+// AvatarURLForWeb is the user's current avatar URL.
+func (u *UserState) AvatarURLForWeb() string { return u.avatarURL() }

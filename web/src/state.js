@@ -99,6 +99,7 @@ function sortBuffers(net) {
 function handle(ev) {
 	switch (ev.type) {
 		case "init": {
+			import("./avatars.jsx").then((m) => (m.myAvatar.value = ev.avatar || ""));
 			state.username = ev.username;
 			state.admin = !!ev.isAdmin;
 			fromServer(ev.settings);
@@ -215,6 +216,10 @@ function handle(ev) {
 			if (buf) buf.topic = ev.topic;
 			break;
 		}
+		case "avatar":
+		case "my_avatar":
+			import("./avatars.jsx").then((m) => { m.applyAvatarEvent(ev); tick.value++; });
+			break;
 		case "network_status": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) {

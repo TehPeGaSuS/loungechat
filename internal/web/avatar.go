@@ -1,0 +1,170 @@
+package web
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
+)
+
+// Own avatars: uploaded in Settings → Account, cropped to a square,
+// scaled to 256 px and re-encoded as JPEG (which drops EXIF/GPS and
+// anything hidden in the file), served publicly at /avatar/<name>.jpg and
+// published with METADATA on networks that support it.
+
+const (
+	avatarSize      = 256
+	avatarMaxInput  = 5 << 20
+	avatarMaxPixels = 16_000_000 // decompression bombs
+)
+
+var avatarNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,40}\.jpg$`)
+
+func (s *Server) avatarDir() string {
+	return filepath.Join(s.cfg.Uploads.Dir, "avatars")
+}
+
+func (s *Server) avatarBase(r *http.Request) string {
+	if s.cfg.Uploads.PublicURL != "" {
+		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")
+	}
+	scheme := "http"
+	if r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
+}
+
+func (s *Server) avatarUpload(w http.ResponseWriter, r *http.Request) {
+	usr, err := s.sessionUser(r)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
+		http.Error(w, "cross-origin", http.StatusForbidden)
+		return
+	}
+	us, err := s.mgr.User(usr)
+	if err != nil {
+		http.Error(w, "load failed", http.StatusInternalServerError)
+		return
+	}
+	if r.Method == http.MethodDelete {
+		old := us.AvatarURLForWeb()
+		if err := us.SetAvatar(""); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+			return
+		}
+		s.removeAvatarFile(old)
+		writeJSON(w, http.StatusOK, map[string]string{"url": ""})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, avatarMaxInput+1<<16)
+	f, _, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No image (5 MB at most)."})
+		return
+	}
+	defer f.Close()
+	img, err := decodeAvatar(f)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if err := os.MkdirAll(s.avatarDir(), 0o755); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	tok := make([]byte, 15)
+	rand.Read(tok)
+	name := base64.RawURLEncoding.EncodeToString(tok) + ".jpg"
+	tmp, err := os.CreateTemp(s.avatarDir(), ".new-*")
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	defer os.Remove(tmp.Name())
+	err = jpeg.Encode(tmp, img, &jpeg.Options{Quality: 88})
+	tmp.Close()
+	if err == nil {
+		err = os.Rename(tmp.Name(), filepath.Join(s.avatarDir(), name))
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	old := us.AvatarURLForWeb()
+	url := s.avatarBase(r) + "/avatar/" + name
+	if err := us.SetAvatar(url); err != nil {
+		os.Remove(filepath.Join(s.avatarDir(), name))
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return
+	}
+	s.removeAvatarFile(old)
+	writeJSON(w, http.StatusOK, map[string]string{"url": url})
+}
+
+func (s *Server) removeAvatarFile(url string) {
+	if i := strings.LastIndex(url, "/avatar/"); i >= 0 {
+		if name := url[i+len("/avatar/"):]; avatarNameRe.MatchString(name) {
+			os.Remove(filepath.Join(s.avatarDir(), name))
+		}
+	}
+}
+
+func decodeAvatar(f io.ReadSeeker) (image.Image, error) {
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, errors.New("That isn't a JPEG, PNG, GIF or WebP image.")
+	}
+	if cfg.Width*cfg.Height > avatarMaxPixels || cfg.Width < 1 || cfg.Height < 1 {
+		return nil, fmt.Errorf("The image is too large (%d×%d).", cfg.Width, cfg.Height)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	src, _, err := image.Decode(f)
+	if err != nil {
+		return nil, errors.New("The image couldn't be read.")
+	}
+	b := src.Bounds()
+	side := min(b.Dx(), b.Dy())
+	crop := image.Rect(b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2, 0, 0)
+	crop.Max = crop.Min.Add(image.Pt(side, side))
+	out := image.NewRGBA(image.Rect(0, 0, avatarSize, avatarSize))
+	// white under transparent pixels (JPEG has no alpha)
+	for i := range out.Pix {
+		out.Pix[i] = 0xff
+	}
+	xdraw.CatmullRom.Scale(out, out.Bounds(), src, crop, xdraw.Over, nil)
+	return out, nil
+}
+
+func (s *Server) avatarServe(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !avatarNameRe.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "image/jpeg")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cache-Control", "public, max-age=604800, immutable") // a new avatar gets a new name
+	h.Set("Access-Control-Allow-Origin", "*")                   // other webchats may show it
+	http.ServeFile(w, r, filepath.Join(s.avatarDir(), name))
+}

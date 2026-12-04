@@ -33,6 +33,7 @@ type Event struct {
 	Topic     string                `json:"topic,omitempty"`
 	Connected *bool                 `json:"connected,omitempty"`
 	Nick      string                `json:"nick,omitempty"`
+	Avatar    string                `json:"avatar,omitempty"`
 	Username  string                `json:"username,omitempty"`
 	Error     string                `json:"error,omitempty"`
 	Settings  json.RawMessage       `json:"settings,omitempty"`
@@ -71,9 +72,10 @@ type NetworkInfo struct {
 	PrefixSyms  string       `json:"prefixSyms"`
 	Buffers     []BufferInfo `json:"buffers"`
 	// write-only secrets are reported as "set", certificates by fingerprint
-	HasServicesPass bool   `json:"hasServicesPass"`
-	CertFP          string `json:"certFP,omitempty"`    // SHA-256
-	CertFP512       string `json:"certFP512,omitempty"` // SHA-512
+	HasServicesPass bool              `json:"hasServicesPass"`
+	CertFP          string            `json:"certFP,omitempty"`    // SHA-256
+	CertFP512       string            `json:"certFP512,omitempty"` // SHA-512
+	Avatars         map[string]string `json:"avatars,omitempty"`   // folded nick → URL
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -91,6 +93,12 @@ func (n *NetConn) info() NetworkInfo {
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
 	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser
+	if len(n.avatars) > 0 {
+		ni.Avatars = make(map[string]string, len(n.avatars))
+		for k, v := range n.avatars {
+			ni.Avatars[k] = v
+		}
+	}
 	for _, b := range n.buffers {
 		ni.Buffers = append(ni.Buffers, *n.bufferInfo(b))
 	}
@@ -126,7 +134,8 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
-	ircN     int // IRC clients attached through the listener (count as "here")
+	ircN     int     // IRC clients attached through the listener (count as "here")
+	avatar   *string // own avatar URL, cached (nil = not loaded)
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
@@ -196,7 +205,7 @@ func (u *UserState) net(id int64) *NetConn {
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
 	me := u.user()
-	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON()}
+	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL()}
 	lines := u.m.cfg.History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()

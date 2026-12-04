@@ -1,0 +1,87 @@
+// Avatars: from IRCv3 metadata ("avatar" key) on networks that support it,
+// plus your own (Settings → Account). Other people's pictures load through
+// LoungeChat's image proxy, so their hosts never see who's looking.
+import { signal } from "@preact/signals";
+import { useState } from "preact/hooks";
+import { state } from "./state.js";
+import { settings } from "./settings.jsx";
+import { nickColour } from "./format.jsx";
+
+export const myAvatar = signal("");
+const failed = new Set();
+
+export function avatarURL(net, nick) {
+	if (!net || !nick) return "";
+	let url = net.avatars?.[nick.toLowerCase()] || "";
+	if (!url && myAvatar.value && net.currentNick && nick.toLowerCase() === net.currentNick.toLowerCase()) url = myAvatar.value;
+	if (!url || failed.has(url)) return "";
+	// this server's own avatars load directly (whatever host name they were saved under)
+	try {
+		const u = new URL(url);
+		if (u.origin === location.origin || url === myAvatar.value) {
+			if (/^\/avatar\/[\w-]+\.jpg$/.test(u.pathname)) return u.pathname;
+		}
+	} catch { return ""; }
+	return "/api/avatar-img?url=" + encodeURIComponent(url);
+}
+
+export function Avatar({ net, nick, size = 20 }) {
+	if (!settings.value.avatars) return null;
+	const src = avatarURL(net, nick);
+	const style = { width: size + "px", height: size + "px" };
+	if (src) {
+		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
+			onError={(e) => { failed.add(net.avatars?.[nick.toLowerCase()] || myAvatar.value); e.target.replaceWith(Object.assign(document.createElement("span"), { className: "avatar initial", textContent: initial(nick), style: `width:${size}px;height:${size}px;background:${nickColour(nick)}` })); }} />;
+	}
+	return <span class="avatar initial" style={{ ...style, background: nickColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
+}
+
+const initial = (nick) => (nick.replace(/^[^A-Za-z0-9]+/, "")[0] || nick[0] || "?").toUpperCase();
+
+export function applyAvatarEvent(ev) {
+	if (ev.type === "my_avatar") { myAvatar.value = ev.avatar || ""; return; }
+	const net = state.networks.find((n) => n.id === ev.networkId);
+	if (!net) return;
+	net.avatars ??= {};
+	const k = ev.nick.toLowerCase();
+	if (ev.avatar) net.avatars[k] = ev.avatar;
+	else delete net.avatars[k];
+}
+
+export function AvatarSettings() {
+	const [msg, setMsg] = useState(null);
+	const [busy, setBusy] = useState(false);
+	const upload = async (file) => {
+		if (!file) return;
+		setBusy(true); setMsg(null);
+		const fd = new FormData();
+		fd.append("file", file);
+		try {
+			const r = await fetch("/api/avatar", { method: "POST", body: fd });
+			const d = await r.json();
+			if (!r.ok) throw new Error(d.error || "Upload failed");
+			myAvatar.value = d.url;
+			setMsg({ ok: "Saved. It's shown on networks that support avatars." });
+		} catch (e) { setMsg({ error: e.message }); }
+		setBusy(false);
+	};
+	const remove = async () => {
+		await fetch("/api/avatar", { method: "DELETE" });
+		myAvatar.value = "";
+	};
+	return (
+		<>
+			<h2>Avatar</h2>
+			<div class="avatar-settings">
+				{myAvatar.value ? <img class="avatar big" src={myAvatar.value} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: nickColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
+				<div>
+					<label class="btn btn-small">{busy ? "Uploading…" : myAvatar.value ? "Change…" : "Upload…"}
+						<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>
+					{myAvatar.value && <button class="btn btn-small btn-plain" onClick={remove}>Remove</button>}
+					<small class="muted">Cut to a square and shrunk to 256 px. Shown to others on networks with IRCv3 metadata.</small>
+					{msg && <p class={msg.error ? "err" : "ok"}>{msg.error || msg.ok}</p>}
+				</div>
+			</div>
+		</>
+	);
+}

@@ -7,6 +7,7 @@ import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
+import { AvatarSettings } from "./avatars.jsx";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -20,6 +21,7 @@ export const DEFAULTS = {
 	media: true, // auto-expand image/video/audio previews
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
+	avatars: true,
 	autocomplete: true,
 	nickPostfix: ":",
 	userStyles: "",
@@ -156,6 +158,7 @@ function Appearance() {
 			<h2>Messages</h2>
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
 			<Toggle k="showSeconds" label="Show seconds in timestamp" desc="Show seconds alongside hours and minutes in message timestamps" />
+			<Toggle k="avatars" label="Show avatars" desc="Pictures people set on networks that support them, in messages and the user list" />
 			<Toggle k="use12hClock" label="Use 12-hour timestamps" desc="Display timestamps in 12-hour format instead of 24-hour" />
 			<h2>Link previews</h2>
 			<Toggle k="media" label="Auto-expand media" desc="Automatically show inline previews for images, videos and audio" />
@@ -258,6 +261,7 @@ function Account() {
 	const list = sessions.value || [];
 	return (
 		<>
+			<AvatarSettings />
 			<h2>Change password</h2>
 			<form class="password-form" onSubmit={submit}>
 				<input class="input" name="old" type="password" placeholder="Enter current password" autocomplete="current-password" required />
