@@ -21,6 +21,7 @@ import (
 	"unicode"
 
 	"loungechat/internal/config"
+	"loungechat/internal/preview"
 	"loungechat/internal/store"
 )
 
@@ -290,4 +291,67 @@ func (s *Service) sweep(ctx context.Context) {
 	if removed > 0 {
 		log.Printf("janitor: removed %d upload(s)", removed)
 	}
+}
+
+// LocalPreview answers previews for this server's own /u/ links straight
+// from the database and disk. ok=false means "not one of ours".
+func (s *Service) LocalPreview(ctx context.Context, u *url.URL) (*preview.Preview, bool) {
+	parts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	if len(parts) < 2 || parts[0] != "u" {
+		return nil, false
+	}
+	up, err := s.st.UploadByToken(ctx, parts[1])
+	if err != nil {
+		return nil, false
+	}
+	p := &preview.Preview{URL: u.String(), Title: up.Name, Size: up.Size, MIME: up.MIME, Media: "/u/" + up.Token + "/" + url.PathEscape(up.Name)}
+	base, _, _ := strings.Cut(up.MIME, ";")
+	switch {
+	case strings.HasPrefix(base, "image/") && base != "image/svg+xml":
+		p.Type = "image"
+	case strings.HasPrefix(base, "video/"):
+		p.Type = "video"
+	case strings.HasPrefix(base, "audio/"):
+		p.Type = "audio"
+	case strings.HasPrefix(base, "text/"):
+		p.Type = "text"
+		f, err := os.Open(s.path(up.Token))
+		if err != nil {
+			return nil, true
+		}
+		defer f.Close()
+		head := make([]byte, 6000)
+		n, _ := io.ReadFull(f, head)
+		text := strings.ToValidUTF8(string(head[:n]), "�")
+		lines := strings.Split(text, "\n")
+		if len(lines) > 40 {
+			lines = lines[:40]
+		}
+		p.Text = strings.Join(lines, "\n")
+		// count all lines (files are capped by max_size_mb)
+		f.Seek(0, io.SeekStart)
+		total, buf := 0, make([]byte, 64<<10)
+		var last byte = '\n'
+		for {
+			k, err := f.Read(buf)
+			for _, c := range buf[:k] {
+				if c == '\n' {
+					total++
+				}
+			}
+			if k > 0 {
+				last = buf[k-1]
+			}
+			if err != nil {
+				break
+			}
+		}
+		if last != '\n' {
+			total++
+		}
+		p.Lines = total
+	default:
+		return nil, true // ours, but nothing to show
+	}
+	return p, true
 }

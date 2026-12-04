@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -312,8 +313,15 @@ func (n *NetConn) splitPrefix(s string) (prefix, nick string) {
 }
 
 func (n *NetConn) isHighlight(text string) bool {
-	return strings.Contains(fold(text), fold(n.nick))
+	r := n.u.highlightRules()
+	plain := stripFormatting(text)
+	hit := wordsRegexp(n.nick).MatchString(plain) || (r.extra != nil && r.extra.MatchString(plain))
+	return hit && (r.except == nil || !r.except.MatchString(plain))
 }
+
+var formatting = regexp.MustCompile(`\x03(?:\d{1,2}(?:,\d{1,2})?)?|\x04(?:[0-9a-fA-F]{6}(?:,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]`)
+
+func stripFormatting(s string) string { return formatting.ReplaceAllString(s, "") }
 
 func (n *NetConn) handle(m *irc.Message) {
 	n.mu.Lock()
@@ -343,6 +351,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.nick = m.Param(0)
 		n.connected = true
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+		if r := n.u.highlightRules(); r.away != "" && !n.u.hasClients() {
+			n.conn.Writef("AWAY :%s", r.away)
+		}
 		conn := true
 		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
 		for _, b := range n.buffers {
@@ -517,6 +528,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.applyModes(b, m.Params[1:])
 		n.addMsg(b, &store.Message{Time: t, Type: "mode", Nick: from, Text: strings.Join(m.Params[1:], " ")})
 		n.sendUsers(b)
+	case "375", "372", "376":
+		n.addMsg(srv, &store.Message{Time: t, Type: "motd", Text: m.Trailing()})
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
 	default:

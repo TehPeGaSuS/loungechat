@@ -103,9 +103,7 @@ export function PasteDialog() {
 		if (!/\.[a-z0-9]{1,8}$/i.test(fname)) fname += ".txt";
 		try {
 			const url = await uploadFile(new Blob([p.text], { type: "text/plain" }), fname);
-			const first = lines.find((l) => l.trim())?.trim() || "";
-			const preview = first.length > 60 ? first.slice(0, 57) + "…" : first;
-			send({ type: "input", bufferId: p.bufferId, text: `${url} (${lines.length} lines${preview ? `: ${preview}` : ""})` });
+			send({ type: "input", bufferId: p.bufferId, text: url });
 			p.onDone?.();
 			close();
 		} catch {

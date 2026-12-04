@@ -88,6 +88,10 @@ type Config struct {
 	SecureCookies bool    `toml:"secure_cookies"`
 	History       History `toml:"history"`
 	Uploads       Uploads `toml:"uploads"`
+	// Previews enables server-side link previews and the media proxy.
+	Previews struct {
+		Enabled bool `toml:"enabled"`
+	} `toml:"previews"`
 	// TrustProxy takes the client IP from X-Forwarded-For (set when behind a reverse proxy).
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
@@ -104,6 +108,7 @@ type Config struct {
 func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
 	c.History = History{InitialLines: 100, PageLines: 200}
+	c.Previews.Enabled = true
 	c.Uploads = Uploads{Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Database.Driver = "sqlite"

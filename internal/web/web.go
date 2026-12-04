@@ -4,8 +4,10 @@ package web
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -23,6 +25,7 @@ import (
 
 	"loungechat/internal/config"
 	"loungechat/internal/core"
+	"loungechat/internal/preview"
 	"loungechat/internal/store"
 	"loungechat/internal/uploads"
 )
@@ -33,6 +36,7 @@ var distFS embed.FS
 const cookieName = "loungechat_session"
 
 type Server struct {
+	pv  *preview.Fetcher // nil when previews are disabled
 	up  *uploads.Service // nil when uploads are disabled
 	cfg *config.Config
 	st  *store.Store
@@ -44,7 +48,14 @@ type Server struct {
 }
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
-	return &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}}
+	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}}
+	if cfg.Previews.Enabled {
+		srv.pv = preview.New()
+		if up != nil {
+			srv.pv.Local = up.LocalPreview
+		}
+	}
+	return srv
 }
 
 func (s *Server) Handler() http.Handler {
@@ -61,6 +72,28 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "admin": u.Admin})
 	})
 	mux.HandleFunc("GET /ws", s.ws)
+	if s.pv != nil {
+		mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
+			if _, err := s.sessionUser(r); err != nil {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+				return
+			}
+			p, err := s.pv.Get(r.Context(), r.URL.Query().Get("url"))
+			if err != nil {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			writeJSON(w, http.StatusOK, p)
+		})
+		mux.HandleFunc("GET /api/proxy", func(w http.ResponseWriter, r *http.Request) {
+			if _, err := s.sessionUser(r); err != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			s.pv.Proxy(w, r)
+		})
+	}
 	if s.up != nil {
 		mux.HandleFunc("POST /api/upload", func(w http.ResponseWriter, r *http.Request) {
 			u, err := s.sessionUser(r)
@@ -163,7 +196,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	buf := make([]byte, 32)
 	rand.Read(buf)
 	token := base64.RawURLEncoding.EncodeToString(buf)
-	if err := s.st.CreateSession(r.Context(), token, u.ID); err != nil {
+	if err := s.st.CreateSession(r.Context(), token, u.ID, ip, r.UserAgent()); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session error"})
 		return
 	}
@@ -186,6 +219,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"uploads":        s.up != nil,
 		"uploadMaxMB":    s.cfg.Uploads.MaxSizeMB,
 		"pasteLines":     s.cfg.Uploads.PasteLines,
+		"previews":       s.pv != nil,
 	})
 }
 
@@ -204,15 +238,19 @@ func (s *Server) sessionUser(r *http.Request) (*store.User, error) {
 
 // clientMsg is a client→server WebSocket message.
 type clientMsg struct {
-	Type     string         `json:"type"`
-	BufferID int64          `json:"bufferId"`
-	Text     string         `json:"text"`
-	Before   int64          `json:"before"`
-	Limit    int            `json:"limit"`
-	MsgID    int64          `json:"msgId"`
-	Network  *store.Network `json:"network"`
-	ID       int64          `json:"networkId"`
-	Muted    bool           `json:"muted"`
+	Type     string          `json:"type"`
+	BufferID int64           `json:"bufferId"`
+	Text     string          `json:"text"`
+	Before   int64           `json:"before"`
+	Limit    int             `json:"limit"`
+	MsgID    int64           `json:"msgId"`
+	Network  *store.Network  `json:"network"`
+	ID       int64           `json:"networkId"`
+	Muted    bool            `json:"muted"`
+	Settings json.RawMessage `json:"settings"`
+	Old      string          `json:"old"`
+	New      string          `json:"new"`
+	Session  string          `json:"session"`
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
@@ -221,6 +259,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	ck, _ := r.Cookie(cookieName)
+	token := ck.Value
 	// Same-origin check is done by websocket.Accept (OriginPatterns unset).
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover})
 	if err != nil {
@@ -310,6 +350,26 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.SetMuted(m.BufferID, m.Muted)
 		case "history_clear":
 			opErr = us.ClearHistory(m.BufferID)
+		case "settings_set":
+			if len(m.Settings) > 64*1024 {
+				opErr = errors.New("settings too large")
+			} else {
+				opErr = us.SetSettings(m.Settings)
+			}
+		case "password":
+			opErr = s.changePassword(r.Context(), usr, m.Old, m.New)
+			if opErr == nil {
+				ev = &core.Event{Type: "password_changed"}
+			}
+		case "sessions":
+			list, err := s.sessionList(r.Context(), usr.ID, token)
+			ev, opErr = &core.Event{Type: "sessions", Sessions: list}, err
+		case "session_revoke":
+			opErr = s.revokeSession(r.Context(), usr.ID, token, m.Session)
+			if opErr == nil {
+				list, _ := s.sessionList(r.Context(), usr.ID, token)
+				ev = &core.Event{Type: "sessions", Sessions: list}
+			}
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
 		default:
@@ -326,4 +386,67 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// sessionID is the public handle of a session (never expose the token).
+func sessionID(token string) string {
+	h := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(h[:6])
+}
+
+type sessionView struct {
+	store.Session
+	Current bool `json:"current"`
+}
+
+func (s *Server) sessionList(ctx context.Context, userID int64, current string) ([]sessionView, error) {
+	list, err := s.st.Sessions(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sessionView, 0, len(list))
+	for _, x := range list {
+		x.ID = sessionID(x.Token)
+		out = append(out, sessionView{Session: x, Current: x.Token == current})
+	}
+	return out, nil
+}
+
+// revokeSession signs out one session by public id, or every other
+// session when id is "others".
+func (s *Server) revokeSession(ctx context.Context, userID int64, current, id string) error {
+	if id == "others" {
+		return s.st.DeleteOtherSessions(ctx, userID, current)
+	}
+	list, err := s.st.Sessions(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		if sessionID(x.Token) == id {
+			if x.Token == current {
+				return errors.New("use Sign out for the current session")
+			}
+			return s.st.DeleteUserSession(ctx, userID, x.Token)
+		}
+	}
+	return errors.New("no such session")
+}
+
+func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, newPw string) error {
+	u, err := s.st.UserByName(ctx, usr.Username)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(oldPw)) != nil {
+		return errors.New("The current password is not correct.")
+	}
+	if len(newPw) < 6 {
+		return errors.New("The new password must be at least 6 characters.")
+	}
+	h, err := bcrypt.GenerateFromPassword([]byte(newPw), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return s.st.SetPasswordByID(ctx, usr.ID, string(h))
 }

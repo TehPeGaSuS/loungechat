@@ -1,0 +1,296 @@
+// User settings: TheLounge's set, stored locally and (with sync) on the server.
+import { signal } from "@preact/signals";
+import { useEffect, useState } from "preact/hooks";
+import { send } from "./state.js";
+import { Icon } from "./icons.jsx";
+import { THEMES, applyTheme } from "./theme.jsx";
+
+export const DEFAULTS = {
+	syncSettings: true,
+	// appearance
+	theme: "auto",
+	motd: true,
+	showSeconds: false,
+	use12hClock: false,
+	statusMessages: "condensed", // shown | condensed | hidden
+	media: true, // auto-expand image/video/audio previews
+	links: true, // auto-expand page and text-file previews
+	coloredNicks: true,
+	autocomplete: true,
+	nickPostfix: ":",
+	userStyles: "",
+	// notifications
+	desktopNotifications: false,
+	notification: true, // sound
+	notifyAllMessages: false,
+	highlights: "",
+	highlightExceptions: "",
+	// general
+	awayMessage: "",
+};
+// keys the server acts on; always sent even when sync is off
+const SERVER_KEYS = ["highlights", "highlightExceptions", "awayMessage"];
+
+const load = () => {
+	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
+};
+export const settings = signal(load());
+let serverBlob = {};
+
+function applyLocal(s) {
+	localStorage.setItem("lc.settings", JSON.stringify(s));
+	localStorage.setItem("lc.theme", s.theme);
+	applyTheme(s.theme);
+	let el = document.getElementById("user-styles");
+	if (!el) { el = document.createElement("style"); el.id = "user-styles"; document.head.appendChild(el); }
+	el.textContent = s.userStyles || "";
+}
+applyLocal(settings.value);
+
+// fromServer is called with the blob in init and on "settings" events.
+export function fromServer(blob) {
+	serverBlob = blob || {};
+	const cur = settings.value;
+	if (!cur.syncSettings) return;
+	if (Object.keys(serverBlob).length === 0) { // first device: seed the server
+		pushSettings(cur);
+		return;
+	}
+	const next = { ...DEFAULTS, ...serverBlob, syncSettings: true };
+	settings.value = next;
+	applyLocal(next);
+}
+
+function pushSettings(s) {
+	let blob;
+	if (s.syncSettings) {
+		blob = { ...s };
+		delete blob.syncSettings;
+	} else {
+		blob = { ...serverBlob };
+		for (const k of SERVER_KEYS) blob[k] = s[k];
+	}
+	serverBlob = blob;
+	send({ type: "settings_set", settings: blob });
+}
+
+let pushTimer;
+export function setSetting(key, value) {
+	const next = { ...settings.value, [key]: value };
+	settings.value = next;
+	applyLocal(next);
+	clearTimeout(pushTimer);
+	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" ? 600 : 0);
+}
+
+// ---- helpers used by the message view ----
+export function formatTime(ms) {
+	const s = settings.value;
+	return new Date(ms).toLocaleTimeString([], {
+		hour: "2-digit", minute: "2-digit", second: s.showSeconds ? "2-digit" : undefined,
+		hourCycle: s.use12hClock ? "h12" : "h23",
+	});
+}
+
+let audioCtx;
+export function playSound() {
+	if (!settings.value.notification) return;
+	try {
+		audioCtx ??= new AudioContext();
+		const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+		o.type = "sine";
+		o.frequency.setValueAtTime(880, audioCtx.currentTime);
+		o.frequency.setValueAtTime(1320, audioCtx.currentTime + 0.09);
+		g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+		g.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
+		g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.28);
+		o.connect(g).connect(audioCtx.destination);
+		o.start();
+		o.stop(audioCtx.currentTime + 0.3);
+	} catch { /* audio blocked */ }
+}
+
+// ---- Settings window ----
+function Toggle({ k, label, desc }) {
+	const v = settings.value[k];
+	return (
+		<label class="setting-toggle">
+			<input type="checkbox" checked={v} onChange={(e) => setSetting(k, e.target.checked)} />
+			<span><strong>{label}</strong>{desc && <small>{desc}</small>}</span>
+		</label>
+	);
+}
+
+function Text({ k, label, desc, placeholder, multiline }) {
+	const v = settings.value[k];
+	const props = { class: "input", value: v, placeholder, onInput: (e) => setSetting(k, e.target.value) };
+	return (
+		<label class="setting-text">
+			<strong>{label}</strong>
+			{desc && <small>{desc}</small>}
+			{multiline ? <textarea rows="6" spellcheck={false} {...props} /> : <input {...props} />}
+		</label>
+	);
+}
+
+function Appearance() {
+	const s = settings.value;
+	return (
+		<>
+			<h2>Theme</h2>
+			<div class="theme-grid">
+				{THEMES.map(([v, l]) => (
+					<button key={v} class={`theme-swatch ${s.theme === v ? "selected" : ""}`} data-preview={v} onClick={() => setSetting("theme", v)}>
+						<span class="sw" data-swatch={v} />{l}
+					</button>
+				))}
+			</div>
+			<h2>Messages</h2>
+			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
+			<Toggle k="showSeconds" label="Show seconds in timestamp" desc="Show seconds alongside hours and minutes in message timestamps" />
+			<Toggle k="use12hClock" label="Use 12-hour timestamps" desc="Display timestamps in 12-hour format instead of 24-hour" />
+			<h2>Link previews</h2>
+			<Toggle k="media" label="Auto-expand media" desc="Automatically show inline previews for images, videos and audio" />
+			<Toggle k="links" label="Auto-expand websites" desc="Automatically show previews for web pages and text files; otherwise a toggle is shown" />
+			<h2>Status messages</h2>
+			<p class="setting-desc">Joins, parts, quits, nick and mode changes, kicks.</p>
+			<div class="segmented">
+				{[["shown", "Show all"], ["condensed", "Condense"], ["hidden", "Hide"]].map(([v, l]) => (
+					<button key={v} class={s.statusMessages === v ? "selected" : ""} onClick={() => setSetting("statusMessages", v)}>{l}</button>
+				))}
+			</div>
+			<h2>Visual aids</h2>
+			<Toggle k="coloredNicks" label="Enable colored nicknames" desc="Assign a unique color to each nickname in chat" />
+			<Toggle k="autocomplete" label="Enable autocomplete" desc="Complete nicknames with Tab" />
+			<Text k="nickPostfix" label="Nick autocomplete postfix" desc="Added after a nickname completed at the start of a line (a space follows)" placeholder=":" />
+			<h2>Custom stylesheet</h2>
+			<Text k="userStyles" label="CSS" desc="Override any style with your own CSS" multiline placeholder={"/* e.g. */\n.line .text { font-size: 15px; }"} />
+		</>
+	);
+}
+
+function Notifications() {
+	const [perm, setPerm] = useState("Notification" in window ? Notification.permission : "unsupported");
+	const enable = async (on) => {
+		if (on && perm !== "granted" && "Notification" in window) {
+			const p = await Notification.requestPermission();
+			setPerm(p);
+			if (p !== "granted") return;
+		}
+		setSetting("desktopNotifications", on);
+	};
+	return (
+		<>
+			<h2>Browser notifications</h2>
+			<label class="setting-toggle">
+				<input type="checkbox" checked={settings.value.desktopNotifications && perm === "granted"} disabled={perm === "unsupported" || perm === "denied"}
+					onChange={(e) => enable(e.target.checked)} />
+				<span><strong>Enable browser notifications</strong>
+					<small>{perm === "denied" ? "Notifications are blocked in this browser's site settings." : perm === "unsupported" ? "This browser does not support notifications." : "Notify on highlights and private messages while the tab is not focused"}</small></span>
+			</label>
+			<Toggle k="notification" label="Enable notification sound" />
+			<div class="setting-row"><button class="btn btn-small btn-plain" onClick={() => { const o = settings.value.notification; settings.value = { ...settings.value, notification: true }; playSound(); settings.value = { ...settings.value, notification: o }; }}>Play sound</button></div>
+			<Toggle k="notifyAllMessages" label="Enable notification for all messages" desc="Not only highlights and private messages" />
+			<h2>Highlights</h2>
+			<Text k="highlights" label="Custom highlights" desc="Comma-separated words that highlight you, in addition to your nick" placeholder="word, another phrase" />
+			<Text k="highlightExceptions" label="Highlight exceptions" desc="Comma-separated words that prevent a message from highlighting you" placeholder="word, another phrase" />
+		</>
+	);
+}
+
+function General() {
+	return (
+		<>
+			<h2>Settings sync</h2>
+			<label class="setting-toggle">
+				<input type="checkbox" checked={settings.value.syncSettings} onChange={(e) => {
+					const on = e.target.checked;
+					const next = { ...settings.value, syncSettings: on };
+					settings.value = next;
+					applyLocal(next);
+					if (on) pushSettings(next);
+				}} />
+				<span><strong>Synchronize settings with other clients</strong><small>Keep your preferences in sync with other browsers and devices. Highlight words and the away message always apply on the server.</small></span>
+			</label>
+			<h2>Away</h2>
+			<Text k="awayMessage" label="Automatic away message" desc="Set this away message on every network while no browser is connected (empty = never)" placeholder="Away" />
+		</>
+	);
+}
+
+const ago = (ms) => {
+	const s = Math.round((Date.now() - ms) / 1000);
+	if (s < 60) return "just now";
+	if (s < 3600) return `${Math.round(s / 60)} min ago`;
+	if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+	return new Date(ms).toLocaleDateString();
+};
+const browser = (ua) => {
+	const b = /Firefox\/[\d]+|Edg\/[\d]+|OPR\/[\d]+|Chrome\/[\d]+|Version\/[\d]+.*Safari|node/i.exec(ua)?.[0]?.replace(/\/.*Safari/, " Safari") || "Unknown browser";
+	const os = /Windows|Android|iPhone|iPad|Mac OS X|Linux|CrOS/.exec(ua)?.[0]?.replace("Mac OS X", "macOS") || "";
+	return os ? `${b} on ${os}` : b;
+};
+
+export const sessions = signal(null);
+export const accountMsg = signal(null); // {ok|error: text}
+
+function Account() {
+	useEffect(() => { send({ type: "sessions" }); }, []);
+	const submit = (e) => {
+		e.preventDefault();
+		const f = new FormData(e.target);
+		if (f.get("new") !== f.get("verify")) { accountMsg.value = { error: "The new passwords do not match." }; return; }
+		accountMsg.value = null;
+		send({ type: "password", old: f.get("old"), new: f.get("new") });
+		e.target.reset();
+	};
+	const list = sessions.value || [];
+	return (
+		<>
+			<h2>Change password</h2>
+			<form class="password-form" onSubmit={submit}>
+				<input class="input" name="old" type="password" placeholder="Enter current password" autocomplete="current-password" required />
+				<input class="input" name="new" type="password" placeholder="Enter desired new password" autocomplete="new-password" minLength="6" required />
+				<input class="input" name="verify" type="password" placeholder="Repeat new password" autocomplete="new-password" minLength="6" required />
+				{accountMsg.value && <p class={accountMsg.value.error ? "err" : "ok"}>{accountMsg.value.error || accountMsg.value.ok}</p>}
+				<div><button class="btn">Change password</button></div>
+			</form>
+			<h2>Sessions</h2>
+			{list.map((x) => (
+				<div key={x.id} class="session">
+					<div><strong>{browser(x.userAgent)}</strong>{x.current && <span class="pill">This session</span>}
+						<small>{x.ip || "unknown IP"} · last active {ago(x.lastSeen)} · signed in {new Date(x.createdAt).toLocaleDateString()}</small></div>
+					{!x.current && <button class="btn btn-small btn-plain" onClick={() => send({ type: "session_revoke", session: x.id })}>Sign out</button>}
+				</div>
+			))}
+			{list.filter((x) => !x.current).length > 1 && (
+				<button class="btn btn-small btn-plain" onClick={() => send({ type: "session_revoke", session: "others" })}>Sign out all other sessions</button>
+			)}
+		</>
+	);
+}
+
+const TABS = [["appearance", "Appearance", Appearance], ["general", "General", General], ["notifications", "Notifications", Notifications], ["account", "Account", Account]];
+
+export function SettingsWindow({ onClose }) {
+	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");
+	const Cur = (TABS.find((t) => t[0] === tab) || TABS[0])[2];
+	return (
+		<div class="window settings-window">
+			<div class="header">
+				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
+				<span class="title">Settings</span>
+				<span class="topic" />
+				<button class="hdr-btn" title="Close settings" onClick={onClose}><Icon name="close" size={18} /></button>
+			</div>
+			<div class="settings-body">
+				<nav class="settings-tabs">
+					{TABS.map(([id, label]) => (
+						<button key={id} class={tab === id ? "active" : ""} onClick={() => { setTab(id); localStorage.setItem("lc.settingsTab", id); }}>{label}</button>
+					))}
+				</nav>
+				<div class="settings-content"><Cur /></div>
+			</div>
+		</div>
+	);
+}

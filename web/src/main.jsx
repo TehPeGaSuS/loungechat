@@ -7,9 +7,10 @@ import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
-import { applyTheme, ThemePicker } from "./theme.jsx";
+import { ThemePicker } from "./theme.jsx";
+import { Previews } from "./preview.jsx";
+import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
-applyTheme();
 
 function Login() {
 	const [err, setErr] = useState("");
@@ -29,16 +30,21 @@ function Login() {
 			<input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
 			<button class="btn" disabled={busy}>Log in</button>
-			<ThemePicker label />
+			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>
 	);
 }
 
-const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const time = formatTime;
 const day = (ms) => new Date(ms).toDateString();
 
+const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick) } : undefined);
+
+// Previews load after the line renders; keep the view pinned to the bottom.
+let onPreviewLoad = null;
+
 function Line({ m }) {
-	const nick = m.nick && <span class="nick" data-nick={m.nick} style={{ color: nickColour(m.nick) }}>{m.nick}</span>;
+	const nick = m.nick && <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
 		case "message": body = <><span class="from">{nick}</span><span class="text">{formatIRC(m.text)}</span></>; break;
@@ -52,8 +58,9 @@ function Line({ m }) {
 			body = <><span class="from">←</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
 			break;
 		}
-		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={{ color: nickColour(m.text) }}>{m.text}</span></span></>; break;
+		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span></span></>; break;
 		case "topic": body = <><span class="from">•</span><span class="text">{nick} changed the topic to: {formatIRC(m.text)}</span></>; break;
+		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{nick} sets mode {m.text}</span></>; break;
 		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
 		default: body = <><span class="from">!</span><span class="text">{formatIRC(m.text)}</span></>;
@@ -62,6 +69,7 @@ function Line({ m }) {
 		<div class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""}`}>
 			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
 			{body}
+			<Previews msg={m} onLoad={onPreviewLoad} />
 		</div>
 	);
 }
@@ -73,6 +81,10 @@ function Messages({ bufferId, net, buf }) {
 	const h = getHistory(bufferId);
 
 	useLayoutEffect(() => { stick.current = true; }, [bufferId]);
+	useEffect(() => {
+		onPreviewLoad = () => requestAnimationFrame(() => { const el = ref.current; if (el && stick.current) el.scrollTop = el.scrollHeight; });
+		return () => (onPreviewLoad = null);
+	}, []);
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
@@ -94,16 +106,81 @@ function Messages({ bufferId, net, buf }) {
 		<div class="messages" ref={ref} onScroll={onScroll} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
 			{h.loaded && h.more && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
 			{!h.loaded && <p class="loading">Loading…</p>}
-			{h.msgs.map((m) => {
+			{groupMessages(h.msgs).map((g) => {
 				const out = [];
-				const d = day(m.time);
+				const first = g.msgs ? g.msgs[0] : g;
+				const d = day(first.time);
 				if (d !== lastDay) {
 					lastDay = d;
-					out.push(<div class="day" key={"d" + m.id}><span>{d}</span></div>);
+					out.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
 				}
-				out.push(<Line key={m.id} m={m} />);
+				out.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={g.id} m={g} />);
 				return out;
 			})}
+		</div>
+	);
+}
+
+const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "chghost", "away", "back"]);
+
+// groupMessages applies the status-message and MOTD settings: runs of 2+
+// status lines become one condensed group (TheLounge's behaviour).
+function groupMessages(msgs) {
+	const s = settings.value;
+	const out = [];
+	let run = [];
+	const flush = () => {
+		if (run.length > 1) out.push({ msgs: run });
+		else out.push(...run);
+		run = [];
+	};
+	for (const m of msgs) {
+		if (!s.motd && m.type === "motd") continue;
+		const cond = CONDENSABLE.has(m.type);
+		if (cond && s.statusMessages === "hidden") continue;
+		if (cond && s.statusMessages === "condensed" && day(m.time) === day((run[0] || m).time)) {
+			run.push(m);
+			continue;
+		}
+		flush();
+		if (cond && s.statusMessages === "condensed") run.push(m);
+		else out.push(m);
+	}
+	flush();
+	return out;
+}
+
+function condensedText(msgs) {
+	const c = { join: 0, part: 0, nick: 0, kick: 0, mode: 0, chghost: 0, away: 0, back: 0 };
+	for (const m of msgs) {
+		if (m.type === "mode") c.mode += Math.max(1, (m.text.split(" ")[0] || "").replace(/[+-]/g, "").length);
+		else if (m.type === "quit") c.part++;
+		else c[m.type]++;
+	}
+	const pl = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+	const parts = [];
+	if (c.join) parts.push(pl(c.join, "user has joined", "users have joined"));
+	if (c.part) parts.push(pl(c.part, "user has left", "users have left"));
+	if (c.nick) parts.push(pl(c.nick, "user has changed nick", "users have changed nick"));
+	if (c.kick) parts.push(pl(c.kick, "user was kicked", "users were kicked"));
+	if (c.mode) parts.push(pl(c.mode, "mode was set", "modes were set"));
+	if (c.chghost) parts.push(pl(c.chghost, "user has changed hostname", "users have changed hostname"));
+	if (c.away) parts.push("marked away " + (c.away > 1 ? c.away + " times" : "once"));
+	if (c.back) parts.push("marked back " + (c.back > 1 ? c.back + " times" : "once"));
+	const text = parts.join(", ");
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function Condensed({ msgs }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<div class={`condensed ${open ? "open" : ""}`}>
+			<div class="line t-condensed" onClick={() => setOpen(!open)}>
+				<time>{time(msgs[0].time)}</time>
+				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
+				<span class="text">{condensedText(msgs)}</span>
+			</div>
+			{open && msgs.map((m) => <Line key={m.id} m={m} />)}
 		</div>
 	);
 }
@@ -131,7 +208,7 @@ function UserList({ buf, net }) {
 			</div>
 			<div class="names">
 				{shown.map((u) => (
-					<button key={u.nick} class="user" data-nick={u.nick} style={{ color: nickColour(u.nick) }}
+					<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
 						onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 						onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
 						<span class="prefix">{u.prefix?.[0]}</span>{u.nick}
@@ -142,7 +219,7 @@ function UserList({ buf, net }) {
 	);
 }
 
-function Input({ bufferId, nicks }) {
+function Input({ bufferId, nicks, nick }) {
 	const ref = useRef();
 	const histRef = useRef({ list: [], pos: -1 });
 	const tabRef = useRef(null);
@@ -169,7 +246,8 @@ function Input({ bufferId, nicks }) {
 	const resize = () => {
 		const el = ref.current;
 		el.style.height = "auto";
-		el.style.height = Math.min(el.scrollHeight, 160) + "px";
+		const lh = parseFloat(getComputedStyle(el).lineHeight) || 21;
+		el.style.height = Math.min(el.scrollHeight, Math.round(lh * 3 + 12)) + "px"; // grow to 3 lines, then scroll
 	};
 	const onKey = (e) => {
 		const el = ref.current;
@@ -178,7 +256,7 @@ function Input({ bufferId, nicks }) {
 			submit();
 			return;
 		}
-		if (e.key === "Tab") {
+		if (e.key === "Tab" && settings.value.autocomplete) {
 			e.preventDefault();
 			// nick completion; repeated Tab cycles
 			const t = tabRef.current;
@@ -193,7 +271,7 @@ function Input({ bufferId, nicks }) {
 				tabRef.current = { matches, i: 0, base: before.slice(0, before.length - word.length), after: el.value.slice(el.selectionStart) };
 			}
 			const tt = tabRef.current;
-			const suffix = tt.base === "" ? ": " : " ";
+			const suffix = tt.base === "" ? (settings.value.nickPostfix || "") + " " : " ";
 			el.value = tt.base + tt.matches[tt.i] + suffix + tt.after.trimStart();
 			tt.result = el.value;
 			return;
@@ -212,6 +290,13 @@ function Input({ bufferId, nicks }) {
 	};
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+			{nick && (
+				<button type="button" class="input-nick" title="Change nick" style={colour(nick)}
+					onClick={() => {
+						const v = prompt("New nick", nick);
+						if (v && v.trim() && v.trim() !== nick) send({ type: "input", bufferId, text: "/nick " + v.trim() });
+					}}>{nick}</button>
+			)}
 			{serverCfg.value.uploads && (
 				<>
 					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], ref.current); e.target.value = ""; }} />
@@ -317,12 +402,14 @@ function App() {
 	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — LoungeChat` : "LoungeChat");
 
 	const closeMenu = () => document.body.classList.remove("menu-open");
-	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
+	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null, settings: false }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
 	const toggleUsers = () => { localStorage.setItem("lc.userlist", showUsers ? "0" : "1"); setShowUsers(!showUsers); };
 	const editNet = ui.value.editNetwork && state.networks.find((n) => n.id === ui.value.editNetwork);
 
 	let main;
-	if (ui.value.connect || editNet) {
+	if (ui.value.settings) {
+		main = <SettingsWindow onClose={() => (ui.value = { ...ui.value, settings: false })} />;
+	} else if (ui.value.connect || editNet) {
 		main = <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
 	} else if (buf) {
 		const title = buf.kind === "server" ? net.name : buf.name;
@@ -351,7 +438,7 @@ function App() {
 						}}>
 						<Messages bufferId={buf.id} net={net} buf={buf} />
 						<UploadProgress />
-						<Input bufferId={buf.id} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
+						<Input bufferId={buf.id} nick={net.currentNick} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])} />
 					</div>
 					{buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
 				</div>
@@ -370,7 +457,8 @@ function App() {
 	}
 	return (
 		<div id="viewport">
-			<Sidebar onPick={pick} onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null }; if (window.innerWidth <= 768) closeMenu(); }} />
+			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: true, connect: false, editNetwork: null }; if (window.innerWidth <= 768) closeMenu(); }}
+				onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null, settings: false }; if (window.innerWidth <= 768) closeMenu(); }} />
 			<div id="sidebar-overlay" onClick={closeMenu} />
 			<main id="main">{main}</main>
 			<ContextMenu />
@@ -381,8 +469,5 @@ function App() {
 }
 
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
-if ("Notification" in window && Notification.permission === "default") {
-	document.addEventListener("click", () => Notification.requestPermission(), { once: true });
-}
 boot();
 render(<App />, document.getElementById("app"));

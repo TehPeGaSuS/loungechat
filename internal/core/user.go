@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
@@ -32,6 +33,8 @@ type Event struct {
 	Nick      string          `json:"nick,omitempty"`
 	Username  string          `json:"username,omitempty"`
 	Error     string          `json:"error,omitempty"`
+	Settings  json.RawMessage `json:"settings,omitempty"`
+	Sessions  any             `json:"sessions,omitempty"`
 }
 
 type BufferInfo struct {
@@ -107,6 +110,7 @@ type UserState struct {
 	clients  map[*Client]struct{}
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
+	rules    highlightRules
 }
 
 func (u *UserState) LastIP() string {
@@ -132,16 +136,25 @@ func (u *UserState) Attach(ip string) *Client {
 	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{})}
 	u.mu.Lock()
 	u.lastIP = ip
+	first := len(u.clients) == 0
 	u.clients[c] = struct{}{}
 	u.mu.Unlock()
+	if first {
+		u.updateAway()
+	}
 	return c
 }
 
 func (u *UserState) Detach(c *Client) {
 	u.mu.Lock()
+	_, was := u.clients[c]
 	delete(u.clients, c)
+	last := was && len(u.clients) == 0
 	u.mu.Unlock()
 	c.close()
+	if last {
+		u.updateAway()
+	}
 }
 
 func (u *UserState) netList() []*NetConn {
@@ -163,7 +176,7 @@ func (u *UserState) net(id int64) *NetConn {
 
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
-	ev := Event{Type: "init", Username: u.User.Username, Networks: []NetworkInfo{}}
+	ev := Event{Type: "init", Username: u.User.Username, Networks: []NetworkInfo{}, Settings: u.SettingsJSON()}
 	lines := u.m.cfg.History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()
@@ -418,6 +431,7 @@ func (m *Manager) load(usr store.User) (*UserState, error) {
 		return u, nil
 	}
 	u := &UserState{m: m, User: usr, clients: map[*Client]struct{}{}, networks: map[int64]*NetConn{}}
+	u.loadSettings()
 	nets, err := m.store.Networks(context.Background(), usr.ID)
 	if err != nil {
 		return nil, err

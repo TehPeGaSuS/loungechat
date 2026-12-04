@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -92,6 +93,7 @@ function handle(ev) {
 	switch (ev.type) {
 		case "init": {
 			state.username = ev.username;
+			fromServer(ev.settings);
 			state.networks = ev.networks || [];
 			state.networks.forEach(sortBuffers);
 			// init carries the newest lines of every buffer; older ones are
@@ -123,10 +125,10 @@ function handle(ev) {
 					markRead(ev.bufferId, ev.msg.id);
 				} else if (chat) {
 					buf.unread++;
-					if (ev.msg.highlight && !buf.muted) {
-						buf.highlights++;
-						notify(buf, ev.msg);
-					}
+					if (ev.msg.highlight && !buf.muted) buf.highlights++;
+				}
+				if (chat && !buf.muted && (ev.msg.highlight || settings.value.notifyAllMessages) && !document.hasFocus()) {
+					notify(buf, ev.msg);
 				}
 			}
 			break;
@@ -196,7 +198,17 @@ function handle(ev) {
 			state.networks = state.networks.filter((n) => n.id !== ev.networkId);
 			if (!findBuffer(activeId.value).buf) setActive(state.networks[0]?.buffers[0]?.id || 0);
 			break;
+		case "settings":
+			fromServer(ev.settings);
+			break;
+		case "sessions":
+			sessions.value = ev.sessions || [];
+			break;
+		case "password_changed":
+			accountMsg.value = { ok: "Password changed." };
+			break;
 		case "error":
+			if (/password/i.test(ev.error) && !ev.bufferId) { accountMsg.value = { error: ev.error }; break; }
 			lastError.value = ev.error;
 			setTimeout(() => lastError.value === ev.error && (lastError.value = ""), 6000);
 			break;
@@ -235,8 +247,11 @@ export function setActive(id) {
 }
 
 function notify(buf, msg) {
-	if (document.hasFocus() || !("Notification" in window) || Notification.permission !== "granted") return;
-	new Notification(`${msg.nick} in ${buf.name}`, { body: msg.text, tag: `lc-${buf.id}` });
+	playSound();
+	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
+	const title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
+	const n = new Notification(title, { body: msg.text.replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}` });
+	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
 }
 
 export async function login(username, password) {

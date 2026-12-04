@@ -25,7 +25,7 @@ export function applyTheme(value = localStorage.getItem("lc.theme") || "auto") {
 }
 mq.addEventListener("change", () => applyTheme());
 
-export function ThemePicker({ label }) {
+export function ThemePicker({ label, onPick }) {
 	const [open, setOpen] = useState(false);
 	const [cur, setCur] = useState(localStorage.getItem("lc.theme") || "auto");
 	useEffect(() => {
@@ -34,7 +34,7 @@ export function ThemePicker({ label }) {
 		setTimeout(() => document.addEventListener("click", close, { once: true }));
 		return () => document.removeEventListener("click", close);
 	}, [open]);
-	const pick = (v) => { localStorage.setItem("lc.theme", v); setCur(v); applyTheme(v); setOpen(false); };
+	const pick = (v) => { localStorage.setItem("lc.theme", v); setCur(v); applyTheme(v); setOpen(false); onPick?.(v); };
 	return (
 		<div class="theme-picker">
 			<button type="button" class={open ? "active" : ""} title="Theme" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>

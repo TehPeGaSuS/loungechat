@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { openMenu, channelMenu, closeBuffer, ui } from "./contextmenu.jsx";
-import { ThemePicker } from "./theme.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -111,7 +110,7 @@ function JumpTo({ onPick }) {
 	);
 }
 
-export function Sidebar({ onPick, onConnect }) {
+export function Sidebar({ onPick, onConnect, onSettings }) {
 	return (
 		<aside id="sidebar">
 			<div class="scrollable-area">
@@ -143,7 +142,7 @@ export function Sidebar({ onPick, onConnect }) {
 			</div>
 			<footer id="footer">
 				<button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>
-				<ThemePicker />
+				<button class={`icon ${ui.value.settings ? "active" : ""}`} title="Settings" onClick={onSettings}><Icon name="settings" size={18} /></button>
 				<button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>
 			</footer>
 		</aside>

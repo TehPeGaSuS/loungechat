@@ -154,6 +154,9 @@ var migrations = []string{
 	);
 	CREATE INDEX uploads_user ON uploads (user_id);
 	CREATE INDEX uploads_created ON uploads (created_at)`,
+	`ALTER TABLE users ADD COLUMN settings TEXT NOT NULL DEFAULT '{}';
+	ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT '';
+	ALTER TABLE sessions ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -252,8 +255,63 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) CreateSession(ctx context.Context, token string, userID int64) error {
-	_, err := s.exec(ctx, `INSERT INTO sessions (token, user_id, created_at, last_seen) VALUES (?, ?, ?, ?)`, token, userID, nowMs(), nowMs())
+func (s *Store) CreateSession(ctx context.Context, token string, userID int64, ip, ua string) error {
+	if len(ua) > 300 {
+		ua = ua[:300]
+	}
+	_, err := s.exec(ctx, `INSERT INTO sessions (token, user_id, created_at, last_seen, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?)`, token, userID, nowMs(), nowMs(), ip, ua)
+	return err
+}
+
+type Session struct {
+	Token     string `json:"-"`
+	ID        string `json:"id"` // short public handle derived from the token
+	CreatedAt int64  `json:"createdAt"`
+	LastSeen  int64  `json:"lastSeen"`
+	IP        string `json:"ip"`
+	UserAgent string `json:"userAgent"`
+}
+
+func (s *Store) Sessions(ctx context.Context, userID int64) ([]Session, error) {
+	rows, err := s.query(ctx, `SELECT token, created_at, last_seen, ip, user_agent FROM sessions WHERE user_id = ? ORDER BY last_seen DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Session
+	for rows.Next() {
+		var x Session
+		if err := rows.Scan(&x.Token, &x.CreatedAt, &x.LastSeen, &x.IP, &x.UserAgent); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteUserSession(ctx context.Context, userID int64, token string) error {
+	_, err := s.exec(ctx, `DELETE FROM sessions WHERE user_id = ? AND token = ?`, userID, token)
+	return err
+}
+
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID int64, keep string) error {
+	_, err := s.exec(ctx, `DELETE FROM sessions WHERE user_id = ? AND token <> ?`, userID, keep)
+	return err
+}
+
+func (s *Store) Settings(ctx context.Context, userID int64) (string, error) {
+	var v string
+	err := s.queryRow(ctx, `SELECT settings FROM users WHERE id = ?`, userID).Scan(&v)
+	return v, err
+}
+
+func (s *Store) SetSettings(ctx context.Context, userID int64, v string) error {
+	_, err := s.exec(ctx, `UPDATE users SET settings = ? WHERE id = ?`, v, userID)
+	return err
+}
+
+func (s *Store) SetPasswordByID(ctx context.Context, userID int64, hash string) error {
+	_, err := s.exec(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
 	return err
 }
 
