@@ -127,6 +127,7 @@ type Config struct {
 	SecureCookies bool      `toml:"secure_cookies"`
 	History       History   `toml:"history"`
 	Retention     Retention `toml:"retention"`
+	Branding      Branding  `toml:"branding"`
 	Uploads       Uploads   `toml:"uploads"`
 	// Previews enables server-side link previews and the media proxy.
 	Previews struct {
@@ -195,6 +196,15 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
 	}
 	return c, nil
+}
+
+// Branding replaces LoungeChat's name and pictures in the web interface.
+type Branding struct {
+	Name       string `toml:"name"`        // page title, login, sidebar, installed app
+	Logo       string `toml:"logo"`        // image file shown instead of the name (login + sidebar)
+	Icon       string `toml:"icon"`        // square image: favicon, app icon, notifications
+	LoginText  string `toml:"login_text"`  // short text under the login form
+	ThemeColor string `toml:"theme_color"` // browser/app bar colour, e.g. "#2b3a46"
 }
 
 // Retention: how long chat history is kept. Uploads have their own TTL.

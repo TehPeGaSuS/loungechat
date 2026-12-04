@@ -640,3 +640,8 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .color-sample { font-size: 13px; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
 .chat-input .color-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; flex: none; color: var(--muted); background: transparent; border: 0; padding: 0; cursor: pointer; }
 .chat-input .color-btn:hover, .chat-input .color-btn.active { color: var(--fg); background: var(--subtle); }
+
+/* branding */
+.brand-img img { display: block; max-height: 32px; max-width: 180px; object-fit: contain; }
+.login-logo.brand-img img { max-height: 64px; max-width: 260px; margin: 0 auto; }
+.login-text { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: center; white-space: pre-line; }

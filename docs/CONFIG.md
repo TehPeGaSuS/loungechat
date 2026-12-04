@@ -94,6 +94,19 @@ Per type:
 Timeouts: 10 s to connect, 30 s for the host to start answering after the
 file is sent, 10 min overall.
 
+## `[branding]`
+
+| Key | Default | |
+|---|---|---|
+| `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
+| `logo` | `""` | Image file shown instead of the name on the login page and in the sidebar. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
+| `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications. |
+| `login_text` | `""` | Short text under the login form (line breaks kept). |
+| `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
+
+Files are read at start; restart after changing them. SVGs are served as
+images only (no scripts).
+
 ## `[retention]`
 
 An hourly job (and one at start) cleans up:

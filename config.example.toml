@@ -90,6 +90,14 @@ fallback = true              # when a third-party host fails, store the file her
 # response = "json:data.url"   # or "text", or "regex:(https://\\S+)"
 
 
+[branding]
+# Your own name and pictures instead of LoungeChat's.
+#name = "ACME Chat"            # page title, login, sidebar, installed app
+#logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
+#icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon
+#login_text = "Ask an admin for an account."
+#theme_color = "#2b3a46"
+
 [retention]
 # Chat history older than this is deleted, hourly ("0" = keep forever).
 #messages = "180d"

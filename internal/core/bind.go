@@ -25,11 +25,6 @@ import (
 
 type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
-const (
-	ipFreebind   = 15 // IP_FREEBIND
-	ipv6Freebind = 78 // IPV6_FREEBIND
-)
-
 func parsePools(cidrs []string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, c := range cidrs {
@@ -137,12 +132,7 @@ func (pl *bindPlan) control(network, address string, rc syscall.RawConn) error {
 	var serr error
 	err := rc.Control(func(fd uintptr) {
 		if pl.freebind {
-			if a.Is4() {
-				syscall.SetsockoptInt(int(fd), syscall.SOL_IP, ipFreebind, 1)
-			} else {
-				syscall.SetsockoptInt(int(fd), syscall.SOL_IPV6, ipv6Freebind, 1)
-				syscall.SetsockoptInt(int(fd), syscall.SOL_IP, ipFreebind, 1)
-			}
+			setFreebind(fd, a.Is4())
 		}
 		if a.Is4() {
 			serr = syscall.Bind(int(fd), &syscall.SockaddrInet4{Addr: a.As4()})

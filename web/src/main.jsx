@@ -5,6 +5,7 @@ import { tick, auth, connState, activeId, lastError, state, findBuffer, getHisto
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
+import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
@@ -32,11 +33,12 @@ function Login() {
 	};
 	return (
 		<div class="login-page"><form class="login" onSubmit={submit}>
-			<h1>Lounge<b>Chat</b></h1>
+			<Logo tag="h1" class="login-logo" />
 			<input class="input" name="username" placeholder="Username" autocomplete="username" required autofocus />
 			<input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
 			<button class="btn" disabled={busy}>Log in</button>
+			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>
 	);
@@ -565,12 +567,13 @@ function App() {
 		return () => window.removeEventListener("focus", onFocus);
 	}, []);
 
+	useEffect(applyBrand, [serverCfg.value]);
 	if (auth.value === "unknown") return null;
 	if (auth.value === "loggedOut") return <Login />;
 
 	const { net, buf } = findBuffer(activeId.value);
 	const total = state.networks.reduce((a, n) => a + n.buffers.reduce((x, b) => x + (b.muted ? 0 : b.highlights), 0), 0);
-	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — LoungeChat` : "LoungeChat");
+	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — ${brand().name}` : brand().name);
 
 	const closeMenu = () => document.body.classList.remove("menu-open");
 	const pick = (id) => { ui.value = { ...ui.value, connect: false, editNetwork: null, settings: false }; setActive(id); if (window.innerWidth <= 768) closeMenu(); };
@@ -595,7 +598,7 @@ function App() {
 					<button class="hdr-btn" title="Open the context menu" onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
 					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title="Toggle user list" onClick={toggleUsers}><Icon name="users" size={18} /></button>}
 				</div>
-				{connState.value !== "open" && <div class="banner">Reconnecting to LoungeChat…</div>}
+				{connState.value !== "open" && <div class="banner">Reconnecting to {brand().name}…</div>}
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
 				<div class="chat-content">
 					<div class={`chat ${dragging ? "dragging" : ""}`}

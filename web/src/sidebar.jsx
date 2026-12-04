@@ -1,3 +1,4 @@
+import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout } from "./state.js";
 import { Icon } from "./icons.jsx";
@@ -114,7 +115,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 	return (
 		<aside id="sidebar">
 			<div class="scrollable-area">
-				<div class="logo-container"><span class="logo">Lounge<b>Chat</b></span></div>
+				<div class="logo-container"><Logo /></div>
 				{state.networks.length === 0 ? (
 					<div class="empty">You are not connected to any networks yet.</div>
 				) : (

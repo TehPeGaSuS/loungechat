@@ -1,0 +1,23 @@
+// Branding from the server config: name, logo, icon, login text.
+import { serverCfg } from "./upload.jsx";
+
+export const brand = () => serverCfg.value.brand || { name: "LoungeChat" };
+
+// Logo shows the configured picture, the configured name, or LoungeChat's own.
+export function Logo({ tag: Tag = "span", class: cls = "logo" }) {
+	const b = brand();
+	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.name} /></Tag>;
+	if (b.custom) return <Tag class={cls}>{b.name}</Tag>;
+	return <Tag class={cls}>Lounge<b>Chat</b></Tag>;
+}
+
+// applyBrand updates favicon, theme colour and the iOS app title.
+export function applyBrand() {
+	const b = brand();
+	if (b.icon) {
+		for (const l of document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')) l.href = b.icon;
+	}
+	document.querySelector('meta[name="theme-color"]')?.setAttribute("content", b.themeColor || "#2b3a46");
+	document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", b.name);
+	if (!document.title.includes(b.name)) document.title = b.name;
+}

@@ -43,11 +43,12 @@ var distFS embed.FS
 const cookieName = "loungechat_session"
 
 type Server struct {
-	pv  *preview.Fetcher // nil when previews are disabled
-	up  *uploads.Service // nil when uploads are disabled
-	cfg *config.Config
-	st  *store.Store
-	mgr *core.Manager
+	brandLogo, brandIcon *brandFile
+	pv                   *preview.Fetcher // nil when previews are disabled
+	up                   *uploads.Service // nil when uploads are disabled
+	cfg                  *config.Config
+	st                   *store.Store
+	mgr                  *core.Manager
 
 	// crude per-IP login throttling
 	failMu sync.Mutex
@@ -111,6 +112,8 @@ func init() {
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
 	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}, avatars: preview.New()}
+	srv.brandLogo = loadBrandFile("logo", cfg.Branding.Logo)
+	srv.brandIcon = loadBrandFile("icon", cfg.Branding.Icon)
 	if cfg.Previews.Enabled {
 		srv.pv = preview.New()
 		if up != nil {
@@ -125,6 +128,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
+	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
+	mux.HandleFunc("GET /branding/logo", s.brandLogo.serve)
+	mux.HandleFunc("GET /branding/icon", s.brandIcon.serve)
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.sessionUser(r)
 		if err != nil {
@@ -358,6 +364,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
 		"previews":       s.pv != nil,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
+		"brand":          s.brandConfig(),
 	})
 }
 
