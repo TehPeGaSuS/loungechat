@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -800,6 +801,16 @@ func (n *NetConn) handle(m *irc.Message) {
 			b.Topic = m.Trailing()
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
 		}
+	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			who, _, _ := strings.Cut(m.Param(2), "!")
+			text := "Topic set by " + who
+			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
+				text += " on " + time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04")
+			}
+			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: text})
+		}
+	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
 	case "353":
 		if b := n.buffers[fold(m.Param(2))]; b != nil {
 			for _, entry := range strings.Fields(m.Trailing()) {
