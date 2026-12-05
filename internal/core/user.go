@@ -88,6 +88,7 @@ type NetworkInfo struct {
 	CertFP512       string            `json:"certFP512,omitempty"`    // SHA-512
 	Avatars         map[string]string `json:"avatars,omitempty"`      // folded nick → URL
 	CloudAvatars    map[string]string `json:"cloudAvatars,omitempty"` // folded nick → IRCCloud picture (fallback)
+	Bots            []string          `json:"bots,omitempty"`         // folded nicks of bots (IRCv3 bot mode)
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -107,6 +108,9 @@ func (n *NetConn) info() NetworkInfo {
 	ni.HasSASLPass = n.cfg.SASLPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
 	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser
+	for k := range n.bots {
+		ni.Bots = append(ni.Bots, k)
+	}
 	if len(n.cloud) > 0 {
 		ni.CloudAvatars = make(map[string]string, len(n.cloud))
 		for k, v := range n.cloud {

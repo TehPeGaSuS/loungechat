@@ -12,6 +12,16 @@ LoungeChat 0.2.1 (unreleased)
   and `MODE` on every attach used to.
 * `/lusers` and `/motd` from an attached client now get an answer.
 * Clicking the Settings or Help icon again closes it.
+* **IRCCloud-style messages:**
+  * Nicks carry their channel rank symbol (`~ & @ % +`) in the rank's
+    colour, in messages, the user list and before your nick in the input.
+  * A **BOT** badge for bots (IRCv3 bot mode), found with a WHOX query on
+    join and from the `bot` message tag.
+  * Extended layout: a bigger avatar beside the name, with the messages
+    lined up under it.
+  * Condensed joins/parts/quits name people, `→ moonlight joined ← Bruno43
+    quit ↔ hugo popped in`, and no longer split someone's run of messages.
+  * *Timestamps: Left/Right* in Settings → Appearance.
 * **User list grouped by rank**, IRCCloud style (as in ptirc-webchat):
   owners, admins, ops, halfops, voiced and members under coloured headers
   with their count. *Group users by rank* in Settings → Appearance turns it
@@ -32,6 +42,10 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Reconnects and restarts no longer add a line for your own rejoin to every
+  channel. The last topic shown is saved, so `Topic:` and `Topic set by`
+  appear again only when the topic changed while LoungeChat was away (after
+  upgrading, once more per channel).
 * A network you disconnected (Disconnect, Cancel connecting or
   `/disconnect`) stays disconnected after a restart, until you connect it
   again.

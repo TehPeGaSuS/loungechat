@@ -16,6 +16,7 @@ export const DEFAULTS = {
 	theme: "auto",
 	motd: true,
 	showSeconds: false,
+	timeSide: "left", // "left" | "right" (IRCCloud)
 	use12hClock: false,
 	statusMessages: "condensed", // shown | condensed | hidden
 	showIgnored: false, // show ignored users' lines (greyed) instead of a "N ignored messages" marker
@@ -65,6 +66,8 @@ function applyLocal(s) {
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
 	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
+	document.documentElement.dataset.layout = s.layout === "extended" ? "extended" : "compact";
+	document.documentElement.dataset.timeSide = s.timeSide === "right" ? "right" : "left";
 	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
 	document.documentElement.style.setProperty("--time-ch", String(5 + (s.showSeconds ? 3 : 0) + (s.use12hClock ? 3 : 0)));
 	let el = document.getElementById("user-styles");
@@ -177,7 +180,13 @@ function Appearance() {
 					<button key={v} class={(s.layout || "compact") === v ? "selected" : ""} onClick={() => setSetting("layout", v)}>{l}</button>
 				))}
 			</div>
-			<p class="setting-desc">Compact: time, nick and message on one line. Extended: a name header, then that person's messages underneath.</p>
+			<p class="setting-desc">Compact: time, nick and message on one line. Extended: avatar and name, then that person's messages underneath.</p>
+			<h2>Timestamps</h2>
+			<div class="segmented">
+				{[["left", "Left"], ["right", "Right"]].map(([v, l]) => (
+					<button key={v} class={(s.timeSide || "left") === v ? "selected" : ""} onClick={() => setSetting("timeSide", v)}>{l}</button>
+				))}
+			</div>
 			<h2>Font</h2>
 			<div class="segmented">
 				{[["default", "Default"], ["mono", "Monospace"]].map(([v, l]) => (

@@ -55,6 +55,17 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 // Previews load after the line renders; keep the view pinned to the bottom.
 let onPreviewLoad = null;
 let lineNet = null; // network of the buffer being rendered (for avatars)
+let lineRanks = new Map(); // folded nick → highest prefix symbol in the buffer being rendered
+const RANK_OF = { "~": "owner", "&": "admin", "@": "operator", "%": "halfop", "+": "voice" };
+// Rank: the nick's channel prefix (~ & @ % +) in its rank colour, as IRCCloud shows it.
+function Rank({ nick }) {
+	const p = lineRanks.get(nick?.toLowerCase());
+	return p ? <span class="rank" data-rank={RANK_OF[p] || "other"}>{p}</span> : null;
+}
+// Bot: a BOT badge for IRCv3 bot-mode users.
+function Bot({ nick, net = lineNet }) {
+	return net?.bots?.includes(nick?.toLowerCase()) ? <span class="bot-badge" title="Bot">BOT</span> : null;
+}
 
 const CHAT = ["message", "notice", "action"];
 
@@ -65,7 +76,7 @@ function Line({ m, cont }) {
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "notice":
 			// WeeChat 4.8+: -nick- / -nick:@#channel- in the prefix; server notices as "-- server: text"
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
@@ -146,13 +157,14 @@ function ExtLine({ m, cont }) {
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
 	const t = <time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>;
+	// IRCCloud style: a bigger avatar beside the name and the messages under it
 	return (
 		<div data-id={m.id} class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			{t}
-			<span class="from" />
+			<span class="from">{!cont && <Avatar net={lineNet} nick={m.nick} size={32} />}</span>
 			<div class="ext-col">
-				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} />{nick}<span class="head-time">{time(m.time)}</span></div>}
+				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 			</div>
@@ -162,6 +174,7 @@ function ExtLine({ m, cont }) {
 
 function Messages({ bufferId, net, buf }) {
 	lineNet = net;
+	lineRanks = new Map((buf?.users || []).filter((u) => u.prefix).map((u) => [u.nick.toLowerCase(), u.prefix[0]]));
 	tick.value; // subscribe: lines can be added to this buffer without its props changing
 	const ref = useRef();
 	const [reveal, setReveal] = useState(false); // "Show" on an ignored-messages marker
@@ -271,7 +284,7 @@ function Messages({ bufferId, net, buf }) {
 					const isChat = !g.msgs && CHAT.includes(g.type);
 					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
 					items.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
-					prev = isChat ? g : null;
+					prev = isChat ? g : g.msgs ? prev : null; // a condensed row doesn't break a run (IRCCloud)
 				}
 				return items;
 			})()}
@@ -325,25 +338,47 @@ function groupMessages(msgs, revealIgnored) {
 	return out;
 }
 
+// condensedText: IRCCloud-style summary of a run of status lines, by name:
+// "→ moonlight joined ← Bruno43, Beta and Alpha quit ↔ hugo popped in".
 function condensedText(msgs) {
-	const c = { join: 0, part: 0, nick: 0, kick: 0, mode: 0, chghost: 0, away: 0, back: 0 };
+	const st = new Map(); // folded nick → { nick, first, last } of join/leave
+	const nicks = [], kicks = [];
+	let modes = 0, hosts = 0, away = 0;
 	for (const m of msgs) {
-		if (m.type === "mode") c.mode += Math.max(1, (m.text.split(" ")[0] || "").replace(/[+-]/g, "").length);
-		else if (m.type === "quit") c.part++;
-		else c[m.type]++;
+		if (m.type === "join" || m.type === "part" || m.type === "quit") {
+			const k = m.nick.toLowerCase();
+			const e = st.get(k) || { nick: m.nick, first: m.type };
+			e.last = m.type;
+			st.set(k, e);
+		} else if (m.type === "nick") nicks.push([m.nick, m.text]);
+		else if (m.type === "kick") kicks.push(m.text.split(" ")[0]);
+		else if (m.type === "mode") modes += Math.max(1, (m.text.split(" ")[0] || "").replace(/[+-]/g, "").length);
+		else if (m.type === "chghost") hosts++;
+		else away++;
 	}
-	const pl = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-	const parts = [];
-	if (c.join) parts.push(pl(c.join, "user has joined", "users have joined"));
-	if (c.part) parts.push(pl(c.part, "user has left", "users have left"));
-	if (c.nick) parts.push(pl(c.nick, "user has changed nick", "users have changed nick"));
-	if (c.kick) parts.push(pl(c.kick, "user was kicked", "users were kicked"));
-	if (c.mode) parts.push(pl(c.mode, "mode was set", "modes were set"));
-	if (c.chghost) parts.push(pl(c.chghost, "user has changed hostname", "users have changed hostname"));
-	if (c.away) parts.push("marked away " + (c.away > 1 ? c.away + " times" : "once"));
-	if (c.back) parts.push("marked back " + (c.back > 1 ? c.back + " times" : "once"));
-	const text = parts.join(", ");
-	return text.charAt(0).toUpperCase() + text.slice(1);
+	const joined = [], left = [], quit = [], popped = [], out = [];
+	for (const e of st.values()) {
+		const leftType = e.last === "part" ? left : quit;
+		if (e.first === "join" && e.last === "join") joined.push(e.nick);
+		else if (e.first === "join") popped.push(e.nick); // joined and left again
+		else if (e.last === "join") popped.push(e.nick); // left and came back
+		else leftType.push(e.nick);
+	}
+	const names = (list) => {
+		const shown = list.length > 5 ? [...list.slice(0, 4), `${list.length - 4} others`] : list;
+		return shown.map((n, i) => <>{i > 0 && (i === shown.length - 1 ? " and " : ", ")}{n.includes(" ") ? n : <span class="nick" data-nick={n} style={colour(n)}>{n}</span>}</>);
+	};
+	const part = (cls, mark, list, verb) => list.length > 0 && out.push(<span class="cond-part"><span class={cls}>{mark}</span> {names(list)} {verb}</span>);
+	part("join-mark", "→", joined, "joined");
+	part("leave-mark", "←", left, "left");
+	part("leave-mark", "←", quit, "quit");
+	part("status-mark", "↔", popped, "popped in");
+	if (nicks.length) out.push(<span class="cond-part">{nicks.map(([a, b], i) => <>{i > 0 && ", "}{a} → <span class="nick" data-nick={b} style={colour(b)}>{b}</span></>)}</span>);
+	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {names(kicks)} {kicks.length > 1 ? "were" : "was"} kicked</span>);
+	if (modes) out.push(<span class="cond-part">{modes} mode{modes > 1 ? "s" : ""} set</span>);
+	if (hosts) out.push(<span class="cond-part">{hosts} host change{hosts > 1 ? "s" : ""}</span>);
+	if (away) out.push(<span class="cond-part">{away} away change{away > 1 ? "s" : ""}</span>);
+	return out;
 }
 
 function Condensed({ msgs }) {
@@ -379,7 +414,7 @@ function UserList({ buf, net }) {
 		<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
-			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix">{u.prefix?.[0]}</span>{u.nick}
+			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span>{u.nick}<Bot nick={u.nick} net={net} />
 		</button>
 	);
 	return (
@@ -432,7 +467,9 @@ function NickButton({ nick, bufferId, onDone }) {
 				onBlur={(e) => finish(true, e.currentTarget.value)} />
 		);
 	}
-	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>{nick}</button>;
+	const rank = findBuffer(bufferId)?.buf?.users?.find((u) => u.nick.toLowerCase() === nick.toLowerCase())?.prefix?.[0];
+	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>
+		{rank && <span class="rank" data-rank={RANK_OF[rank] || "other"}>{rank}</span>}{nick}</button>;
 }
 
 function Typing({ bufferId }) {

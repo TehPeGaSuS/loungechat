@@ -243,6 +243,8 @@ var migrations = []string{
 	`ALTER TABLE networks ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`,
 	// show IRCCloud users' own avatars (found from their uid/sid ident)
 	`ALTER TABLE networks ADD COLUMN irccloud_avatars BOOLEAN NOT NULL DEFAULT FALSE`,
+	// the last topic shown in the channel, so a reconnect doesn't repeat it
+	`ALTER TABLE buffers ADD COLUMN topic_seen TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -524,10 +526,11 @@ type Buffer struct {
 	LastRead  int64
 	Muted     bool
 	Pinned    int64
+	TopicSeen string
 }
 
 func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error) {
-	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read, muted, pinned FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
+	rows, err := s.query(ctx, `SELECT id, network_id, name, kind, joined, chan_key, last_read, muted, pinned, topic_seen FROM buffers WHERE network_id = ? ORDER BY id`, networkID)
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +538,7 @@ func (s *Store) Buffers(ctx context.Context, networkID int64) ([]*Buffer, error)
 	var out []*Buffer
 	for rows.Next() {
 		b := &Buffer{}
-		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead, &b.Muted, &b.Pinned); err != nil {
+		if err := rows.Scan(&b.ID, &b.NetworkID, &b.Name, &b.Kind, &b.Joined, &b.ChanKey, &b.LastRead, &b.Muted, &b.Pinned, &b.TopicSeen); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -550,6 +553,11 @@ func (s *Store) CreateBuffer(ctx context.Context, b *Buffer, key string) error {
 
 func (s *Store) SetBufferJoined(ctx context.Context, id int64, joined bool, chanKey string) error {
 	_, err := s.exec(ctx, `UPDATE buffers SET joined = ?, chan_key = ? WHERE id = ?`, joined, chanKey, id)
+	return err
+}
+
+func (s *Store) SetTopicSeen(ctx context.Context, id int64, topic string) error {
+	_, err := s.exec(ctx, `UPDATE buffers SET topic_seen = ? WHERE id = ?`, topic, id)
 	return err
 }
 

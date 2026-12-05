@@ -70,6 +70,8 @@ type NetConn struct {
 	saslOK      bool              // logged in through SASL
 	nsAlias     string            // services alias in use for IDENTIFY ("NS", then "NICKSERV")
 	monitor     bool              // ISUPPORT MONITOR
+	whox        bool              // ISUPPORT WHOX
+	whoQ        map[string]bool   // folded channels with LoungeChat's own WHO (bot flags) pending
 	keepOff     bool              // keepnick stood down for this connection (forced rename or /nick)
 	active      bool              // started and not stopped: connected, connecting or waiting to reconnect
 	tries       int               // connection attempts, to rotate through the server's addresses
@@ -79,6 +81,7 @@ type NetConn struct {
 	welcomed    bool              // the current connection got 001
 	routes      []*route          // attached clients' queries waiting for replies
 	cloud       map[string]string // folded nick → IRCCloud avatar URL (from the ident)
+	bots        map[string]bool   // folded nicks seen with the IRCv3 bot tag or RPL_WHOISBOT
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
 	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
@@ -116,6 +119,9 @@ func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
 		n.buffers[fold(b.Name)] = bs
 		n.byID[b.ID] = bs
+		if b.TopicSeen != "" {
+			n.topicSeen[fold(b.Name)] = b.TopicSeen
+		}
 	}
 	if n.buffers["*"] == nil {
 		n.getBuffer("*", "server")
@@ -509,6 +515,20 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 	}
 
+	// replies to LoungeChat's own WHO on join (bot flags): not shown, not forwarded
+	if m.Command == "354" && m.Param(1) == whoToken {
+		if strings.Contains(m.Param(3), "B") {
+			n.markBot(m.Param(2))
+		}
+		n.dropDown = true
+		return
+	}
+	if m.Command == "315" && n.whoQ[fold(m.Param(1))] {
+		delete(n.whoQ, fold(m.Param(1)))
+		n.dropDown = true
+		return
+	}
+
 	switch m.Command {
 	case "BATCH":
 		n.handleBatch(m)
@@ -630,6 +650,8 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.chLimit = parseChathistoryISupport(v)
 			case "MONITOR":
 				n.monitor = true
+			case "WHOX":
+				n.whox = true
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
@@ -684,6 +706,11 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "NICK":
 		newNick := m.Param(0)
 		n.avatarRename(from, newNick)
+		if n.bots[fold(from)] && fold(from) != fold(newNick) {
+			delete(n.bots, fold(from))
+			n.bots[fold(newNick)] = true
+			n.u.broadcast(Event{Type: "bot", NetworkID: n.cfg.ID, Nick: newNick})
+		}
 		if uh := n.hosts[fold(from)]; uh != "" {
 			n.hosts[fold(newNick)] = uh
 		}
@@ -725,8 +752,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "JOIN":
 		ch := m.Param(0)
 		b := n.getBuffer(ch, "channel")
+		rejoin := false // LoungeChat rejoining a channel you were in (reconnect, restart): no join line
 		if self {
 			clear(b.Users)
+			rejoin = b.Joined
 			if !b.Joined {
 				b.Joined = true
 				n.u.m.store.SetBufferJoined(context.Background(), b.ID, true, b.ChanKey)
@@ -741,7 +770,21 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Prefix.User != "" {
 			host = m.Prefix.User + "@" + m.Prefix.Host
 		}
-		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
+		if !rejoin {
+			n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
+		}
+		if self && n.whox { // who's a bot (WHOX flag B), for the BOT badge
+			if n.whoQ == nil {
+				n.whoQ = map[string]bool{}
+			}
+			n.whoQ[fold(ch)] = true
+			if n.outq != nil { // n.mu is held: not n.send
+				select {
+				case n.outq <- "WHO " + ch + " %tnf," + whoToken:
+				default:
+				}
+			}
+		}
 		n.sendUsers(b)
 	case "PART":
 		b := n.buffers[fold(m.Param(0))]
@@ -876,6 +919,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		if typ == "notice" && b.Kind == "channel" && !strings.EqualFold(target, b.Name) {
 			tgt = target // @#channel (status notice)
 		}
+		if _, ok := m.Tags["bot"]; ok && !self {
+			n.markBot(from)
+		} else if _, ok := m.Tags["draft/bot"]; ok && !self {
+			n.markBot(from)
+		}
 		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt,
 			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
 	case "TOPIC":
@@ -883,7 +931,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			b.Topic = m.Trailing()
 			n.addMsg(b, &store.Message{Time: t, Type: "topic", Nick: from, Text: b.Topic})
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
-			n.topicSeen[fold(b.Name)] = b.Topic // already shown as a topic change
+			n.setTopicSeen(b) // already shown as a topic change
 		}
 	case "332":
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
@@ -898,7 +946,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			} else {
 				delete(n.topicQ, k)
 			}
-			n.topicSeen[k] = b.Topic
+			n.setTopicSeen(b)
 		}
 	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
@@ -951,6 +999,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
 	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401", "344", "350", "569":
+		if m.Command == "335" { // RPL_WHOISBOT
+			n.markBot(m.Param(1))
+		}
 		if n.whoisLine(m, t) {
 			return
 		}
@@ -967,6 +1018,35 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: typ, Text: strings.Join(params, " ")})
 	}
+}
+
+// setTopicSeen remembers the topic shown in b, also across restarts.
+// Caller holds n.mu.
+func (n *NetConn) setTopicSeen(b *bufState) {
+	k := fold(b.Name)
+	if n.topicSeen[k] == b.Topic {
+		return
+	}
+	n.topicSeen[k] = b.Topic
+	b.TopicSeen = b.Topic
+	n.u.m.store.SetTopicSeen(context.Background(), b.ID, b.Topic)
+}
+
+// whoToken marks the WHOX replies to LoungeChat's own WHO.
+const whoToken = "152"
+
+// markBot records a bot (IRCv3 bot mode), shown with a BOT badge.
+// Caller holds n.mu.
+func (n *NetConn) markBot(nick string) {
+	k := fold(nick)
+	if nick == "" || n.bots[k] {
+		return
+	}
+	if n.bots == nil {
+		n.bots = map[string]bool{}
+	}
+	n.bots[k] = true
+	n.u.broadcast(Event{Type: "bot", NetworkID: n.cfg.ID, Nick: nick})
 }
 
 func (n *NetConn) partSelf(b *bufState) {

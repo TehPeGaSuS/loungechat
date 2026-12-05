@@ -781,4 +781,42 @@ html[data-scheme="dark"] .userlist .user-group[data-rank="voice"] { --strip: #33
 }
 .userlist .user-group:first-child .user-group-header { margin-top: 0; }
 .userlist .user-group .user { margin: 0 6px; width: calc(100% - 12px); }
-.userlist .user-group .prefix { display: none; } /* the header shows it */
+
+/* IRCCloud style ------------------------------------------------------ */
+/* Rank symbol before nicks in messages, in IRCCloud's rank colours. */
+:is(.line, .input-nick, .userlist) .rank { font-weight: 700; margin-right: 1px; color: var(--rank, var(--muted)); }
+:is(.line, .input-nick, .userlist) .rank[data-rank="owner"] { --rank: #E7AA00; }
+:is(.line, .input-nick, .userlist) .rank[data-rank="admin"] { --rank: #6500A5; }
+:is(.line, .input-nick, .userlist) .rank[data-rank="operator"] { --rank: #BA1719; }
+:is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #B55900; }
+:is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #25B100; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="owner"] { --rank: #ffd75e; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="admin"] { --rank: #c872ff; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="operator"] { --rank: #f4a9aa; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #ffbf82; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #99ff7e; }
+/* BOT badge */
+.bot-badge { flex: none; margin-left: 5px; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 15px; color: var(--muted); background: var(--subtle); border: 1px solid var(--border); }
+/* Extended: a narrow gutter with a 32px avatar beside name + messages;
+ * status and condensed lines use the same text column. */
+html[data-layout="extended"] .line .from { width: 48px; padding-right: 8px; }
+html[data-layout="extended"] .line.ext > .from { display: flex; justify-content: flex-end; align-items: flex-start; padding-top: 8px; overflow: visible; }
+html[data-layout="extended"] .line.ext > .from .avatar { margin: 2px 0 0; }
+html[data-layout="extended"] .line.ext .ext-head .avatar { display: none; }
+html[data-avatars="off"] .line.ext > .from .avatar { display: none; }
+/* condensed: parts side by side */
+.line.t-condensed .text { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.line.t-condensed .text .nick { font-weight: 500; color: inherit !important; }
+.cond-part .join-mark { color: #3fb950; }
+.cond-part .leave-mark { color: #e5534b; }
+/* Timestamps on the right */
+html[data-time-side="right"] .line > time { order: 9; padding: 2px 14px 2px 8px; text-align: right; }
+html[data-time-side="right"] .line .text, html[data-time-side="right"] .line.ext .ext-col { padding-right: 6px; }
+html[data-time-side="right"] .line > .from { padding-left: 12px; }
+html[data-time-side="right"] .line.ext.cont > time { visibility: visible; }
+@media (max-width: 768px) {
+	html[data-layout="extended"] .line.ext > .from { display: none; }
+	html[data-layout="extended"] .line.ext .ext-head .avatar { display: inline-block; }
+	html[data-time-side="right"] .line > time { order: 0; padding: 2px 0 2px 10px; text-align: left; }
+}
+.userlist .user .rank { min-width: 1ch; margin-right: 2px; }

@@ -186,6 +186,9 @@ attached, with your own message, and back when one connects.
 The user list is grouped by rank (owners, admins, ops, halfops, voiced,
 members), each group under a coloured header with its count. **Settings →
 Appearance → Group users by rank** turns it back into one list.
+Nicks show their highest rank symbol in the rank's colour, in the user
+list, in messages and before your own nick in the input. Bots (IRCv3 bot
+mode) get a **BOT** badge.
 
 ## Avatars
 
@@ -229,9 +232,10 @@ them: on the others it sees and does nothing.
 **Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes),
 message layout (**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
-that person's messages underneath, grouped while they keep talking), font
+that person's messages underneath, grouped while they keep talking; joins and
+quits in between don't break the group), font
 (**Default** or **Monospace** for messages, user list and input),
-timestamps, link previews, status messages (show, condense, hide), coloured
+timestamps (left or right), link previews, status messages (show, condense, hide), coloured
 nicks, avatars, and your own CSS.
 
 ## Settings sync and sessions
