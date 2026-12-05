@@ -387,6 +387,7 @@ type clientMsg struct {
 	Type     string         `json:"type"`
 	BufferID int64          `json:"bufferId"`
 	Text     string         `json:"text"`
+	ReplyTo  string         `json:"replyTo"`
 	Before   int64          `json:"before"`
 	Limit    int            `json:"limit"`
 	MsgID    int64          `json:"msgId"`
@@ -498,7 +499,9 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		var opErr error
 		switch m.Type {
 		case "input":
-			opErr = us.Input(m.BufferID, m.Text)
+			opErr = us.Input(m.BufferID, m.Text, m.ReplyTo)
+		case "thread":
+			ev, opErr = us.Thread(m.BufferID, m.Text)
 		case "search":
 			h, err := us.Search(m.Text, m.ID, m.BufferID, m.Before)
 			ev, opErr = &h, err

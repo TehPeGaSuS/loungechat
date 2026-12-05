@@ -115,6 +115,16 @@ shortcuts, every command and the version.
 Anything else is sent to the server as is, so `/ns identify`, `/cs op` and
 similar work.
 
+## Reply threads
+
+On networks with IRCv3 message tags, replies (`+draft/reply`) are shown the
+IRCCloud way: the original message and its replies get a speech bubble in the
+margin. Click it to open **Thread from #channel** beside the chat, with the
+whole thread and an input to reply in it. Hover any message and click its
+bubble to start a thread. **Collapse threads** (in the panel or **Settings →
+Appearance**) hides replies from the channel; the original then shows "3
+replies: Fox, Teco", which opens the thread.
+
 ## Search and highlights
 
 The **magnifier** in the channel header (or **Ctrl+F**) searches this

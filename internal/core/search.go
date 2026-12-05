@@ -93,3 +93,15 @@ func (u *UserState) Around(bufferID, msgID int64) (Event, error) {
 	ev.Messages = append(older, newer...)
 	return ev, nil
 }
+
+// Thread returns a reply thread (root msgid) in a buffer.
+func (u *UserState) Thread(bufferID int64, root string) (*Event, error) {
+	if _, b := u.findBuffer(bufferID); b == nil || root == "" {
+		return nil, fmt.Errorf("no such buffer")
+	}
+	msgs, err := u.m.store.Thread(context.Background(), bufferID, root)
+	if err != nil {
+		return nil, err
+	}
+	return &Event{Type: "thread", BufferID: bufferID, Query: root, Messages: msgs}, nil
+}

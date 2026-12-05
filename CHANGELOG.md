@@ -2,6 +2,13 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Reply threads** (IRCv3 `+draft/reply`), IRCCloud style: messages in a
+  thread get a speech bubble in the margin; click it for the *Thread from
+  #channel* panel, with its own input to reply. Hover any message for the
+  bubble to start a thread. *Collapse threads* (Settings → Appearance, or the
+  panel) keeps replies out of the channel and shows "3 replies: Fox, Teco"
+  under the original instead. Replies are stored, so threads survive
+  restarts. The database gets two columns on upgrade.
 * **WHOIS replies** (Settings → General): *Popup* (default, IRCCloud
   style: name and account, mask, server, bot/secure, channels grouped by
   rank, clickable, idle time), *Query* (the lines go to a query with that

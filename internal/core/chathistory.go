@@ -179,7 +179,7 @@ func (n *NetConn) handleHistoryLine(m *irc.Message, bi *batchInfo) {
 		}
 	}
 	b := n.getBuffer(target, kind)
-	msg := &store.Message{BufferID: b.ID, Time: msgTime(m), Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"],
+	msg := &store.Message{BufferID: b.ID, Time: msgTime(m), Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], ReplyTo: replyTag(m.Tags),
 		Highlight: !self && !b.Muted && (kind == "query" || n.isHighlight(text))}
 	if !self && m.Prefix != nil {
 		if ig := n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, target); ig != "" {

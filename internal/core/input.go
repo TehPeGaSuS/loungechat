@@ -6,11 +6,15 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/irc.v4"
+
 	"loungechat/internal/store"
 )
 
 // Input handles a line typed into a buffer: plain text or a /command.
-func (u *UserState) Input(bufferID int64, text string) error {
+// Input runs a line typed in a buffer. replyTo is the msgid it answers
+// (IRCv3 +draft/reply), "" for none.
+func (u *UserState) Input(bufferID int64, text, replyTo string) error {
 	n, b := u.findBuffer(bufferID)
 	if b == nil {
 		return fmt.Errorf("no such buffer")
@@ -34,7 +38,7 @@ func (u *UserState) Input(bufferID int64, text string) error {
 		if drop {
 			continue
 		}
-		if err := n.say(b.Name, "PRIVMSG", "message", line); err != nil {
+		if err := n.sayReply(b.Name, "PRIVMSG", "message", line, replyTo); err != nil {
 			return err
 		}
 	}
@@ -67,7 +71,27 @@ func splitText(text string, limit int) []string {
 // say sends PRIVMSG/NOTICE (type "action" wraps CTCP ACTION) and records it
 // locally unless the server echoes it back.
 func (n *NetConn) say(target, verb, typ, text string) error {
+	return n.sayReply(target, verb, typ, text, "")
+}
+
+// replyTag is the msgid a message answers (+draft/reply or +reply), or "".
+func replyTag(tags irc.Tags) string {
+	if v := tags["+draft/reply"]; v != "" {
+		return v
+	}
+	return tags["+reply"]
+}
+
+func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 	limit := n.maxPayload(target)
+	tag := ""
+	n.mu.Lock()
+	if replyTo != "" && n.caps["message-tags"] && !strings.ContainsAny(replyTo, " ;\\\r\n") {
+		tag = "@+draft/reply=" + replyTo + " "
+	} else {
+		replyTo = ""
+	}
+	n.mu.Unlock()
 	if typ == "action" {
 		limit -= 9
 	}
@@ -76,7 +100,7 @@ func (n *NetConn) say(target, verb, typ, text string) error {
 		if typ == "action" {
 			payload = "\x01ACTION " + part + "\x01"
 		}
-		if err := n.send(verb + " " + target + " :" + payload); err != nil {
+		if err := n.send(tag + verb + " " + target + " :" + payload); err != nil {
 			return err
 		}
 		n.mu.Lock()
@@ -91,7 +115,7 @@ func (n *NetConn) say(target, verb, typ, text string) error {
 			} else {
 				b = n.getBuffer(target, kind)
 			}
-			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true})
+			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true, ReplyTo: replyTo})
 		}
 		n.mu.Unlock()
 	}

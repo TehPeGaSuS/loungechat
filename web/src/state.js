@@ -1,5 +1,6 @@
 import { stripIRC } from "./format.jsx";
 import { signal } from "@preact/signals";
+import { threadView } from "./thread.jsx";
 import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
 import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
@@ -162,6 +163,12 @@ function handle(ev) {
 			const lastId = h.msgs[h.msgs.length - 1]?.id || 0;
 			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
 			if (h.loaded && !h.detached) h.msgs.push(ev.msg);
+			if (ev.msg.thread) { // a reply: count it on its root, and show it in an open thread
+				const root = h.msgs.find((x) => x.msgid === ev.msg.thread);
+				if (root) root.replies = (root.replies || 0) + 1;
+				const tv = threadView.value;
+				if (tv && tv.bufferId === ev.bufferId && tv.root === ev.msg.thread && tv.msgs) threadView.value = { ...tv, msgs: [...tv.msgs, ev.msg] };
+			}
 			const { buf } = findBuffer(ev.bufferId);
 			// PM blocker (like query_blocker.pl): also show the attempt in the
 			// buffer this tab is looking at. Display-only, never stored.
@@ -275,6 +282,11 @@ function handle(ev) {
 		case "topic": {
 			const { buf } = findBuffer(ev.bufferId);
 			if (buf) buf.topic = ev.topic;
+			break;
+		}
+		case "thread": {
+			const tv = threadView.value;
+			if (tv && tv.bufferId === ev.bufferId && tv.root === ev.query) threadView.value = { ...tv, msgs: ev.messages || [] };
 			break;
 		}
 		case "whois":

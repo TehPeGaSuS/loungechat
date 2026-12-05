@@ -46,6 +46,7 @@ export const DEFAULTS = {
 	highlightExceptions: "",
 	// general
 	autoAway: false,
+	collapseThreads: false,
 	whoisOutput: "popup",
 	awayMessage: "",
 	uploadProvider: "", // "" = built-in
@@ -204,6 +205,7 @@ function Appearance() {
 			</div>
 			<p class="setting-desc">Messages, user list and input, in pixels (14 is the default).</p>
 			<h2>User list</h2>
+			<Toggle k="collapseThreads" label="Collapse threads" desc="Replies are shown only in their thread; the original message shows how many replies it has and who wrote them." />
 			<Toggle k="groupUsers" label="Group users by rank" desc="Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style" />
 			<h2>Messages</h2>
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />

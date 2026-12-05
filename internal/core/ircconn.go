@@ -937,7 +937,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		} else if _, ok := m.Tags["draft/bot"]; ok && !self {
 			n.markBot(from)
 		}
-		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt,
+		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt, ReplyTo: replyTag(m.Tags),
 			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
@@ -1321,7 +1321,7 @@ func (n *NetConn) runPerform(text string) {
 		if !strings.HasPrefix(line, "/") {
 			line = "/quote " + line
 		}
-		if err := n.u.Input(srv.ID, line); err != nil {
+		if err := n.u.Input(srv.ID, line, ""); err != nil {
 			n.status("Perform: " + err.Error())
 		}
 	}

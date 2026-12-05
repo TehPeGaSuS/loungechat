@@ -245,6 +245,11 @@ var migrations = []string{
 	`ALTER TABLE networks ADD COLUMN irccloud_avatars BOOLEAN NOT NULL DEFAULT FALSE`,
 	// the last topic shown in the channel, so a reconnect doesn't repeat it
 	`ALTER TABLE buffers ADD COLUMN topic_seen TEXT NOT NULL DEFAULT ''`,
+	// replies (IRCv3 +draft/reply): thread = the root message's msgid on a
+	// reply; replies = how many replies a root has
+	`ALTER TABLE messages ADD COLUMN thread TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE messages ADD COLUMN replies INTEGER NOT NULL DEFAULT 0`,
+	`CREATE INDEX messages_thread ON messages (buffer_id, thread) WHERE thread <> ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -623,7 +628,12 @@ type Message struct {
 	Text      string `json:"text,omitempty"`
 	Self      bool   `json:"self,omitempty"`
 	Highlight bool   `json:"highlight,omitempty"`
-	MsgID     string `json:"-"`
+	MsgID     string `json:"msgid,omitempty"`
+	// ReplyTo is the msgid a new message answers (not stored); Thread is the
+	// thread's root msgid, Replies the number of replies a root has.
+	ReplyTo string `json:"-"`
+	Thread  string `json:"thread,omitempty"`
+	Replies int    `json:"replies,omitempty"`
 	// Ignored is the ignore mask the sender matched when the line arrived
 	// ("" = not ignored). Such lines are kept but hidden by the client.
 	Ignored string `json:"ignored,omitempty"`
@@ -632,8 +642,48 @@ type Message struct {
 }
 
 func (s *Store) AddMessage(ctx context.Context, m *Message) error {
-	return s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid, ignored, target) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID, m.Ignored, m.Target).Scan(&m.ID)
+	if m.ReplyTo != "" && m.Thread == "" {
+		// the thread's root: the parent's root, or the parent itself
+		var parentThread string
+		if err := s.queryRow(ctx, `SELECT thread FROM messages WHERE buffer_id = ? AND msgid = ? LIMIT 1`, m.BufferID, m.ReplyTo).Scan(&parentThread); err == nil && parentThread != "" {
+			m.Thread = parentThread
+		} else {
+			m.Thread = m.ReplyTo
+		}
+	}
+	if err := s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid, ignored, target, thread) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID, m.Ignored, m.Target, m.Thread).Scan(&m.ID); err != nil {
+		return err
+	}
+	if m.Thread != "" {
+		_, err := s.exec(ctx, `UPDATE messages SET replies = replies + 1 WHERE buffer_id = ? AND msgid = ?`, m.BufferID, m.Thread)
+		return err
+	}
+	return nil
+}
+
+const msgCols = `id, buffer_id, time, type, nick, text, self, highlight, ignored, target, msgid, thread, replies`
+
+func scanMsg(rows interface{ Scan(...any) error }, m *Message) error {
+	return rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored, &m.Target, &m.MsgID, &m.Thread, &m.Replies)
+}
+
+// Thread returns a thread's root message (when stored) and its replies, oldest first.
+func (s *Store) Thread(ctx context.Context, bufferID int64, root string) ([]Message, error) {
+	rows, err := s.query(ctx, `SELECT `+msgCols+` FROM messages WHERE buffer_id = ? AND (msgid = ? OR thread = ?) ORDER BY time, id LIMIT 500`, bufferID, root, root)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := scanMsg(rows, &m); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // HasMessage reports whether a history line is already stored: by msgid
@@ -679,7 +729,7 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 			return nil, err
 		}
 	}
-	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight, ignored, target FROM messages
+	rows, err := s.query(ctx, `SELECT `+msgCols+` FROM messages
 		WHERE buffer_id = ? AND (time < ? OR (time = ? AND id < ?)) ORDER BY time DESC, id DESC LIMIT ?`, bufferID, bt, bt, bid, limit)
 	if err != nil {
 		return nil, err
@@ -688,7 +738,7 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 	var out []Message
 	for rows.Next() {
 		var m Message
-		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored, &m.Target); err != nil {
+		if err := scanMsg(rows, &m); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -1430,7 +1480,7 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 		}
 		return nil, err
 	}
-	rows, err := s.query(ctx, `SELECT id, buffer_id, time, type, nick, text, self, highlight, ignored, target FROM messages
+	rows, err := s.query(ctx, `SELECT `+msgCols+` FROM messages
 		WHERE buffer_id = ? AND (time > ? OR (time = ? AND id >= ?)) ORDER BY time, id LIMIT ?`, bufferID, t, t, id, limit)
 	if err != nil {
 		return nil, err
@@ -1439,7 +1489,7 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 	var out []Message
 	for rows.Next() {
 		var m Message
-		if err := rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored, &m.Target); err != nil {
+		if err := scanMsg(rows, &m); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

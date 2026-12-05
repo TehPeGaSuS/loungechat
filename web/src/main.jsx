@@ -22,6 +22,7 @@ import { IgnoreWindow } from "./ignores.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
+import { ThreadPanel, ThreadMark, ThreadSummary } from "./thread.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
 function Login() {
@@ -117,6 +118,7 @@ function Line({ m, cont }) {
 		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
+			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
 			{body}
 			{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 		</div>
@@ -166,6 +168,7 @@ function ExtLine({ m, cont }) {
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			{t}
 			<span class="from" />
+			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
 				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
@@ -271,6 +274,7 @@ function Messages({ bufferId, net, buf }) {
 				// Extended: each person's run of lines is one block, so its avatar
 				// can stay in view (sticky) while you scroll through it.
 				const ext = settings.value.layout === "extended";
+				const collapseThreads = !!settings.value.collapseThreads;
 				let run = null;
 				const closeRun = () => {
 					if (!run) return;
@@ -299,11 +303,13 @@ function Messages({ bufferId, net, buf }) {
 						items.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
 						prev = null;
 					}
+					if (collapseThreads && !g.msgs && g.thread && h.msgs.some((x) => x.msgid === g.thread)) continue; // shown in the thread
 					const isChat = !g.msgs && CHAT.includes(g.type);
 					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
 					if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
 					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
 					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
+					if (collapseThreads && !g.msgs && g.replies > 0) add(<ThreadSummary key={"t" + g.id} m={g} bufferId={bufferId} msgs={h.msgs} />);
 					prev = isChat ? g : g.msgs ? prev : null; // a condensed row doesn't break a run (IRCCloud)
 				}
 				closeRun();
@@ -928,7 +934,9 @@ function App() {
 						<Input bufferId={buf.id} nick={net.currentNick} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])}
 							channels={net.buffers.filter((b) => b.kind === "channel").map((b) => b.name)} />
 					</div>
-					{ui.value.panel
+					{ui.value.panel?.mode === "thread"
+						? <ThreadPanel bufferId={ui.value.panel.bufferId} root={ui.value.panel.root} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
+						: ui.value.panel
 						? <FindPanel mode={ui.value.panel.mode} initialScope={ui.value.panel.scope} buf={buf} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
 						: buf.kind === "channel" && showUsers && <><div class="userlist-overlay" onClick={() => setShowUsers(false)} /><UserList buf={buf} net={net} /></>}
 				</div>
