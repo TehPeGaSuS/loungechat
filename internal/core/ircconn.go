@@ -815,6 +815,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			b.Topic = m.Trailing()
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
+			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Topic: " + b.Topic})
 		}
 	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
@@ -824,6 +825,12 @@ func (n *NetConn) handle(m *irc.Message) {
 				text += " on " + time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04")
 			}
 			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: text})
+		}
+	case "331": // RPL_NOTOPIC
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "No topic is set"})
+		} else {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Param(1) + " has no topic"})
 		}
 	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
 	case "353":

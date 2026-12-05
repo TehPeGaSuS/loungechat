@@ -1,4 +1,6 @@
 // Help window: commands, keyboard shortcuts, tips, version.
+
+const REPO = "https://github.com/TehPeGaSuS/loungechat";
 import { COMMANDS } from "./complete.jsx";
 import { serverCfg } from "./upload.jsx";
 import { brand } from "./brand.jsx";
@@ -37,7 +39,10 @@ export function HelpWindow({ onClose }) {
 				<button class="hdr-btn" title="Close" onClick={onClose}><Icon name="close" size={18} /></button>
 			</div>
 			<div class="container help">
-				<p class="help-about"><strong>{brand().name}</strong>{v && <> · {brand().name !== "LoungeChat" && "LoungeChat "}<code>{v}</code></>}</p>
+				<p class="help-about">{brand().name === "LoungeChat"
+					? <a href={REPO} target="_blank" rel="noopener"><strong>LoungeChat</strong></a>
+					: <><strong>{brand().name}</strong>{" · "}<a href={REPO} target="_blank" rel="noopener">LoungeChat</a></>}
+					{v && <> · <code>{v}</code></>}</p>
 				<h2>Keyboard shortcuts</h2>
 				<table class="help-table"><tbody>
 					{KEYS.map(([k, d]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{d}</td></tr>)}
