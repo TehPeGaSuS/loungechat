@@ -304,12 +304,12 @@ func (n *NetConn) session(ctx context.Context) error {
 	go func() { // a server that never welcomes us: give up and try the next address
 		select {
 		case <-sessCtx.Done():
-		case <-time.After(60 * time.Second):
+		case <-time.After(120 * time.Second):
 			n.mu.Lock()
 			stuck := !n.connected
 			n.mu.Unlock()
 			if stuck {
-				n.status("No welcome from the server after 60 s; trying another address")
+				n.status("No welcome from the server after 2 minutes; trying another address")
 				raw.Close()
 			}
 		}
