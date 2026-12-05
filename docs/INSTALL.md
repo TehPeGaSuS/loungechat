@@ -67,6 +67,50 @@ sudo systemctl daemon-reload && sudo systemctl enable --now loungechat
 journalctl -u loungechat -f
 ```
 
+### As a user service (no root)
+
+To run LoungeChat as an ordinary user, for example a dedicated `loungechat`
+account, with the binary and config in its home directory:
+
+```ini
+# ~/.config/systemd/user/loungechat.service
+[Unit]
+Description=LoungeChat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/loungechat
+ExecStart=%h/loungechat/loungechat -config %h/loungechat/config.toml serve
+Restart=on-failure
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload && systemctl --user enable --now loungechat
+journalctl --user -u loungechat -f
+```
+
+User services stop when the user logs out, unless lingering is on. Enable it
+once, as root, so LoungeChat starts at boot and keeps running without a
+login:
+
+```sh
+sudo loginctl enable-linger loungechat
+```
+
+If you log in as that user with `su` or `sudo -u`, `systemctl --user` may
+fail with "Failed to connect to bus". Log in over SSH instead, or use
+`sudo machinectl shell loungechat@`.
+
+A user service can't bind ports below 1024. Keep `listen` on a high port
+behind the reverse proxy, and run identd behind oidentd as described in
+`config.example.toml` (`listen = "127.0.0.1:1133"`, plus the
+`force forward` line in oidentd's config for that user).
+
 On shutdown LoungeChat sends `QUIT` to every network and closes attached
 clients cleanly.
 
