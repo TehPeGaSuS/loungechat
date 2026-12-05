@@ -727,6 +727,38 @@ function App() {
 		return () => window.removeEventListener("focus", onFocus);
 	}, []);
 
+	// Phones: swipe right opens the channel list (or closes the user list),
+	// swipe left opens the user list (or closes the channel list).
+	const usersRef = useRef(showUsers);
+	usersRef.current = showUsers;
+	useEffect(() => {
+		let x0 = 0, y0 = 0, t0 = 0, skip = false;
+		const start = (e) => {
+			const t = e.touches[0];
+			x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+			// let horizontal scrollers (code blocks, settings tabs) and text selection be
+			skip = e.touches.length > 1 || !!e.target.closest("pre, .settings-tabs, textarea, input, .emoji-popup, .color-popup");
+		};
+		const end = (e) => {
+			if (skip || window.innerWidth > 768) return;
+			const t = e.changedTouches[0];
+			const dx = t.clientX - x0, dy = t.clientY - y0;
+			if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - t0 > 800) return;
+			const menuOpen = document.body.classList.contains("menu-open");
+			if (dx > 0) {
+				if (usersRef.current) setShowUsers(false);
+				else document.body.classList.add("menu-open");
+			} else if (menuOpen) {
+				document.body.classList.remove("menu-open");
+			} else if (findBuffer(activeId.value).buf?.kind === "channel") {
+				setShowUsers(true);
+			}
+		};
+		document.addEventListener("touchstart", start, { passive: true });
+		document.addEventListener("touchend", end, { passive: true });
+		return () => { document.removeEventListener("touchstart", start); document.removeEventListener("touchend", end); };
+	}, []);
+
 	useEffect(applyBrand, [serverCfg.value]);
 	if (auth.value === "unknown") return null;
 	if (auth.value === "loggedOut") return <Login />;
@@ -782,7 +814,7 @@ function App() {
 					</div>
 					{ui.value.panel
 						? <FindPanel mode={ui.value.panel.mode} initialScope={ui.value.panel.scope} buf={buf} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
-						: buf.kind === "channel" && showUsers && <UserList buf={buf} net={net} />}
+						: buf.kind === "channel" && showUsers && <><div class="userlist-overlay" onClick={() => setShowUsers(false)} /><UserList buf={buf} net={net} /></>}
 				</div>
 			</div>
 		);

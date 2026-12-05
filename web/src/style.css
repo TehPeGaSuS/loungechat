@@ -314,6 +314,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 	.line .from { width: auto; max-width: 45%; padding-right: 6px; }
 	.line .text { border-left: 0; padding-left: 0; padding-right: 10px; flex-basis: 100%; padding-left: 10px; }
 	.userlist { position: fixed; right: 0; top: 50px; bottom: 0; z-index: 15; box-shadow: -4px 0 16px var(--shadow); }
+	.userlist-overlay { position: fixed; inset: 50px 0 0 0; z-index: 14; background: var(--backdrop); }
 	.connect-row { flex-direction: column; align-items: stretch; gap: 4px; }
 	.connect-row > label:first-child { width: auto; text-align: left; }
 	.chat-input { margin: 0 8px max(8px, env(safe-area-inset-bottom)); }
@@ -736,3 +737,6 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 
 .chat-input { position: relative; }
 .chat-input .typing { position: absolute; left: 12px; bottom: 100%; padding: 2px 8px; font-size: 12px; font-style: italic; color: var(--muted); pointer-events: none; }
+
+.userlist-overlay { display: none; }
+@media (max-width: 768px) { .userlist-overlay { display: block; } }

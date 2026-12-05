@@ -42,6 +42,8 @@ op/voice/kick for the modes you're allowed to set, ignore. **Shift+right-click**
 gives the browser's own menu.
 
 `#channels` in messages are clickable. The user list has a search box.
+On phones, **swipe right** for the channel list and **swipe left** for the
+user list; tap outside to close them.
 **Pin to top** (in a channel's or query's menu) keeps it above the others in
 its network, in the order you pinned them.
 
