@@ -917,3 +917,18 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 	html[data-time-side="right"] .ext-run > .run-av { left: 14px; }
 	html[data-time-side="right"][data-layout="extended"] .line.ext > .from, html[data-time-side="right"][data-layout="extended"] .line > .from { width: 54px; }
 }
+/* reactions */
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 2px; flex-basis: 100%; }
+.line:not(.ext) .reactions { padding-left: var(--text-start, 0); }
+.reaction { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 99px; background: var(--subtle); color: var(--fg); font-size: 12.5px; cursor: pointer; }
+.reaction .emoji { font-size: 14px; }
+.reaction.mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.reaction:hover { filter: brightness(1.15); }
+.react-btn { position: absolute; right: 90px; top: 0; z-index: 2; display: none; place-items: center; width: 26px; height: 22px; border: 1px solid var(--border); border-radius: 6px; background: var(--menu-bg); color: var(--muted); cursor: pointer; }
+.line:hover > .react-btn { display: grid; }
+.react-btn:hover { color: var(--accent); }
+@media (hover: none) { .react-btn { display: none !important; } }
+.react-picker-backdrop { position: fixed; inset: 0; z-index: 1000; }
+.react-picker { position: fixed; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--menu-bg); box-shadow: 0 8px 24px var(--shadow); }
+.react-picker button { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; font-size: 20px; cursor: pointer; }
+.react-picker button:hover { background: var(--subtle); }

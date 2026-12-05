@@ -48,6 +48,9 @@ type Event struct {
 	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
+	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
+	Remove    bool                  `json:"remove,omitempty"` // react: taken back
+	Ref       string                `json:"ref,omitempty"`    // react: the msgid reacted to
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
@@ -99,7 +102,7 @@ type NetworkInfo struct {
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
 	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, Topic: b.Topic,
-		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: usersList(b)}
+		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: n.usersList(b)}
 }
 
 func (n *NetConn) info() NetworkInfo {

@@ -388,6 +388,7 @@ type clientMsg struct {
 	BufferID int64          `json:"bufferId"`
 	Text     string         `json:"text"`
 	ReplyTo  string         `json:"replyTo"`
+	Remove   bool           `json:"remove"`
 	Before   int64          `json:"before"`
 	Limit    int            `json:"limit"`
 	MsgID    int64          `json:"msgId"`
@@ -500,6 +501,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		switch m.Type {
 		case "input":
 			opErr = us.Input(m.BufferID, m.Text, m.ReplyTo)
+		case "react":
+			opErr = us.React(m.BufferID, m.ReplyTo, m.Text, m.Remove)
 		case "thread":
 			ev, opErr = us.Thread(m.BufferID, m.Text)
 		case "search":

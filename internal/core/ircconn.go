@@ -28,7 +28,8 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 // chanUser is one member of a channel.
 type chanUser struct {
 	Nick   string `json:"nick"`
-	Prefix string `json:"prefix"` // e.g. "@" or "@+" with multi-prefix
+	Prefix string `json:"prefix"`         // e.g. "@" or "@+" with multi-prefix
+	Host   string `json:"host,omitempty"` // user@host when known (hover in the user list)
 }
 
 // bufState is the live (non-persisted) state of a buffer.
@@ -438,13 +439,15 @@ func (n *NetConn) addMsg(b *bufState, m *store.Message) {
 }
 
 func (n *NetConn) sendUsers(b *bufState) {
-	n.u.broadcast(Event{Type: "users", NetworkID: n.cfg.ID, BufferID: b.ID, Users: usersList(b)})
+	n.u.broadcast(Event{Type: "users", NetworkID: n.cfg.ID, BufferID: b.ID, Users: n.usersList(b)})
 }
 
-func usersList(b *bufState) []chanUser {
+func (n *NetConn) usersList(b *bufState) []chanUser {
 	out := make([]chanUser, 0, len(b.Users))
-	for _, u := range b.Users {
-		out = append(out, *u)
+	for k, u := range b.Users {
+		c := *u
+		c.Host = n.hosts[k]
+		out = append(out, c)
 	}
 	return out
 }
@@ -532,6 +535,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	if m.Command == "315" && n.whoQ[fold(m.Param(1))] {
 		delete(n.whoQ, fold(m.Param(1)))
 		n.dropDown = true
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			n.sendUsers(b) // now with everyone's user@host
+		}
 		return
 	}
 
@@ -859,7 +865,17 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.sendUsers(b)
 			}
 		}
-	case "TAGMSG": // IRCv3 client tags; only +typing is shown
+	case "TAGMSG": // IRCv3 client tags: +typing, and reactions
+		if emoji, ref, remove := reactTags(m.Tags); emoji != "" && ref != "" && n.curIgn == "" {
+			target := strings.TrimLeft(m.Param(0), n.prefixSym)
+			if !n.isChannel(target) && !self {
+				target = from
+			}
+			if b := n.buffers[fold(target)]; b != nil {
+				n.react(b, ref, from, emoji, remove)
+			}
+			return
+		}
 		state := m.Tags["+typing"]
 		if state == "" {
 			state = m.Tags["+draft/typing"]
@@ -1355,4 +1371,62 @@ func (n *NetConn) forgetIP(ip string) {
 	id := n.cfg.ID
 	n.mu.Unlock()
 	_ = n.u.m.store.SetLastIP(context.Background(), id, "")
+}
+
+// reactTags reads an IRCv3 reaction: +draft/react (or +draft/unreact) with
+// +draft/reply naming the message.
+func reactTags(tags irc.Tags) (emoji, ref string, remove bool) {
+	ref = replyTag(tags)
+	if e := tags["+draft/react"]; e != "" {
+		return e, ref, false
+	}
+	if e := tags["+react"]; e != "" {
+		return e, ref, false
+	}
+	if e := tags["+draft/unreact"]; e != "" {
+		return e, ref, true
+	}
+	return "", ref, false
+}
+
+// react stores a reaction and tells the browsers. Called with n.mu held.
+func (n *NetConn) react(b *bufState, ref, nick, emoji string, remove bool) {
+	if len(emoji) > 64 {
+		return
+	}
+	changed, err := n.u.m.store.React(context.Background(), b.ID, ref, nick, emoji, time.Now().UnixMilli(), remove)
+	if err != nil || !changed {
+		return
+	}
+	n.u.broadcast(Event{Type: "react", NetworkID: n.cfg.ID, BufferID: b.ID, Ref: ref, Nick: nick, Emoji: emoji, Remove: remove})
+}
+
+// React sends the user's reaction to a message (msgid) in a buffer.
+func (u *UserState) React(bufferID int64, ref, emoji string, remove bool) error {
+	n, b := u.findBuffer(bufferID)
+	if b == nil || b.Kind == "server" {
+		return fmt.Errorf("no such buffer")
+	}
+	if ref == "" || emoji == "" || len(emoji) > 64 || strings.ContainsAny(ref+emoji, " ;\\\r\n") {
+		return fmt.Errorf("bad reaction")
+	}
+	n.mu.Lock()
+	ok, echo := n.caps["message-tags"], n.caps["echo-message"]
+	n.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("this network doesn't support reactions")
+	}
+	tag := "+draft/react="
+	if remove {
+		tag = "+draft/unreact="
+	}
+	if err := n.send("@+draft/reply=" + ref + ";" + tag + emoji + " TAGMSG " + b.Name); err != nil {
+		return err
+	}
+	if !echo {
+		n.mu.Lock()
+		n.react(b, ref, n.nick, emoji, remove)
+		n.mu.Unlock()
+	}
+	return nil
 }

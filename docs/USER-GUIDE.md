@@ -125,6 +125,13 @@ bubble to start a thread. **Collapse threads** (in the panel or **Settings →
 Appearance**) hides replies from the channel; the original then shows "3
 replies: Fox, Teco", which opens the thread.
 
+## Reactions
+
+On networks that pass IRCv3 reactions (`+draft/react`), reactions show as
+chips under the message (`👍 3`); hover one to see who reacted, click it to
+add or take back yours. Hover a message and click the smiley for a quick
+picker.
+
 ## Search and highlights
 
 The **magnifier** in the channel header (or **Ctrl+F**) searches this

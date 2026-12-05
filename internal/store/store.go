@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -250,6 +251,15 @@ var migrations = []string{
 	`ALTER TABLE messages ADD COLUMN thread TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE messages ADD COLUMN replies INTEGER NOT NULL DEFAULT 0`,
 	`CREATE INDEX messages_thread ON messages (buffer_id, thread) WHERE thread <> ''`,
+	// reactions (IRCv3 +draft/react) to a message, by its msgid
+	`CREATE TABLE reactions (
+		buffer_id BIGINT NOT NULL,
+		msgid TEXT NOT NULL,
+		nick TEXT NOT NULL,
+		emoji TEXT NOT NULL,
+		time BIGINT NOT NULL,
+		PRIMARY KEY (buffer_id, msgid, nick, emoji)
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -634,6 +644,8 @@ type Message struct {
 	ReplyTo string `json:"-"`
 	Thread  string `json:"thread,omitempty"`
 	Replies int    `json:"replies,omitempty"`
+	// Reactions to this message, by emoji in first-reaction order
+	Reactions []Reaction `json:"reactions,omitempty"`
 	// Ignored is the ignore mask the sender matched when the line arrived
 	// ("" = not ignored). Such lines are kept but hidden by the client.
 	Ignored string `json:"ignored,omitempty"`
@@ -662,6 +674,64 @@ func (s *Store) AddMessage(ctx context.Context, m *Message) error {
 	return nil
 }
 
+// Reaction is one emoji on a message and who reacted with it.
+type Reaction struct {
+	Emoji string   `json:"emoji"`
+	Nicks []string `json:"nicks"`
+}
+
+// React adds (or with remove, takes back) nick's emoji on a message.
+// It reports whether anything changed.
+func (s *Store) React(ctx context.Context, bufferID int64, msgid, nick, emoji string, t int64, remove bool) (bool, error) {
+	var res sql.Result
+	var err error
+	if remove {
+		res, err = s.exec(ctx, `DELETE FROM reactions WHERE buffer_id = ? AND msgid = ? AND nick = ? AND emoji = ?`, bufferID, msgid, nick, emoji)
+	} else {
+		res, err = s.exec(ctx, `INSERT INTO reactions (buffer_id, msgid, nick, emoji, time) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, bufferID, msgid, nick, emoji, t)
+	}
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// withReactions fills in the reactions of the messages that have a msgid.
+func (s *Store) withReactions(ctx context.Context, bufferID int64, msgs []Message) []Message {
+	idx := map[string]int{}
+	var args []any
+	args = append(args, bufferID)
+	for i, m := range msgs {
+		if m.MsgID != "" {
+			idx[m.MsgID] = i
+			args = append(args, m.MsgID)
+		}
+	}
+	if len(idx) == 0 {
+		return msgs
+	}
+	rows, err := s.query(ctx, `SELECT msgid, nick, emoji FROM reactions WHERE buffer_id = ? AND msgid IN (?`+strings.Repeat(",?", len(args)-2)+`) ORDER BY time`, args...)
+	if err != nil {
+		return msgs
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, nick, emoji string
+		if rows.Scan(&id, &nick, &emoji) != nil {
+			continue
+		}
+		m := &msgs[idx[id]]
+		j := slices.IndexFunc(m.Reactions, func(r Reaction) bool { return r.Emoji == emoji })
+		if j < 0 {
+			m.Reactions = append(m.Reactions, Reaction{Emoji: emoji})
+			j = len(m.Reactions) - 1
+		}
+		m.Reactions[j].Nicks = append(m.Reactions[j].Nicks, nick)
+	}
+	return msgs
+}
+
 const msgCols = `id, buffer_id, time, type, nick, text, self, highlight, ignored, target, msgid, thread, replies`
 
 func scanMsg(rows interface{ Scan(...any) error }, m *Message) error {
@@ -683,7 +753,10 @@ func (s *Store) Thread(ctx context.Context, bufferID int64, root string) ([]Mess
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return s.withReactions(ctx, bufferID, out), nil
 }
 
 // HasMessage reports whether a history line is already stored: by msgid
@@ -746,7 +819,10 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return s.withReactions(ctx, bufferID, out), nil
 }
 
 // ---- uploads ----
@@ -1494,7 +1570,10 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return s.withReactions(ctx, bufferID, out), nil
 }
 
 // SetNetworkNick saves the nick the user chose with /nick as the network's nick.

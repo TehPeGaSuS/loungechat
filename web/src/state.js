@@ -284,6 +284,22 @@ function handle(ev) {
 			if (buf) buf.topic = ev.topic;
 			break;
 		}
+		case "react": {
+			const apply = (list) => {
+				const m = list?.find((x) => x.msgid === ev.ref);
+				if (!m) return;
+				const rs = (m.reactions || []).map((r) => ({ ...r, nicks: [...r.nicks] }));
+				let r = rs.find((x) => x.emoji === ev.emoji);
+				if (ev.remove) { if (r) r.nicks = r.nicks.filter((n) => n.toLowerCase() !== ev.nick.toLowerCase()); }
+				else if (!r) rs.push({ emoji: ev.emoji, nicks: [ev.nick] });
+				else if (!r.nicks.some((n) => n.toLowerCase() === ev.nick.toLowerCase())) r.nicks.push(ev.nick);
+				m.reactions = rs.filter((x) => x.nicks.length);
+			};
+			apply(hist(ev.bufferId).msgs);
+			const tv = threadView.value;
+			if (tv && tv.bufferId === ev.bufferId && tv.msgs) { apply(tv.msgs); threadView.value = { ...tv }; }
+			break;
+		}
 		case "thread": {
 			const tv = threadView.value;
 			if (tv && tv.bufferId === ev.bufferId && tv.root === ev.query) threadView.value = { ...tv, msgs: ev.messages || [] };

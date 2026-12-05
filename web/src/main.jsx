@@ -22,7 +22,7 @@ import { IgnoreWindow } from "./ignores.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
-import { ThreadPanel, ThreadMark, ThreadSummary } from "./thread.jsx";
+import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker } from "./thread.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
 function Login() {
@@ -120,7 +120,9 @@ function Line({ m, cont }) {
 			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
 			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
 			{body}
+			{CHAT.includes(m.type) && <ReactButton m={m} bufferId={m.bufferId} />}
 			{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
+			{CHAT.includes(m.type) && <Reactions m={m} bufferId={m.bufferId} />}
 		</div>
 	);
 }
@@ -173,7 +175,9 @@ function ExtLine({ m, cont }) {
 				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
+				<Reactions m={m} bufferId={m.bufferId} />
 			</div>
+			<ReactButton m={m} bufferId={m.bufferId} />
 		</div>
 	);
 }
@@ -439,7 +443,7 @@ function UserList({ buf, net }) {
 	});
 	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
 	const item = (u) => (
-		<button key={u.nick} class="user" data-nick={u.nick} title={u.nick} style={colour(u.nick)}
+		<button key={u.nick} class="user" data-nick={u.nick} title={u.host ? `${u.nick} (${u.host})` : u.nick} style={colour(u.nick)}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
 			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Bot nick={u.nick} net={net} />
@@ -963,6 +967,7 @@ function App() {
 			<ContextMenu />
 			<ConfirmDialog />
 			<WhoisDialog />
+			<ReactPicker />
 			<PMWindow />
 			<IgnoreWindow />
 			<PasteDialog />

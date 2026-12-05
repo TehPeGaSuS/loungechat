@@ -2,6 +2,13 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Reactions** (IRCv3 `+draft/react`/`+draft/unreact`): chips under a
+  message, like `👍 3`, with who reacted on hover; click one to add or take
+  back yours. Hover a message for the smiley button and a quick picker.
+  Reactions are stored (new `reactions` table on upgrade) and shown on older
+  messages too. Needs a network that passes the tag (not every
+  `CLIENTTAGDENY` does).
+* Hovering a nick in the user list shows `nick (user@host)`, as IRCCloud does.
 * **Reply threads** (IRCv3 `+draft/reply`), IRCCloud style: messages in a
   thread get a speech bubble in the margin; click it for the *Thread from
   #channel* panel, with its own input to reply. Hover any message for the
