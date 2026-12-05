@@ -16,6 +16,10 @@ LoungeChat 0.2.1 (unreleased)
   owners, admins, ops, halfops, voiced and members under coloured headers
   with their count. *Group users by rank* in Settings → Appearance turns it
   back into one list.
+* **Copying messages** across lines gives one line per message,
+  `12:34 <nick> text`, also in the Extended layout (where the nick has its
+  own row) and without preview cards. Selecting inside one message copies
+  just that text, as before.
 * **Avatar shape:** round or square, in Settings → Appearance.
 * **IRCCloud avatars:** IRCCloud users' own pictures, found from their
   `uid`/`sid` ident, with *Show IRCCloud avatars* in Settings → Appearance.

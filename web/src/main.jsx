@@ -109,6 +109,37 @@ function Line({ m, cont }) {
 	);
 }
 
+// copyLines: copying across lines gives one plain line per message,
+// "12:34 <nick> text", whatever the layout (Extended puts the nick on its
+// own row) and without preview cards. A selection inside one message's
+// text is left to the browser.
+function copyLines(e, msgs) {
+	const sel = getSelection();
+	if (!sel || sel.isCollapsed) return;
+	const box = e.currentTarget;
+	const lines = [...box.querySelectorAll(".line[data-id]")].filter((l) => sel.containsNode(l, true));
+	if (!lines.length) return;
+	if (lines.length === 1) {
+		const t = lines[0].querySelector(".text");
+		const r = sel.getRangeAt(0);
+		if (t && t.contains(r.startContainer) && t.contains(r.endContainer)) return;
+	}
+	const byId = new Map(msgs.map((m) => [String(m.id), m]));
+	const out = lines.map((l) => {
+		const m = byId.get(l.dataset.id);
+		const ts = l.querySelector("time")?.textContent || "";
+		const plain = (s) => stripIRC(s || "").replace(/\s*\n\s*/g, " ");
+		let body;
+		if (m && (m.type === "message" || m.type === "self")) body = `<${m.nick}> ${plain(m.text)}`;
+		else if (m && m.type === "action") body = `* ${m.nick} ${plain(m.text)}`;
+		else if (m && m.type === "notice") body = `-${m.nick}- ${plain(m.text)}`;
+		else body = (l.querySelector(".from")?.textContent.trim() || "--") + " " + (l.querySelector(".text")?.textContent || "").replace(/\s+/g, " ").trim();
+		return `${ts} ${body}`.trim();
+	});
+	e.clipboardData.setData("text/plain", out.join("\n"));
+	e.preventDefault();
+}
+
 // ExtLine: Extended layout. A header (time, avatar, nick) starts each run of
 // lines from one person; the lines themselves sit underneath.
 function ExtLine({ m, cont }) {
@@ -213,7 +244,7 @@ function Messages({ bufferId, net, buf }) {
 
 	let lastDay = "";
 	return (
-		<div class="messages" ref={ref} onScroll={onScroll} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
+		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
 			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
 			{h.waiting && <p class="loading">Fetching older messages from the server…</p>}
 			{!h.loaded && <p class="loading">Loading…</p>}
