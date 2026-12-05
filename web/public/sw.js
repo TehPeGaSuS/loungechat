@@ -1,5 +1,5 @@
 // LoungeChat service worker: app shell cache + Web Push notifications.
-const CACHE = "lc-shell-v2";
+const CACHE = "lc-shell-v3";
 
 self.addEventListener("install", (e) => {
 	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
@@ -44,7 +44,7 @@ self.addEventListener("push", (e) => {
 		tag: d.tag,
 		renotify: true,
 		icon: "/icon-192.png",
-		badge: "/icon-192.png",
+		badge: "/badge-96.png", // white silhouette; Android masks it
 		data: { bufferId: d.bufferId },
 	}));
 });
