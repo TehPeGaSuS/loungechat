@@ -162,7 +162,7 @@ function ExtLine({ m, cont }) {
 		<div data-id={m.id} class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
 			{t}
-			<span class="from">{!cont && <Avatar net={lineNet} nick={m.nick} size={32} />}</span>
+			<span class="from" />
 			<div class="ext-col">
 				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
@@ -265,8 +265,22 @@ function Messages({ bufferId, net, buf }) {
 				// one flat, keyed list
 				const items = [];
 				let prev = null; // previous chat line, for Extended runs
+				// Extended: each person's run of lines is one block, so its avatar
+				// can stay in view (sticky) while you scroll through it.
+				const ext = settings.value.layout === "extended";
+				let run = null;
+				const closeRun = () => {
+					if (!run) return;
+					items.push(<div class="ext-run" key={run.key}>
+						<div class="run-av"><Avatar net={net} nick={run.nick} size={32} /></div>
+						{run.kids}
+					</div>);
+					run = null;
+				};
+				const add = (el) => (run ? run.kids.push(el) : items.push(el));
 				for (const g of groupMessages(h.msgs, reveal)) {
 					if (g.hiddenIgnored) {
+						closeRun();
 						const n = g.hiddenIgnored.length;
 						items.push(<div class="ignored-marker" key={"i" + g.hiddenIgnored[0].id}>
 							<span>{n} ignored message{n > 1 ? "s" : ""}</span>
@@ -278,14 +292,18 @@ function Messages({ bufferId, net, buf }) {
 					const d = day(first.time);
 					if (d !== lastDay) {
 						lastDay = d;
+						closeRun();
 						items.push(<div class="day" key={"d" + first.id}><span>{d}</span></div>);
 						prev = null;
 					}
 					const isChat = !g.msgs && CHAT.includes(g.type);
 					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
-					items.push(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
+					if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
+					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
+					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
 					prev = isChat ? g : g.msgs ? prev : null; // a condensed row doesn't break a run (IRCCloud)
 				}
+				closeRun();
 				return items;
 			})()}
 			{h.detached

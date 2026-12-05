@@ -233,7 +233,8 @@ them: on the others it sees and does nothing.
 message layout (**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
 that person's messages underneath, grouped while they keep talking; joins and
-quits in between don't break the group), font
+quits in between don't break the group, and the avatar stays in view while
+you scroll through a long group), font
 (**Default** or **Monospace** for messages, user list and input),
 timestamps (left or right), link previews, status messages (show, condense, hide), coloured
 nicks, avatars, and your own CSS.

@@ -18,7 +18,8 @@ LoungeChat 0.2.1 (unreleased)
   * A **BOT** badge for bots (IRCv3 bot mode), found with a WHOX query on
     join and from the `bot` message tag.
   * Extended layout: a bigger avatar beside the name, with the messages
-    lined up under it.
+    lined up under it. In a long run of messages the avatar stays in view
+    while you scroll through them.
   * Condensed joins/parts/quits name people, `→ moonlight joined ← Bruno43
     quit ↔ hugo popped in`, and no longer split someone's run of messages.
   * *Timestamps: Left/Right* in Settings → Appearance.

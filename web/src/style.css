@@ -800,8 +800,6 @@ html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="voi
 /* Extended: a narrow gutter with a 32px avatar beside name + messages;
  * status and condensed lines use the same text column. */
 html[data-layout="extended"] .line .from { width: 48px; padding-right: 8px; }
-html[data-layout="extended"] .line.ext > .from { display: flex; justify-content: flex-end; align-items: flex-start; padding-top: 8px; overflow: visible; }
-html[data-layout="extended"] .line.ext > .from .avatar { margin: 2px 0 0; }
 html[data-layout="extended"] .line.ext .ext-head .avatar { display: none; }
 html[data-avatars="off"] .line.ext > .from .avatar { display: none; }
 /* condensed: parts side by side */
@@ -820,3 +818,13 @@ html[data-time-side="right"] .line.ext.cont > time { visibility: visible; }
 	html[data-time-side="right"] .line > time { order: 0; padding: 2px 0 2px 10px; text-align: left; }
 }
 .userlist .user .rank { min-width: 1ch; margin-right: 2px; }
+/* Extended runs: the avatar sits in the gutter beside the run and stays in
+ * view (sticky) from its first line to its last. The gutter starts after
+ * the time column (left timestamps) or at the edge (right timestamps). */
+.ext-run { position: relative; }
+.ext-run > .run-av { position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; font-size: 13px;
+	left: calc(var(--time-ch, 8) * 1ch + 22px); padding-top: 10px; box-sizing: border-box; }
+html[data-time-side="right"] .ext-run > .run-av { left: 4px; }
+.ext-run > .run-av .avatar { position: sticky; top: 8px; pointer-events: auto; }
+html[data-avatars="off"] .ext-run > .run-av { display: none; }
+@media (max-width: 768px) { .ext-run > .run-av { display: none; } }
