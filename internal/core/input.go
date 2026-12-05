@@ -188,6 +188,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		n.mu.Lock()
 		n.keepOff = true // the user picks their nick now; keepnick stands down
+		n.wantNick = first
 		n.mu.Unlock()
 		return n.send("NICK " + first)
 	case "kick":

@@ -69,6 +69,7 @@ type NetConn struct {
 	nsAlias     string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
 	monitor     bool            // ISUPPORT MONITOR
 	keepOff     bool            // keepnick stood down for this connection (forced rename or /nick)
+	wantNick    string          // nick asked for with /nick; saved as the network's nick once the server confirms it
 	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
 	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
 
@@ -240,7 +241,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
-	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff = cert != nil, "", false, false, "", false, false
+	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff, n.wantNick = cert != nil, "", false, false, "", false, false, ""
 	n.pmReplied = map[string]bool{}
 	n.whoisTo = map[string]whoisReq{}
 	n.hosts = map[string]string{}
@@ -611,6 +612,19 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.keepnick(from, newNick, self)
 		if self {
 			n.nick = newNick
+			if n.wantNick != "" && fold(newNick) == fold(n.wantNick) {
+				n.wantNick = ""
+				if n.cfg.Nick != newNick {
+					n.cfg.Nick = newNick
+					id, uid := n.cfg.ID, n.cfg.UserID
+					go func() { // outside n.mu: info() locks it
+						if err := n.u.m.store.SetNetworkNick(context.Background(), id, uid, newNick); err == nil {
+							info := n.info()
+							n.u.broadcast(Event{Type: "network_update", Network: &info})
+						}
+					}()
+				}
+			}
 			n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &n.connected, Nick: n.nick})
 		}
 		for _, b := range n.buffers {

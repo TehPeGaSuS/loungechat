@@ -1427,3 +1427,9 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 	}
 	return out, rows.Err()
 }
+
+// SetNetworkNick saves the nick the user chose with /nick as the network's nick.
+func (s *Store) SetNetworkNick(ctx context.Context, id, userID int64, nick string) error {
+	_, err := s.exec(ctx, `UPDATE networks SET nick=? WHERE id=? AND user_id=?`, nick, id, userID)
+	return err
+}

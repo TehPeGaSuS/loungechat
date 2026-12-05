@@ -845,6 +845,7 @@ func (d *Down) upstream(m *irc.Message) bool {
 	case "NICK":
 		n.mu.Lock()
 		n.keepOff = true
+		n.wantNick = m.Param(0)
 		n.mu.Unlock()
 	case "USER", "PASS", "AUTHENTICATE":
 		d.numeric("462", "You may not reregister")

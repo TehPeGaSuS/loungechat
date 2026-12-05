@@ -25,6 +25,10 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
 Right-click a network for Edit, Join a channel, List all channels,
 Connect/Disconnect, Mute, Ignored users, Blocked users and Remove.
 
+A nick you pick with `/nick` (here or from an IRC client) becomes the
+network's nick, so it's used again after a restart. Forced renames (nick in
+use, services' Guest nick) are not saved.
+
 If your nick is taken when connecting, LoungeChat uses another one and takes
 yours back when it becomes free. If services force a nick change on you, it
 stops trying until the next reconnect, so it doesn't fight a ghost.
