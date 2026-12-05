@@ -74,7 +74,7 @@ type Uploads struct {
 type UploadProvider struct {
 	ID    string `toml:"id"`    // a-z 0-9 _ -
 	Label string `toml:"label"` // shown to users
-	// Type: 0x0 (0x0.st, x0.at / single_php_filehost, envs.sh…), litterbox,
+	// Type: 0x0 (single_php_filehost or a compatible host), litterbox,
 	// catbox, jirafeau, custom.
 	Type      string `toml:"type"`
 	URL       string `toml:"url"`

@@ -54,10 +54,10 @@ fallback = true              # when a third-party host fails, store the file her
 # custom. See docs/CONFIG.md for every field.
 #
 # [[uploads.provider]]
-# id = "x0"
-# label = "x0.at"
-# type = "0x0"                 # 0x0.st, x0.at (single_php_filehost), envs.sh…
-# url = "https://x0.at/"
+# id = "filehost"
+# label = "Our filehost"
+# type = "0x0"                 # single_php_filehost (self-hosted) or a compatible host
+# url = "https://files.example.org/"
 # expiry = ["24", "168"]       # hours offered to users; the first is the default
 # secret = true                # long, hard-to-guess names
 #

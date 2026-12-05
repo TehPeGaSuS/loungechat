@@ -123,7 +123,7 @@ Upload with the paperclip button, by dragging files onto the window, or by
 pasting an image. The link is inserted into the input.
 
 By default files are stored on this server. If your admin set up other hosts
-(0x0/x0.at, Litterbox, Catbox, Jirafeau…), choose one in **Settings →
+(Litterbox, Catbox, Jirafeau, their own filehost…), choose one in **Settings →
 General → Uploads**, along with its options (how long to keep files, a
 download password, one-time downloads…). Files you sent to other hosts are
 listed there, with Delete where the host allows it. If a host is down, the

@@ -85,7 +85,7 @@ Per type:
 
 | Type | Covers | Expiry values | Extra fields |
 |---|---|---|---|
-| `0x0` | 0x0.st, x0.at / single_php_filehost, envs.sh | hours, e.g. `["24", "168"]` | `secret = true` asks for long, hard-to-guess names. Delete works with the `X-Token` the host returns. |
+| `0x0` | single_php_filehost (self-hosted) or any host with the same API | hours, e.g. `["24", "168"]` | `secret = true` asks for long, hard-to-guess names. Delete works with the `X-Token` the host returns. |
 | `litterbox` | litterbox.catbox.moe | `1h`, `12h`, `24h`, `72h` (default all four) | — |
 | `catbox` | catbox.moe (permanent) | — | `allow_userhash = true` lets users add their Catbox userhash; their files then go to their account and Delete works. |
 | `jirafeau` | any Jirafeau instance | `minute`, `hour`, `day`, `week`, `fortnight`, `month`, `quarter`, `year`, `none` (default: week, minute, hour, day, month, quarter, year). `time` is always sent, so instances that require it work. | `upload_password`: the instance's upload password. `allow_password = true`: users may set a download password. `allow_one_time = true`: users may ask for one-time downloads. Delete uses Jirafeau's delete code. |

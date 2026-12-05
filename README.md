@@ -13,8 +13,8 @@ ZNC's modules, in one small Go binary.
   client certificate), WEBIRC, per-user outgoing IPv6/IPv4 addresses and an
   identd.
 - **Quality of life:** link and media previews fetched by the server, file
-  uploads (built-in storage or hosts like 0x0/x0.at, Litterbox, Catbox,
-  Jirafeau), a PM blocker, an ignore list that hides rather than deletes,
+  uploads (built-in storage, Litterbox, Catbox, Jirafeau or your own
+  filehost), a PM blocker, an ignore list that hides rather than deletes,
   avatars (IRCv3 metadata), an emoji picker, themes, auto-away.
 - **Plugins** in any language, as separate processes with permissions the
   admin grants, limited per user and per network.
