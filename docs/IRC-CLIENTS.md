@@ -73,8 +73,12 @@ soju.py then adds one WeeChat server per LoungeChat network, named after it
 Without soju.py, add one server per network with
 `sasl_username "alice/Libera@laptop"`.
 
-WeeChat supports `draft/chathistory`, so missed lines are filled in when it
-reconnects.
+WeeChat doesn't support `draft/chathistory` or `draft/read-marker`
+(as of 5.0-dev), so it gets each buffer's unread lines (up to 100) when it
+attaches, and reading in WeeChat doesn't mark lines read in the web
+interface. Don't add these two to `irc.server.*.capabilities` by hand:
+WeeChat would enable them without using them, and then gets no missed lines
+at all (and errors about `MARKREAD`).
 
 ## Goguma
 
