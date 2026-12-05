@@ -1,3 +1,10 @@
+LoungeChat 0.2.1 (unreleased)
+=============================
+
+### Enhancements:
+* `loungechat -v` prints the version, like `-version` and `version`
+  already did. All three are now listed in the help.
+
 LoungeChat 0.2.0
 ================
 

@@ -28,9 +28,11 @@ import (
 
 func usage() {
 	fmt.Fprintf(os.Stderr, `usage: loungechat [-config file] <command>
+       loungechat -v | -version | version
 
 commands:
   serve                 run the server
+  version               print the version (also -v, -version)
   adduser <name> [-admin]  create a user (password prompted, or read from stdin)
   passwd <name>         change a user's password
   admin <name> on|off   grant or revoke admin rights
@@ -44,6 +46,7 @@ commands:
 func main() {
 	cfgPath := flag.String("config", "config.toml", "path to the config file (missing file = defaults)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	flag.BoolVar(showVersion, "v", false, "print the version and exit")
 	flag.Usage = usage
 	flag.Parse()
 	if *showVersion || flag.Arg(0) == "version" {

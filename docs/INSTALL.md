@@ -293,6 +293,9 @@ Stop the service, replace the binary, start it again. Database migrations
 run automatically on start and only ever add to the schema. Take a backup
 first anyway.
 
+`loungechat -v` prints the version you're running, and
+[CHANGELOG.md](../CHANGELOG.md) lists what changed in each release.
+
 ## Backups
 
 Everything lives in two places:
