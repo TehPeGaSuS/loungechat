@@ -45,6 +45,7 @@ proxy, HTTPS, systemd, PostgreSQL) see **[docs/INSTALL.md](docs/INSTALL.md)**.
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Using LoungeChat: networks, commands, PM blocker, ignore list, uploads… |
 | [docs/IRC-CLIENTS.md](docs/IRC-CLIENTS.md) | Attaching WeeChat, Goguma, irssi and other IRC clients |
 | [docs/PLUGINS.md](docs/PLUGINS.md) | Writing plugins: protocol, scopes, examples |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release, and how to upgrade |
 
 ## Command line
 

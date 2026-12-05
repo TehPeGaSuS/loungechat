@@ -34,11 +34,15 @@ jobs:
             mkdir "$name"
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOARM=$arm go build -trimpath \
               -ldflags="-s -w -X loungechat/internal/core.Version=${V}" -o "$name/loungechat" ./cmd/loungechat
-            cp -r LICENSE README.md config.example.toml docs "$name/"
+            cp -r LICENSE README.md CHANGELOG.md config.example.toml docs "$name/"
             tar -czf "dist-release/$name.tar.gz" "$name"
           done
           cd dist-release && sha256sum *.tar.gz > SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist-release/* --title "LoungeChat $GITHUB_REF_NAME" --generate-notes
+        run: |
+          # The release notes are this version's section of CHANGELOG.md.
+          awk -v h="LoungeChat ${GITHUB_REF_NAME#v}" '$0 == h { f = 1; getline; next } f && /^LoungeChat [0-9]/ { exit } f' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" dist-release/* --title "LoungeChat $GITHUB_REF_NAME" "${notes[@]}"

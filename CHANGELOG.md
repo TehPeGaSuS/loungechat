@@ -1,0 +1,92 @@
+LoungeChat 0.2.0
+================
+
+This release is mostly about connecting reliably to networks with many
+servers behind one name (like Undernet), CertFP, notifications and phones.
+
+Upgrading: pull, run `make` and restart. The database is upgraded
+automatically on start (one new column). No config changes are needed, but
+see *Changes* about upload hosts.
+
+### Enhancements:
+* **Server addresses:** when a server name resolves to several addresses
+  (`irc.libera.chat`, `irc6.undernet.org`…):
+  * Each reconnect tries the next address, alternating IPv6 and IPv4 with a
+    6 s timeout per address, so a broken address family costs one short wait.
+  * The address that sent the welcome is saved and tried first on every
+    reconnect and after a restart. The others are tried only when it fails.
+  * A server that never sends the welcome is dropped after 2 minutes and
+    the next address is tried. That leaves room for slow auth checks
+    (Undernet takes 30-90 s).
+  * The certificate is still checked against the name you entered, not
+    the IP.
+  * "Connected to" shows which address was used.
+* **Cancel connecting** in the network menu, while connecting or waiting to
+  reconnect.
+* **`/join` switches to the channel**, also from the Join dialog.
+* **Skip certificate verification** per network, for servers with
+  self-signed certificates.
+* **CertFP:**
+  * The client certificate is always sent when the server asks for one,
+    even when its request names CAs the certificate doesn't match.
+  * A warning when the server doesn't ask for a certificate at all, e.g.
+    an UnrealIRCd port with `no-client-certificate` (common on WebSocket
+    ports). CertFP and SASL EXTERNAL can't work on such a port.
+* **Typing notifications (IRCv3):** "X is typing…" under the input, and
+  your own typing is shared. A *Share typing status* setting turns both off.
+* **Phones:** swipe right for the channel list, left for the user list; tap
+  outside to close.
+* **Previews:** click a picture, or a video's expand button, for a
+  full-size viewer. Esc, a click outside, ✕ or a swipe down closes it.
+  *Open* still opens a new tab.
+* **Notifications:**
+  * Also for buffers you're not looking at, not only when the tab is hidden.
+  * They close after a time you choose (or never).
+  * The unread counter turns red when it has a highlight.
+  * The sound is louder, with Quiet, Normal and Loud.
+  * Android shows a proper badge icon instead of a blank square.
+  * Brave's disabled push service is explained instead of showing a raw
+    error.
+* **Topics:** shown in the channel on join ("No topic is set" when empty),
+  with "Topic set by X on <date>".
+* **Disconnect reasons** are readable: closed by LoungeChat, server closed
+  the connection, timeout, reset.
+* **The Help window** links to the project on GitHub.
+
+### Changes:
+* A nick you pick with `/nick` becomes the network's nick and is used again
+  after a restart. Forced renames (nick in use, services' Guest nick) are
+  not saved.
+* Topic lines are shown on the first join, on `/topic` and when the topic
+  changes, not again on every rejoin after a reconnect.
+* **Upload hosts:** 0x0.st and x0.at are down, and envs.sh is now a parked
+  domain that redirects visitors to ads. They were removed from the docs
+  and the example config. The `0x0` type stays, for self-hosted
+  single_php_filehost or compatible hosts. **If your config has a provider
+  pointing at one of them, remove it:** whoever owns envs.sh now could
+  receive your users' files.
+* Fetched history that is already past `retention` is no longer stored,
+  then pruned and fetched again on every connect.
+
+### Fixes:
+* The server buffer's unread count didn't clear after a reconnect.
+* History arriving in a background tab marked the buffer read.
+* Saving the network form undid a `/nick` made after the form was opened.
+* The server and SASL password fields said "(unchanged)" even when no
+  password was set.
+* Typing notifications were printed as raw lines in the server buffer.
+* Typing on `@#channel` targets didn't show in the channel.
+* `keep_lines = 0` still kept one expired history line.
+
+### Documentation:
+* INSTALL: running as a systemd user service (lingering, ports without root,
+  identd via oidentd), and reverse proxy setups for Apache (step by step
+  with certbot), nginx and Caddy, with HTTP→HTTPS redirects.
+* User guide: networks without SASL (Undernet's LoC in the server password,
+  services passwords), server addresses, Cancel connecting.
+* This changelog.
+
+LoungeChat 0.1.0
+================
+
+First public release.
