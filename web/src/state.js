@@ -5,6 +5,9 @@ import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
 import { pluginList } from "./plugins.jsx";
+// used only inside handlers, so the import cycle with these modules is harmless
+import { myAvatar, applyAvatarEvent } from "./avatars.jsx";
+import { remoteUploads } from "./uploadhosts.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -107,7 +110,7 @@ function sortBuffers(net) {
 function handle(ev) {
 	switch (ev.type) {
 		case "init": {
-			import("./avatars.jsx").then((m) => (m.myAvatar.value = ev.avatar || ""));
+			myAvatar.value = ev.avatar || "";
 			state.username = ev.username;
 			state.admin = !!ev.isAdmin;
 			fromServer(ev.settings);
@@ -246,7 +249,7 @@ function handle(ev) {
 		}
 		case "avatar":
 		case "my_avatar":
-			import("./avatars.jsx").then((m) => { m.applyAvatarEvent(ev); tick.value++; });
+			applyAvatarEvent(ev);
 			break;
 		case "network_status": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
@@ -273,7 +276,7 @@ function handle(ev) {
 			adminInfo.value = ev.admin;
 			break;
 		case "remote_uploads":
-			import("./uploadhosts.jsx").then((m) => (m.remoteUploads.value = ev.remoteUploads || []));
+			remoteUploads.value = ev.remoteUploads || [];
 			break;
 		case "plugin_list":
 			pluginList.value = ev.plugins || [];
