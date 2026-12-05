@@ -64,18 +64,20 @@ type NetConn struct {
 	whoisTo      map[string]whoisReq // folded nick → buffer the /whois was typed in
 
 	// authentication / nick upkeep, reset per connection
-	hasCert     bool            // a client certificate went out with the TLS handshake
-	saslMech    string          // EXTERNAL | PLAIN | ""
-	saslPlain   bool            // PLAIN is available as a fallback
-	saslOK      bool            // logged in through SASL
-	nsAlias     string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
-	monitor     bool            // ISUPPORT MONITOR
-	keepOff     bool            // keepnick stood down for this connection (forced rename or /nick)
-	active      bool            // started and not stopped: connected, connecting or waiting to reconnect
-	tries       int             // connection attempts, to rotate through the server's addresses
-	wantNick    string          // nick asked for with /nick; saved as the network's nick once the server confirms it
-	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
-	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
+	hasCert     bool              // a client certificate went out with the TLS handshake
+	saslMech    string            // EXTERNAL | PLAIN | ""
+	saslPlain   bool              // PLAIN is available as a fallback
+	saslOK      bool              // logged in through SASL
+	nsAlias     string            // services alias in use for IDENTIFY ("NS", then "NICKSERV")
+	monitor     bool              // ISUPPORT MONITOR
+	keepOff     bool              // keepnick stood down for this connection (forced rename or /nick)
+	active      bool              // started and not stopped: connected, connecting or waiting to reconnect
+	tries       int               // connection attempts, to rotate through the server's addresses
+	topicSeen   map[string]string // last topic shown per channel (folded name)
+	topicQ      map[string]bool   // channels whose next 332/333 should be shown
+	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
+	pmReplied   map[string]bool   // PM blocker auto-reply sent, by folded nick
+	pmLastReply time.Time         // last PM blocker auto-reply (global cooldown)
 
 	ignores   []store.Ignore
 	ignLoaded bool
@@ -103,7 +105,7 @@ func (n *NetConn) isChannel(name string) bool {
 
 func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
 	n := &NetConn{u: u, cfg: cfg, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
-		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}}
+		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}}
 	for _, b := range bufs {
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
 		n.buffers[fold(b.Name)] = bs
@@ -771,7 +773,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if state == "" || self || n.curIgn != "" {
 			return
 		}
-		target := m.Param(0)
+		target := strings.TrimLeft(m.Param(0), n.prefixSym)
 		if !n.isChannel(target) {
 			target = from
 		}
@@ -843,12 +845,22 @@ func (n *NetConn) handle(m *irc.Message) {
 			b.Topic = m.Trailing()
 			n.addMsg(b, &store.Message{Time: t, Type: "topic", Nick: from, Text: b.Topic})
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
+			n.topicSeen[fold(b.Name)] = b.Topic // already shown as a topic change
 		}
 	case "332":
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			b.Topic = m.Trailing()
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
-			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Topic: " + b.Topic})
+			k := fold(b.Name)
+			// Shown on the first join, on /topic, and when it changed while
+			// we were away; not again on every rejoin after a reconnect.
+			if n.topicQ[k] || n.topicSeen[k] != b.Topic {
+				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Topic: " + b.Topic})
+				n.topicAsk(b.Name)
+			} else {
+				delete(n.topicQ, k)
+			}
+			n.topicSeen[k] = b.Topic
 		}
 	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
@@ -857,7 +869,10 @@ func (n *NetConn) handle(m *irc.Message) {
 			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
 				text += " on " + time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04")
 			}
-			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: text})
+			if k := fold(b.Name); n.topicQ[k] {
+				delete(n.topicQ, k)
+				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: text})
+			}
 		}
 	case "331": // RPL_NOTOPIC
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
@@ -1126,4 +1141,9 @@ func (n *NetConn) runPerform(text string) {
 			n.status("Perform: " + err.Error())
 		}
 	}
+}
+
+// topicAsk marks the channel's next topic reply as wanted. Caller holds n.mu.
+func (n *NetConn) topicAsk(name string) {
+	n.topicQ[fold(name)] = true
 }

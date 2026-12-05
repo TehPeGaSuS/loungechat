@@ -403,7 +403,10 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	n.mu.Unlock()
 	cfg := old
 	cfg.Name, cfg.Host, cfg.Port, cfg.TLS = upd.Name, upd.Host, upd.Port, upd.TLS
-	cfg.Nick, cfg.Username, cfg.Realname, cfg.SASLUser = upd.Nick, upd.Username, upd.Realname, upd.SASLUser
+	cfg.Username, cfg.Realname, cfg.SASLUser = upd.Username, upd.Realname, upd.SASLUser
+	if upd.Nick != "" { // empty: unchanged in the form (a /nick since then must not be undone)
+		cfg.Nick = upd.Nick
+	}
 	if upd.ServerPass != "" {
 		cfg.ServerPass = upd.ServerPass
 	}

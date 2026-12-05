@@ -216,7 +216,7 @@ function handle(ev) {
 			h.loaded = true;
 			h.loading = false;
 			// Opened before its history arrived: mark it read now.
-			if (ev.bufferId === activeId.value && !h.detached && h.msgs.length) markRead(ev.bufferId, newestId(h));
+			if (ev.bufferId === activeId.value && document.hasFocus() && !h.detached && h.msgs.length) markRead(ev.bufferId, newestId(h));
 			break;
 		}
 		case "history_more": { // CHATHISTORY BEFORE finished

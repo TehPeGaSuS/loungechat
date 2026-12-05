@@ -597,7 +597,7 @@ function NetworkForm({ net, onClose }) {
 		const f = Object.fromEntries(new FormData(e.target));
 		const network = {
 			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
-			nick: f.nick, username: f.username, realname: f.realname,
+			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
 			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",

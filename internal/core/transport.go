@@ -317,11 +317,40 @@ func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try
 		}
 		return nil, addr, err2
 	}
-	var last error
+	// Rotate, then alternate address families so a broken IPv6 (or IPv4)
+	// path costs one short timeout, not one per address.
+	var v6, v4 []string
 	for i := range ips {
-		ip := ips[(try+i)%len(ips)].IP.String()
+		ip := ips[(try+i)%len(ips)].IP
+		if ip.To4() != nil {
+			v4 = append(v4, ip.String())
+		} else {
+			v6 = append(v6, ip.String())
+		}
+	}
+	first, second := v6, v4
+	if len(ips) > 0 && ips[try%len(ips)].IP.To4() != nil {
+		first, second = v4, v6
+	}
+	var order []string
+	for i := 0; i < len(first) || i < len(second); i++ {
+		if i < len(first) {
+			order = append(order, first[i])
+		}
+		if i < len(second) {
+			order = append(order, second[i])
+		}
+	}
+	per := 20 * time.Second
+	if len(order) > 1 {
+		per = 6 * time.Second
+	}
+	var last error
+	for _, ip := range order {
 		addr := net.JoinHostPort(ip, itoa(port))
-		c, err := dial(ctx, "tcp", addr)
+		dctx, cancel := context.WithTimeout(ctx, per)
+		c, err := dial(dctx, "tcp", addr)
+		cancel()
 		if err == nil {
 			return c, net.JoinHostPort(host, itoa(port)) + " (" + ip + ")", nil
 		}

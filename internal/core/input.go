@@ -179,6 +179,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return fmt.Errorf("/topic needs a channel")
 		}
 		if args == "" {
+			n.mu.Lock()
+			n.topicAsk(b.Name)
+			n.mu.Unlock()
 			return n.send("TOPIC " + b.Name)
 		}
 		return n.send("TOPIC " + b.Name + " :" + args)

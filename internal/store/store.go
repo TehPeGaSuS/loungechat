@@ -1456,6 +1456,9 @@ func (s *Store) IsLater(ctx context.Context, a, b int64) bool {
 
 // HasLines reports whether a buffer holds at least n messages.
 func (s *Store) HasLines(ctx context.Context, bufferID int64, n int) bool {
+	if n <= 0 {
+		return true
+	}
 	var id int64
 	err := s.queryRow(ctx, `SELECT id FROM messages WHERE buffer_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?`, bufferID, max(n-1, 0)).Scan(&id)
 	return err == nil
