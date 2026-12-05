@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"loungechat/internal/store"
 	"net"
 	"net/http"
@@ -62,9 +63,7 @@ type wsTransport struct {
 
 func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc, cert *tls.Certificate, insecure bool) (*wsTransport, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: insecure}
-	if cert != nil {
-		tlsCfg.Certificates = []tls.Certificate{*cert}
-	}
+	setClientCert(tlsCfg, cert)
 	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	c, _, err := websocket.Dial(dctx, rawURL, &websocket.DialOptions{
@@ -153,9 +152,7 @@ func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial
 		return c, addr, err
 	}
 	tlsCfg := &tls.Config{ServerName: host, InsecureSkipVerify: insecure}
-	if cert != nil {
-		tlsCfg.Certificates = []tls.Certificate{*cert}
-	}
+	setClientCert(tlsCfg, cert)
 	tc := tls.Client(c, tlsCfg)
 	hctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -252,4 +249,20 @@ func checkServer(cfg *store.Network) error {
 	u.Scheme = strings.ToLower(u.Scheme)
 	cfg.Host = u.String()
 	return nil
+}
+
+// setClientCert always offers the CertFP certificate when the server asks
+// for one. With plain Certificates, Go silently sends nothing if the server's
+// request lists CA names or signature algorithms the self-signed certificate
+// doesn't match, and IRC servers never check the issuer anyway.
+func setClientCert(c *tls.Config, cert *tls.Certificate) {
+	if cert == nil {
+		return
+	}
+	c.GetClientCertificate = func(cri *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		if err := cri.SupportsCertificate(cert); err != nil {
+			log.Printf("client certificate: %s asked for one (%d CA names); sending ours anyway (Go would have skipped it: %v)", c.ServerName, len(cri.AcceptableCAs), err)
+		}
+		return cert, nil
+	}
 }
