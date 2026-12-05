@@ -3,7 +3,8 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { send, setActive, userInfo } from "./state.js";
+import { send, setActive, userInfo, state } from "./state.js";
+import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
 import { avatarURL } from "./avatars.jsx";
@@ -135,7 +136,10 @@ export function ConfirmDialog() {
 	);
 }
 
-const input = (bufferId, text) => send({ type: "input", bufferId, text });
+const input = (bufferId, text) => {
+	noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
+	send({ type: "input", bufferId, text });
+};
 
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
@@ -268,6 +272,11 @@ export function expectJoin(net, names) {
 		if (existing) setActive(existing.id);
 		else pendingJoin.add(net.id + " " + c.toLowerCase());
 	}
+}
+export function expectQuery(net, nick) {
+	const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
+	if (q) setActive(q.id);
+	else pendingQuery = nick.toLowerCase();
 }
 export function consumePendingQuery(buffer, netId) {
 	if (pendingQuery && buffer.kind === "query" && buffer.name.toLowerCase() === pendingQuery) {

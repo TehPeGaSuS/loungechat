@@ -46,6 +46,7 @@ export const DEFAULTS = {
 	highlightExceptions: "",
 	// general
 	autoAway: false,
+	whoisOutput: "popup",
 	awayMessage: "",
 	uploadProvider: "", // "" = built-in
 	uploadExpiry: "",
@@ -297,6 +298,13 @@ function General() {
 				}} />
 				<span><strong>Synchronize settings with other clients</strong><small>Keep your preferences in sync with other browsers and devices. Highlight words and auto-away always apply on the server.</small></span>
 			</label>
+			<h2>WHOIS replies</h2>
+			<div class="segmented">
+				{[["popup", "Popup"], ["query", "Query"], ["server", "Server buffer"]].map(([v, l]) => (
+					<button key={v} class={(settings.value.whoisOutput || "popup") === v ? "selected" : ""} onClick={() => setSetting("whoisOutput", v)}>{l}</button>
+				))}
+			</div>
+			<p class="setting-desc">Popup: a window with the details (the lines also go to the server buffer). Query: the lines go to a query with that person. Server buffer: lines only, like WeeChat.</p>
 			<h2>Typing</h2>
 			<Toggle k="shareTyping" label="Share typing status" desc="Let others see when you're typing, and see when they are. Off: nothing is sent or shown." />
 			<h2>Away</h2>

@@ -18,7 +18,7 @@ func (n *NetConn) whoisLine(m *irc.Message, t int64) bool {
 	if len(m.Params) < 2 {
 		return false
 	}
-	return n.whoisPrint(m.Params[1], m.Command, t, whoisText(m))
+	return n.whoisPrint(m, m.Params[1], m.Command, t, whoisText(m))
 }
 
 // whoisText is the text after "[nick] " for a WHOIS/WHOWAS reply.
@@ -81,12 +81,73 @@ func whoisText(m *irc.Message) string {
 }
 
 type whoisReq struct {
-	buf int64
-	at  time.Time
+	buf  int64
+	at   time.Time
+	info *WhoisInfo // collected for the popup, sent on 318/369
+}
+
+// WhoisInfo is a WHOIS reply gathered for the IRCCloud-style popup.
+type WhoisInfo struct {
+	Nick       string   `json:"nick"`
+	User       string   `json:"user,omitempty"`
+	Host       string   `json:"host,omitempty"`
+	Realname   string   `json:"realname,omitempty"`
+	Server     string   `json:"server,omitempty"`
+	ServerInfo string   `json:"serverInfo,omitempty"`
+	Account    string   `json:"account,omitempty"`
+	Channels   []string `json:"channels,omitempty"`
+	Away       string   `json:"away,omitempty"`
+	Idle       int64    `json:"idle,omitempty"`
+	Signon     int64    `json:"signon,omitempty"`
+	Bot        bool     `json:"bot,omitempty"`
+	Secure     bool     `json:"secure,omitempty"`
+	Oper       string   `json:"oper,omitempty"`
+	Was        bool     `json:"was,omitempty"`
+	NoSuch     bool     `json:"noSuch,omitempty"`
+	Lines      []string `json:"lines,omitempty"` // everything else, as text
+}
+
+func (w *WhoisInfo) add(m *irc.Message, text string) {
+	p := m.Params
+	arg := func(i int) string {
+		if i < len(p) {
+			return p[i]
+		}
+		return ""
+	}
+	last := p[len(p)-1]
+	switch m.Command {
+	case "311", "314":
+		w.Nick, w.User, w.Host, w.Realname, w.Was = arg(1), arg(2), arg(3), last, m.Command == "314"
+	case "312":
+		w.Server, w.ServerInfo = arg(2), last
+	case "319":
+		w.Channels = append(w.Channels, strings.Fields(last)...)
+	case "330":
+		w.Account = arg(2)
+	case "301":
+		w.Away = last
+	case "317":
+		w.Idle, _ = strconv.ParseInt(arg(2), 10, 64)
+		if len(p) > 4 {
+			w.Signon, _ = strconv.ParseInt(arg(3), 10, 64)
+		}
+	case "335":
+		w.Bot = true
+	case "671":
+		w.Secure = true
+	case "313":
+		w.Oper = last
+	case "401", "406":
+		w.NoSuch = true
+	case "318", "369":
+	default:
+		w.Lines = append(w.Lines, text)
+	}
 }
 
 // whoisPrint is called from handle (n.mu held).
-func (n *NetConn) whoisPrint(nick, cmd string, t int64, text string) bool {
+func (n *NetConn) whoisPrint(m *irc.Message, nick, cmd string, t int64, text string) bool {
 	key := fold(nick)
 	req, asked := n.whoisTo[key]
 	if asked && time.Since(req.at) > time.Minute {
@@ -101,8 +162,14 @@ func (n *NetConn) whoisPrint(nick, cmd string, t int64, text string) bool {
 	if tb := n.byID[id]; asked && tb != nil {
 		b = tb
 	}
+	if req.info != nil {
+		req.info.add(m, text)
+	}
 	if cmd == "318" || cmd == "369" {
 		delete(n.whoisTo, key)
+		if req.info != nil {
+			n.u.broadcast(Event{Type: "whois", NetworkID: n.cfg.ID, Whois: req.info})
+		}
 	}
 	if b == nil {
 		return false

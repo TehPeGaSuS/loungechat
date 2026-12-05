@@ -873,3 +873,13 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 .line.ext .ext-head .rank { margin-right: -6px; }
 /* placeholder never wraps inside the input */
 .chat-input textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* WHOIS popup */
+.modal > .whois-dialog { width: min(440px, 100%); outline: none; max-height: 85vh; overflow-y: auto; }
+.whois-dialog section { margin: 0 0 12px; }
+.whois-dialog h3 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.whois-dialog p { margin: 0; overflow-wrap: anywhere; }
+.whois-dialog .muted { color: var(--muted); }
+.whois-dialog ul { margin: 0; padding-left: 18px; }
+.whois-dialog .link-btn { margin: 0; text-decoration: none; }
+.whois-facts p { margin: 2px 0; font-weight: 500; }
+.whois-dialog .actions { display: flex; justify-content: flex-end; }

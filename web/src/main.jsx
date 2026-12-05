@@ -21,6 +21,7 @@ import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
+import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
 function Login() {
@@ -563,6 +564,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) expectJoin(net, jm[1]);
 		}
+		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
 		send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);
 		setEmojiOpen(false);
@@ -951,6 +953,7 @@ function App() {
 			<main id="main">{main}</main>
 			<ContextMenu />
 			<ConfirmDialog />
+			<WhoisDialog />
 			<PMWindow />
 			<IgnoreWindow />
 			<PasteDialog />

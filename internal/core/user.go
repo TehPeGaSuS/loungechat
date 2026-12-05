@@ -47,6 +47,7 @@ type Event struct {
 	Error     string                `json:"error,omitempty"`
 	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
+	Whois     *WhoisInfo            `json:"whois,omitempty"`
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`

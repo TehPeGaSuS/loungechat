@@ -15,6 +15,7 @@ type ServerSettings struct {
 	HighlightExceptions string `json:"highlightExceptions"` // words that suppress a highlight
 	AutoAway            *bool  `json:"autoAway"`            // set /away when no client is attached (default off)
 	AwayMessage         string `json:"awayMessage"`         // the away reason
+	WhoisOutput         string `json:"whoisOutput"`         // popup (default), query or server
 	// third-party upload host chosen in Settings ("" = built-in)
 	UploadProvider string            `json:"uploadProvider"`
 	UploadExpiry   string            `json:"uploadExpiry"`
@@ -46,6 +47,7 @@ func wordsRegexp(list string) *regexp.Regexp {
 type highlightRules struct {
 	extra, except *regexp.Regexp
 	away          string
+	whois         string // popup, query or server
 }
 
 // SettingsJSON returns the stored settings blob ("{}" if none).
@@ -92,7 +94,7 @@ func (u *UserState) applySettings(ss ServerSettings) {
 	}
 	u.mu.Lock()
 	old := u.rules.away
-	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), away: away}
+	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), away: away, whois: ss.WhoisOutput}
 	u.mu.Unlock()
 	switch {
 	case old != "" && away == "":

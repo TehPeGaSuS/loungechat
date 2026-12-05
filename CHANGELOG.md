@@ -2,6 +2,11 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **WHOIS replies** (Settings → General): *Popup* (default, IRCCloud
+  style: name and account, mask, server, bot/secure, channels grouped by
+  rank, clickable, idle time), *Query* (the lines go to a query with that
+  person, TheLounge style) or *Server buffer* (WeeChat style). They no longer
+  fill the channel you typed `/whois` in.
 * `loungechat -v` prints the version, like `-version` and `version`
   already did. All three are now listed in the help.
 * **Reply routing for IRC clients** (like ZNC's route_replies): the replies

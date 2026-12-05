@@ -245,7 +245,16 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			if n.whoisTo == nil || len(n.whoisTo) >= 64 {
 				n.whoisTo = map[string]whoisReq{}
 			}
-			n.whoisTo[fold(first)] = whoisReq{buf: b.ID, at: time.Now()}
+			req := whoisReq{buf: b.ID, at: time.Now()}
+			switch n.u.highlightRules().whois {
+			case "query":
+				req.buf = n.getBuffer(first, "query").ID
+			case "server":
+				req.buf = 0 // server buffer
+			default: // popup; the lines go to the server buffer too
+				req.buf, req.info = 0, &WhoisInfo{Nick: first}
+			}
+			n.whoisTo[fold(first)] = req
 			n.mu.Unlock()
 		}
 		if cmd == "wii" {
