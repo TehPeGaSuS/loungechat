@@ -12,7 +12,7 @@ import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
-import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
+import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
@@ -451,6 +451,11 @@ function Input({ bufferId, nicks, nick, channels }) {
 		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && !text.startsWith("/")) {
 			pastePrompt.value = { bufferId, text, onDone: clear };
 			return;
+		}
+		const jm = /^\/j(?:oin)?\s+(\S+)/i.exec(text);
+		if (jm) {
+			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
+			if (net) expectJoin(net, jm[1]);
 		}
 		send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);

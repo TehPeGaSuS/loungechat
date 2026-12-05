@@ -235,7 +235,7 @@ function handle(ev) {
 		}
 		case "buffer_new":
 			upsertBuffer(ev.networkId, ev.buffer);
-			onBufferNew?.(ev.buffer);
+			onBufferNew?.(ev.buffer, ev.networkId);
 			break;
 		case "history_cleared": {
 			const h = hist(ev.bufferId);

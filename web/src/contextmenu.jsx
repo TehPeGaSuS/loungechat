@@ -215,13 +215,26 @@ export function userMenu(buf, net, nick) {
 	return items;
 }
 
-// After "Direct messages" creates a query, switch to it once it appears.
+// After "Direct messages" or /join creates a buffer, switch to it once it appears.
 export let pendingQuery = "";
-export function consumePendingQuery(buffer) {
+const pendingJoin = new Set(); // "netId name" lowercased
+export function expectJoin(net, names) {
+	for (let c of names.split(",")) {
+		c = c.trim();
+		if (!c) continue;
+		if (!/^[#&!+]/.test(c)) c = "#" + c;
+		const existing = net.buffers.find((b) => b.kind === "channel" && b.name.toLowerCase() === c.toLowerCase());
+		if (existing) setActive(existing.id);
+		else pendingJoin.add(net.id + " " + c.toLowerCase());
+	}
+}
+export function consumePendingQuery(buffer, netId) {
 	if (pendingQuery && buffer.kind === "query" && buffer.name.toLowerCase() === pendingQuery) {
 		pendingQuery = "";
 		setActive(buffer.id);
 	}
+	const key = netId + " " + buffer.name.toLowerCase();
+	if (buffer.kind === "channel" && pendingJoin.delete(key)) setActive(buffer.id);
 }
 
 export function inlineChannelMenu(net, fromBuf, chan) {

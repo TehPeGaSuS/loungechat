@@ -2,7 +2,7 @@ import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout } from "./state.js";
 import { Icon } from "./icons.jsx";
-import { openMenu, channelMenu, closeBuffer, ui } from "./contextmenu.jsx";
+import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -50,8 +50,7 @@ function JoinChannel({ net }) {
 		const f = new FormData(e.target);
 		let chan = f.get("channel").trim();
 		if (!/^[#&!+]/.test(chan)) chan = "#" + chan;
-		const existing = net.buffers.find((b) => b.name.toLowerCase() === chan.toLowerCase());
-		if (existing) setActive(existing.id);
+		expectJoin(net, chan);
 		send({ type: "input", bufferId: serverBuf.id, text: `/join ${chan} ${f.get("key")}`.trim() });
 		close();
 	};
