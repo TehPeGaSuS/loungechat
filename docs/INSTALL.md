@@ -179,9 +179,10 @@ the redirect, then add the proxy lines to it.
    certbot --apache -d chat.example.org
    ```
 
-   Answer "redirect" when asked. certbot adds the `RewriteEngine` /
-   `RewriteRule … R=permanent` lines to the `:80` vhost and creates
-   `loungechat-le-ssl.conf` with the `:443` vhost.
+   certbot creates `loungechat-le-ssl.conf` with the `:443` vhost and adds
+   the HTTP→HTTPS redirect (`RewriteEngine` / `RewriteRule … R=permanent`)
+   to the `:80` vhost by itself; older versions ask first, answer
+   "redirect".
 
 3. Add the proxy lines to `/etc/apache2/sites-available/loungechat-le-ssl.conf`,
    above certbot's `Include` and `SSLCertificate*` lines, which stay as they
