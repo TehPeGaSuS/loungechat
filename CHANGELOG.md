@@ -11,6 +11,7 @@ LoungeChat 0.2.1 (unreleased)
   interface's server buffer or in other attached clients; WeeChat's `WHO`
   and `MODE` on every attach used to.
 * `/lusers` and `/motd` from an attached client now get an answer.
+* Clicking the Settings or Help icon again closes it.
 * **Avatar shape:** round or square, in Settings → Appearance.
 * **IRCCloud avatars:** a per-network option, *Show IRCCloud users'
   avatars*, shows IRCCloud users' own pictures, found from their `uid`/`sid`

@@ -837,7 +837,7 @@ function App() {
 	}
 	return (
 		<div id="viewport">
-			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: true, connect: false, editNetwork: null, help: false }; if (window.innerWidth <= 768) closeMenu(); }}
+			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: !ui.value.settings, connect: false, editNetwork: null, help: false }; if (window.innerWidth <= 768) closeMenu(); }}
 				onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null, settings: false, help: false }; if (window.innerWidth <= 768) closeMenu(); }} />
 			<div id="sidebar-overlay" onClick={closeMenu} />
 			<Viewer />

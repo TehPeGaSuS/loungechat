@@ -145,7 +145,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 			<footer id="footer">
 				<button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>
 				<button class={`icon ${ui.value.settings ? "active" : ""}`} title="Settings" onClick={onSettings}><Icon name="settings" size={18} /></button>
-				<button class={`icon ${ui.value.help ? "active" : ""}`} title="Help" onClick={() => { ui.value = { ...ui.value, help: true, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
+				<button class={`icon ${ui.value.help ? "active" : ""}`} title="Help" onClick={() => { ui.value = { ...ui.value, help: !ui.value.help, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
 				<button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>
 			</footer>
 		</aside>
