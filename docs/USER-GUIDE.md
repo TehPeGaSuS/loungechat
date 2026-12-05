@@ -7,7 +7,8 @@ tab, come back later, and everything said in the meantime is there.
 
 Add one with the **+** at the bottom of the sidebar. The form has four panes:
 
-- **Connection:** name, server, port, TLS. A `ws://` or `wss://` URL as the
+- **Connection:** name, server, port, TLS (with **Skip server certificate
+  verification** for servers with a self-signed certificate). A `ws://` or `wss://` URL as the
   server connects over WebSocket (`wss://` = TLS). Enter `wss://host` or
   `wss://host/path`, without a port; the port goes in the Port box.
 - **Identity:** nick, username, real name, server password, SASL account and

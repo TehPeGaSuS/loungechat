@@ -226,7 +226,7 @@ func (n *NetConn) session(ctx context.Context) error {
 			cert = nil
 		}
 	}
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert)
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure)
 	if err != nil {
 		return err
 	}

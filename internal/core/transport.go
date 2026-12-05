@@ -60,8 +60,8 @@ type wsTransport struct {
 	wbuf []byte
 }
 
-func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc, cert *tls.Certificate) (*wsTransport, error) {
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc, cert *tls.Certificate, insecure bool) (*wsTransport, error) {
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: insecure}
 	if cert != nil {
 		tlsCfg.Certificates = []tls.Certificate{*cert}
 	}
@@ -141,10 +141,10 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
-func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate) (transport, string, error) {
+func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool) (transport, string, error) {
 	if isWebSocketURL(host) {
 		host = wsWithPort(host, port)
-		t, err := dialWebSocket(ctx, host, dial, cert)
+		t, err := dialWebSocket(ctx, host, dial, cert, insecure)
 		return t, host, err
 	}
 	addr := net.JoinHostPort(host, itoa(port))
@@ -152,7 +152,7 @@ func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial
 	if err != nil || !useTLS {
 		return c, addr, err
 	}
-	tlsCfg := &tls.Config{ServerName: host}
+	tlsCfg := &tls.Config{ServerName: host, InsecureSkipVerify: insecure}
 	if cert != nil {
 		tlsCfg.Certificates = []tls.Certificate{*cert}
 	}

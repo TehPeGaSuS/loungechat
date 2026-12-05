@@ -570,7 +570,7 @@ function NetworkForm({ net, onClose }) {
 		e.preventDefault();
 		const f = Object.fromEntries(new FormData(e.target));
 		const network = {
-			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on",
+			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
 			nick: f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
@@ -605,6 +605,7 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label>Port</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} /></div>
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> Use secure connection (TLS)</label></div>
+				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
 				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
 						</section>

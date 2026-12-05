@@ -416,7 +416,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	} else if upd.ServicesPass != "" {
 		cfg.ServicesPass = upd.ServicesPass
 	}
-	cfg.Perform, cfg.AutoRejoin = upd.Perform, upd.AutoRejoin
+	cfg.Perform, cfg.AutoRejoin, cfg.TLSInsecure = upd.Perform, upd.AutoRejoin, upd.TLSInsecure
 	cfg.PMBlock, cfg.PMAllow, cfg.PMReply, cfg.PMReplyOff = upd.PMBlock, normAllow(upd.PMAllow), strings.TrimSpace(upd.PMReply), upd.PMReplyOff
 	cfg.JoinDelay = max(0, min(upd.JoinDelay, 300))
 	fillNetworkDefaults(&cfg, u.User.Username)
@@ -429,7 +429,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
 		return err
 	}
-	reconnect := cfg.Host != old.Host || cfg.Port != old.Port || cfg.TLS != old.TLS || cfg.Username != old.Username ||
+	reconnect := cfg.Host != old.Host || cfg.Port != old.Port || cfg.TLS != old.TLS || cfg.TLSInsecure != old.TLSInsecure || cfg.Username != old.Username ||
 		cfg.Realname != old.Realname || cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
 	n.mu.Lock()
 	*n.cfg = cfg
