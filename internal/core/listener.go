@@ -859,6 +859,12 @@ func (d *Down) upstream(m *irc.Message) bool {
 		}
 	}
 	out.Prefix = nil
+	n.mu.Lock()
+	if r := n.newRoute(m); r != nil {
+		r.d = d
+		n.routes = append(n.routes, r)
+	}
+	n.mu.Unlock()
 	if err := n.send(out.String()); err != nil {
 		d.send(":%s NOTICE %s :%s", listenerName, d.curNick(), err)
 	}

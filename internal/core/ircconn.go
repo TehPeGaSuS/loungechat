@@ -77,6 +77,7 @@ type NetConn struct {
 	lastIPRead  bool              // lastIP loaded from the database
 	connIP      string            // address of the current connection
 	welcomed    bool              // the current connection got 001
+	routes      []*route          // attached clients' queries waiting for replies
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
 	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
@@ -295,6 +296,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.pmReplied = map[string]bool{}
 	n.whoisTo = map[string]whoisReq{}
 	n.hosts = map[string]string{}
+	n.routes = nil
 	n.mu.Unlock()
 
 	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
@@ -485,6 +487,12 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 	}
 	defer func() { n.curIgn, n.curFrom = "", "" }()
+	if d := n.routeReply(m); d != nil { // a reply to one client's query: only for it
+		if l := d.adapt(m); l != "" {
+			d.sendRaw(l)
+		}
+		return
+	}
 	n.dropDown = n.curIgn != ""
 	defer n.forwardDown(m)
 	if !self && n.curIgn == "" && n.filterIn(m, m.Param(0)) {

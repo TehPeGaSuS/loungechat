@@ -46,6 +46,9 @@ What a client gets when it attaches:
 - clients without chathistory get each buffer's unread lines (up to 100) when
   they attach;
 - your ignore list and PM blocker apply here too.
+- replies to your client's own queries (`/who`, `/whois`, `/names`, `/list`,
+  `/mode #chan`, `/motd`…) go to that client only, not to the web interface
+  or your other clients.
 
 Adding, editing and removing networks is done in the web interface.
 

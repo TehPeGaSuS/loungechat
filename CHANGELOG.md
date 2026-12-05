@@ -4,6 +4,13 @@ LoungeChat 0.2.1 (unreleased)
 ### Enhancements:
 * `loungechat -v` prints the version, like `-version` and `version`
   already did. All three are now listed in the help.
+* **Reply routing for IRC clients** (like ZNC's route_replies): the replies
+  to a client's queries (`WHO`, `MODE #chan`, ban lists, `NAMES`, `TOPIC`,
+  `WHOIS`, `WHOWAS`, `LIST`, `USERHOST`, `ISON`, `LUSERS`, `MOTD`, `TIME`,
+  `LINKS`, `MAP`) go to that client only. They no longer show up in the web
+  interface's server buffer or in other attached clients; WeeChat's `WHO`
+  and `MODE` on every attach used to.
+* `/lusers` and `/motd` from an attached client now get an answer.
 * Builds between releases are versioned as the next release plus `-git`
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.
