@@ -158,7 +158,8 @@ function handle(ev) {
 					buf.unread++;
 					if (ev.msg.highlight && !buf.muted) buf.highlights++;
 				}
-				if (chat && !buf.muted && (ev.msg.highlight || settings.value.notifyAllMessages) && !document.hasFocus()) {
+				const watching = ev.bufferId === activeId.value && document.hasFocus() && !h.detached;
+				if (chat && !buf.muted && (ev.msg.highlight || settings.value.notifyAllMessages) && !watching) {
 					notify(buf, ev.msg);
 				}
 			}
@@ -378,6 +379,8 @@ function notify(buf, msg) {
 	const title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
 	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}` });
 	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
+	const secs = Number(settings.value.notificationTimeout ?? 10);
+	if (secs > 0) setTimeout(() => n.close(), secs * 1000);
 }
 
 export async function login(username, password) {

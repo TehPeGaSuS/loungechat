@@ -34,6 +34,7 @@ export const DEFAULTS = {
 	desktopNotifications: false,
 	notification: true, // sound
 	notifyAllMessages: false,
+	notificationTimeout: 10, // seconds; 0 = until dismissed
 	highlights: "",
 	highlightExceptions: "",
 	// general
@@ -220,8 +221,15 @@ function Notifications() {
 				<input type="checkbox" checked={settings.value.desktopNotifications && perm === "granted"} disabled={perm === "unsupported" || perm === "denied"}
 					onChange={(e) => enable(e.target.checked)} />
 				<span><strong>Enable browser notifications</strong>
-					<small>{perm === "denied" ? "Notifications are blocked in this browser's site settings." : perm === "unsupported" ? "This browser does not support notifications." : "Notify on highlights and private messages while the tab is not focused"}</small></span>
+					<small>{perm === "denied" ? "Notifications are blocked in this browser's site settings." : perm === "unsupported" ? "This browser does not support notifications." : "Notify on highlights and private messages in channels and queries you are not looking at"}</small></span>
 			</label>
+			<h2>Close notifications after</h2>
+			<div class="segmented">
+				{[[5, "5 s"], [10, "10 s"], [30, "30 s"], [60, "1 min"], [0, "Never"]].map(([v, l]) => (
+					<button key={v} class={Number(settings.value.notificationTimeout ?? 10) === v ? "selected" : ""} onClick={() => setSetting("notificationTimeout", v)}>{l}</button>
+				))}
+			</div>
+			<p class="setting-desc">Browser notifications disappear on their own after this time. Never: they stay until you dismiss them.</p>
 			<PushSettings />
 			<Toggle k="notification" label="Enable notification sound" />
 			<div class="setting-row"><button class="btn btn-small btn-plain" onClick={() => { const o = settings.value.notification; settings.value = { ...settings.value, notification: true }; playSound(); settings.value = { ...settings.value, notification: o }; }}>Play sound</button></div>

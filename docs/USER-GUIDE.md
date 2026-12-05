@@ -157,8 +157,9 @@ Show avatars** turns them off.
 
 ## Notifications and highlights
 
-**Settings → Notifications:** desktop notifications, sound, notify for all
-messages. Extra **highlight words** and **exceptions** are applied by the
+**Settings → Notifications:** desktop notifications (for channels and
+queries you're not looking at, even with the tab focused), how long they
+stay on screen, sound, notify for all messages. Extra **highlight words** and **exceptions** are applied by the
 server, so they count even while you're away. Muted channels and networks
 never notify.
 
