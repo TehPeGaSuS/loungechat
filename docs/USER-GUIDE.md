@@ -117,7 +117,9 @@ file is stored on this server instead and you're told.
 
 Links get a small ▸ after them; click it to see a preview (page title and
 image, pictures, videos, audio, text files). Pictures and pages are fetched
-by the server, so the sites never see your IP. **Settings → Appearance**:
+by the server, so the sites never see your IP. Click a picture (or a video's
+⤢ button) to see it full size; Esc, a click outside or a swipe down closes
+it. **Open** opens the link in a new tab. **Settings → Appearance**:
 auto-expand media and/or websites.
 
 ## PM blocker

@@ -15,7 +15,7 @@ import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { ThemePicker } from "./theme.jsx";
-import { Previews, PreviewToggle } from "./preview.jsx";
+import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
@@ -737,7 +737,7 @@ function App() {
 			const t = e.touches[0];
 			x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
 			// let horizontal scrollers (code blocks, settings tabs) and text selection be
-			skip = e.touches.length > 1 || !!e.target.closest("pre, .settings-tabs, textarea, input, .emoji-popup, .color-popup");
+			skip = e.touches.length > 1 || !!e.target.closest("pre, .settings-tabs, textarea, input, .emoji-popup, .color-popup, .viewer");
 		};
 		const end = (e) => {
 			if (skip || window.innerWidth > 768) return;
@@ -834,6 +834,7 @@ function App() {
 			<Sidebar onPick={pick} onSettings={() => { ui.value = { ...ui.value, settings: true, connect: false, editNetwork: null, help: false }; if (window.innerWidth <= 768) closeMenu(); }}
 				onConnect={() => { ui.value = { ...ui.value, connect: true, editNetwork: null, settings: false, help: false }; if (window.innerWidth <= 768) closeMenu(); }} />
 			<div id="sidebar-overlay" onClick={closeMenu} />
+			<Viewer />
 			<main id="main">{main}</main>
 			<ContextMenu />
 			<ConfirmDialog />

@@ -30,14 +30,51 @@ export function extractUrls(text) {
 	return out;
 }
 
+// Full-size viewer for image and video previews (click the picture; Esc,
+// a click outside, ✕ or a swipe down closes it).
+const viewer = signal(null); // { type, media, url, title }
+export function Viewer() {
+	const v = viewer.value;
+	useEffect(() => {
+		if (!v) return;
+		const key = (e) => e.key === "Escape" && (viewer.value = null);
+		window.addEventListener("keydown", key);
+		return () => window.removeEventListener("keydown", key);
+	}, [v]);
+	if (!v) return null;
+	const close = () => (viewer.value = null);
+	let y0 = null;
+	return (
+		<div class="viewer" role="dialog" aria-label="Preview" onClick={(e) => e.target === e.currentTarget && close()}
+			onTouchStart={(e) => (y0 = e.touches[0].clientY)}
+			onTouchEnd={(e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }}>
+			<div class="viewer-bar">
+				<a href={v.url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+				<span class="viewer-title">{v.title}</span>
+				<button onClick={close} aria-label="Close" title="Close (Esc)"><Icon name="close" size={18} /></button>
+			</div>
+			{v.type === "video"
+				? <video src={v.media} controls autoplay class="viewer-media" />
+				: <img src={v.media} alt={v.title || ""} class="viewer-media" onClick={close} />}
+		</div>
+	);
+}
+
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n > 0 ? n + " B" : "");
 
 function CardBody({ p }) {
 	switch (p.type) {
 		case "image":
-			return <a href={p.url} target="_blank" rel="noopener noreferrer" class="preview-media"><img src={p.media} alt={p.title || ""} loading="lazy" /></a>;
+			return <a href={p.url} target="_blank" rel="noopener noreferrer" class="preview-media" title="Click to enlarge"
+				onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); viewer.value = { type: "image", media: p.media, url: p.url, title: p.title }; }}>
+				<img src={p.media} alt={p.title || ""} loading="lazy" /></a>;
 		case "video":
-			return <div class="preview-media"><video src={p.media} controls preload="metadata" /></div>;
+			return (
+				<div class="preview-media">
+					<video src={p.media} controls preload="metadata" />
+					<button class="preview-expand" title="Enlarge" aria-label="Enlarge" onClick={(e) => { e.currentTarget.previousSibling.pause(); viewer.value = { type: "video", media: p.media, url: p.url, title: p.title }; }}><Icon name="expand" size={16} /></button>
+				</div>
+			);
 		case "audio":
 			return <div class="preview-audio"><audio src={p.media} controls preload="metadata" /></div>;
 		case "text":
