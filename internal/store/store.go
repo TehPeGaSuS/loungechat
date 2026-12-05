@@ -241,6 +241,8 @@ var migrations = []string{
 	`ALTER TABLE networks ADD COLUMN tls_insecure BOOLEAN NOT NULL DEFAULT FALSE`,
 	// the server address that last sent a welcome; tried first next time
 	`ALTER TABLE networks ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`,
+	// show IRCCloud users' own avatars (found from their uid/sid ident)
+	`ALTER TABLE networks ADD COLUMN irccloud_avatars BOOLEAN NOT NULL DEFAULT FALSE`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -463,25 +465,28 @@ type Network struct {
 	PMReplyOff bool   `json:"pmReplyOff"`
 	// TLSInsecure skips server certificate verification (self-signed servers).
 	TLSInsecure bool `json:"tlsInsecure"`
+	// IRCCloudAvatars shows IRCCloud users' avatars, found from their
+	// uid/sid ident. Only trustworthy where the network kills fake ones.
+	IRCCloudAvatars bool `json:"irccloudAvatars"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure, &n.IRCCloudAvatars)
 	return n, err
 }
 
 func (s *Store) CreateNetwork(ctx context.Context, n *Network) error {
-	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure).Scan(&n.ID)
+	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure, n.IRCCloudAvatars).Scan(&n.ID)
 }
 
 func (s *Store) UpdateNetwork(ctx context.Context, n *Network) error {
-	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=?, perform=?, services_pass=?, auto_rejoin=?, join_delay=?, pm_block=?, pm_allow=?, pm_reply=?, pm_reply_off=?, tls_insecure=? WHERE id=? AND user_id=?`,
-		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure, n.ID, n.UserID)
+	_, err := s.exec(ctx, `UPDATE networks SET name=?, host=?, port=?, tls=?, nick=?, username=?, realname=?, server_pass=?, sasl_user=?, sasl_pass=?, enabled=?, client_ip=?, client_host=?, perform=?, services_pass=?, auto_rejoin=?, join_delay=?, pm_block=?, pm_allow=?, pm_reply=?, pm_reply_off=?, tls_insecure=?, irccloud_avatars=? WHERE id=? AND user_id=?`,
+		n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure, n.IRCCloudAvatars, n.ID, n.UserID)
 	return err
 }
 

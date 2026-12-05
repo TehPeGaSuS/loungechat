@@ -425,7 +425,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	} else if upd.ServicesPass != "" {
 		cfg.ServicesPass = upd.ServicesPass
 	}
-	cfg.Perform, cfg.AutoRejoin, cfg.TLSInsecure = upd.Perform, upd.AutoRejoin, upd.TLSInsecure
+	cfg.Perform, cfg.AutoRejoin, cfg.TLSInsecure, cfg.IRCCloudAvatars = upd.Perform, upd.AutoRejoin, upd.TLSInsecure, upd.IRCCloudAvatars
 	cfg.PMBlock, cfg.PMAllow, cfg.PMReply, cfg.PMReplyOff = upd.PMBlock, normAllow(upd.PMAllow), strings.TrimSpace(upd.PMReply), upd.PMReplyOff
 	cfg.JoinDelay = max(0, min(upd.JoinDelay, 300))
 	fillNetworkDefaults(&cfg, u.User.Username)
@@ -442,6 +442,9 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		cfg.Realname != old.Realname || cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
 	n.mu.Lock()
 	*n.cfg = cfg
+	if cfg.IRCCloudAvatars != old.IRCCloudAvatars {
+		n.cloudToggle()
+	}
 	n.mu.Unlock()
 	if reconnect && n.cancel != nil {
 		n.stop("Reconnecting")

@@ -78,6 +78,7 @@ type NetConn struct {
 	connIP      string            // address of the current connection
 	welcomed    bool              // the current connection got 001
 	routes      []*route          // attached clients' queries waiting for replies
+	cloud       map[string]string // folded nick → IRCCloud avatar URL (from the ident)
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
 	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
@@ -793,6 +794,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.sendUsers(b)
 	case "QUIT":
 		n.keepnick(from, "", false)
+		delete(n.cloud, fold(from))
 		n.avatarSet(from, "")
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
@@ -924,6 +926,7 @@ func (n *NetConn) handle(m *irc.Message) {
 				nick, uh, _ := strings.Cut(nickHost, "!")
 				if strings.Contains(uh, "@") {
 					n.hosts[fold(nick)] = uh
+					n.cloudSeen(nick, uh[:strings.IndexByte(uh, '@')])
 				}
 				b.Users[fold(nick)] = &chanUser{Nick: nick, Prefix: p}
 			}

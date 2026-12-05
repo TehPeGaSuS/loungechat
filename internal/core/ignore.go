@@ -122,6 +122,7 @@ func (n *NetConn) noteHost(p *irc.Prefix) {
 		clear(n.hosts) // huge, long-lived connection: start over
 	}
 	n.hosts[fold(p.Name)] = p.User + "@" + p.Host
+	n.cloudSeen(p.Name, p.User)
 }
 
 // suggestMask builds *!*@host for a known nick, nick!*@* otherwise.

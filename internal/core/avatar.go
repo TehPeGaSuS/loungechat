@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"regexp"
 	"strings"
 )
 
@@ -37,6 +38,9 @@ func (n *NetConn) metadata(target, key string, rest []string, hasValue bool) {
 	if len(val) > 400 {
 		val = ""
 	}
+	if val == "" {
+		val = n.cloud[fold(target)] // an IRCCloud picture, if any, takes over
+	}
 	n.avatarSet(target, val)
 }
 
@@ -65,6 +69,10 @@ func (n *NetConn) avatarSet(nick, url string) {
 }
 
 func (n *NetConn) avatarRename(from, to string) {
+	if url, ok := n.cloud[fold(from)]; ok {
+		delete(n.cloud, fold(from))
+		n.cloud[fold(to)] = url
+	}
 	if url, ok := n.avatars[fold(from)]; ok && fold(from) != fold(to) {
 		delete(n.avatars, fold(from))
 		n.avatars[fold(to)] = url
@@ -111,3 +119,56 @@ func (u *UserState) SetAvatar(url string) error {
 
 // AvatarURLForWeb is the user's current avatar URL.
 func (u *UserState) AvatarURLForWeb() string { return u.avatarURL() }
+
+// IRCCloud users connect with the ident uid<n> or sid<n> (~ when identd
+// isn't answered), and IRCCloud serves their avatar at a fixed address.
+var irccloudIdent = regexp.MustCompile(`^~?[us]id(\d+)$`)
+
+func irccloudAvatar(ident string) string {
+	if m := irccloudIdent.FindStringSubmatch(ident); m != nil {
+		return "https://static.irccloud-cdn.com/avatar-redirect/" + m[1]
+	}
+	return ""
+}
+
+// cloudSeen records an IRCCloud user's avatar when the network has the
+// option on. A metadata avatar wins. Caller holds n.mu.
+func (n *NetConn) cloudSeen(nick, ident string) {
+	if !n.cfg.IRCCloudAvatars {
+		return
+	}
+	url := irccloudAvatar(ident)
+	if url == "" {
+		return
+	}
+	k := fold(nick)
+	if n.cloud == nil {
+		n.cloud = map[string]string{}
+	}
+	if n.cloud[k] == url {
+		return
+	}
+	n.cloud[k] = url
+	if _, has := n.avatars[k]; !has {
+		n.avatarSet(nick, url)
+	}
+}
+
+// cloudToggle applies a change of the network's IRCCloud avatars option to
+// the users already known. Caller holds n.mu.
+func (n *NetConn) cloudToggle() {
+	if n.cfg.IRCCloudAvatars {
+		for k, uh := range n.hosts {
+			if i := strings.IndexByte(uh, '@'); i > 0 {
+				n.cloudSeen(k, uh[:i])
+			}
+		}
+		return
+	}
+	for k, url := range n.cloud {
+		if n.avatars[k] == url {
+			n.avatarSet(k, "")
+		}
+	}
+	n.cloud = nil
+}

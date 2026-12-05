@@ -11,6 +11,11 @@ LoungeChat 0.2.1 (unreleased)
   interface's server buffer or in other attached clients; WeeChat's `WHO`
   and `MODE` on every attach used to.
 * `/lusers` and `/motd` from an attached client now get an answer.
+* **IRCCloud avatars:** a per-network option, *Show IRCCloud users'
+  avatars*, shows IRCCloud users' own pictures, found from their `uid`/`sid`
+  ident. Off by default: anyone can fake such an ident, so turn it on only
+  for networks that kill fake IRCCloud idents. Metadata avatars take
+  precedence.
 * Builds between releases are versioned as the next release plus `-git`
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.

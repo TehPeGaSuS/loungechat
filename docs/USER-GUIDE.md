@@ -186,6 +186,12 @@ support IRCv3 metadata. Other people's avatars show in messages and the user
 list (people without one get a coloured initial). **Settings → Appearance →
 Show avatars** turns them off.
 
+IRCCloud users' own avatars can be shown too: tick **Show IRCCloud users'
+avatars** in the network's settings. IRCCloud users are recognised by their
+`uid`/`sid` ident, which anyone can fake, so only turn it on for networks
+that kill fake IRCCloud idents (PTirc does). An IRCv3 metadata avatar takes
+precedence.
+
 ## Notifications and highlights
 
 **Typing:** others see when you're typing and you see when they are (*"Fox is

@@ -605,7 +605,7 @@ function NetworkForm({ net, onClose }) {
 			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
-			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
+			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on", irccloudAvatars: f.irccloudAvatars === "on",
 			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
 		};
 		send({ type: net ? "network_edit" : "network_add", network });
@@ -670,6 +670,7 @@ function NetworkForm({ net, onClose }) {
 							<p class="hint">Wait before joining channels, e.g. until a vhost or perform applies.</p></div>
 					</div>
 					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
+					<div class="connect-row"><label /><label class="tls" title="IRCCloud users are recognised by their uid/sid ident. Anyone can fake such an ident, so only turn this on for networks that kill fake IRCCloud idents."><input name="irccloudAvatars" type="checkbox" defaultChecked={defaults.irccloudAvatars} /> Show IRCCloud users' avatars</label></div>
 						</section>
 						<section hidden={pane !== "pm"}>
 							<h2>Blocked users</h2>
