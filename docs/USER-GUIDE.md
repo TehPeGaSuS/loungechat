@@ -39,7 +39,8 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   `/NS IDENTIFY` after connecting.
 
 Right-click a network for Edit, Join a channel, List all channels,
-Connect/Disconnect, Mute, Ignored users, Blocked users and Remove.
+Connect/Disconnect (**Cancel connecting** while it's still connecting or
+waiting to reconnect), Mute, Ignored users, Blocked users and Remove.
 
 A nick you pick with `/nick` (here or from an IRC client) becomes the
 network's nick, so it's used again after a restart. Forced renames (nick in

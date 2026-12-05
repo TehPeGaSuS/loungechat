@@ -283,6 +283,7 @@ function handle(ev) {
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) {
 				net.connected = !!ev.connected;
+				if (ev.active !== undefined) net.active = ev.active;
 				net.currentNick = ev.nick;
 				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = []));
 			}

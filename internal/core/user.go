@@ -36,6 +36,7 @@ type Event struct {
 	Users     []chanUser            `json:"users,omitempty"`
 	Topic     string                `json:"topic,omitempty"`
 	Connected *bool                 `json:"connected,omitempty"`
+	Active    *bool                 `json:"active,omitempty"`
 	Nick      string                `json:"nick,omitempty"`
 	Avatar    string                `json:"avatar,omitempty"`
 	Username  string                `json:"username,omitempty"`
@@ -72,6 +73,7 @@ type BufferInfo struct {
 type NetworkInfo struct {
 	store.Network
 	Connected   bool         `json:"connected"`
+	Active      bool         `json:"active"`
 	CurrentNick string       `json:"currentNick"`
 	Secure      bool         `json:"secure"`
 	PrefixModes string       `json:"prefixModes"`
@@ -94,7 +96,7 @@ func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 func (n *NetConn) info() NetworkInfo {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, CurrentNick: n.nick,
+	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, Active: n.active, CurrentNick: n.nick,
 		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)

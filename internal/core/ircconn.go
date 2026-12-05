@@ -71,6 +71,7 @@ type NetConn struct {
 	nsAlias     string          // services alias in use for IDENTIFY ("NS", then "NICKSERV")
 	monitor     bool            // ISUPPORT MONITOR
 	keepOff     bool            // keepnick stood down for this connection (forced rename or /nick)
+	active      bool            // started and not stopped: connected, connecting or waiting to reconnect
 	wantNick    string          // nick asked for with /nick; saved as the network's nick once the server confirms it
 	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
 	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
@@ -136,7 +137,20 @@ func (n *NetConn) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	n.cancel = cancel
 	n.done = make(chan struct{})
+	n.mu.Lock()
+	n.active = true
+	n.mu.Unlock()
+	n.statusEvent()
 	go n.loop(ctx)
+}
+
+// statusEvent tells the browsers whether the network is connected and
+// whether LoungeChat is trying to be (connecting or waiting to reconnect).
+func (n *NetConn) statusEvent() {
+	n.mu.Lock()
+	c, a, nick := n.connected, n.active, n.nick
+	n.mu.Unlock()
+	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &c, Active: &a, Nick: nick})
 }
 
 func (n *NetConn) stop(quitMsg string) {
@@ -153,6 +167,10 @@ func (n *NetConn) stop(quitMsg string) {
 	n.mu.Unlock()
 	<-n.done
 	n.cancel = nil
+	n.mu.Lock()
+	n.active = false
+	n.mu.Unlock()
+	n.statusEvent()
 }
 
 func (n *NetConn) loop(ctx context.Context) {

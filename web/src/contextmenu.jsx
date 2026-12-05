@@ -118,7 +118,9 @@ export function channelMenu(buf, net) {
 			{ label: "Ignored users…", icon: "ignore", action: () => (ignoreWindow.value = net.id) },
 			net.connected
 				? { label: "Disconnect", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
-				: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },
+				: net.active
+					? { label: "Cancel connecting", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
+					: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },
 		);
 	}
 	if (buf.kind === "channel") {
