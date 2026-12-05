@@ -72,6 +72,7 @@ type NetConn struct {
 	monitor     bool            // ISUPPORT MONITOR
 	keepOff     bool            // keepnick stood down for this connection (forced rename or /nick)
 	active      bool            // started and not stopped: connected, connecting or waiting to reconnect
+	tries       int             // connection attempts, to rotate through the server's addresses
 	wantNick    string          // nick asked for with /nick; saved as the network's nick once the server confirms it
 	pmReplied   map[string]bool // PM blocker auto-reply sent, by folded nick
 	pmLastReply time.Time       // last PM blocker auto-reply (global cooldown)
@@ -247,7 +248,8 @@ func (n *NetConn) session(ctx context.Context) error {
 		}
 	}
 	var asked atomic.Bool
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked)
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked, n.tries)
+	n.tries++
 	if err != nil {
 		return err
 	}
@@ -297,6 +299,19 @@ func (n *NetConn) session(ctx context.Context) error {
 		n.mu.Unlock()
 	}()
 	go n.sendLoop(sessCtx, c, outq)
+	go func() { // a server that never welcomes us: give up and try the next address
+		select {
+		case <-sessCtx.Done():
+		case <-time.After(60 * time.Second):
+			n.mu.Lock()
+			stuck := !n.connected
+			n.mu.Unlock()
+			if stuck {
+				n.status("No welcome from the server after 60 s; trying another address")
+				raw.Close()
+			}
+		}
+	}()
 	go func() { // closing the socket unblocks ReadMessage on cancel
 		<-sessCtx.Done()
 		raw.Close()

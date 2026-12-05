@@ -10,6 +10,7 @@ import (
 	"loungechat/internal/store"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -143,14 +144,13 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
-func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool) (transport, string, error) {
+func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool, try int) (transport, string, error) {
 	if isWebSocketURL(host) {
 		host = wsWithPort(host, port)
 		t, err := dialWebSocket(ctx, host, dial, cert, insecure, asked)
 		return t, host, err
 	}
-	addr := net.JoinHostPort(host, itoa(port))
-	c, err := dial(ctx, "tcp", addr)
+	c, addr, err := dialRotating(ctx, dial, host, port, try)
 	if err != nil || !useTLS {
 		return c, addr, err
 	}
@@ -296,4 +296,39 @@ func disconnectText(err error) string {
 		return "Disconnected" + where + ": no reply from the server (timed out)"
 	}
 	return "Disconnected: " + err.Error()
+}
+
+// dialRotating resolves host and dials its addresses starting at a different
+// one on each attempt (try), so a broken server behind a round-robin name
+// (irc.undernet.org, irc.libera.chat…) isn't picked again on every retry.
+// Within one attempt it falls through the remaining addresses on dial errors.
+func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try int) (net.Conn, string, error) {
+	if _, err := netip.ParseAddr(host); err == nil {
+		addr := net.JoinHostPort(host, itoa(port))
+		c, err := dial(ctx, "tcp", addr)
+		return c, addr, err
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(ips) == 0 {
+		addr := net.JoinHostPort(host, itoa(port))
+		c, err2 := dial(ctx, "tcp", addr) // let the dialer report it
+		if err2 == nil {
+			return c, addr, nil
+		}
+		return nil, addr, err2
+	}
+	var last error
+	for i := range ips {
+		ip := ips[(try+i)%len(ips)].IP.String()
+		addr := net.JoinHostPort(ip, itoa(port))
+		c, err := dial(ctx, "tcp", addr)
+		if err == nil {
+			return c, net.JoinHostPort(host, itoa(port)) + " (" + ip + ")", nil
+		}
+		last = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, net.JoinHostPort(host, itoa(port)), last
 }
