@@ -638,7 +638,7 @@ function NetworkForm({ net, onClose }) {
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> Use secure connection (TLS)</label></div>
 				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
 				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
-				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
+				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? "(unchanged)" : ""} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>Identity</h2>
@@ -647,7 +647,7 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label>Real name</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
 				<h3>Authentication</h3>
 				<div class="connect-row"><label>SASL account</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
-				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net ? "(unchanged)" : ""} /></div>
+				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net?.hasSaslPass ? "(unchanged)" : ""} /></div>
 					<div class="connect-row"><label>Services password</label>
 						<div class="stack">
 							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? "(unchanged)" : ""} />

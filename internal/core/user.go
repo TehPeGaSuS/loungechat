@@ -81,6 +81,8 @@ type NetworkInfo struct {
 	Buffers     []BufferInfo `json:"buffers"`
 	// write-only secrets are reported as "set", certificates by fingerprint
 	HasServicesPass bool              `json:"hasServicesPass"`
+	HasServerPass   bool              `json:"hasServerPass"`
+	HasSASLPass     bool              `json:"hasSaslPass"`
 	CertFP          string            `json:"certFP,omitempty"`    // SHA-256
 	CertFP512       string            `json:"certFP512,omitempty"` // SHA-512
 	Avatars         map[string]string `json:"avatars,omitempty"`   // folded nick → URL
@@ -99,6 +101,8 @@ func (n *NetConn) info() NetworkInfo {
 	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, Active: n.active, CurrentNick: n.nick,
 		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
+	ni.HasServerPass = n.cfg.ServerPass != ""
+	ni.HasSASLPass = n.cfg.SASLPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
 	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser
 	if len(n.avatars) > 0 {
