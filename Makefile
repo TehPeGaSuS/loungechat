@@ -1,6 +1,6 @@
 .PHONY: all web server clean test
 
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION ?= $(shell sh scripts/version.sh)
 
 all: web server
 

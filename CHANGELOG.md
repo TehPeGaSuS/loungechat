@@ -4,6 +4,9 @@ LoungeChat 0.2.1 (unreleased)
 ### Enhancements:
 * `loungechat -v` prints the version, like `-version` and `version`
   already did. All three are now listed in the help.
+* Builds between releases are versioned as the next release plus `-git`
+  and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
+  The next version comes from the first heading of this file.
 
 LoungeChat 0.2.0
 ================
