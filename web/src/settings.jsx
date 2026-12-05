@@ -35,6 +35,7 @@ export const DEFAULTS = {
 	notification: true, // sound
 	soundVolume: 0.5, // 0.15 quiet, 0.5 normal, 0.9 loud
 	notifyAllMessages: false,
+	shareTyping: true, // send and show IRCv3 typing status
 	notificationTimeout: 10, // seconds; 0 = until dismissed
 	highlights: "",
 	highlightExceptions: "",
@@ -261,6 +262,8 @@ function General() {
 				}} />
 				<span><strong>Synchronize settings with other clients</strong><small>Keep your preferences in sync with other browsers and devices. Highlight words and auto-away always apply on the server.</small></span>
 			</label>
+			<h2>Typing</h2>
+			<Toggle k="shareTyping" label="Share typing status" desc="Let others see when you're typing, and see when they are. Off: nothing is sent or shown." />
 			<h2>Away</h2>
 			<Toggle k="autoAway" label="Set me away when I'm not connected" desc="Marks you away on every network while no browser or IRC client is attached, and back when one connects." />
 			<Text k="awayMessage" label="Away message" desc="Used while you're away (empty = “Away”)" placeholder="Away" disabled={!settings.value.autoAway} />

@@ -36,6 +36,27 @@ export const state = {
 
 const bump = () => (tick.value = tick.value + 1);
 
+// IRCv3 typing (+typing TAGMSG): bufferId -> Map(nick -> expiry ms).
+// "active" lasts 6 s unless refreshed; "paused"/"done" or a message clears it.
+const typingBy = new Map();
+export function typingIn(bufferId) {
+	if (settings.value.shareTyping === false) return [];
+	const m = typingBy.get(bufferId);
+	if (!m) return [];
+	const now = Date.now();
+	for (const [nick, until] of m) if (until <= now) m.delete(nick);
+	return [...m.keys()];
+}
+function setTyping(bufferId, nick, on) {
+	let m = typingBy.get(bufferId);
+	if (!m) typingBy.set(bufferId, (m = new Map()));
+	if (on) {
+		m.set(nick, Date.now() + 6000);
+		setTimeout(bump, 6100);
+	} else if (!m.delete(nick)) return;
+	bump();
+}
+
 export function findBuffer(id) {
 	for (const net of state.networks) {
 		const buf = net.buffers.find((b) => b.id === id);
@@ -135,6 +156,7 @@ function handle(ev) {
 		}
 		case "msg": {
 			const h = hist(ev.bufferId);
+			if (ev.msg.nick) setTyping(ev.bufferId, ev.msg.nick, false);
 			const lastId = h.msgs[h.msgs.length - 1]?.id || 0;
 			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
 			if (h.loaded && !h.detached) h.msgs.push(ev.msg);
@@ -245,6 +267,9 @@ function handle(ev) {
 			if (buf) buf.users = ev.users || [];
 			break;
 		}
+		case "typing":
+			setTyping(ev.bufferId, ev.nick, ev.topic === "active");
+			break;
 		case "topic": {
 			const { buf } = findBuffer(ev.bufferId);
 			if (buf) buf.topic = ev.topic;

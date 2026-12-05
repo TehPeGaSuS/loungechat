@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -386,6 +386,14 @@ function NickButton({ nick, bufferId, onDone }) {
 	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>{nick}</button>;
 }
 
+function Typing({ bufferId }) {
+	tick.value; // re-render on typing changes
+	const who = typingIn(bufferId);
+	if (!who.length) return null;
+	const names = who.length > 3 ? `${who.slice(0, 3).join(", ")} and ${who.length - 3} more` : who.length === 1 ? who[0] : `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
+	return <div class="typing">{names} {who.length === 1 ? "is" : "are"} typing…</div>;
+}
+
 function Input({ bufferId, nicks, nick, channels }) {
 	const [sug, setSug] = useState(null); // autocomplete popup
 	const [sugI, setSugI] = useState(0);
@@ -419,7 +427,24 @@ function Input({ bufferId, nicks, nick, channels }) {
 	// emoji: insert as is; emoticons get spaces around them so they stay separate words
 	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
 	const clear = () => { ref.current.value = ""; resize(); };
+	// IRCv3 typing: "active" at most every 3 s while there's text (not for
+	// /commands), "done" when the input is emptied without sending.
+	const typingRef = useRef({ last: 0, buf: 0 });
+	const typed = () => {
+		if (!settings.value.shareTyping) return;
+		const t = typingRef.current, v = ref.current.value;
+		if (v && !v.startsWith("/")) {
+			if (Date.now() - t.last > 3000 || t.buf !== bufferId) {
+				send({ type: "typing", bufferId, text: "active" });
+				t.last = Date.now(); t.buf = bufferId;
+			}
+		} else if (t.last) {
+			send({ type: "typing", bufferId: t.buf, text: "done" });
+			t.last = 0;
+		}
+	};
 	const submit = () => {
+		typingRef.current.last = 0; // the message itself ends "typing" for everyone
 		const text = ref.current.value;
 		if (!text.trim()) return;
 		const lines = text.split("\n").length;
@@ -502,9 +527,10 @@ function Input({ bufferId, nicks, nick, channels }) {
 	};
 	return (
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+			<Typing bufferId={bufferId} />
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); }} onBlur={() => setSug(null)} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
 					const files = [...(e.clipboardData?.files || [])];
 					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }

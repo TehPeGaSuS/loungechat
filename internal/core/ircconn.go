@@ -730,6 +730,21 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.sendUsers(b)
 			}
 		}
+	case "TAGMSG": // IRCv3 client tags; only +typing is shown
+		state := m.Tags["+typing"]
+		if state == "" {
+			state = m.Tags["+draft/typing"]
+		}
+		if state == "" || self || n.curIgn != "" {
+			return
+		}
+		target := m.Param(0)
+		if !n.isChannel(target) {
+			target = from
+		}
+		if b := n.buffers[fold(target)]; b != nil {
+			n.u.broadcast(Event{Type: "typing", NetworkID: n.cfg.ID, BufferID: b.ID, Nick: from, Topic: state})
+		}
 	case "PRIVMSG", "NOTICE":
 		target, text := m.Param(0), m.Trailing()
 		typ := "message"

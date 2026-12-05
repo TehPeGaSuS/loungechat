@@ -579,3 +579,24 @@ func (m *Manager) Shutdown() {
 	case <-time.After(5 * time.Second):
 	}
 }
+
+// SendTyping relays this user's +typing state (active, paused, done) to the
+// channel or query, if the server supports client tags.
+func (u *UserState) SendTyping(bufferID int64, state string) {
+	switch state {
+	case "active", "paused", "done":
+	default:
+		return
+	}
+	n, b := u.findBuffer(bufferID)
+	if b == nil || b.Kind == "server" {
+		return
+	}
+	n.mu.Lock()
+	ok := n.connected && n.caps["message-tags"] && (b.Kind != "channel" || b.Joined)
+	name := b.Name
+	n.mu.Unlock()
+	if ok {
+		n.send("@+typing=" + state + " TAGMSG " + name)
+	}
+}

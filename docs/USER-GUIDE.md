@@ -162,6 +162,10 @@ Show avatars** turns them off.
 
 ## Notifications and highlights
 
+**Typing:** others see when you're typing and you see when they are (*"Fox is
+typing…"* above the input), on networks that support IRCv3 client tags.
+**Settings → General → Share typing status** turns both off.
+
 **Settings → Notifications:** desktop notifications (for channels and
 queries you're not looking at, even with the tab focused), how long they
 stay on screen, sound, notify for all messages. Extra **highlight words** and **exceptions** are applied by the

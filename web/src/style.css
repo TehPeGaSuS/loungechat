@@ -733,3 +733,6 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 
 .notice-from .nick-wrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notice-target { color: var(--muted); }
+
+.chat-input { position: relative; }
+.chat-input .typing { position: absolute; left: 12px; bottom: 100%; padding: 2px 8px; font-size: 12px; font-style: italic; color: var(--muted); pointer-events: none; }
