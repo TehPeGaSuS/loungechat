@@ -49,6 +49,11 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Phones ignored *Timestamps: Right*: with it, the Extended layout on
+  phones now matches the desktop (avatar column, messages under the nick,
+  times on the right), and Compact puts the time at the right edge.
+* No gap between a rank symbol and the nick in the Extended layout.
+* The input's placeholder no longer wraps onto a second line on phones.
 * The user list no longer scrolls sideways: long nicks end in "…", with
   the full nick on hover.
 * Reconnects and restarts no longer add a line for your own rejoin to every

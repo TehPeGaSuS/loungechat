@@ -842,3 +842,34 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 #context-menu .user-compose { padding: 4px 10px 8px; cursor: default; }
 .user-compose label { display: block; color: var(--muted); font-size: 12px; }
 .user-compose input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; font-size: 13px; }
+/* Phones with right timestamps: the IRCCloud layout, same as desktop
+ * (avatar gutter, messages under the nick, time column on the right). */
+@media (max-width: 768px) {
+	html[data-time-side="right"] .line { flex-wrap: nowrap; }
+	html[data-time-side="right"] .line > time { order: 9; width: auto; padding: 2px 8px 2px 6px; font-size: 12px; text-align: right; }
+	html[data-time-side="right"] .line > .from { padding-left: 6px; }
+	html[data-time-side="right"] .line .text { flex: 1; flex-basis: auto; padding: 2px 0 2px 6px; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext { display: flex; padding: 0; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext > time { display: block; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext > .from { display: block; width: 44px; padding: 0; }
+	html[data-time-side="right"][data-layout="extended"] .line > .from { width: 44px; padding-right: 4px; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext .ext-col { padding: 1px 0 1px 4px; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext:not(.cont) .ext-col { padding-top: 8px; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext .ext-head .avatar,
+	html[data-time-side="right"] .line.ext .head-time { display: none; }
+	html[data-time-side="right"] .ext-run > .run-av { display: block; left: 4px; width: 36px; }
+	html[data-time-side="right"] .ext-run > .run-av .avatar { width: 32px; height: 32px; }
+	/* status/condensed lines between runs: same columns */
+	html[data-time-side="right"][data-layout="extended"] .line:not(.ext) { display: flex; align-items: flex-start; padding: 0; text-indent: 0; }
+	html[data-time-side="right"][data-layout="extended"] .line:not(.ext) > time { display: block; font-size: 12px; }
+	html[data-time-side="right"][data-layout="extended"] .line:not(.ext) > .from { display: flex; justify-content: flex-end; padding: 2px 4px 0 0; }
+	html[data-time-side="right"][data-layout="extended"] .line:not(.ext) > .text { padding: 2px 0 2px 4px; }
+	html[data-time-side="right"][data-layout="extended"] .line.t-condensed > .text { display: flex; }
+	/* Compact: time floats to the right edge */
+	html[data-time-side="right"]:not([data-layout="extended"]) .line:not(.ext) { display: block; }
+	html[data-time-side="right"]:not([data-layout="extended"]) .line:not(.ext) > time { float: right; padding: 0 0 0 8px; }
+}
+/* rank symbol sits right against the nick */
+.line.ext .ext-head .rank { margin-right: -6px; }
+/* placeholder never wraps inside the input */
+.chat-input textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
