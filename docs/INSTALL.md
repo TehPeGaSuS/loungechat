@@ -155,6 +155,68 @@ Needs `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel` and `mod_headers`
 (`a2enmod proxy proxy_http proxy_wstunnel headers`). No PHP is needed:
 Apache only forwards requests to LoungeChat.
 
+#### With certbot
+
+On Debian/Ubuntu, the usual way is to let certbot write the HTTPS vhost and
+the redirect, then add the proxy lines to it.
+
+1. Create `/etc/apache2/sites-available/loungechat.conf` with only the HTTP
+   vhost:
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName chat.example.org
+       ErrorLog ${APACHE_LOG_DIR}/loungechat-error.log
+       CustomLog ${APACHE_LOG_DIR}/loungechat-access.log combined
+   </VirtualHost>
+   ```
+
+2. Enable it and get the certificate:
+
+   ```sh
+   a2enmod proxy proxy_http proxy_wstunnel headers rewrite ssl
+   a2ensite loungechat && systemctl reload apache2
+   certbot --apache -d chat.example.org
+   ```
+
+   Answer "redirect" when asked. certbot adds the `RewriteEngine` /
+   `RewriteRule … R=permanent` lines to the `:80` vhost and creates
+   `loungechat-le-ssl.conf` with the `:443` vhost.
+
+3. Add the proxy lines to `/etc/apache2/sites-available/loungechat-le-ssl.conf`,
+   above certbot's `Include` and `SSLCertificate*` lines, which stay as they
+   are:
+
+   ```apache
+   <IfModule mod_ssl.c>
+   <VirtualHost *:443>
+       ServerName chat.example.org
+       ErrorLog ${APACHE_LOG_DIR}/loungechat-error.log
+       CustomLog ${APACHE_LOG_DIR}/loungechat-access.log combined
+
+       ProxyPreserveHost On
+       RequestHeader set X-Forwarded-Proto "https"
+       ProxyPass        /ws ws://127.0.0.1:9000/ws
+       ProxyPassReverse /ws ws://127.0.0.1:9000/ws
+       ProxyPass        /   http://127.0.0.1:9000/
+       ProxyPassReverse /   http://127.0.0.1:9000/
+       LimitRequestBody 0
+       ProxyTimeout 3600
+
+   Include /etc/letsencrypt/options-ssl-apache.conf
+   SSLCertificateFile /etc/letsencrypt/live/chat.example.org/fullchain.pem
+   SSLCertificateKeyFile /etc/letsencrypt/live/chat.example.org/privkey.pem
+   </VirtualHost>
+   </IfModule>
+   ```
+
+4. `apache2ctl configtest && systemctl reload apache2`.
+
+No `DocumentRoot` is needed: every request goes to LoungeChat. If you add a
+`ServerAlias`, include it in the certificate too (`certbot --apache -d
+chat.example.org -d alias.example.org`), or browsers show a name mismatch.
+Renewals (`certbot renew`) leave the proxy lines alone.
+
 ### nginx
 
 ```nginx
