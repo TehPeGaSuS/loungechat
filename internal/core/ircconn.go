@@ -198,7 +198,7 @@ func (n *NetConn) setDisconnected(err error) {
 	}
 	n.mu.Unlock()
 	if err != nil {
-		n.status("Disconnected: " + err.Error())
+		n.status(disconnectText(err))
 	} else {
 		n.status("Disconnected")
 	}

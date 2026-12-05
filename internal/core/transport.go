@@ -11,10 +11,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -269,4 +271,29 @@ func setClientCert(c *tls.Config, cert *tls.Certificate, asked *atomic.Bool) {
 		}
 		return cert, nil
 	}
+}
+
+// disconnectText turns a connection error into a readable status line,
+// keeping the server's address when there is one.
+func disconnectText(err error) string {
+	where := ""
+	var op *net.OpError
+	if errors.As(err, &op) && op.Addr != nil {
+		where = " from " + op.Addr.String()
+	}
+	switch {
+	case errors.Is(err, net.ErrClosed):
+		return "Disconnected (closed by LoungeChat)" + where
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "Disconnected" + where + ": the server closed the connection"
+	case errors.Is(err, os.ErrDeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
+		return "Disconnected" + where + ": no reply from the server (timed out)"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "Disconnected" + where + ": connection reset by the server"
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "Disconnected" + where + ": no reply from the server (timed out)"
+	}
+	return "Disconnected: " + err.Error()
 }
