@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -226,12 +227,16 @@ func (n *NetConn) session(ctx context.Context) error {
 			cert = nil
 		}
 	}
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure)
+	var asked atomic.Bool
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked)
 	if err != nil {
 		return err
 	}
 	defer raw.Close()
 	n.status("Connected to " + addr)
+	if cert != nil && !asked.Load() {
+		n.status("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
+	}
 	c := irc.NewConn(writeDeadline{raw})
 	n.mu.Lock()
 	n.raw, n.conn = raw, c

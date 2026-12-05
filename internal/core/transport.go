@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -61,9 +62,9 @@ type wsTransport struct {
 	wbuf []byte
 }
 
-func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc, cert *tls.Certificate, insecure bool) (*wsTransport, error) {
+func dialWebSocket(ctx context.Context, rawURL string, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool) (*wsTransport, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: insecure}
-	setClientCert(tlsCfg, cert)
+	setClientCert(tlsCfg, cert, asked)
 	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	c, _, err := websocket.Dial(dctx, rawURL, &websocket.DialOptions{
@@ -140,10 +141,10 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
-func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool) (transport, string, error) {
+func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool) (transport, string, error) {
 	if isWebSocketURL(host) {
 		host = wsWithPort(host, port)
-		t, err := dialWebSocket(ctx, host, dial, cert, insecure)
+		t, err := dialWebSocket(ctx, host, dial, cert, insecure, asked)
 		return t, host, err
 	}
 	addr := net.JoinHostPort(host, itoa(port))
@@ -152,7 +153,7 @@ func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial
 		return c, addr, err
 	}
 	tlsCfg := &tls.Config{ServerName: host, InsecureSkipVerify: insecure}
-	setClientCert(tlsCfg, cert)
+	setClientCert(tlsCfg, cert, asked)
 	tc := tls.Client(c, tlsCfg)
 	hctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -255,11 +256,14 @@ func checkServer(cfg *store.Network) error {
 // for one. With plain Certificates, Go silently sends nothing if the server's
 // request lists CA names or signature algorithms the self-signed certificate
 // doesn't match, and IRC servers never check the issuer anyway.
-func setClientCert(c *tls.Config, cert *tls.Certificate) {
+func setClientCert(c *tls.Config, cert *tls.Certificate, asked *atomic.Bool) {
 	if cert == nil {
 		return
 	}
 	c.GetClientCertificate = func(cri *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		if asked != nil {
+			asked.Store(true)
+		}
 		if err := cri.SupportsCertificate(cert); err != nil {
 			log.Printf("client certificate: %s asked for one (%d CA names); sending ours anyway (Go would have skipped it: %v)", c.ServerName, len(cri.AcceptableCAs), err)
 		}
