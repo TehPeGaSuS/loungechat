@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -208,7 +208,7 @@ function Messages({ bufferId, net, buf }) {
 		const far = el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2;
 		if (far !== away) setAway(far);
 		if (el.scrollTop < 100 && h.more && h.loaded) loadHistory(bufferId);
-		if (stick.current && h.msgs.length && !h.detached) markRead(bufferId, h.msgs[h.msgs.length - 1].id);
+		if (stick.current && h.msgs.length && !h.detached) markRead(bufferId, newestId(h));
 	};
 
 	let lastDay = "";
@@ -686,8 +686,7 @@ function App() {
 	useEffect(() => {
 		const onFocus = () => {
 			const h = getHistory(activeId.value);
-			const last = h.msgs[h.msgs.length - 1];
-			if (last && !h.detached) markRead(activeId.value, last.id);
+			if (h.msgs.length && !h.detached) markRead(activeId.value, newestId(h));
 		};
 		window.addEventListener("focus", onFocus);
 		const onKeys = (e) => {

@@ -193,6 +193,8 @@ function handle(ev) {
 			h.waiting = !!ev.pending; // server is fetching older lines via CHATHISTORY
 			h.loaded = true;
 			h.loading = false;
+			// Opened before its history arrived: mark it read now.
+			if (ev.bufferId === activeId.value && !h.detached && h.msgs.length) markRead(ev.bufferId, newestId(h));
 			break;
 		}
 		case "history_more": { // CHATHISTORY BEFORE finished
@@ -353,12 +355,16 @@ export function markRead(id, msgId) {
 	msgId = Math.floor(msgId); // display-only lines have fractional ids
 	const { buf } = findBuffer(id);
 	if (!buf) return;
-	if (msgId) {
-		if (msgId === buf.lastRead) return; // ids aren't chronological once history is backfilled
-		buf.lastRead = msgId;
-	}
+	const had = buf.unread || buf.highlights;
 	buf.unread = 0;
 	buf.highlights = 0;
+	// Display-only lines (fractional ids) floor to the line already read:
+	// still clear the counters, just skip telling the server again.
+	if (msgId && msgId === buf.lastRead) {
+		if (had) bump();
+		return;
+	}
+	if (msgId) buf.lastRead = msgId;
 	send({ type: "read", bufferId: id, msgId: msgId || 0 });
 	bump();
 }
@@ -368,9 +374,21 @@ export function setActive(id) {
 	localStorage.setItem("lc.active", String(id));
 	const h = hist(id);
 	if (!h.loaded) loadHistory(id);
-	const last = h.msgs[h.msgs.length - 1];
-	if (last && !h.detached) markRead(id, last.id);
+	if (h.msgs.length && !h.detached) markRead(id, newestId(h));
 	bump();
+}
+
+// newestId is the highest stored id shown in a buffer. The last array entry
+// can be a display-only line with an older (fractional) id.
+export function newestId(h) {
+	// Newest by (time, id), the order the server counts unread lines in:
+	// services' server-time can be a few ms behind the ircd's own lines.
+	let best = null;
+	for (const m of h.msgs) {
+		if (m.local || !m.id) continue;
+		if (!best || m.time > best.time || (m.time === best.time && m.id > best.id)) best = m;
+	}
+	return best ? best.id : 0;
 }
 
 function notify(buf, msg) {
