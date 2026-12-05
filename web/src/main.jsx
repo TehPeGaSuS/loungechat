@@ -344,23 +344,41 @@ function UserList({ buf, net }) {
 		return ra - rb || a.nick.localeCompare(b.nick, undefined, { sensitivity: "base" });
 	});
 	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
+	const item = (u) => (
+		<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
+			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
+			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
+			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix">{u.prefix?.[0]}</span>{u.nick}
+		</button>
+	);
 	return (
 		<aside class="userlist">
 			<div class="count">
 				<input type="search" class="search" placeholder={`Search ${users.length} user${users.length === 1 ? "" : "s"}…`}
 					value={q} onInput={(e) => setQ(e.target.value)} aria-label="Search users" />
 			</div>
-			<div class="names">
-				{shown.map((u) => (
-					<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
-						onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
-						onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
-						<Avatar net={net} nick={u.nick} size={20} /><span class="prefix">{u.prefix?.[0]}</span>{u.nick}
-					</button>
+			<div class={"names" + (settings.value.groupUsers === false ? "" : " grouped")}>
+				{settings.value.groupUsers === false ? shown.map(item) : rankGroups(shown, net).map((g) => (
+					<div class="user-group" data-rank={g.rank} key={g.rank + g.sym}>
+						<div class="user-group-header"><span>{g.label}</span><span>{g.sym ? g.sym + " " : ""}{g.users.length}</span></div>
+						{g.users.map(item)}
+					</div>
 				))}
 			</div>
 		</aside>
 	);
+}
+
+// Rank groups for the user list (IRCCloud style, as in ptirc-webchat):
+// one per prefix the network has (ISUPPORT PREFIX), highest first, then
+// everyone else. Empty groups are left out.
+const RANK_NAMES = { "~": ["owner", "Owners"], "&": ["admin", "Admins"], "@": ["operator", "Ops"], "%": ["halfop", "Halfops"], "+": ["voice", "Voiced"] };
+function rankGroups(users, net) {
+	const syms = net?.prefixSyms || "~&@%+";
+	const groups = [...syms].map((sym) => ({ sym, rank: RANK_NAMES[sym]?.[0] || "other", label: RANK_NAMES[sym]?.[1] || sym, users: [] }));
+	const rest = { sym: "", rank: "member", label: "Members", users: [] };
+	for (const u of users) (groups.find((g) => g.sym === u.prefix?.[0]) || rest).users.push(u);
+	return [...groups, rest].filter((g) => g.users.length);
 }
 
 // NickButton shows the current nick; click to edit it in place.

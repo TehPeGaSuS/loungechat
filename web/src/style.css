@@ -756,3 +756,29 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 .viewer-bar button:hover { background: rgb(255 255 255 / 12%); }
 .viewer-media { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 10px 40px rgb(0 0 0 / 50%); }
 img.viewer-media { cursor: zoom-out; }
+
+/* User list grouped by rank, IRCCloud style (as in ptirc-webchat): a band
+ * per group in IRCCloud's member-group colours (IRCCloud Android
+ * res/values/colors.xml + themes, Apache-2.0), light and dark sets. */
+.userlist .names.grouped { padding: 0 0 6px; }
+.userlist .user-group { --strip: #D9E7FF; --strip-text: #666666; }
+.userlist .user-group[data-rank="owner"] { --strip: #FFFFD1; --strip-text: #E7AA00; }
+.userlist .user-group[data-rank="admin"] { --strip: #EDCCFF; --strip-text: #6500A5; }
+.userlist .user-group[data-rank="operator"] { --strip: #FEF2F2; --strip-text: #BA1719; }
+.userlist .user-group[data-rank="halfop"] { --strip: #FFFAF2; --strip-text: #B55900; }
+.userlist .user-group[data-rank="voice"] { --strip: #F4FFED; --strip-text: #25B100; }
+html[data-scheme="dark"] .userlist .user-group { --strip: #2b3854; --strip-text: #88b2dd; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="owner"] { --strip: #6b5814; --strip-text: #ffebb4; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="admin"] { --strip: #553384; --strip-text: #c872ff; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="operator"] { --strip: #843e3e; --strip-text: #f4a9aa; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="halfop"] { --strip: #684f27; --strip-text: #ffbf82; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="voice"] { --strip: #335700; --strip-text: #99ff7e; }
+.userlist .user-group-header {
+	display: flex; justify-content: space-between; gap: 12px;
+	margin: 4px 0 2px; padding: 5px 12px;
+	font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+	color: var(--strip-text); background: var(--strip);
+}
+.userlist .user-group:first-child .user-group-header { margin-top: 0; }
+.userlist .user-group .user { margin: 0 6px; width: calc(100% - 12px); }
+.userlist .user-group .prefix { display: none; } /* the header shows it */

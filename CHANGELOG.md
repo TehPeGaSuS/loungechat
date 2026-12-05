@@ -12,6 +12,10 @@ LoungeChat 0.2.1 (unreleased)
   and `MODE` on every attach used to.
 * `/lusers` and `/motd` from an attached client now get an answer.
 * Clicking the Settings or Help icon again closes it.
+* **User list grouped by rank**, IRCCloud style (as in ptirc-webchat):
+  owners, admins, ops, halfops, voiced and members under coloured headers
+  with their count. *Group users by rank* in Settings → Appearance turns it
+  back into one list.
 * **Avatar shape:** round or square, in Settings → Appearance.
 * **IRCCloud avatars:** IRCCloud users' own pictures, found from their
   `uid`/`sid` ident, with *Show IRCCloud avatars* in Settings → Appearance.

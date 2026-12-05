@@ -181,6 +181,12 @@ always shows them greyed out (handy for channel operators).
 default) marks you away on every network while no browser or IRC client is
 attached, with your own message, and back when one connects.
 
+## User list
+
+The user list is grouped by rank (owners, admins, ops, halfops, voiced,
+members), each group under a coloured header with its count. **Settings →
+Appearance → Group users by rank** turns it back into one list.
+
 ## Avatars
 
 Upload yours in **Settings → Account**; it's shown to others on networks that

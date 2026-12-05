@@ -26,6 +26,7 @@ export const DEFAULTS = {
 	layout: "compact", // "compact" | "extended" message layout
 	chatFont: "default", // "default" | "mono": messages, user list and input
 	avatarShape: "round", // "round" | "square"
+	groupUsers: true, // user list grouped by rank, IRCCloud style
 	irccloudAvatars: false, // IRCCloud users' pictures, from their uid/sid ident
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
@@ -183,6 +184,8 @@ function Appearance() {
 					<button key={v} class={(s.chatFont || "default") === v ? "selected" : ""} onClick={() => setSetting("chatFont", v)}>{l}</button>
 				))}
 			</div>
+			<h2>User list</h2>
+			<Toggle k="groupUsers" label="Group users by rank" desc="Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style" />
 			<h2>Messages</h2>
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
 			<Toggle k="showSeconds" label="Show seconds in timestamp" desc="Show seconds alongside hours and minutes in message timestamps" />

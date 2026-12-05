@@ -22,6 +22,8 @@ export function applyTheme(value = localStorage.getItem("lc.theme") || "auto") {
 		root.dataset.theme = theme;
 		delete root.dataset.palette;
 	}
+	// light or dark, for the few colours themes don't define (user list bands)
+	root.dataset.scheme = getComputedStyle(root).colorScheme.includes("dark") ? "dark" : "light";
 }
 mq.addEventListener("change", () => applyTheme());
 
