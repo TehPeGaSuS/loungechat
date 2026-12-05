@@ -60,7 +60,12 @@ export function PushSettings() {
 				if (sub) { send({ type: "push_unsubscribe", endpoint: sub.endpoint }); await sub.unsubscribe(); }
 				setOn(false);
 			}
-		} catch (e) { setErr(e.message || String(e)); }
+		} catch (e) {
+			let msg = e.message || String(e);
+			if (/push service error/i.test(msg) && navigator.brave)
+				msg = "Brave has push turned off. Enable \"Use Google services for push messaging\" in brave://settings/privacy, restart Brave and try again.";
+			setErr(msg);
+		}
 		setBusy(false);
 	};
 	return (

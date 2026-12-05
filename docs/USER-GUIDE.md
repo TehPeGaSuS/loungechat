@@ -162,6 +162,10 @@ messages. Extra **highlight words** and **exceptions** are applied by the
 server, so they count even while you're away. Muted channels and networks
 never notify.
 
+**Push notifications on this device** reach you even when LoungeChat is
+closed (needs HTTPS). In **Brave**, first enable *Use Google services for
+push messaging* in `brave://settings/privacy` and restart Brave.
+
 ## Plugins
 
 **Settings → Plugins** lists what your admin installed: what each can do,
