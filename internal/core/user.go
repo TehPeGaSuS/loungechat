@@ -39,6 +39,7 @@ type Event struct {
 	Active    *bool                 `json:"active,omitempty"`
 	Nick      string                `json:"nick,omitempty"`
 	Avatar    string                `json:"avatar,omitempty"`
+	Fallback  string                `json:"fallback,omitempty"` // avatar: IRCCloud picture if the main one fails
 	Username  string                `json:"username,omitempty"`
 	Error     string                `json:"error,omitempty"`
 	Re        string                `json:"re,omitempty"` // request type an error answers
@@ -83,9 +84,10 @@ type NetworkInfo struct {
 	HasServicesPass bool              `json:"hasServicesPass"`
 	HasServerPass   bool              `json:"hasServerPass"`
 	HasSASLPass     bool              `json:"hasSaslPass"`
-	CertFP          string            `json:"certFP,omitempty"`    // SHA-256
-	CertFP512       string            `json:"certFP512,omitempty"` // SHA-512
-	Avatars         map[string]string `json:"avatars,omitempty"`   // folded nick → URL
+	CertFP          string            `json:"certFP,omitempty"`       // SHA-256
+	CertFP512       string            `json:"certFP512,omitempty"`    // SHA-512
+	Avatars         map[string]string `json:"avatars,omitempty"`      // folded nick → URL
+	CloudAvatars    map[string]string `json:"cloudAvatars,omitempty"` // folded nick → IRCCloud picture (fallback)
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -105,6 +107,12 @@ func (n *NetConn) info() NetworkInfo {
 	ni.HasSASLPass = n.cfg.SASLPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
 	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser
+	if len(n.cloud) > 0 {
+		ni.CloudAvatars = make(map[string]string, len(n.cloud))
+		for k, v := range n.cloud {
+			ni.CloudAvatars[k] = v
+		}
+	}
 	if len(n.avatars) > 0 {
 		ni.Avatars = make(map[string]string, len(n.avatars))
 		for k, v := range n.avatars {

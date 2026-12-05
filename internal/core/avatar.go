@@ -65,7 +65,18 @@ func (n *NetConn) avatarSet(nick, url string) {
 		}
 		n.avatars[k] = url
 	}
-	n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: nick, Avatar: url})
+	n.avatarNotify(nick)
+}
+
+// avatarNotify tells browsers a nick's avatar and IRCCloud fallback.
+// Caller holds n.mu.
+func (n *NetConn) avatarNotify(nick string) {
+	k := fold(nick)
+	url, fb := n.avatars[k], n.cloud[k]
+	if fb == url {
+		fb = ""
+	}
+	n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: nick, Avatar: url, Fallback: fb})
 }
 
 func (n *NetConn) avatarRename(from, to string) {
@@ -151,6 +162,8 @@ func (n *NetConn) cloudSeen(nick, ident string) {
 	n.cloud[k] = url
 	if _, has := n.avatars[k]; !has {
 		n.avatarSet(nick, url)
+	} else {
+		n.avatarNotify(nick) // fallback for when the metadata picture fails
 	}
 }
 
@@ -165,10 +178,13 @@ func (n *NetConn) cloudToggle() {
 		}
 		return
 	}
-	for k, url := range n.cloud {
+	cloud := n.cloud
+	n.cloud = nil
+	for k, url := range cloud {
 		if n.avatars[k] == url {
 			n.avatarSet(k, "")
+		} else {
+			n.avatarNotify(k) // drop the fallback
 		}
 	}
-	n.cloud = nil
 }

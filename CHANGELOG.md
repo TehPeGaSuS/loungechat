@@ -16,12 +16,14 @@ LoungeChat 0.2.1 (unreleased)
   avatars*, shows IRCCloud users' own pictures, found from their `uid`/`sid`
   ident. Off by default: anyone can fake such an ident, so turn it on only
   for networks that kill fake IRCCloud idents. Metadata avatars take
-  precedence.
+  precedence, but one that fails to load gives way to the IRCCloud picture.
 * Builds between releases are versioned as the next release plus `-git`
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Your own avatar could be missing from Settings → Account while still
+  showing in chat, when it was saved under another host name or `http://`.
 * `MARKREAD` is sent before the end of the user list (366) as the
   read-marker spec requires, also for channels joined after a client
   attached, which got none before.

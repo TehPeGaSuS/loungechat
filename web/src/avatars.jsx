@@ -11,12 +11,27 @@ export const myAvatar = signal("");
 const failed = new Set();
 const failedTick = signal(0);
 
-export function avatarURL(net, nick) {
+// The picture to show: metadata (or our own), else the IRCCloud one; a
+// picture that failed to load gives way to the IRCCloud one.
+function rawAvatar(net, nick) {
 	if (!net || !nick) return "";
-	let url = net.avatars?.[nick.toLowerCase()] || "";
-	if (!url && myAvatar.value && net.currentNick && nick.toLowerCase() === net.currentNick.toLowerCase()) url = myAvatar.value;
-	if (!url || failed.has(url)) return "";
-	// this server's own avatars load directly (whatever host name they were saved under)
+	const k = nick.toLowerCase();
+	let url = net.avatars?.[k] || "";
+	if (!url && myAvatar.value && net.currentNick && k === net.currentNick.toLowerCase()) url = myAvatar.value;
+	if (url && !failed.has(url)) return url;
+	const cloud = net.cloudAvatars?.[k];
+	return cloud && !failed.has(cloud) ? cloud : "";
+}
+
+export function avatarURL(net, nick) {
+	return avatarSrc(rawAvatar(net, nick));
+}
+
+// avatarSrc turns an avatar URL into what the browser loads: this server's
+// own avatars by path (whatever host or scheme they were saved under),
+// others through the image proxy.
+export function avatarSrc(url) {
+	if (!url) return "";
 	try {
 		const u = new URL(url);
 		if (u.origin === location.origin || url === myAvatar.value) {
@@ -32,7 +47,7 @@ export function Avatar({ net, nick, size = 20 }) {
 	const src = avatarURL(net, nick);
 	const style = { width: size + "px", height: size + "px" };
 	if (src) {
-		const raw = net.avatars?.[nick.toLowerCase()] || myAvatar.value;
+		const raw = rawAvatar(net, nick);
 		// a broken picture falls back to the letter through a normal re-render
 		// (never by editing the DOM behind Preact's back)
 		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
@@ -51,6 +66,9 @@ export function applyAvatarEvent(ev) {
 	const k = ev.nick.toLowerCase();
 	if (ev.avatar) net.avatars[k] = ev.avatar;
 	else delete net.avatars[k];
+	net.cloudAvatars ??= {};
+	if (ev.fallback) net.cloudAvatars[k] = ev.fallback;
+	else delete net.cloudAvatars[k];
 }
 
 export function AvatarSettings() {
@@ -78,7 +96,7 @@ export function AvatarSettings() {
 		<>
 			<h2>Avatar</h2>
 			<div class="avatar-settings">
-				{myAvatar.value ? <img class="avatar big" src={myAvatar.value} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
+				{myAvatar.value ? <img class="avatar big" src={avatarSrc(myAvatar.value)} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
 				<div>
 					<label class="btn btn-small">{busy ? "Uploading…" : myAvatar.value ? "Change…" : "Upload…"}
 						<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>
