@@ -752,10 +752,10 @@ func (d *Down) attach() {
 				num("353", "=", b.Name, strings.TrimSpace(line))
 				names = names[k:]
 			}
-			num("366", b.Name, "End of /NAMES list")
-			if d.hasCap("draft/read-marker") {
+			if d.hasCap("draft/read-marker") { // before RPL_ENDOFNAMES, as the spec requires
 				d.sendRaw(d.markLine(n, b))
 			}
+			num("366", b.Name, "End of /NAMES list")
 		}
 		// clients without chathistory get what they haven't read yet
 		if !d.hasCap("draft/chathistory") {
@@ -914,6 +914,11 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 			d.mu.Unlock()
 		}
 		if l := d.adapt(m); l != "" {
+			if m.Command == "366" && d.hasCap("draft/read-marker") { // after our JOIN: MARKREAD comes first
+				if b := n.buffers[fold(m.Param(1))]; b != nil && b.Kind == "channel" {
+					d.sendRaw(d.markLine(n, b))
+				}
+			}
 			if m.Command == "NICK" && self {
 				d.setNick(n.nick)
 			}

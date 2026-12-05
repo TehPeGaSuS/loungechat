@@ -15,6 +15,11 @@ LoungeChat 0.2.1 (unreleased)
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.
 
+### Fixes:
+* `MARKREAD` is sent before the end of the user list (366) as the
+  read-marker spec requires, also for channels joined after a client
+  attached, which got none before.
+
 LoungeChat 0.2.0
 ================
 
