@@ -23,6 +23,8 @@ LoungeChat 0.2.1 (unreleased)
   * Condensed joins/parts/quits name people, `→ moonlight joined ← Bruno43
     quit ↔ hugo popped in`, and no longer split someone's run of messages.
   * *Timestamps: Left/Right* in Settings → Appearance.
+* **Font size** for messages, the user list and the input (12–20 px), in
+  Settings → Appearance.
 * **User list grouped by rank**, IRCCloud style (as in ptirc-webchat):
   owners, admins, ops, halfops, voiced and members under coloured headers
   with their count. *Group users by rank* in Settings → Appearance turns it
@@ -43,6 +45,8 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* The user list no longer scrolls sideways: long nicks end in "…", with
+  the full nick on hover.
 * Reconnects and restarts no longer add a line for your own rejoin to every
   channel. The last topic shown is saved, so `Topic:` and `Topic set by`
   appear again only when the topic changed while LoungeChat was away (after

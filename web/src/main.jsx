@@ -429,10 +429,10 @@ function UserList({ buf, net }) {
 	});
 	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
 	const item = (u) => (
-		<button key={u.nick} class="user" data-nick={u.nick} style={colour(u.nick)}
+		<button key={u.nick} class="user" data-nick={u.nick} title={u.nick} style={colour(u.nick)}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
-			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span>{u.nick}<Bot nick={u.nick} net={net} />
+			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Bot nick={u.nick} net={net} />
 		</button>
 	);
 	return (

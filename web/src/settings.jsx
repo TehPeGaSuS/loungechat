@@ -26,6 +26,7 @@ export const DEFAULTS = {
 	avatars: true,
 	layout: "compact", // "compact" | "extended" message layout
 	chatFont: "default", // "default" | "mono": messages, user list and input
+	fontSize: 14, // px: messages, user list and input
 	avatarShape: "round", // "round" | "square"
 	groupUsers: true, // user list grouped by rank, IRCCloud style
 	irccloudAvatars: false, // IRCCloud users' pictures, from their uid/sid ident
@@ -64,6 +65,7 @@ function applyLocal(s) {
 	localStorage.setItem("lc.theme", s.theme);
 	applyTheme(s.theme);
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
+	document.documentElement.style.setProperty("--fs", (Number(s.fontSize) || 14) + "px");
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
 	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
 	document.documentElement.dataset.layout = s.layout === "extended" ? "extended" : "compact";
@@ -193,6 +195,13 @@ function Appearance() {
 					<button key={v} class={(s.chatFont || "default") === v ? "selected" : ""} onClick={() => setSetting("chatFont", v)}>{l}</button>
 				))}
 			</div>
+			<h2>Font size</h2>
+			<div class="segmented">
+				{[12, 13, 14, 15, 16, 18, 20].map((v) => (
+					<button key={v} class={(Number(s.fontSize) || 14) === v ? "selected" : ""} onClick={() => setSetting("fontSize", v)}>{v}</button>
+				))}
+			</div>
+			<p class="setting-desc">Messages, user list and input, in pixels (14 is the default).</p>
 			<h2>User list</h2>
 			<Toggle k="groupUsers" label="Group users by rank" desc="Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style" />
 			<h2>Messages</h2>
