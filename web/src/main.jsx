@@ -620,7 +620,9 @@ function Input({ bufferId, nicks, nick, channels }) {
 			}
 			const tt = tabRef.current;
 			const suffix = tt.base === "" ? (settings.value.nickPostfix || "") + " " : " ";
-			el.value = tt.base + tt.matches[tt.i] + suffix + tt.after.trimStart();
+			const head = tt.base + tt.matches[tt.i] + suffix;
+			el.value = head + tt.after.trimStart();
+			el.setSelectionRange(head.length, head.length); // caret stays after the nick
 			tt.result = el.value;
 			return;
 		}

@@ -49,6 +49,8 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Tab-completing a nick in the middle of the line (e.g. before an upload
+  link) no longer moves the cursor to the end of the line.
 * Phones ignored *Timestamps: Right*: with it, the Extended layout on
   phones now matches the desktop (avatar column, messages under the nick,
   times on the right), and Compact puts the time at the right edge.
