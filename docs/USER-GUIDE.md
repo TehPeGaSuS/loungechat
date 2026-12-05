@@ -23,6 +23,18 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   cloak is set), and **rejoin after kick**.
 - **Blocked users:** the PM blocker for this network (below).
 
+### Networks without SASL
+
+- **Undernet** has no SASL; its Login on Connect (LoC) uses the server
+  password instead. Leave SASL empty and set **Password** (Connection pane)
+  to `+x! username password`: `+x` hides your host, and `!` refuses the
+  connection if the X login fails, so your real address is never shown.
+  Use `+x` without `!` to connect anyway, or `username password` alone for
+  no hidden host.
+- **Networks with services but no SASL** (ircd-hybrid and others): leave
+  SASL empty and fill in the **services password**. LoungeChat sends
+  `/NS IDENTIFY` after connecting.
+
 Right-click a network for Edit, Join a channel, List all channels,
 Connect/Disconnect, Mute, Ignored users, Blocked users and Remove.
 
