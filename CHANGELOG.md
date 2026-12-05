@@ -13,10 +13,11 @@ LoungeChat 0.2.1 (unreleased)
 * `/lusers` and `/motd` from an attached client now get an answer.
 * Clicking the Settings or Help icon again closes it.
 * **Avatar shape:** round or square, in Settings → Appearance.
-* **IRCCloud avatars:** a per-network option, *Show IRCCloud users'
-  avatars*, shows IRCCloud users' own pictures, found from their `uid`/`sid`
-  ident. Off by default: anyone can fake such an ident, so turn it on only
-  for networks that kill fake IRCCloud idents. Metadata avatars take
+* **IRCCloud avatars:** IRCCloud users' own pictures, found from their
+  `uid`/`sid` ident, on networks where *Trust IRCCloud idents* is ticked
+  (network settings → Connection). Off by default: anyone can fake such an
+  ident, so tick it only for networks that kill fake IRCCloud idents.
+  *Show IRCCloud avatars* in Settings → Appearance hides them everywhere. Metadata avatars take
   precedence, but one that fails to load gives way to the IRCCloud picture.
 * Builds between releases are versioned as the next release plus `-git`
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.

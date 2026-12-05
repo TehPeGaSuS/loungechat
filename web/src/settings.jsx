@@ -26,6 +26,7 @@ export const DEFAULTS = {
 	layout: "compact", // "compact" | "extended" message layout
 	chatFont: "default", // "default" | "mono": messages, user list and input
 	avatarShape: "round", // "round" | "square"
+	irccloudAvatars: true, // on networks that trust IRCCloud idents
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
 	autocomplete: true,
@@ -186,6 +187,7 @@ function Appearance() {
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
 			<Toggle k="showSeconds" label="Show seconds in timestamp" desc="Show seconds alongside hours and minutes in message timestamps" />
 			<Toggle k="avatars" label="Show avatars" desc="Pictures people set on networks that support them, in messages and the user list" />
+			{s.avatars !== false && <Toggle k="irccloudAvatars" label="Show IRCCloud avatars" desc="IRCCloud users' own pictures, on networks set to trust IRCCloud idents (in the network's settings)" />}
 			{s.avatars !== false && (
 				<div class="setting-row">
 					<span><strong>Avatar shape</strong></span>

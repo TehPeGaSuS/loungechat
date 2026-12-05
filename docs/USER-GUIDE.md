@@ -188,11 +188,12 @@ support IRCv3 metadata. Other people's avatars show in messages and the user
 list (people without one get a coloured initial). **Settings → Appearance →
 Show avatars** turns them off, and **Avatar shape** picks round or square.
 
-IRCCloud users' own avatars can be shown too: tick **Show IRCCloud users'
-avatars** in the network's settings. IRCCloud users are recognised by their
-`uid`/`sid` ident, which anyone can fake, so only turn it on for networks
+IRCCloud users' own avatars can be shown too: tick **Trust IRCCloud idents**
+in the network's settings (Connection). IRCCloud users are recognised by
+their `uid`/`sid` ident, which anyone can fake, so only tick it for networks
 that kill fake IRCCloud idents (PTirc does). An IRCv3 metadata avatar takes
-precedence.
+precedence; one that fails to load gives way to the IRCCloud picture.
+**Settings → Appearance → Show IRCCloud avatars** hides them everywhere.
 
 ## Notifications and highlights
 

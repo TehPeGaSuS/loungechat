@@ -639,6 +639,12 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
 				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? "(unchanged)" : ""} /></div>
+				<div class="connect-row"><label>Avatars</label>
+					<div class="stack">
+						<label class="tls"><input name="irccloudAvatars" type="checkbox" defaultChecked={defaults.irccloudAvatars} /> Trust IRCCloud idents (show IRCCloud users' avatars)</label>
+						<p class="hint">IRCCloud users are recognised by their <code>uid</code>/<code>sid</code> ident. Anyone can fake one, so only tick this for networks that kill fake IRCCloud idents.</p>
+					</div>
+				</div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>Identity</h2>
@@ -670,7 +676,6 @@ function NetworkForm({ net, onClose }) {
 							<p class="hint">Wait before joining channels, e.g. until a vhost or perform applies.</p></div>
 					</div>
 					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
-					<div class="connect-row"><label /><label class="tls" title="IRCCloud users are recognised by their uid/sid ident. Anyone can fake such an ident, so only turn this on for networks that kill fake IRCCloud idents."><input name="irccloudAvatars" type="checkbox" defaultChecked={defaults.irccloudAvatars} /> Show IRCCloud users' avatars</label></div>
 						</section>
 						<section hidden={pane !== "pm"}>
 							<h2>Blocked users</h2>

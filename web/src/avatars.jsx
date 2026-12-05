@@ -16,10 +16,11 @@ const failedTick = signal(0);
 function rawAvatar(net, nick) {
 	if (!net || !nick) return "";
 	const k = nick.toLowerCase();
+	const cloud = settings.value.irccloudAvatars === false ? "" : net.cloudAvatars?.[k] || "";
 	let url = net.avatars?.[k] || "";
+	if (url && url === net.cloudAvatars?.[k]) url = cloud; // an IRCCloud picture: per the setting
 	if (!url && myAvatar.value && net.currentNick && k === net.currentNick.toLowerCase()) url = myAvatar.value;
 	if (url && !failed.has(url)) return url;
-	const cloud = net.cloudAvatars?.[k];
 	return cloud && !failed.has(cloud) ? cloud : "";
 }
 

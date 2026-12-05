@@ -72,10 +72,7 @@ func (n *NetConn) avatarSet(nick, url string) {
 // Caller holds n.mu.
 func (n *NetConn) avatarNotify(nick string) {
 	k := fold(nick)
-	url, fb := n.avatars[k], n.cloud[k]
-	if fb == url {
-		fb = ""
-	}
+	url, fb := n.avatars[k], n.cloud[k] // fb set even when it's url: browsers tell IRCCloud pictures apart
 	n.u.broadcast(Event{Type: "avatar", NetworkID: n.cfg.ID, Nick: nick, Avatar: url, Fallback: fb})
 }
 
