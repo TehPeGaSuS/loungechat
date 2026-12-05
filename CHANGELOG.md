@@ -63,10 +63,12 @@ LoungeChat 0.2.1 (unreleased)
 * The input's placeholder no longer wraps onto a second line on phones.
 * The user list no longer scrolls sideways: long nicks end in "…", with
   the full nick on hover.
-* Reconnects and restarts no longer add a line for your own rejoin to every
-  channel. The last topic shown is saved, so `Topic:` and `Topic set by`
-  appear again only when the topic changed while LoungeChat was away (after
-  upgrading, once more per channel).
+* Reconnects and restarts no longer repeat `Topic:` and `Topic set by` in
+  every channel: the last topic shown is saved, so they appear again only
+  when the topic changed while LoungeChat was away (after upgrading, once
+  more per channel). Your own rejoin is still shown, as confirmation.
+* After a restart the user list could stay at 0 users until it was closed
+  and opened again.
 * A network you disconnected (Disconnect, Cancel connecting or
   `/disconnect`) stays disconnected after a restart, until you connect it
   again.

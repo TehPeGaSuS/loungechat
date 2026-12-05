@@ -769,10 +769,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		if len(m.Params) >= 3 { // extended-join: <channel> <account> :<realname>
 			n.notePerson(from, m.Param(2), m.Param(1), true)
 		}
-		rejoin := false // LoungeChat rejoining a channel you were in (reconnect, restart): no join line
 		if self {
 			clear(b.Users)
-			rejoin = b.Joined
 			if !b.Joined {
 				b.Joined = true
 				n.u.m.store.SetBufferJoined(context.Background(), b.ID, true, b.ChanKey)
@@ -787,9 +785,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Prefix.User != "" {
 			host = m.Prefix.User + "@" + m.Prefix.Host
 		}
-		if !rejoin {
-			n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
-		}
+		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
 		if self && n.whox { // who's a bot (WHOX flag B), for the BOT badge
 			if n.whoQ == nil {
 				n.whoQ = map[string]bool{}

@@ -424,6 +424,7 @@ function onMsgClick(e, net, buf) {
 }
 
 function UserList({ buf, net }) {
+	tick.value; // subscribe: "users" events change buf.users in place
 	const [q, setQ] = useState("");
 	const rank = (p) => (p ? "~&@%+".indexOf(p[0]) : 9);
 	const users = [...(buf.users || [])].sort((a, b) => {
