@@ -139,12 +139,10 @@ func irccloudAvatar(ident string) string {
 	return ""
 }
 
-// cloudSeen records an IRCCloud user's avatar when the network has the
-// option on. A metadata avatar wins. Caller holds n.mu.
+// cloudSeen records an IRCCloud user's avatar; browsers show it only when
+// the user turned IRCCloud avatars on. A metadata avatar wins. Caller holds
+// n.mu.
 func (n *NetConn) cloudSeen(nick, ident string) {
-	if !n.cfg.IRCCloudAvatars {
-		return
-	}
 	url := irccloudAvatar(ident)
 	if url == "" {
 		return
@@ -161,27 +159,5 @@ func (n *NetConn) cloudSeen(nick, ident string) {
 		n.avatarSet(nick, url)
 	} else {
 		n.avatarNotify(nick) // fallback for when the metadata picture fails
-	}
-}
-
-// cloudToggle applies a change of the network's IRCCloud avatars option to
-// the users already known. Caller holds n.mu.
-func (n *NetConn) cloudToggle() {
-	if n.cfg.IRCCloudAvatars {
-		for k, uh := range n.hosts {
-			if i := strings.IndexByte(uh, '@'); i > 0 {
-				n.cloudSeen(k, uh[:i])
-			}
-		}
-		return
-	}
-	cloud := n.cloud
-	n.cloud = nil
-	for k, url := range cloud {
-		if n.avatars[k] == url {
-			n.avatarSet(k, "")
-		} else {
-			n.avatarNotify(k) // drop the fallback
-		}
 	}
 }

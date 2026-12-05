@@ -605,7 +605,7 @@ function NetworkForm({ net, onClose }) {
 			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
-			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on", irccloudAvatars: f.irccloudAvatars === "on",
+			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
 			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
 		};
 		send({ type: net ? "network_edit" : "network_add", network });
@@ -639,12 +639,6 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
 				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? "(unchanged)" : ""} /></div>
-				<div class="connect-row"><label>Avatars</label>
-					<div class="stack">
-						<label class="tls"><input name="irccloudAvatars" type="checkbox" defaultChecked={defaults.irccloudAvatars} /> Trust IRCCloud idents (show IRCCloud users' avatars)</label>
-						<p class="hint">IRCCloud users are recognised by their <code>uid</code>/<code>sid</code> ident. Anyone can fake one, so only tick this for networks that kill fake IRCCloud idents.</p>
-					</div>
-				</div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>Identity</h2>

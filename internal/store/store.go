@@ -465,9 +465,9 @@ type Network struct {
 	PMReplyOff bool   `json:"pmReplyOff"`
 	// TLSInsecure skips server certificate verification (self-signed servers).
 	TLSInsecure bool `json:"tlsInsecure"`
-	// IRCCloudAvatars shows IRCCloud users' avatars, found from their
-	// uid/sid ident. Only trustworthy where the network kills fake ones.
-	IRCCloudAvatars bool `json:"irccloudAvatars"`
+	// IRCCloudAvatars: unused since 0.2.1 development (now a user setting);
+	// the column stays so existing databases keep working.
+	IRCCloudAvatars bool `json:"-"`
 }
 
 const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars`

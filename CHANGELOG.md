@@ -14,11 +14,11 @@ LoungeChat 0.2.1 (unreleased)
 * Clicking the Settings or Help icon again closes it.
 * **Avatar shape:** round or square, in Settings → Appearance.
 * **IRCCloud avatars:** IRCCloud users' own pictures, found from their
-  `uid`/`sid` ident, on networks where *Trust IRCCloud idents* is ticked
-  (network settings → Connection). Off by default: anyone can fake such an
-  ident, so tick it only for networks that kill fake IRCCloud idents.
-  *Show IRCCloud avatars* in Settings → Appearance hides them everywhere. Metadata avatars take
-  precedence, but one that fails to load gives way to the IRCCloud picture.
+  `uid`/`sid` ident, with *Show IRCCloud avatars* in Settings → Appearance.
+  Off by default: anyone can fake such an ident, so on networks that don't
+  kill fake IRCCloud idents a picture may not be the person's. Metadata
+  avatars take precedence, but one that fails to load gives way to the
+  IRCCloud picture.
 * Builds between releases are versioned as the next release plus `-git`
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.
