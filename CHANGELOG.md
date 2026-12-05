@@ -23,6 +23,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* A network you disconnected (Disconnect, Cancel connecting or
+  `/disconnect`) stays disconnected after a restart, until you connect it
+  again.
 * Your own avatar could be missing from Settings → Account while still
   showing in chat, when it was saved under another host name or `http://`.
 * `MARKREAD` is sent before the end of the user list (366) as the

@@ -41,6 +41,8 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
 Right-click a network for Edit, Join a channel, List all channels,
 Connect/Disconnect (**Cancel connecting** while it's still connecting or
 waiting to reconnect), Mute, Ignored users, Blocked users and Remove.
+A network you disconnect stays disconnected, also after LoungeChat restarts,
+until you connect it again.
 
 When a server name has several addresses (like `irc.libera.chat` or
 `irc6.undernet.org`), LoungeChat goes back to the address that worked last

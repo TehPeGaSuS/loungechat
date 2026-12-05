@@ -1440,6 +1440,12 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 }
 
 // SetNetworkNick saves the nick the user chose with /nick as the network's nick.
+// SetNetworkEnabled records whether a network connects on start.
+func (s *Store) SetNetworkEnabled(ctx context.Context, id int64, on bool) error {
+	_, err := s.exec(ctx, `UPDATE networks SET enabled=? WHERE id=?`, on, id)
+	return err
+}
+
 // LastIP is the server address that last sent this network a welcome.
 func (s *Store) LastIP(ctx context.Context, id int64) string {
 	var ip string

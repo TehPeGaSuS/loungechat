@@ -276,11 +276,13 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			}
 			n.start()
 		}
+		n.setEnabled(true)
 		return nil
 	case "disconnect", "quit":
 		if args == "" {
 			args = "LoungeChat"
 		}
+		n.setEnabled(false) // stays disconnected after a restart, until /connect
 		go n.stop(args)
 		return nil
 	default:
@@ -296,3 +298,15 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 }
 
 var bgCtx = context.Background()
+
+// setEnabled records whether the network connects when LoungeChat starts.
+func (n *NetConn) setEnabled(on bool) {
+	n.mu.Lock()
+	changed := n.cfg.Enabled != on
+	n.cfg.Enabled = on
+	id := n.cfg.ID
+	n.mu.Unlock()
+	if changed {
+		_ = n.u.m.store.SetNetworkEnabled(context.Background(), id, on)
+	}
+}
