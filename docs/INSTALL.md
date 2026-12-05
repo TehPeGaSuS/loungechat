@@ -95,11 +95,11 @@ journalctl --user -u loungechat -f
 ```
 
 User services stop when the user logs out, unless lingering is on. Enable it
-once, as root, so LoungeChat starts at boot and keeps running without a
-login:
+once so LoungeChat starts at boot and keeps running without a login:
 
 ```sh
-sudo loginctl enable-linger loungechat
+loginctl enable-linger              # as the user (allowed on current Debian/Ubuntu)
+sudo loginctl enable-linger loungechat   # or as root, if your system refuses
 ```
 
 If you log in as that user with `su` or `sudo -u`, `systemctl --user` may
