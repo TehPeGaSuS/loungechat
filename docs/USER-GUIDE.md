@@ -42,6 +42,12 @@ Right-click a network for Edit, Join a channel, List all channels,
 Connect/Disconnect (**Cancel connecting** while it's still connecting or
 waiting to reconnect), Mute, Ignored users, Blocked users and Remove.
 
+When a server name has several addresses (like `irc.libera.chat` or
+`irc6.undernet.org`), LoungeChat goes back to the address that worked last
+time, also after a restart. It only tries the others when that one fails to
+connect or never sends the welcome. The certificate is still checked against
+the server name you entered.
+
 A nick you pick with `/nick` (here or from an IRC client) becomes the
 network's nick, so it's used again after a restart. Forced renames (nick in
 use, services' Guest nick) are not saved.

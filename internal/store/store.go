@@ -239,6 +239,8 @@ var migrations = []string{
 	`ALTER TABLE messages ADD COLUMN target TEXT NOT NULL DEFAULT ''`,
 	// accept self-signed/expired/wrong-name server certificates for this network
 	`ALTER TABLE networks ADD COLUMN tls_insecure BOOLEAN NOT NULL DEFAULT FALSE`,
+	// the server address that last sent a welcome; tried first next time
+	`ALTER TABLE networks ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1433,6 +1435,18 @@ func (s *Store) After(ctx context.Context, bufferID, id int64, limit int) ([]Mes
 }
 
 // SetNetworkNick saves the nick the user chose with /nick as the network's nick.
+// LastIP is the server address that last sent this network a welcome.
+func (s *Store) LastIP(ctx context.Context, id int64) string {
+	var ip string
+	_ = s.queryRow(ctx, `SELECT last_ip FROM networks WHERE id=?`, id).Scan(&ip)
+	return ip
+}
+
+func (s *Store) SetLastIP(ctx context.Context, id int64, ip string) error {
+	_, err := s.exec(ctx, `UPDATE networks SET last_ip=? WHERE id=?`, ip, id)
+	return err
+}
+
 func (s *Store) SetNetworkNick(ctx context.Context, id, userID int64, nick string) error {
 	_, err := s.exec(ctx, `UPDATE networks SET nick=? WHERE id=? AND user_id=?`, nick, id, userID)
 	return err

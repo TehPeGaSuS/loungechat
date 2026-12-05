@@ -144,13 +144,13 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
-func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool, try int) (transport, string, error) {
+func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool, try int, pref string) (transport, string, error) {
 	if isWebSocketURL(host) {
 		host = wsWithPort(host, port)
 		t, err := dialWebSocket(ctx, host, dial, cert, insecure, asked)
 		return t, host, err
 	}
-	c, addr, err := dialRotating(ctx, dial, host, port, try)
+	c, addr, err := dialRotating(ctx, dial, host, port, try, pref)
 	if err != nil || !useTLS {
 		return c, addr, err
 	}
@@ -302,7 +302,9 @@ func disconnectText(err error) string {
 // one on each attempt (try), so a broken server behind a round-robin name
 // (irc.undernet.org, irc.libera.chat…) isn't picked again on every retry.
 // Within one attempt it falls through the remaining addresses on dial errors.
-func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try int) (net.Conn, string, error) {
+// pref, when it's one of host's addresses, is tried first: the address that
+// last sent a welcome.
+func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try int, pref string) (net.Conn, string, error) {
 	if _, err := netip.ParseAddr(host); err == nil {
 		addr := net.JoinHostPort(host, itoa(port))
 		c, err := dial(ctx, "tcp", addr)
@@ -317,30 +319,7 @@ func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try
 		}
 		return nil, addr, err2
 	}
-	// Rotate, then alternate address families so a broken IPv6 (or IPv4)
-	// path costs one short timeout, not one per address.
-	var v6, v4 []string
-	for i := range ips {
-		ip := ips[(try+i)%len(ips)].IP
-		if ip.To4() != nil {
-			v4 = append(v4, ip.String())
-		} else {
-			v6 = append(v6, ip.String())
-		}
-	}
-	first, second := v6, v4
-	if len(ips) > 0 && ips[try%len(ips)].IP.To4() != nil {
-		first, second = v4, v6
-	}
-	var order []string
-	for i := 0; i < len(first) || i < len(second); i++ {
-		if i < len(first) {
-			order = append(order, first[i])
-		}
-		if i < len(second) {
-			order = append(order, second[i])
-		}
-	}
+	order := orderIPs(ips, try, pref)
 	per := 20 * time.Second
 	if len(order) > 1 {
 		per = 6 * time.Second
@@ -360,4 +339,39 @@ func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try
 		}
 	}
 	return nil, net.JoinHostPort(host, itoa(port)), last
+}
+
+// orderIPs is the order dialRotating tries a host's addresses in: pref first
+// when it is one of them, then rotated by try, alternating address families
+// so a broken IPv6 (or IPv4) path costs one short timeout, not one per address.
+func orderIPs(ips []net.IPAddr, try int, pref string) []string {
+	var v6, v4 []string
+	for i := range ips {
+		ip := ips[(try+i)%len(ips)].IP
+		if ip.To4() != nil {
+			v4 = append(v4, ip.String())
+		} else {
+			v6 = append(v6, ip.String())
+		}
+	}
+	first, second := v6, v4
+	if len(ips) > 0 && ips[try%len(ips)].IP.To4() != nil {
+		first, second = v4, v6
+	}
+	var order []string
+	for _, ip := range ips {
+		if pref != "" && ip.IP.String() == pref {
+			order = append(order, pref)
+			break
+		}
+	}
+	for i := 0; i < len(first) || i < len(second); i++ {
+		if i < len(first) && (len(order) == 0 || first[i] != order[0]) {
+			order = append(order, first[i])
+		}
+		if i < len(second) && (len(order) == 0 || second[i] != order[0]) {
+			order = append(order, second[i])
+		}
+	}
+	return order
 }

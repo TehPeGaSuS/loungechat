@@ -73,6 +73,10 @@ type NetConn struct {
 	keepOff     bool              // keepnick stood down for this connection (forced rename or /nick)
 	active      bool              // started and not stopped: connected, connecting or waiting to reconnect
 	tries       int               // connection attempts, to rotate through the server's addresses
+	lastIP      string            // server address that last sent a welcome ("" = none)
+	lastIPRead  bool              // lastIP loaded from the database
+	connIP      string            // address of the current connection
+	welcomed    bool              // the current connection got 001
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
 	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
@@ -250,12 +254,30 @@ func (n *NetConn) session(ctx context.Context) error {
 		}
 	}
 	var asked atomic.Bool
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked, n.tries)
+	n.mu.Lock()
+	if !n.lastIPRead {
+		n.lastIP, n.lastIPRead = n.u.m.store.LastIP(ctx, cfg.ID), true
+	}
+	pref := n.lastIP
+	n.mu.Unlock()
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked, n.tries, pref)
 	n.tries++
 	if err != nil {
+		n.forgetIP(pref)
 		return err
 	}
 	defer raw.Close()
+	n.mu.Lock()
+	n.connIP, n.welcomed = addrIP(addr), false
+	n.mu.Unlock()
+	defer func() { // no welcome from the saved address: rotate from now on
+		n.mu.Lock()
+		failed := !n.welcomed && n.connIP != "" && n.connIP == n.lastIP
+		n.mu.Unlock()
+		if failed {
+			n.forgetIP(n.connIP)
+		}
+	}()
 	n.status("Connected to " + addr)
 	if cert != nil && !asked.Load() {
 		n.status("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
@@ -526,6 +548,12 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "001":
 		n.nick = m.Param(0)
 		n.connected = true
+		n.welcomed = true
+		if n.connIP != "" && n.connIP != n.lastIP {
+			n.lastIP = n.connIP
+			id, ip := n.cfg.ID, n.connIP
+			go n.u.m.store.SetLastIP(context.Background(), id, ip)
+		}
 		n.isupport = nil
 		if m.Prefix != nil {
 			n.servName = m.Prefix.Name
@@ -1146,4 +1174,29 @@ func (n *NetConn) runPerform(text string) {
 // topicAsk marks the channel's next topic reply as wanted. Caller holds n.mu.
 func (n *NetConn) topicAsk(name string) {
 	n.topicQ[fold(name)] = true
+}
+
+// addrIP returns the IP in a dialRotating address ("host:port (ip)"), or
+// "" when the server was given as an IP or reached over WebSocket.
+func addrIP(addr string) string {
+	if i := strings.LastIndex(addr, " ("); i >= 0 && strings.HasSuffix(addr, ")") {
+		return addr[i+2 : len(addr)-1]
+	}
+	return ""
+}
+
+// forgetIP drops the saved server address if it is still ip.
+func (n *NetConn) forgetIP(ip string) {
+	if ip == "" {
+		return
+	}
+	n.mu.Lock()
+	if n.lastIP != ip {
+		n.mu.Unlock()
+		return
+	}
+	n.lastIP = ""
+	id := n.cfg.ID
+	n.mu.Unlock()
+	_ = n.u.m.store.SetLastIP(context.Background(), id, "")
 }
