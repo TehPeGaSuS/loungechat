@@ -33,6 +33,7 @@ export const DEFAULTS = {
 	// notifications
 	desktopNotifications: false,
 	notification: true, // sound
+	soundVolume: 0.5, // 0.15 quiet, 0.5 normal, 0.9 loud
 	notifyAllMessages: false,
 	notificationTimeout: 10, // seconds; 0 = until dismissed
 	highlights: "",
@@ -122,7 +123,7 @@ export function playSound() {
 		o.frequency.setValueAtTime(880, audioCtx.currentTime);
 		o.frequency.setValueAtTime(1320, audioCtx.currentTime + 0.09);
 		g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-		g.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
+		g.gain.exponentialRampToValueAtTime(Math.min(1, Math.max(0.05, Number(settings.value.soundVolume ?? 0.5))), audioCtx.currentTime + 0.02);
 		g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.28);
 		o.connect(g).connect(audioCtx.destination);
 		o.start();
@@ -232,6 +233,11 @@ function Notifications() {
 			<p class="setting-desc">Browser notifications disappear on their own after this time. Never: they stay until you dismiss them.</p>
 			<PushSettings />
 			<Toggle k="notification" label="Enable notification sound" />
+			<div class="setting-row segmented">
+				{[[0.15, "Quiet"], [0.5, "Normal"], [0.9, "Loud"]].map(([v, l]) => (
+					<button key={v} class={Number(settings.value.soundVolume ?? 0.5) === v ? "selected" : ""} onClick={() => setSetting("soundVolume", v)}>{l}</button>
+				))}
+			</div>
 			<div class="setting-row"><button class="btn btn-small btn-plain" onClick={() => { const o = settings.value.notification; settings.value = { ...settings.value, notification: true }; playSound(); settings.value = { ...settings.value, notification: o }; }}>Play sound</button></div>
 			<Toggle k="notifyAllMessages" label="Enable notification for all messages" desc="Not only highlights and private messages" />
 			<h2>Highlights</h2>
