@@ -130,6 +130,11 @@ bodies on `/api/upload` and `/api/avatar` (at least `uploads.max_size_mb`).
 ### Apache
 
 ```apache
+<VirtualHost *:80>
+    ServerName chat.example.org
+    Redirect permanent / https://chat.example.org/
+</VirtualHost>
+
 <VirtualHost *:443>
     ServerName chat.example.org
     # SSLEngine/certificates as usual (certbot --apache)
@@ -141,14 +146,29 @@ bodies on `/api/upload` and `/api/avatar` (at least `uploads.max_size_mb`).
     ProxyPass        /   http://127.0.0.1:9000/
     ProxyPassReverse /   http://127.0.0.1:9000/
     LimitRequestBody 0
+    # Keep idle WebSockets open (Apache's default drops them after ~60 s)
+    ProxyTimeout 3600
 </VirtualHost>
 ```
 
-Needs `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel` and `mod_headers`.
+Needs `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel` and `mod_headers`
+(`a2enmod proxy proxy_http proxy_wstunnel headers`). No PHP is needed:
+Apache only forwards requests to LoungeChat.
 
 ### nginx
 
 ```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name chat.example.org;
+    return 301 https://$host$request_uri;
+}
+
 server {
     listen 443 ssl;
     server_name chat.example.org;
@@ -163,11 +183,26 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $http_connection;
+        proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
     }
 }
 ```
+
+The `map` block goes in the `http` context (e.g. at the top of the site
+file, outside `server`).
+
+### Caddy
+
+```caddy
+chat.example.org {
+    reverse_proxy 127.0.0.1:9000
+}
+```
+
+Caddy gets the certificate, redirects HTTP to HTTPS, passes WebSockets and
+sets `X-Forwarded-For`/`X-Forwarded-Proto` by itself. It has no upload size
+limit by default.
 
 ### Links in uploads and avatars
 

@@ -39,7 +39,7 @@ proxy, HTTPS, systemd, PostgreSQL) see **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 | | |
 |---|---|
-| [docs/INSTALL.md](docs/INSTALL.md) | Building, reverse proxy, systemd, PostgreSQL, upgrades, backups |
+| [docs/INSTALL.md](docs/INSTALL.md) | Building, reverse proxy (Apache, nginx, Caddy), systemd (system or user), PostgreSQL, upgrades, backups |
 | [docs/CONFIG.md](docs/CONFIG.md) | Every option in `config.toml` |
 | [docs/ADMIN.md](docs/ADMIN.md) | Users, admins, outgoing addresses, identd, WEBIRC, upload hosts, plugins |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Using LoungeChat: networks, commands, PM blocker, ignore list, uploads… |
