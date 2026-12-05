@@ -606,6 +606,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		case "pm_list":
 			ev, opErr = us.PMList(m.ID)
+		case "user_info":
+			ev, opErr = us.UserInfo(m.ID, m.Username)
 		case "pm_accept", "pm_allow", "pm_dismiss", "pm_revoke":
 			switch m.Type {
 			case "pm_accept":

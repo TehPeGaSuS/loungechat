@@ -796,7 +796,7 @@ html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="ope
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #ffbf82; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #99ff7e; }
 /* BOT badge */
-.bot-badge { flex: none; margin-left: 5px; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 15px; color: var(--muted); background: var(--subtle); border: 1px solid var(--border); }
+.bot-badge { flex: none; width: 1.05em; height: 1.05em; margin-left: 4px; fill: var(--muted); vertical-align: -0.15em; }
 /* Extended: a narrow gutter with a 32px avatar beside name + messages;
  * status and condensed lines use the same text column. */
 html[data-layout="extended"] .line .from { width: 48px; padding-right: 8px; }
@@ -833,3 +833,12 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 .userlist .user { min-width: 0; overflow: hidden; }
 .userlist .user > :not(.u-nick) { flex: none; }
 .userlist .u-nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* nick card at the top of a nick's menu (IRCCloud style) */
+#context-menu .user-card { padding: 8px 10px 6px; max-width: 260px; white-space: normal; cursor: default; }
+.user-card-pic { display: block; width: 240px; max-width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
+.user-card-nick { font-weight: 700; overflow-wrap: anywhere; }
+.user-card-line { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.user-card-line.mono { font-family: ui-monospace, monospace; font-size: 12px; }
+#context-menu .user-compose { padding: 4px 10px 8px; cursor: default; }
+.user-compose label { display: block; color: var(--muted); font-size: 12px; }
+.user-compose input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; font-size: 13px; }

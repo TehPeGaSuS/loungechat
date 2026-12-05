@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -90,8 +91,9 @@ type NetConn struct {
 
 	ignores   []store.Ignore
 	ignLoaded bool
-	hosts     map[string]string // folded nick -> user@host, for ignore masks
-	curIgn    string            // ignore mask of the sender of the line being handled
+	hosts     map[string]string  // folded nick -> user@host, for ignore masks
+	people    map[string]*person // folded nick -> real name / account, for the nick card
+	curIgn    string             // ignore mask of the sender of the line being handled
 	curFrom   string
 	lastCTCP  time.Time
 	kicks     map[string][]time.Time // auto-rejoin backoff, by folded channel
@@ -517,9 +519,13 @@ func (n *NetConn) handle(m *irc.Message) {
 
 	// replies to LoungeChat's own WHO on join (bot flags): not shown, not forwarded
 	if m.Command == "354" && m.Param(1) == whoToken {
-		if strings.Contains(m.Param(3), "B") {
-			n.markBot(m.Param(2))
+		// <me> <token> <user> <host> <nick> <flags> <account> :<realname>
+		nick := m.Param(4)
+		if strings.Contains(m.Param(5), "B") {
+			n.markBot(nick)
 		}
+		n.noteHost(&irc.Prefix{Name: nick, User: m.Param(2), Host: m.Param(3)})
+		n.notePerson(nick, m.Trailing(), m.Param(6), true)
 		n.dropDown = true
 		return
 	}
@@ -530,6 +536,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	}
 
 	switch m.Command {
+	case "ACCOUNT": // account-notify
+		n.notePerson(from, "", m.Param(0), true)
+	case "SETNAME":
+		n.notePerson(from, m.Param(0), "", false)
 	case "BATCH":
 		n.handleBatch(m)
 	case "CHATHISTORY":
@@ -706,6 +716,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "NICK":
 		newNick := m.Param(0)
 		n.avatarRename(from, newNick)
+		if p := n.people[fold(from)]; p != nil && fold(from) != fold(newNick) {
+			delete(n.people, fold(from))
+			n.people[fold(newNick)] = p
+		}
 		if n.bots[fold(from)] && fold(from) != fold(newNick) {
 			delete(n.bots, fold(from))
 			n.bots[fold(newNick)] = true
@@ -752,6 +766,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "JOIN":
 		ch := m.Param(0)
 		b := n.getBuffer(ch, "channel")
+		if len(m.Params) >= 3 { // extended-join: <channel> <account> :<realname>
+			n.notePerson(from, m.Param(2), m.Param(1), true)
+		}
 		rejoin := false // LoungeChat rejoining a channel you were in (reconnect, restart): no join line
 		if self {
 			clear(b.Users)
@@ -780,7 +797,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.whoQ[fold(ch)] = true
 			if n.outq != nil { // n.mu is held: not n.send
 				select {
-				case n.outq <- "WHO " + ch + " %tnf," + whoToken:
+				case n.outq <- "WHO " + ch + " %tuhnfar," + whoToken:
 				default:
 				}
 			}
@@ -999,6 +1016,12 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
 	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401", "344", "350", "569":
+		if m.Command == "311" && len(m.Params) >= 6 { // nick user host * :realname
+			n.notePerson(m.Param(1), m.Trailing(), "", false)
+		}
+		if m.Command == "330" { // RPL_WHOISACCOUNT <me> <nick> <account>
+			n.notePerson(m.Param(1), "", m.Param(2), true)
+		}
 		if m.Command == "335" { // RPL_WHOISBOT
 			n.markBot(m.Param(1))
 		}
@@ -1030,6 +1053,52 @@ func (n *NetConn) setTopicSeen(b *bufState) {
 	n.topicSeen[k] = b.Topic
 	b.TopicSeen = b.Topic
 	n.u.m.store.SetTopicSeen(context.Background(), b.ID, b.Topic)
+}
+
+// person: what LoungeChat knows about a nick beyond user@host.
+type person struct {
+	Realname, Account string
+}
+
+// notePerson records a real name and/or account ("" = unknown, "*" or "0"
+// account = not logged in). setAccount says the account value is known.
+// Caller holds n.mu.
+func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
+	if nick == "" {
+		return
+	}
+	if n.people == nil || len(n.people) > 50000 {
+		n.people = map[string]*person{}
+	}
+	p := n.people[fold(nick)]
+	if p == nil {
+		p = &person{}
+		n.people[fold(nick)] = p
+	}
+	if realname != "" {
+		p.Realname = realname
+	}
+	if setAccount {
+		if account == "*" || account == "0" {
+			account = ""
+		}
+		p.Account = account
+	}
+}
+
+// UserInfo is what the nick card shows: user@host, real name, account.
+func (u *UserState) UserInfo(networkID int64, nick string) (*Event, error) {
+	n := u.net(networkID)
+	if n == nil {
+		return nil, errors.New("no such network")
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	ev := &Event{Type: "user_info", NetworkID: networkID, Nick: nick, Host: n.hosts[fold(nick)]}
+	if p := n.people[fold(nick)]; p != nil {
+		ev.Realname, ev.Account = p.Realname, p.Account
+	}
+	return ev, nil
 }
 
 // whoToken marks the WHOX replies to LoungeChat's own WHO.

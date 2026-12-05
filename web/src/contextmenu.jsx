@@ -3,11 +3,48 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { send, setActive } from "./state.js";
+import { send, setActive, userInfo } from "./state.js";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
+import { avatarURL } from "./avatars.jsx";
+import { formatIRC } from "./format.jsx";
 
 export const menu = signal(null); // {x, y, items}
+
+// UserCard: the top of a nick's menu, IRCCloud style: their picture (when
+// they have one), nick, real name, user@host and account.
+function UserCard({ net, nick }) {
+	useEffect(() => { send({ type: "user_info", networkId: net.id, username: nick }); }, [net.id, nick]);
+	const i = userInfo.value?.networkId === net.id && userInfo.value?.nick === nick ? userInfo.value : null;
+	const pic = avatarURL(net, nick);
+	return (
+		<li class="user-card" role="presentation">
+			{pic && <img class="user-card-pic" src={pic} alt="" referrerpolicy="no-referrer" />}
+			<div class="user-card-nick">{nick}</div>
+			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
+			{i?.host && <div class="user-card-line mono">{i.host}</div>}
+			{i?.account && <div class="user-card-line">Logged in as <strong>{i.account}</strong></div>}
+		</li>
+	);
+}
+
+// Compose: "Send a message" box at the bottom of a nick's menu.
+function Compose({ it, close }) {
+	return (
+		<li class="user-compose" role="presentation">
+			<label>Send a message:
+				<input type="text" class="input" onKeyDown={(e) => {
+					e.stopPropagation();
+					if (e.key === "Escape") close();
+					if (e.key === "Enter" && e.currentTarget.value.trim()) {
+						send({ type: "input", bufferId: it.bufferId, text: `/msg ${it.nick} ${e.currentTarget.value}` });
+						close();
+					}
+				}} />
+			</label>
+		</li>
+	);
+}
 export const dialog = signal(null); // {title, text, button, onOk}
 export const ui = signal({}); // {editTopic: bufferId, joinFor: networkId, editNetwork: networkId}
 
@@ -50,7 +87,7 @@ export function ContextMenu() {
 	}, [m]);
 	if (!m) return null;
 
-	const actionable = m.items.map((it, i) => (it.type === "divider" ? -1 : i)).filter((i) => i >= 0);
+	const actionable = m.items.map((it, i) => (it.type ? -1 : i)).filter((i) => i >= 0);
 	const run = (it) => { close(); it.action?.(); };
 	const onKey = (e) => {
 		const at = actionable.indexOf(active);
@@ -69,6 +106,8 @@ export function ContextMenu() {
 				style={{ left: (pos?.x ?? m.x) + "px", top: (pos?.y ?? m.y) + "px", visibility: pos ? "visible" : "hidden" }}>
 				{m.items.map((it, i) => it.type === "divider"
 					? <li key={i} class="context-menu-divider" />
+					: it.type === "card" ? <UserCard key={i} net={it.net} nick={it.nick} />
+					: it.type === "compose" ? <Compose key={i} it={it} close={close} />
 					: <li key={i} role="menuitem" class={`context-menu-item ${i === active ? "active" : ""} ${it.title ? "title" : ""}`}
 						onMouseEnter={() => setActiveItem(i)} onClick={() => run(it)}>
 						<Icon name={it.icon} />{it.label}
@@ -165,13 +204,15 @@ const MODE_NAMES = { "~": "owner", "&": "admin", "@": "operator", "%": "half-op"
 
 // userMenu: `buf` is the buffer the menu was opened from (channel or query).
 export function userMenu(buf, net, nick) {
+	const withCompose = (items) => nick.toLowerCase() === (net.currentNick || "").toLowerCase() ? items
+		: [...items, { type: "divider" }, { type: "compose", nick, bufferId: buf.id }];
 	const whois = () => {
 		const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
 		if (q) setActive(q.id);
 		input(buf.id, "/whois " + nick);
 	};
 	const items = [
-		{ label: nick, icon: "user", title: true, action: whois },
+		{ type: "card", net, nick },
 		{ type: "divider" },
 		{ label: "User information", icon: "info", action: whois },
 		{ label: "Direct messages", icon: "query", action: () => {
@@ -188,14 +229,14 @@ export function userMenu(buf, net, nick) {
 			? { label: "Revoke private messages", icon: "ignore", action: () => send({ type: "pm_revoke", networkId: net.id, username: nick }) }
 			: { label: "Allow private messages", icon: "query", action: () => send({ type: "pm_allow", networkId: net.id, username: nick }) });
 	}
-	if (buf.kind !== "channel") return items;
+	if (buf.kind !== "channel") return withCompose(items);
 
 	const syms = net.prefixSyms || "@+";
 	const modes = net.prefixModes || "ov";
 	const me = (buf.users || []).find((u) => u.nick.toLowerCase() === (net.currentNick || "").toLowerCase());
 	const target = (buf.users || []).find((u) => u.nick.toLowerCase() === nick.toLowerCase());
 	const mine = me?.prefix?.[0];
-	if (!mine) return items;
+	if (!mine) return withCompose(items);
 	// ~ and @ may act on their own level, the others only below (TL's compare())
 	const can = (p1, p2) => ("~@".includes(p1) ? syms.indexOf(p1) <= syms.indexOf(p2) : syms.indexOf(p1) < syms.indexOf(p2));
 	for (let i = 0; i < syms.length; i++) {
@@ -212,7 +253,7 @@ export function userMenu(buf, net, nick) {
 			items.push({ label: "Kick", icon: "kick", action: () => input(buf.id, "/kick " + nick) });
 		}
 	}
-	return items;
+	return withCompose(items);
 }
 
 // After "Direct messages" or /join creates a buffer, switch to it once it appears.

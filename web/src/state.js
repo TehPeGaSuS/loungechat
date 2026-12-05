@@ -11,6 +11,7 @@ import { remoteUploads } from "./uploadhosts.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
+export const userInfo = signal(null); // last "user_info" reply, for the nick card
 export const tick = signal(0);
 export const auth = signal("unknown"); // unknown | loggedOut | loggedIn
 export const connState = signal("connecting"); // connecting | open | closed
@@ -275,6 +276,9 @@ function handle(ev) {
 			if (buf) buf.topic = ev.topic;
 			break;
 		}
+		case "user_info":
+			userInfo.value = ev;
+			break;
 		case "bot": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];

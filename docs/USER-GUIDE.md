@@ -62,7 +62,9 @@ stops trying until the next reconnect, so it doesn't fight a ghost.
 
 Right-click (or click) a channel, query or nick for their menus: topic,
 ban list, clear history, mute, leave; user information, direct message,
-op/voice/kick for the modes you're allowed to set, ignore. **Shift+right-click**
+op/voice/kick for the modes you're allowed to set, ignore. A nick's menu
+starts with a card (their picture when they have one, real name,
+user@host, account) and ends with **Send a message**. **Shift+right-click**
 gives the browser's own menu.
 
 `#channels` in messages are clickable. The user list has a search box.
@@ -188,7 +190,7 @@ members), each group under a coloured header with its count. **Settings →
 Appearance → Group users by rank** turns it back into one list.
 Nicks show their highest rank symbol in the rank's colour, in the user
 list, in messages and before your own nick in the input. Bots (IRCv3 bot
-mode) get a **BOT** badge.
+mode) get a robot icon.
 
 ## Avatars
 

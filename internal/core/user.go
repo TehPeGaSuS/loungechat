@@ -39,6 +39,9 @@ type Event struct {
 	Active    *bool                 `json:"active,omitempty"`
 	Nick      string                `json:"nick,omitempty"`
 	Avatar    string                `json:"avatar,omitempty"`
+	Host      string                `json:"host,omitempty"`
+	Realname  string                `json:"realname,omitempty"`
+	Account   string                `json:"account,omitempty"`
 	Fallback  string                `json:"fallback,omitempty"` // avatar: IRCCloud picture if the main one fails
 	Username  string                `json:"username,omitempty"`
 	Error     string                `json:"error,omitempty"`

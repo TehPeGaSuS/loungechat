@@ -15,8 +15,12 @@ LoungeChat 0.2.1 (unreleased)
 * **IRCCloud-style messages:**
   * Nicks carry their channel rank symbol (`~ & @ % +`) in the rank's
     colour, in messages, the user list and before your nick in the input.
-  * A **BOT** badge for bots (IRCv3 bot mode), found with a WHOX query on
-    join and from the `bot` message tag.
+  * A robot icon for bots (IRCv3 bot mode; Material Symbols "robot_2", as
+    in HexDroid), found with a WHOX query on join and from the `bot`
+    message tag.
+  * **Nick card:** a nick's menu starts with their picture (when they have
+    one), nick, real name, user@host and account, and ends with a *Send a
+    message* box.
   * Extended layout: a bigger avatar beside the name, with the messages
     lined up under it. In a long run of messages the avatar stays in view
     while you scroll through them.
