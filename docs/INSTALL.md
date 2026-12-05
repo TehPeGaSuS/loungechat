@@ -212,10 +212,8 @@ the redirect, then add the proxy lines to it.
 
 4. `apache2ctl configtest && systemctl reload apache2`.
 
-No `DocumentRoot` is needed: every request goes to LoungeChat. If you add a
-`ServerAlias`, include it in the certificate too (`certbot --apache -d
-chat.example.org -d alias.example.org`), or browsers show a name mismatch.
-Renewals (`certbot renew`) leave the proxy lines alone.
+No `DocumentRoot` is needed: every request goes to LoungeChat. Renewals
+(`certbot renew`) leave the proxy lines alone.
 
 ### nginx
 
