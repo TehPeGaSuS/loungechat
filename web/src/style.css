@@ -370,6 +370,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .setting-text .input { margin-top: 6px; }
 .setting-text textarea.input { font: 13px/1.45 ui-monospace, monospace; resize: vertical; }
 .setting-row { padding: 0 0 6px 28px; }
+.setting-row:has(> .segmented) { display: flex; align-items: center; gap: 12px; }
 .segmented { display: inline-flex; border: 1px solid var(--input-border); border-radius: var(--radius); overflow: hidden; }
 .segmented button { padding: 7px 16px; font-size: 14px; }
 .segmented button + button { border-left: 1px solid var(--input-border); }
@@ -610,6 +611,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 
 .avatar { display: inline-block; border-radius: 50%; object-fit: cover; flex: none; vertical-align: middle; margin-right: 6px; }
 .avatar.initial { display: inline-grid; place-items: center; color: #fff; font-weight: 700; line-height: 1; text-shadow: 0 1px 1px rgb(0 0 0 / 25%); }
+:root[data-avatar-shape="square"] .avatar { border-radius: 4px; }
 .avatar.big { width: 72px; height: 72px; font-size: 32px; margin: 0; }
 .userlist .user { display: flex; align-items: center; }
 .line .from .avatar { margin-right: 5px; }

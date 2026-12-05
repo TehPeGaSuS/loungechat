@@ -184,7 +184,7 @@ attached, with your own message, and back when one connects.
 Upload yours in **Settings → Account**; it's shown to others on networks that
 support IRCv3 metadata. Other people's avatars show in messages and the user
 list (people without one get a coloured initial). **Settings → Appearance →
-Show avatars** turns them off.
+Show avatars** turns them off, and **Avatar shape** picks round or square.
 
 IRCCloud users' own avatars can be shown too: tick **Show IRCCloud users'
 avatars** in the network's settings. IRCCloud users are recognised by their

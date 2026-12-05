@@ -25,6 +25,7 @@ export const DEFAULTS = {
 	avatars: true,
 	layout: "compact", // "compact" | "extended" message layout
 	chatFont: "default", // "default" | "mono": messages, user list and input
+	avatarShape: "round", // "round" | "square"
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
 	autocomplete: true,
@@ -61,6 +62,7 @@ function applyLocal(s) {
 	applyTheme(s.theme);
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
+	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
 	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
 	document.documentElement.style.setProperty("--time-ch", String(5 + (s.showSeconds ? 3 : 0) + (s.use12hClock ? 3 : 0)));
 	let el = document.getElementById("user-styles");
@@ -184,6 +186,16 @@ function Appearance() {
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
 			<Toggle k="showSeconds" label="Show seconds in timestamp" desc="Show seconds alongside hours and minutes in message timestamps" />
 			<Toggle k="avatars" label="Show avatars" desc="Pictures people set on networks that support them, in messages and the user list" />
+			{s.avatars !== false && (
+				<div class="setting-row">
+					<span><strong>Avatar shape</strong></span>
+					<div class="segmented">
+						{[["round", "Round"], ["square", "Square"]].map(([v, l]) => (
+							<button key={v} class={(s.avatarShape || "round") === v ? "selected" : ""} onClick={() => setSetting("avatarShape", v)}>{l}</button>
+						))}
+					</div>
+				</div>
+			)}
 			<Toggle k="use12hClock" label="Use 12-hour timestamps" desc="Display timestamps in 12-hour format instead of 24-hour" />
 			<h2>Link previews</h2>
 			<Toggle k="media" label="Auto-expand media" desc="Automatically show inline previews for images, videos and audio" />
