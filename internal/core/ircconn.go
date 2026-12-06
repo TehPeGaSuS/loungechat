@@ -30,6 +30,7 @@ type chanUser struct {
 	Nick   string `json:"nick"`
 	Prefix string `json:"prefix"`         // e.g. "@" or "@+" with multi-prefix
 	Host   string `json:"host,omitempty"` // user@host when known (hover in the user list)
+	Away   bool   `json:"away,omitempty"` // shown faded, as IRCCloud does
 }
 
 // bufState is the live (non-persisted) state of a buffer.
@@ -85,6 +86,7 @@ type NetConn struct {
 	routes      []*route          // attached clients' queries waiting for replies
 	cloud       map[string]string // folded nick → IRCCloud avatar URL (from the ident)
 	bots        map[string]bool   // folded nicks seen with the IRCv3 bot tag or RPL_WHOISBOT
+	away        map[string]bool   // folded nicks known to be away (WHOX G flag, away-notify)
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
 	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
@@ -448,6 +450,7 @@ func (n *NetConn) usersList(b *bufState) []chanUser {
 	for k, u := range b.Users {
 		c := *u
 		c.Host = n.hosts[k]
+		c.Away = n.away[k]
 		out = append(out, c)
 	}
 	return out
@@ -528,6 +531,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if strings.Contains(m.Param(5), "B") {
 			n.markBot(nick)
 		}
+		n.setAway(nick, strings.HasPrefix(m.Param(5), "G"), false)
 		n.noteHost(&irc.Prefix{Name: nick, User: m.Param(2), Host: m.Param(3)})
 		n.notePerson(nick, m.Trailing(), m.Param(6), true)
 		n.dropDown = true
@@ -543,6 +547,8 @@ func (n *NetConn) handle(m *irc.Message) {
 	}
 
 	switch m.Command {
+	case "AWAY": // away-notify
+		n.setAway(from, m.Param(0) != "", true)
 	case "ACCOUNT": // account-notify
 		n.notePerson(from, "", m.Param(0), true)
 	case "SETNAME":
@@ -730,6 +736,10 @@ func (n *NetConn) handle(m *irc.Message) {
 			delete(n.people, fold(from))
 			n.people[fold(newNick)] = p
 		}
+		if n.away[fold(from)] && fold(from) != fold(newNick) {
+			delete(n.away, fold(from))
+			n.away[fold(newNick)] = true
+		}
 		if n.bots[fold(from)] && fold(from) != fold(newNick) {
 			delete(n.bots, fold(from))
 			n.bots[fold(newNick)] = true
@@ -860,6 +870,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.sendUsers(b)
 	case "QUIT":
 		n.keepnick(from, "", false)
+		delete(n.away, fold(from))
 		delete(n.cloud, fold(from))
 		n.avatarSet(from, "")
 		for _, b := range n.buffers {
@@ -1458,4 +1469,28 @@ func (n *NetConn) tagBlocks() (noReply, noReact bool) {
 	}
 	noReply = n.tagDenied("reply") && n.tagDenied("draft/reply")
 	return noReply, noReply || n.tagDenied("draft/react")
+}
+
+// setAway records whether a nick is away; with notify, the channels they're
+// in get their user list again (the list is sent after WHO anyway).
+func (n *NetConn) setAway(nick string, away, notify bool) {
+	k := fold(nick)
+	if nick == "" || n.away[k] == away {
+		return
+	}
+	if n.away == nil {
+		n.away = map[string]bool{}
+	}
+	if away {
+		n.away[k] = true
+	} else {
+		delete(n.away, k)
+	}
+	if notify {
+		for _, b := range n.buffers {
+			if b.Users[k] != nil {
+				n.sendUsers(b)
+			}
+		}
+	}
 }

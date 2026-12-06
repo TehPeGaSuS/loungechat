@@ -2,6 +2,8 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Away users fade** in the user list, as in IRCCloud (hover says
+  "(away)"), from the WHOX query on join and IRCv3 `away-notify`.
 * Hovering a message shows a **reply arrow** on the right, next to the
   time (beside the reaction smiley), as in IRCCloud, instead of a bubble in
   the left margin.
@@ -43,9 +45,8 @@ LoungeChat 0.2.1 (unreleased)
 * **IRCCloud-style messages:**
   * Nicks carry their channel rank symbol (`~ & @ % +`) in the rank's
     colour, in messages, the user list and before your nick in the input.
-  * A robot icon for bots (IRCv3 bot mode; Material Symbols "robot_2", as
-    in HexDroid), found with a WHOX query on join and from the `bot`
-    message tag.
+  * A `BOT` badge for bots (IRCv3 bot mode), as in IRCCloud, found with a
+    WHOX query on join and from the `bot` message tag.
   * **Nick card:** a nick's menu starts with their picture (when they have
     one), nick, real name, user@host and account, and ends with a *Send a
     message* box.

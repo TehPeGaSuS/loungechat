@@ -809,7 +809,7 @@ html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="ope
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #ffbf82; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #99ff7e; }
 /* BOT badge */
-.bot-badge { flex: none; width: 1.05em; height: 1.05em; margin-left: 4px; fill: var(--muted); vertical-align: -0.15em; }
+.bot-badge { flex: none; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: var(--subtle); color: var(--muted); font-size: .68em; font-weight: 600; letter-spacing: .03em; line-height: 1.5; vertical-align: .12em; }
 /* Extended: a narrow gutter with a 32px avatar beside name + messages;
  * status and condensed lines use the same text column. */
 html[data-layout="extended"] .line .from { width: 48px; padding-right: 8px; }
@@ -947,3 +947,7 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .react-picker { position: fixed; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--menu-bg); box-shadow: 0 8px 24px var(--shadow); }
 .react-picker button { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; font-size: 20px; cursor: pointer; }
 .react-picker button:hover { background: var(--subtle); }
+
+/* away users fade, as in IRCCloud (memberListAwayTextColor #88ffffff) */
+.userlist .user.away .u-nick, .userlist .user.away .prefix { opacity: .55; }
+.userlist .user.away .avatar { opacity: .6; }

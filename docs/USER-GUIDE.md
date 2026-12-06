@@ -208,7 +208,7 @@ members), each group under a coloured header with its count. **Settings →
 Appearance → Group users by rank** turns it back into one list.
 Nicks show their highest rank symbol in the rank's colour, in the user
 list, in messages and before your own nick in the input. Bots (IRCv3 bot
-mode) get a robot icon.
+mode) get a `BOT` badge, and away users are faded.
 
 ## Avatars
 
