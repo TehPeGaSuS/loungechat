@@ -549,6 +549,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	switch m.Command {
 	case "AWAY": // away-notify
 		n.setAway(from, m.Param(0) != "", true)
+	case "305", "306": // RPL_UNAWAY / RPL_NOWAWAY: our own away state (no away-notify for ourselves)
+		n.setAway(n.nick, m.Command == "306", true)
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "ACCOUNT": // account-notify
 		n.notePerson(from, "", m.Param(0), true)
 	case "SETNAME":

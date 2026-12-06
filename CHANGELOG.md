@@ -78,6 +78,8 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Your own `/away` didn't fade your nick in the user list: servers send no
+  away-notify about yourself, so the away replies (305/306) are used too.
 * A line without a sender (some server notices) crashed the page while
   drawing its avatar or nick colour, leaving the view stuck on that buffer
   (seen when moving with Alt+↑/↓ through server buffers).
