@@ -7,7 +7,9 @@ LoungeChat 0.2.1 (unreleased)
   back yours. Hover a message for the smiley button and a quick picker.
   Reactions are stored (new `reactions` table on upgrade) and shown on older
   messages too. Needs a network that passes the tag (not every
-  `CLIENTTAGDENY` does).
+  `CLIENTTAGDENY` does). As in IRCCloud's clients, the react button is
+  hidden where `CLIENTTAGDENY` blocks `draft/react` (UnrealIRCd has no
+  module for it), and starting a thread where both reply tags are blocked.
 * Hovering a nick in the user list shows `nick (user@host)`, as IRCCloud does.
 * **Reply threads** (IRCv3 `+draft/reply`), IRCCloud style: messages in a
   thread get a speech bubble in the margin; click it for the *Thread from

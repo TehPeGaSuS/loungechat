@@ -23,7 +23,7 @@ export function ThreadMark({ m, bufferId }) {
 	tick.value;
 	const root = m.thread || (m.replies > 0 ? m.msgid : "");
 	if (root) return <button type="button" class="thread-mark" title="Show the thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, root); }}><Icon name="chan" size={14} /></button>;
-	if (!m.msgid || !["message", "action"].includes(m.type)) return null;
+	if (!m.msgid || !["message", "action"].includes(m.type) || findBuffer(bufferId).net?.noReply) return null;
 	return <button type="button" class="thread-mark reply-btn" title="Reply in a thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}><Icon name="chan" size={14} /></button>;
 }
 
@@ -118,11 +118,12 @@ export function Reactions({ m, bufferId }) {
 	tick.value; // reactions change m in place
 	if (!m.reactions?.length || !m.msgid) return null;
 	const me = myNick(bufferId);
+	const off = findBuffer(bufferId).net?.noReact;
 	return (
 		<div class="reactions">
 			{m.reactions.map((r) => {
 				const mine = r.nicks.some((n) => n.toLowerCase() === me);
-				return <button type="button" key={r.emoji} class={"reaction" + (mine ? " mine" : "")} title={r.nicks.join(", ")}
+				return <button type="button" key={r.emoji} class={"reaction" + (mine ? " mine" : "")} title={r.nicks.join(", ")} disabled={off}
 					onClick={(e) => { e.stopPropagation(); toggleReaction(bufferId, m.msgid, r.emoji, mine); }}>
 					<span class="emoji">{r.emoji}</span> {r.nicks.length}
 				</button>;
@@ -133,7 +134,7 @@ export function Reactions({ m, bufferId }) {
 
 // ReactButton: shown on hover; opens the quick picker.
 export function ReactButton({ m, bufferId }) {
-	if (!m.msgid || !["message", "action", "notice"].includes(m.type)) return null;
+	if (!m.msgid || !["message", "action", "notice"].includes(m.type) || findBuffer(bufferId).net?.noReact) return null;
 	return <button type="button" class="react-btn" title="Add a reaction" onClick={(e) => {
 		e.stopPropagation();
 		const r = e.currentTarget.getBoundingClientRect();

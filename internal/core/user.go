@@ -51,6 +51,8 @@ type Event struct {
 	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
 	Remove    bool                  `json:"remove,omitempty"` // react: taken back
 	Ref       string                `json:"ref,omitempty"`    // react: the msgid reacted to
+	NoReply   bool                  `json:"noReply,omitempty"`
+	NoReact   bool                  `json:"noReact,omitempty"`
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
@@ -83,6 +85,8 @@ type NetworkInfo struct {
 	Connected   bool         `json:"connected"`
 	Active      bool         `json:"active"`
 	CurrentNick string       `json:"currentNick"`
+	NoReply     bool         `json:"noReply,omitempty"` // replies blocked (no message-tags, CLIENTTAGDENY)
+	NoReact     bool         `json:"noReact,omitempty"` // reactions blocked
 	Secure      bool         `json:"secure"`
 	PrefixModes string       `json:"prefixModes"`
 	PrefixSyms  string       `json:"prefixSyms"`
@@ -112,6 +116,9 @@ func (n *NetConn) info() NetworkInfo {
 		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
 	ni.HasServerPass = n.cfg.ServerPass != ""
+	if n.connected {
+		ni.NoReply, ni.NoReact = n.tagBlocks()
+	}
 	ni.HasSASLPass = n.cfg.SASLPass != ""
 	ni.CertFP, ni.CertFP512 = certFingerprints(n.cfg.ClientCert)
 	ni.SASLPass, ni.ServerPass, ni.ServicesPass = "", "", "" // never sent back to the browser

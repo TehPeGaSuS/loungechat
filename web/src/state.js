@@ -261,7 +261,7 @@ function handle(ev) {
 		}
 		case "network_prefix": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
-			if (net) [net.prefixModes, net.prefixSyms] = ev.topic.split(" ");
+			if (net) { [net.prefixModes, net.prefixSyms] = ev.topic.split(" "); net.noReply = !!ev.noReply; net.noReact = !!ev.noReact; }
 			break;
 		}
 		case "buffer_remove": {

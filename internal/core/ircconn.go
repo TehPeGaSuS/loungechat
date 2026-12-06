@@ -73,6 +73,7 @@ type NetConn struct {
 	nsAlias     string            // services alias in use for IDENTIFY ("NS", then "NICKSERV")
 	monitor     bool              // ISUPPORT MONITOR
 	whox        bool              // ISUPPORT WHOX
+	tagDeny     string            // ISUPPORT CLIENTTAGDENY
 	whoQ        map[string]bool   // folded channels with LoungeChat's own WHO (bot flags) pending
 	keepOff     bool              // keepnick stood down for this connection (forced rename or /nick)
 	active      bool              // started and not stopped: connected, connecting or waiting to reconnect
@@ -668,10 +669,13 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.monitor = true
 			case "WHOX":
 				n.whox = true
+			case "CLIENTTAGDENY":
+				n.tagDeny = v
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
-		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym})
+		noReply, noReact := n.tagBlocks()
+		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym, NoReply: noReply, NoReact: noReact})
 	case "432", "437": // erroneous / held (Q-line, services hold) / temporarily unavailable
 		if !n.connected {
 			n.nick = n.nick + "_"
@@ -1429,4 +1433,29 @@ func (u *UserState) React(bufferID int64, ref, emoji string, remove bool) error 
 		n.mu.Unlock()
 	}
 	return nil
+}
+
+// tagDenied reports whether ISUPPORT CLIENTTAGDENY blocks a client tag
+// (without its "+"), as IRCCloud's clients read it.
+func (n *NetConn) tagDenied(name string) bool {
+	denied := false
+	for _, t := range strings.Split(n.tagDeny, ",") {
+		if t == "*" || t == name {
+			denied = true
+		}
+		if t == "-"+name {
+			denied = false
+		}
+	}
+	return denied
+}
+
+// tagBlocks: whether replies and reactions can't be sent on this network.
+// Called with n.mu held.
+func (n *NetConn) tagBlocks() (noReply, noReact bool) {
+	if !n.caps["message-tags"] {
+		return true, true
+	}
+	noReply = n.tagDenied("reply") && n.tagDenied("draft/reply")
+	return noReply, noReply || n.tagDenied("draft/react")
 }
