@@ -78,6 +78,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* The reply and react buttons that show on hover covered the end of a
+  message's first row, hiding a link's preview caret there. They now float
+  just above the line.
 * Your own `/away` didn't fade your nick in the user list: servers send no
   away-notify about yourself, so the away replies (305/306) are used too.
 * A line without a sender (some server notices) crashed the page while
