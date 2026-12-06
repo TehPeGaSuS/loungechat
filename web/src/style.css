@@ -424,7 +424,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 }
 
 /* ---------- link previews ---------- */
-.previews { flex-basis: 100%; padding: 2px 20px 6px calc(16px + 50px + 134px + 11px); display: flex; flex-direction: column; gap: 6px; }
+.previews { flex-basis: 100%; padding: 2px 20px 6px calc(16px + 50px + 134px + 11px); display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .previews:empty { display: none; }
 .preview-toggle { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 4px; vertical-align: -3px;
 	border-radius: 4px; color: var(--muted); opacity: .75; transition: opacity .15s, background-color .15s; }
@@ -445,7 +445,9 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .preview-text-head span { font-weight: 600; }
 .preview-text-head small { color: var(--muted); flex: 1; }
 .preview-text pre { margin: 0; padding: 8px 10px; max-height: 260px; overflow: auto; font: 12.5px/1.45 ui-monospace, monospace; background: var(--bg); }
-@media (max-width: 768px) { .previews { padding: 0 10px 4px; } }
+@media (max-width: 768px) {
+	.previews { padding: 0 10px 4px; }
+}
 
 .input-nick { flex: none; align-self: flex-end; height: 34px; padding: 0 10px; border-radius: 9px; font-weight: 700; font-size: var(--fs, 14px);
 	max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--subtle); }
@@ -962,3 +964,9 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 /* away users fade, as in IRCCloud (memberListAwayTextColor #88ffffff) */
 .userlist .user.away .u-nick, .userlist .user.away .prefix { opacity: .55; font-style: italic; }
 .userlist .user.away .avatar { opacity: .6; }
+
+/* phones: smaller media so two preview cards fit side by side */
+@media (max-width: 768px) {
+	.preview .preview-media img, .preview .preview-media video { max-height: 220px; }
+	.preview.preview-image, .preview.preview-video { min-width: 120px; }
+}

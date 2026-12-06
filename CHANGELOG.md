@@ -7,6 +7,8 @@ LoungeChat 0.2.1 (unreleased)
   Extended layout cards line up under the message text instead of far to
   the right.
   A video's enlarge button sits on the video, faint until you hover it.
+  Several previews sit side by side and wrap, like words, instead of one
+  under the other: about 4-5 pictures per row on a desktop, 2 on a phone.
 * **Attached IRC clients get the network's own IRCv3 capabilities:**
   LoungeChat's own are always offered. `away-notify`, `account-tag`,
   `setname`, `invite-notify`, `standard-replies`, `extended-monitor` and the
