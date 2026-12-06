@@ -25,7 +25,7 @@ export function extractUrls(text) {
 		let u = m[0].replace(/[.,;:!?'")\]]+$/, "");
 		if (u.startsWith("www.")) u = "https://" + u;
 		if (!out.includes(u)) out.push(u);
-		if (out.length === 3) break;
+		if (out.length === 10) break;
 	}
 	return out;
 }
@@ -101,9 +101,12 @@ function CardBody({ p }) {
 const openTick = signal(0);
 const resolved = new Map(); // url -> preview|null once loaded
 
-function isOpen(msgId, url, p) {
+// Auto-expand opens at most the first 3 links of a message; the others
+// open with their caret.
+function isOpen(msgId, url, p, text) {
 	const key = msgId + " " + url;
 	if (opened.has(key)) return opened.get(key);
+	if (!extractUrls(text).slice(0, 3).includes(url)) return false;
 	return ["image", "video", "audio"].includes(p.type) ? settings.value.media : settings.value.links;
 }
 
@@ -119,11 +122,11 @@ function usePreview(url, onLoad) {
 }
 
 // PreviewToggle is the small caret placed right after a link.
-export function PreviewToggle({ msgId, url, onLoad }) {
+export function PreviewToggle({ msgId, text, url, onLoad }) {
 	openTick.value; // subscribe
 	const p = usePreview(url, onLoad);
 	if (!serverCfg.value.previews || !p) return null;
-	const open = isOpen(msgId, url, p);
+	const open = isOpen(msgId, url, p, text);
 	return (
 		<button class={`preview-toggle ${open ? "opened" : ""}`} aria-expanded={open}
 			aria-label={open ? "Hide preview" : "Show preview"} title={open ? "Hide preview" : "Show preview"}
@@ -133,10 +136,10 @@ export function PreviewToggle({ msgId, url, onLoad }) {
 	);
 }
 
-function Card({ msgId, url }) {
+function Card({ msgId, text, url }) {
 	openTick.value; // subscribe
 	const p = resolved.get(url);
-	if (!p || !isOpen(msgId, url, p)) return null;
+	if (!p || !isOpen(msgId, url, p, text)) return null;
 	const close = () => { opened.set(msgId + " " + url, false); openTick.value++; };
 	const label = p.type === "link" ? p.site : p.title || p.site;
 	const meta = [p.type === "text" && p.lines ? `${p.lines} line${p.lines === 1 ? "" : "s"}` : "", p.size > 0 ? fmtSize(p.size) : ""].filter(Boolean).join(" · ");
@@ -157,5 +160,5 @@ export function Previews({ msg, onLoad }) {
 	if (!serverCfg.value.previews || !["message", "action", "notice"].includes(msg.type)) return null;
 	const urls = extractUrls(msg.text).filter((u) => resolved.get(u));
 	if (!urls.length) return null;
-	return <div class="previews">{urls.map((u) => <Card key={u} msgId={msg.id} url={u} />)}</div>;
+	return <div class="previews">{urls.map((u) => <Card key={u} msgId={msg.id} text={msg.text} url={u} />)}</div>;
 }

@@ -78,6 +78,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Only the first 3 links of a message could open a preview: the caret on
+  the 4th and later did nothing. Up to 10 can be opened now; auto-expand
+  still opens only the first 3.
 * The reply and react buttons that show on hover covered the end of a
   message's first row, hiding a link's preview caret there. They now float
   just above the line.

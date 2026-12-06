@@ -75,7 +75,7 @@ const CHAT = ["message", "notice", "action"];
 function Line({ m, cont }) {
 	const chat = CHAT.includes(m.type);
 	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} />;
-	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> } : undefined);
+	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
@@ -160,7 +160,7 @@ function copyLines(e, msgs) {
 // ExtLine: Extended layout. A header (time, avatar, nick) starts each run of
 // lines from one person; the lines themselves sit underneath.
 function ExtLine({ m, cont }) {
-	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} url={url} onLoad={onPreviewLoad} /> });
+	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
 	const t = <time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>;
 	// IRCCloud style: a bigger avatar beside the name and the messages under it
