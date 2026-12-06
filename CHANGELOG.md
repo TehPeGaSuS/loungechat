@@ -72,6 +72,10 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Reply routing could hand LoungeChat's own WHOX query (bot flags, hosts) to
+  an attached client that had a `WHO` pending, losing the BOT icons.
+  `MODE #chan +be` from a client leaked the second list, and a `TOPIC` query
+  on an ircd without `333` kept its route open for a minute.
 * Tab-completing a nick in the middle of the line (e.g. before an upload
   link) no longer moves the cursor to the end of the line.
 * Phones ignored *Timestamps: Right*: with it, the Extended layout on

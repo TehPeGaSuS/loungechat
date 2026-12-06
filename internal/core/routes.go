@@ -64,7 +64,7 @@ func (n *NetConn) newRoute(m *irc.Message) *route {
 		case len(p) == 2 && len(arg(1)) == 1 && listModes[arg(1)[0]][0] != "": // ban/except/invex list
 			lm := listModes[arg(1)[0]]
 			r.target, r.replies, r.ends = fold(arg(0)), set(lm[0], lm[1]), set(lm[1])
-		case len(p) == 2 && strings.TrimLeft(arg(1), "+") != "" && strings.Trim(arg(1), "+beI") == "" && !strings.Contains(arg(1), "-"):
+		case len(p) == 2 && len(strings.TrimLeft(arg(1), "+")) == 1 && strings.Trim(arg(1), "+beI") == "" && !strings.Contains(arg(1), "-"):
 			// "+b" etc. without a mask is also a list query
 			lm := listModes[strings.TrimLeft(arg(1), "+")[0]]
 			if lm[0] == "" {
@@ -83,7 +83,7 @@ func (n *NetConn) newRoute(m *irc.Message) *route {
 		if len(p) != 1 {
 			return nil
 		}
-		r.target, r.replies, r.ends = fold(arg(0)), set("331", "332", "333"), set("331", "333")
+		r.target, r.replies, r.ends = fold(arg(0)), set("331", "332", "333"), set("331", "332")
 	case "WHOIS":
 		nick := arg(len(p) - 1)
 		if nick == "" || strings.Contains(nick, ",") {
@@ -135,8 +135,8 @@ func replyTarget(m *irc.Message) string {
 // routeReply returns the client a reply belongs to, finishing its query on
 // the end numeric. Called with n.mu held.
 func (n *NetConn) routeReply(m *irc.Message) *Down {
-	if len(n.routes) == 0 {
-		return nil
+	if len(n.routes) == 0 || (m.Command == "354" && m.Param(1) == whoToken) {
+		return nil // LoungeChat's own WHOX (bot flags, hosts)
 	}
 	now := time.Now()
 	live := n.routes[:0]
@@ -164,8 +164,9 @@ func (n *NetConn) routeReply(m *irc.Message) *Down {
 		}
 		if r.ends[m.Command] || isErr && !r.ownEnd {
 			n.routes = append(n.routes[:i:i], n.routes[i+1:]...)
-			if m.Command == "324" { // 329 (creation time) may follow
-				n.routes = append(n.routes, &route{d: r.d, target: r.target, replies: set("329"), ends: set("329"),
+			if follow := map[string]string{"324": "329", "332": "333"}[m.Command]; follow != "" {
+				// 329 (creation time) / 333 (set by) may follow; not every ircd sends them
+				n.routes = append(n.routes, &route{d: r.d, target: r.target, replies: set(follow), ends: set(follow),
 					expires: now.Add(5 * time.Second)})
 			}
 		}
