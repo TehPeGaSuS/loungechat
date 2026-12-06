@@ -2,6 +2,10 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **IRCCloud notification sound:** Settings → Notifications can play
+  IRCCloud's alert sound instead of LoungeChat's beep, at the same volume
+  choices. The file comes from IRCCloud's Android app (Apache-2.0) and is
+  served by LoungeChat. Requested by a user.
 * **Away users fade** (in italics) in the user list, as in IRCCloud (hover says
   "(away)"), from the WHOX query on join and IRCv3 `away-notify`.
 * Hovering a message shows a **reply arrow** on the right, next to the
@@ -78,6 +82,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Phones: typing could scroll the channel up a little, so the newest
+  lines slipped behind the input. Only your own scrolling (touch, wheel,
+  keys, scrollbar) now moves the list off the bottom.
 * Phones: the on-screen keyboard pushed the channel header off the screen
   and covered the bottom of the input (Chrome/Brave on Android scroll the page
   instead of resizing it). The page now shrinks above the keyboard.

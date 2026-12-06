@@ -193,6 +193,7 @@ function Messages({ bufferId, net, buf }) {
 	const [away, setAway] = useState(false); // scrolled up from the bottom
 	useEffect(() => setAway(false), [bufferId]);
 	const pinLine = useRef(null); // {el, until}: keep a jumped-to line in view while content loads
+	const lastUser = useRef(0); // last wheel/touch/key/pointer on the list
 	const h = getHistory(bufferId);
 
 	useLayoutEffect(() => { stick.current = true; }, [bufferId]);
@@ -212,9 +213,10 @@ function Messages({ bufferId, net, buf }) {
 			else if (stick.current) el.scrollTop = el.scrollHeight;
 		};
 		// the user taking over ends following a jumped-to line
-		const userScroll = () => { pinLine.current = null; };
+		const userScroll = () => { pinLine.current = null; lastUser.current = Date.now(); };
 		el.addEventListener("wheel", userScroll, { passive: true });
 		el.addEventListener("touchstart", userScroll, { passive: true });
+		el.addEventListener("touchmove", userScroll, { passive: true });
 		el.addEventListener("keydown", userScroll);
 		el.addEventListener("pointerdown", userScroll);
 		el.addEventListener("load", pin, true); // img load events don't bubble: capture
@@ -225,7 +227,7 @@ function Messages({ bufferId, net, buf }) {
 		return () => {
 			alive = false;
 			el.removeEventListener("load", pin, true); el.removeEventListener("error", pin, true); ro.disconnect();
-			for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) el.removeEventListener(ev, userScroll);
+			for (const ev of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) el.removeEventListener(ev, userScroll);
 		};
 	}, []);
 	useLayoutEffect(() => {
@@ -257,6 +259,12 @@ function Messages({ bufferId, net, buf }) {
 	const onScroll = () => {
 		const el = ref.current;
 		if (pinLine.current && Date.now() < pinLine.current.until) return; // following a jumped-to line
+		// The browser sometimes scrolls the list by itself (e.g. on the first
+		// keystroke on phones). Only the user unsticks it from the bottom; a
+		// fling's scroll events keep counting as theirs.
+		const now = Date.now();
+		if (now - lastUser.current < 800) lastUser.current = now;
+		else if (stick.current) { el.scrollTop = el.scrollHeight; return; }
 		stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
 		const far = el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2;
 		if (far !== away) setAway(far);
