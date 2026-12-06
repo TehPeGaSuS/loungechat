@@ -249,7 +249,8 @@ them: on the others it sees and does nothing.
 
 ## Appearance
 
-**Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes),
+**Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes, including IRCCloud's light
+Dawn),
 message layout (**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
 that person's messages underneath, grouped while they keep talking; joins and

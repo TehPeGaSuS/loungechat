@@ -5,7 +5,7 @@ import { Icon } from "./icons.jsx";
 
 export const THEMES = [
 	["auto", "Auto"], ["lounge", "Lounge"], ["lounge-dark", "Lounge Dark"], ["light", "Light"], ["dark", "Dark"],
-	["cloud", "Cloud"], ["cloud-ash", "Cloud Ash"], ["cloud-dusk", "Cloud Dusk"], ["cloud-emerald", "Cloud Emerald"],
+	["cloud", "Cloud"], ["cloud-dawn", "Cloud Dawn"], ["cloud-ash", "Cloud Ash"], ["cloud-dusk", "Cloud Dusk"], ["cloud-emerald", "Cloud Emerald"],
 	["cloud-orchid", "Cloud Orchid"], ["cloud-rust", "Cloud Rust"], ["cloud-sand", "Cloud Sand"], ["cloud-tropic", "Cloud Tropic"],
 ];
 

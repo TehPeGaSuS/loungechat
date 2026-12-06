@@ -2,6 +2,8 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Cloud Dawn** theme: IRCCloud's light theme (white and blue), with its
+  colours from IRCCloud's Android app (Apache-2.0). Requested by a user.
 * **Alt+↑ / Alt+↓** go to the previous / next channel or query in the
   sidebar's order, as in TheLounge (collapsed networks are skipped).
 * **Reactions** (IRCv3 `+draft/react`/`+draft/unreact`): chips under a

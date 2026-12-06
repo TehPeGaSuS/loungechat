@@ -101,6 +101,19 @@ html[data-theme="cloud"][data-palette] {
 	--date: hsl(var(--h) var(--s) 55%); --unread: hsl(var(--h) var(--s) 55%); --menu-bg: hsl(var(--h) var(--s) 20%);
 	--shadow: rgb(0 0 0 / 35%); --backdrop: rgb(0 0 0 / 55%); --nick-l: 70%;
 }
+/* Dawn: IRCCloud's light theme, colours from irccloud-android
+ * themes/values/theme_dawn.xml (Apache License 2.0) */
+html[data-theme="cloud"][data-palette="dawn"] {
+	color-scheme: light;
+	--bg: #ffffff; --fg: #333333; --muted: #777777; --border: #d9e7ff; --subtle: #f2f7fc;
+	--input-bg: #eeeeee; --input-border: #b3cfff; --members-bg: #f2f7fc;
+	--sidebar-bg: #f2f7fc; --sidebar-fg: #1d40ff; --sidebar-strong: #1d40ff; --sidebar-heading: #000000; --sidebar-heading-hover: #1d40ff;
+	--sidebar-hover: #d9e7ff; --sidebar-active-bg: #1e72ff; --sidebar-active-fg: #ffffff; --sidebar-input-bg: #ffffff;
+	--badge-bg: #9cc7ff; --badge-fg: #ffffff; --badge-hl-bg: #fb615b; --badge-hl-fg: #ffffff;
+	--accent: #1d40ff; --button-bg: #1e72ff; --button-fg: #ffffff; --danger: #dc2626;
+	--hl-bg: #c0dbff; --hl-border: #1e72ff; --date: #1e72ff; --unread: #1e72ff; --menu-bg: #ffffff;
+	--shadow: rgb(0 0 0 / 15%); --backdrop: rgb(0 0 0 / 35%); --nick-l: 36%;
+}
 html[data-palette="ash"] { --h: 210; --s: 0%; }
 html[data-palette="dusk"] { --h: 210; --s: 55%; }
 html[data-palette="emerald"] { --h: 110; --s: 55%; }
