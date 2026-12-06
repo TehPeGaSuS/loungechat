@@ -377,7 +377,7 @@ function condensedText(msgs) {
 	let modes = 0, hosts = 0, away = 0;
 	for (const m of msgs) {
 		if (m.type === "join" || m.type === "part" || m.type === "quit") {
-			const k = m.nick.toLowerCase();
+			const k = (m.nick || "").toLowerCase();
 			const e = st.get(k) || { nick: m.nick, first: m.type };
 			e.last = m.type;
 			st.set(k, e);

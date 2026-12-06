@@ -33,6 +33,7 @@ export function avatarURL(net, nick) {
 // others through the image proxy.
 export function avatarSrc(url) {
 	if (!url) return "";
+	url = url.replaceAll("{size}", "128"); // IRCv3 metadata avatar size template (IRCCloud uses it)
 	try {
 		const u = new URL(url);
 		if (u.origin === location.origin || url === myAvatar.value) {
@@ -44,6 +45,7 @@ export function avatarSrc(url) {
 
 export function Avatar({ net, nick, size = 20 }) {
 	if (!settings.value.avatars) return null;
+	nick ||= "?"; // lines without a sender
 	failedTick.value; // subscribe: re-render when a picture fails
 	const src = avatarURL(net, nick);
 	const style = { width: size + "px", height: size + "px" };

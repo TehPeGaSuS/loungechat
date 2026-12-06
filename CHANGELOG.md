@@ -72,6 +72,11 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* A line without a sender (some server notices) crashed the page while
+  drawing its avatar or nick colour, leaving the view stuck on that buffer
+  (seen when moving with Alt+↑/↓ through server buffers).
+* IRCCloud avatars set through metadata (with a `{size}` placeholder in the
+  URL) failed to load.
 * Reply routing could hand LoungeChat's own WHOX query (bot flags, hosts) to
   an attached client that had a `WHO` pending, losing the BOT icons.
   `MODE #chan +be` from a client leaked the second list, and a `TOPIC` query
