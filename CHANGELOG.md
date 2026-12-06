@@ -2,6 +2,14 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Attached IRC clients get the network's own IRCv3 capabilities:**
+  LoungeChat's own are always offered. `away-notify`, `account-tag`,
+  `setname`, `invite-notify`, `standard-replies`, `extended-monitor` and the
+  others are relayed only when the network has them, with `CAP NEW`/`CAP DEL`
+  to `cap-notify` clients when that changes. See IRC-CLIENTS.md.
+* **Invites** show as "X invited you to #chan" in the server buffer
+  (highlighted) instead of a raw line, and, on networks with
+  `invite-notify`, invites to others show in the channel.
 * **IRCCloud notification sound:** Settings → Notifications can play
   IRCCloud's alert sound instead of LoungeChat's beep, at the same volume
   choices. The file comes from IRCCloud's Android app (Apache-2.0) and is
@@ -82,6 +90,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Attached clients were offered `invite-notify`, `setname` and
+  `account-tag` but LoungeChat never requested them from the network, so
+  those events never arrived.
 * Phones: the screen flickered while typing once the message wrapped to a
   second line. The input is now sized by the browser (`field-sizing`)
   instead of being collapsed and measured on every keystroke.

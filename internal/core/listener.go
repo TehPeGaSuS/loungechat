@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
@@ -38,9 +39,75 @@ import (
 
 const listenerName = "loungechat"
 
-var downCaps = []string{"server-time", "message-tags", "echo-message", "multi-prefix", "away-notify",
-	"account-notify", "account-tag", "extended-join", "chghost", "userhost-in-names", "cap-notify",
-	"invite-notify", "setname", "batch", "sasl=PLAIN", "soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker"}
+// Caps for attached clients: LoungeChat's own are always offered; the
+// relayed ones only when the client's network has them (before the client
+// is bound to a network, all are offered; cap-notify clients get CAP DEL
+// for the missing ones once it is, and CAP NEW/DEL when they change).
+var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
+	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker"}
+var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
+	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor"}
+
+// capSet is what a client bound to a network with these caps is offered
+// (nil = not bound: everything).
+func capSet(netCaps map[string]bool) map[string]bool {
+	s := map[string]bool{}
+	for _, c := range ownCaps {
+		s[c] = true
+	}
+	for _, c := range relayCaps {
+		if netCaps == nil || netCaps[c] {
+			s[c] = true
+		}
+	}
+	return s
+}
+
+// syncCaps tells a cap-notify client what its network now offers. Called
+// with the network's mu held.
+func (d *Down) syncCaps(netCaps map[string]bool, srv string) {
+	want := capSet(netCaps)
+	d.mu.Lock()
+	old := d.offered
+	d.offered = want
+	notify := d.caps["cap-notify"]
+	var add, del []string
+	for c := range want {
+		if old != nil && !old[c] {
+			add = append(add, c)
+		}
+	}
+	for c := range old {
+		if !want[c] {
+			del = append(del, c)
+			delete(d.caps, c)
+		}
+	}
+	d.mu.Unlock()
+	if !notify || old == nil {
+		return
+	}
+	sort.Strings(add)
+	sort.Strings(del)
+	if len(del) > 0 {
+		d.send(":%s CAP %s DEL :%s", srv, d.curNick(), strings.Join(del, " "))
+	}
+	if len(add) > 0 {
+		d.send(":%s CAP %s NEW :%s", srv, d.curNick(), strings.Join(add, " "))
+	}
+}
+
+// syncDownCaps updates the attached clients after the network's caps
+// changed. Called with n.mu held.
+func (n *NetConn) syncDownCaps() {
+	srv := n.servName
+	if srv == "" {
+		srv = listenerName
+	}
+	for d := range n.downs {
+		d.syncCaps(n.caps, srv)
+	}
+}
 
 // Down is one attached IRC client.
 type Down struct {
@@ -57,6 +124,7 @@ type Down struct {
 	capNeg                bool
 	capEnd                bool
 	caps                  map[string]bool
+	offered               map[string]bool // caps last offered (LS / NEW / DEL); nil before CAP LS
 	saslBuf               string
 	authed                bool
 	registered            bool
@@ -572,7 +640,28 @@ func (d *Down) capCmd(m *irc.Message) {
 		if !d.registered {
 			d.capNeg = true
 		}
-		d.send(":%s CAP %s LS :%s", d.servName(), d.curNick(), strings.Join(downCaps, " "))
+		var netCaps map[string]bool
+		if n := d.net(); n != nil {
+			n.mu.Lock()
+			netCaps = maps.Clone(n.caps)
+			n.mu.Unlock()
+		}
+		set := capSet(netCaps)
+		d.mu.Lock()
+		d.offered = set
+		d.mu.Unlock()
+		var l []string
+		for _, c := range ownCaps {
+			if set[c] {
+				l = append(l, c)
+			}
+		}
+		for _, c := range relayCaps {
+			if set[c] {
+				l = append(l, c)
+			}
+		}
+		d.send(":%s CAP %s LS :%s", d.servName(), d.curNick(), strings.Join(l, " "))
 	case "LIST":
 		var l []string
 		for c := range d.caps {
@@ -583,15 +672,15 @@ func (d *Down) capCmd(m *irc.Message) {
 	case "REQ":
 		req := strings.Fields(m.Trailing())
 		ok := true
+		d.mu.Lock()
+		offered := d.offered
+		d.mu.Unlock()
+		if offered == nil {
+			offered = capSet(nil)
+		}
 		for _, c := range req {
 			name := strings.TrimPrefix(c, "-")
-			found := false
-			for _, s := range downCaps {
-				if s == name || strings.HasPrefix(s, name+"=") {
-					found = true
-				}
-			}
-			if !found {
+			if !offered[name] && !(name == "sasl" && offered["sasl=PLAIN"]) {
 				ok = false
 			}
 		}
@@ -612,6 +701,13 @@ func (d *Down) capCmd(m *irc.Message) {
 	case "END":
 		d.capEnd = true
 	}
+}
+
+// net is the network the client is bound to, if any.
+func (d *Down) net() *NetConn {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.n
 }
 
 func (d *Down) hasCap(c string) bool {
@@ -778,6 +874,7 @@ func (d *Down) attach() {
 	default:
 	}
 	n.downs[d] = true
+	d.syncCaps(n.caps, srv) // CAP DEL what this network lacks
 	d.away = true
 	n.u.ircClient(1)
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
@@ -886,6 +983,7 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 	drop := n.dropDown
 	n.dropDown = false
 	if m.Command == "001" { // reconnected upstream, maybe with another nick
+		n.syncDownCaps() // its caps may differ from last time
 		for d := range n.downs {
 			if old := d.curNick(); old != n.nick {
 				d.send(":%s NICK :%s", old, n.nick)

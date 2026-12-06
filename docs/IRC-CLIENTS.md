@@ -18,6 +18,21 @@ The certificate files are re-read when they change. The user running
 LoungeChat needs read access to them (e.g. a certbot deploy hook that
 copies them, or group permissions on `/etc/letsencrypt/archive`).
 
+## IRCv3 capabilities
+
+LoungeChat offers its own capabilities to every client (`server-time`,
+`message-tags`, `echo-message`, `batch`, `cap-notify`, `sasl`,
+`soju.im/bouncer-networks`, `draft/chathistory`, `draft/read-marker`), and
+relays the network's own: `away-notify`, `account-notify`, `account-tag`,
+`extended-join`, `chghost`, `invite-notify`, `setname`, `multi-prefix`,
+`userhost-in-names`, `standard-replies` and `extended-monitor` are offered
+only when the network has them. Clients usually ask before saying which
+network they want, so they're offered all of them first; once bound,
+clients with `cap-notify` get `CAP DEL` for the ones the network lacks, and
+`CAP NEW`/`CAP DEL` when the network's set changes after a reconnect.
+Message tags, including client-only ones like typing, replies and
+reactions, pass through in both directions.
+
 ## Logging in
 
 Use your LoungeChat username and password:

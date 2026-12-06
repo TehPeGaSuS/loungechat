@@ -23,7 +23,9 @@ import (
 
 var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathistory", "away-notify", "chghost", "multi-prefix",
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
-	"draft/metadata", "draft/metadata-notify-2"}
+	"draft/metadata", "draft/metadata-notify-2",
+	// offered to attached IRC clients, so asked for here too
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor"}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -556,6 +558,14 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.notePerson(from, "", m.Param(0), true)
 	case "SETNAME":
 		n.notePerson(from, m.Param(0), "", false)
+	case "INVITE":
+		// ours: server buffer, highlighted; someone else's (invite-notify): that channel
+		who, ch := m.Param(0), m.Param(1)
+		if fold(who) == fold(n.nick) {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Nick: from, Highlight: true, Text: from + " invited you to " + ch})
+		} else if b := n.buffers[fold(ch)]; b != nil {
+			n.addMsg(b, &store.Message{Time: t, Type: "status", Nick: from, Text: from + " invited " + who + " to " + ch})
+		}
 	case "BATCH":
 		n.handleBatch(m)
 	case "CHATHISTORY":
@@ -1251,6 +1261,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			}
 		}
 		if n.connected {
+			n.syncDownCaps()
 			return
 		}
 		if sasl && n.saslMech != "" {
@@ -1279,6 +1290,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		for _, c := range strings.Fields(m.Trailing()) {
 			delete(n.caps, c)
 		}
+		n.syncDownCaps()
 	}
 }
 
