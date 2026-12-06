@@ -939,6 +939,8 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .reaction:hover { filter: brightness(1.15); }
 .react-btn { position: absolute; right: 90px; top: 0; z-index: 2; display: none; place-items: center; width: 26px; height: 22px; border: 1px solid var(--border); border-radius: 6px; background: var(--menu-bg); color: var(--muted); cursor: pointer; }
 .line:hover > .react-btn { display: grid; }
+.react-btn.reply-hover { right: 90px; }
+.line:has(> .reply-hover) > .react-btn:not(.reply-hover) { right: 120px; }
 .react-btn:hover { color: var(--accent); }
 @media (hover: none) { .react-btn { display: none !important; } }
 .react-picker-backdrop { position: fixed; inset: 0; z-index: 1000; }

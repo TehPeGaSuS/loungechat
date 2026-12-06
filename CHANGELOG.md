@@ -2,6 +2,9 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* Hovering a message shows a **reply arrow** on the right, next to the
+  time (beside the reaction smiley), as in IRCCloud, instead of a bubble in
+  the left margin.
 * **Cloud Dawn** theme: IRCCloud's light theme (white and blue), with its
   colours from IRCCloud's Android app (Apache-2.0). Requested by a user.
 * **Alt+↑ / Alt+↓** go to the previous / next channel or query in the

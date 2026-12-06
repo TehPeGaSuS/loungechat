@@ -24,7 +24,8 @@ export function ThreadMark({ m, bufferId }) {
 	const root = m.thread || (m.replies > 0 ? m.msgid : "");
 	if (root) return <button type="button" class="thread-mark" title="Show the thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, root); }}><Icon name="chan" size={14} /></button>;
 	if (!m.msgid || !["message", "action"].includes(m.type) || findBuffer(bufferId).net?.noReply) return null;
-	return <button type="button" class="thread-mark reply-btn" title="Reply in a thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}><Icon name="chan" size={14} /></button>;
+	// IRCCloud: a reply arrow on the right, next to the time, on hover
+	return <button type="button" class="react-btn reply-hover" title="Reply in a thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}><Icon name="reply" size={15} /></button>;
 }
 
 // repliers: who replied to a root, from the loaded lines.

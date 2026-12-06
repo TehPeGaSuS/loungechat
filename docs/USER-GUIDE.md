@@ -121,8 +121,8 @@ similar work.
 On networks with IRCv3 message tags, replies (`+draft/reply`) are shown the
 IRCCloud way: the original message and its replies get a speech bubble in the
 margin. Click it to open **Thread from #channel** beside the chat, with the
-whole thread and an input to reply in it. Hover any message and click its
-bubble to start a thread. **Collapse threads** (in the panel or **Settings →
+whole thread and an input to reply in it. Hover any message and click the
+reply arrow on the right to start a thread. **Collapse threads** (in the panel or **Settings →
 Appearance**) hides replies from the channel; the original then shows "3
 replies: Fox, Teco", which opens the thread.
 
