@@ -90,6 +90,7 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Hovering a message in the Extended layout hid the avatar beside it.
 * Attached clients were offered `invite-notify`, `setname` and
   `account-tag` but LoungeChat never requested them from the network, so
   those events never arrived.

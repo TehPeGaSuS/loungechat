@@ -839,7 +839,7 @@ html[data-time-side="right"] .line.ext.cont > time { visibility: visible; }
  * view (sticky) from its first line to its last. The gutter starts after
  * the time column (left timestamps) or at the edge (right timestamps). */
 .ext-run { position: relative; }
-.ext-run > .run-av { position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; font-size: calc(var(--fs, 14px) - 1px);
+.ext-run > .run-av { position: absolute; z-index: 1; top: 0; bottom: 0; width: 40px; pointer-events: none; font-size: calc(var(--fs, 14px) - 1px);
 	left: calc(var(--time-ch, 8) * 1ch + 22px); padding-top: 10px; box-sizing: border-box; }
 html[data-time-side="right"] .ext-run > .run-av { left: 4px; }
 .ext-run > .run-av .avatar { position: sticky; top: 8px; pointer-events: auto; }
