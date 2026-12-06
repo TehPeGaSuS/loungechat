@@ -6,6 +6,7 @@ LoungeChat 0.2.1 (unreleased)
   (a long file name gets "…", full name and size on hover), and in the
   Extended layout cards line up under the message text instead of far to
   the right.
+  A video's enlarge button sits on the video, faint until you hover it.
 * **Attached IRC clients get the network's own IRCv3 capabilities:**
   LoungeChat's own are always offered. `away-notify`, `account-tag`,
   `setname`, `invite-notify`, `standard-replies`, `extended-monitor` and the

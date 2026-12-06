@@ -768,8 +768,10 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 /* ---------- preview viewer ---------- */
 .preview-media { position: relative; }
 .preview-media img { cursor: zoom-in; }
-.preview-expand { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: rgb(0 0 0 / 55%); color: #fff; opacity: .8; }
-.preview-expand:hover { opacity: 1; }
+.preview-expand { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: rgb(0 0 0 / 55%); color: #fff; opacity: .35; transition: opacity .15s; }
+.preview-media:hover .preview-expand { opacity: .75; }
+.preview-expand:hover, .preview-expand:focus-visible { opacity: 1; }
+@media (hover: none) { .preview-expand { opacity: .75; } }
 .viewer { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgb(0 0 0 / 88%); padding: 52px 16px 16px; }
 .viewer-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #eee; font-size: 14px; }
 .viewer-bar a { color: #fff; font-weight: 600; white-space: nowrap; }
