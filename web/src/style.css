@@ -949,5 +949,5 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .react-picker button:hover { background: var(--subtle); }
 
 /* away users fade, as in IRCCloud (memberListAwayTextColor #88ffffff) */
-.userlist .user.away .u-nick, .userlist .user.away .prefix { opacity: .55; }
+.userlist .user.away .u-nick, .userlist .user.away .prefix { opacity: .55; font-style: italic; }
 .userlist .user.away .avatar { opacity: .6; }

@@ -2,7 +2,7 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
-* **Away users fade** in the user list, as in IRCCloud (hover says
+* **Away users fade** (in italics) in the user list, as in IRCCloud (hover says
   "(away)"), from the WHOX query on join and IRCv3 `away-notify`.
 * Hovering a message shows a **reply arrow** on the right, next to the
   time (beside the reaction smiley), as in IRCCloud, instead of a bubble in
