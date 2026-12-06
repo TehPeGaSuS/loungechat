@@ -232,7 +232,7 @@ typing…"* above the input), on networks that support IRCv3 client tags.
 
 **Settings → Notifications:** desktop notifications (for channels and
 queries you're not looking at, even with the tab focused), how long they
-stay on screen, sound, notify for all messages. Extra **highlight words** and **exceptions** are applied by the
+stay on screen, sound (LoungeChat's beep or IRCCloud's) and its volume, notify for all messages. Extra **highlight words** and **exceptions** are applied by the
 server, so they count even while you're away. Muted channels and networks
 never notify.
 
