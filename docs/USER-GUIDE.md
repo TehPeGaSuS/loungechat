@@ -79,7 +79,8 @@ shortcuts, every command and the version.
 ## Writing
 
 - **Enter** sends, **Shift+Enter** adds a line, **Tab** completes nicks,
-  **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query.
+  **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query. **Alt+↑/↓** go to the previous/next one in the
+  sidebar.
 - **Autocomplete:** typing `/` at the start suggests commands with their
   usage, `@` suggests nicks in the channel, `#` your channels. ↑/↓ to pick,
   Tab or Enter to insert, Esc to close.

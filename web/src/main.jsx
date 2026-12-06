@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -842,6 +842,17 @@ function App() {
 		};
 		window.addEventListener("focus", onFocus);
 		const onKeys = (e) => {
+			// Alt+↑/↓: previous/next buffer in the sidebar's order (TheLounge);
+			// collapsed networks show only their server buffer
+			if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && auth.value === "loggedIn") {
+				const order = state.networks.flatMap((n) => collapsed.has(n.id) ? n.buffers.filter((b) => b.kind === "server") : n.buffers);
+				if (!order.length) return;
+				e.preventDefault();
+				const i = order.findIndex((b) => b.id === activeId.value);
+				const next = order[(i + (e.key === "ArrowDown" ? 1 : order.length - 1) + (i < 0 ? 1 : 0)) % order.length];
+				setActive(next.id);
+				return;
+			}
 			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn") {
 				e.preventDefault();
 				ui.value = { ...ui.value, settings: false, panel: { mode: "search", scope: e.shiftKey ? "all" : "buffer" } };

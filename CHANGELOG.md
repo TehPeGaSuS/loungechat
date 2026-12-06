@@ -2,6 +2,8 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Alt+↑ / Alt+↓** go to the previous / next channel or query in the
+  sidebar's order, as in TheLounge (collapsed networks are skipped).
 * **Reactions** (IRCv3 `+draft/react`/`+draft/unreact`): chips under a
   message, like `👍 3`, with who reacted on hover; click one to add or take
   back yours. Hover a message for the smiley button and a quick picker.

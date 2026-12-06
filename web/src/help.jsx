@@ -15,6 +15,7 @@ const KEYS = [
 	["Tab", "Complete a nick (or pick an autocomplete suggestion)"],
 	["↑ / ↓", "Recall what you sent"],
 	[`${mod}+K`, "Jump to a channel or query"],
+	["Alt+↑ / ↓", "Previous / next channel or query in the list"],
 	[`${mod}+F`, "Search this channel"],
 	[`${mod}+Shift+F`, "Search everywhere"],
 	[`${mod}+B / I / U`, "Bold / italic / underline"],
