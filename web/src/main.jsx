@@ -71,6 +71,7 @@ function Bot({ nick, net = lineNet }) {
 }
 
 const CHAT = ["message", "notice", "action"];
+const FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 function Line({ m, cont }) {
 	const chat = CHAT.includes(m.type);
@@ -596,6 +597,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 	};
 	const resize = () => {
 		const el = ref.current;
+		if (FIELD_SIZING) return; // CSS sizes it; collapsing it here made the list above flicker
 		el.style.height = "auto";
 		const lh = parseFloat(getComputedStyle(el).lineHeight) || 21;
 		el.style.height = Math.min(el.scrollHeight, Math.round(lh * 3 + 12)) + "px"; // grow to 3 lines, then scroll

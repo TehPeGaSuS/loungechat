@@ -82,6 +82,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Phones: the screen flickered while typing once the message wrapped to a
+  second line. The input is now sized by the browser (`field-sizing`)
+  instead of being collapsed and measured on every keystroke.
 * Phones: typing could scroll the channel up a little, so the newest
   lines slipped behind the input. Only your own scrolling (touch, wheel,
   keys, scrollbar) now moves the list off the bottom.
