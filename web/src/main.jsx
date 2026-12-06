@@ -849,7 +849,8 @@ function App() {
 				if (!order.length) return;
 				e.preventDefault();
 				const i = order.findIndex((b) => b.id === activeId.value);
-				const next = order[(i + (e.key === "ArrowDown" ? 1 : order.length - 1) + (i < 0 ? 1 : 0)) % order.length];
+				const down = e.key === "ArrowDown";
+				const next = order[i < 0 ? (down ? 0 : order.length - 1) : (i + (down ? 1 : order.length - 1)) % order.length];
 				setActive(next.id);
 				return;
 			}
