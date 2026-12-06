@@ -78,6 +78,11 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Phones: the on-screen keyboard pushed the channel header off the screen
+  and covered the bottom of the input (Chrome/Brave on Android scroll the page
+  instead of resizing it). The page now shrinks above the keyboard.
+* Phones: the nick button hides while you type, so the message gets the
+  input's full width, as in IRCCloud.
 * Only the first 3 links of a message could open a preview: the caret on
   the 4th and later did nothing. Up to 10 can be opened now; auto-expand
   still opens only the first 3.
