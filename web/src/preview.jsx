@@ -147,7 +147,7 @@ function Card({ msgId, text, url }) {
 		<div class={`preview preview-${p.type}`}>
 			<div class="preview-bar" onClick={(e) => e.target === e.currentTarget && close()} title="Click to collapse">
 				<a class="preview-open" href={p.url} target="_blank" rel="noopener noreferrer">Open</a>
-				<span class="preview-label" onClick={close}>{label}{meta && <small>{meta}</small>}</span>
+				<span class="preview-label" title={meta ? `${label} · ${meta}` : label} onClick={close}>{label}{meta && <small>{meta}</small>}</span>
 				<button class="preview-close" onClick={close} aria-label="Close preview" title="Close preview"><Icon name="close" size={14} /></button>
 			</div>
 			<CardBody p={p} />

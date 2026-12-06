@@ -2,6 +2,10 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Tighter preview cards:** a picture or video card is as wide as the media
+  (a long file name gets "…", full name and size on hover), and in the
+  Extended layout cards line up under the message text instead of far to
+  the right.
 * **Attached IRC clients get the network's own IRCv3 capabilities:**
   LoungeChat's own are always offered. `away-notify`, `account-tag`,
   `setname`, `invite-notify`, `standard-replies`, `extended-monitor` and the
