@@ -170,7 +170,12 @@ function handle(ev) {
 			if (ev.msg.nick) setTyping(ev.bufferId, ev.msg.nick, false);
 			const lastId = h.msgs[h.msgs.length - 1]?.id || 0;
 			if (ev.msg.id && ev.msg.id <= lastId) break; // already in the init snapshot
-			if (h.loaded && !h.detached) h.msgs.push(ev.msg);
+			if (h.loaded && !h.detached) {
+				// guests: history playback comes after the JOIN line, with older times
+				let i = h.msgs.length;
+				if (guestMode) while (i > 0 && h.msgs[i - 1].time > ev.msg.time) i--;
+				h.msgs.splice(i, 0, ev.msg);
+			}
 			if (ev.msg.thread) { // a reply: count it on its root, and show it in an open thread
 				const root = h.msgs.find((x) => x.msgid === ev.msg.thread);
 				if (root) root.replies = (root.replies || 0) + 1;

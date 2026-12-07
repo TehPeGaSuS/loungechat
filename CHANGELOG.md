@@ -115,6 +115,10 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* 265/266 (local and global users) no longer repeat their counts before the
+  text on UnrealIRCd, Solanum and Ergo (InspIRCd already sent text only).
+* Guest chat: history played back on joining a `+H` channel now sits above
+  your join line instead of after it.
 * Hovering a message in the Extended layout hid the avatar beside it.
 * Attached clients were offered `invite-notify`, `setname` and
   `account-tag` but LoungeChat never requested them from the network, so

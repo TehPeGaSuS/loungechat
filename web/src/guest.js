@@ -137,7 +137,10 @@ class Guest {
 			if (parent) m.thread = parent.thread || parent.msgid;
 			delete m.replyTo;
 		}
-		list.push(m);
+		// history playback (+H) arrives after our JOIN with older times: keep time order
+		let i = list.length;
+		while (i > 0 && list[i - 1].time > m.time) i--;
+		list.splice(i, 0, m);
 		if (list.length > 2000) list.splice(0, list.length - 2000);
 		deliver({ type: "msg", networkId: NET, bufferId: b.id, msg: m });
 	}
@@ -384,7 +387,12 @@ class Guest {
 				return;
 		}
 		// other numerics: the server buffer
-		const params = /^\d{3}$/.test(m.command) ? m.params.slice(1) : m.params;
+		let params = /^\d{3}$/.test(m.command) ? m.params.slice(1) : m.params;
+		// "53 134 :Current local users 53, max 134" (265/266): keep the text
+		if (params.length > 1) {
+			const words = new Set(params[params.length - 1].match(/\d+/g) || []);
+			if (params.slice(0, -1).every((x) => /^\d+$/.test(x) && words.has(x))) params = params.slice(-1);
+		}
 		this.add(srv, { time: t, type: /^[45]/.test(m.command) ? "error" : "status", text: params.join(" ") });
 	}
 

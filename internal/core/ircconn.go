@@ -1088,7 +1088,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		// numerics and anything else: show in the server buffer
 		params := m.Params
 		if len(params) > 0 && len(m.Command) == 3 && m.Command[0] >= '0' && m.Command[0] <= '9' {
-			params = params[1:] // drop our own nick
+			params = dropEchoedCounts(params[1:]) // drop our own nick
 		}
 		typ := "status"
 		if m.Command[0] == '4' || m.Command[0] == '5' {
@@ -1523,4 +1523,24 @@ func (n *NetConn) setAway(nick string, away, notify bool) {
 			}
 		}
 	}
+}
+
+// dropEchoedCounts keeps only the text when every parameter before it is a
+// number the text repeats, e.g. 265/266 on UnrealIRCd, Solanum and Ergo:
+// "53 134 :Current local users 53, max 134".
+func dropEchoedCounts(params []string) []string {
+	if len(params) < 2 {
+		return params
+	}
+	text := params[len(params)-1]
+	words := map[string]bool{}
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return r < '0' || r > '9' }) {
+		words[w] = true
+	}
+	for _, p := range params[:len(params)-1] {
+		if _, err := strconv.Atoi(p); err != nil || !words[p] {
+			return params
+		}
+	}
+	return params[len(params)-1:]
 }
