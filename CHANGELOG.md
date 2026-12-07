@@ -10,6 +10,9 @@ LoungeChat 0.2.1 (unreleased)
   settings stay in the browser. Guest uploads are on by default with their
   own limits (24 h, 10 MB per file, 50 MB per IP), and `[private] enabled =
   false` makes an instance guest-only. See CONFIG.md.
+  Tested on the UnrealIRCd network (`wss://irc.unrealircd.org`). Guests
+  follow the network's `CLIENTTAGDENY` like the bouncer does (no react button
+  where reactions are blocked), and WHOIS idle times read as in WeeChat.
 * **Network locking:** with `[networks] lock = true`, users can only connect
   to the networks listed under `[[networks.allowed]]`. The form shows a
   dropdown of those networks; server, port and TLS come from the admin's

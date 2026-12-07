@@ -186,9 +186,10 @@ class Guest {
 					const [k, v = ""] = tok.split("=");
 					if (k === "PREFIX") { const r = /^\((\w+)\)(.+)$/.exec(v); if (r) [this.prefixes, this.prefixSym] = [r[1], r[2]]; }
 					if (k === "CHANTYPES") this.chanTypes = v;
+					if (k === "CLIENTTAGDENY") this.tagDeny = v;
 				}
 				this.status(m.params.slice(1).join(" "));
-				deliver({ type: "network_prefix", networkId: NET, topic: this.prefixes + " " + this.prefixSym });
+				this.sendPrefix();
 				return;
 			case "432": case "433": case "437":
 				if (!this.connected) { this.nick = (this.nick + "_").slice(0, 30); this.raw("NICK " + this.nick); }
@@ -385,6 +386,18 @@ class Guest {
 		// other numerics: the server buffer
 		const params = /^\d{3}$/.test(m.command) ? m.params.slice(1) : m.params;
 		this.add(srv, { time: t, type: /^[45]/.test(m.command) ? "error" : "status", text: params.join(" ") });
+	}
+
+	// replies and reactions: hidden when the network can't carry them
+	tagDenied(name) {
+		let d = false;
+		for (const t of (this.tagDeny || "").split(",")) { if (t === "*" || t === name) d = true; if (t === "-" + name) d = false; }
+		return d;
+	}
+	sendPrefix() {
+		const noTags = !this.caps.has("message-tags");
+		const noReply = noTags || (this.tagDenied("reply") && this.tagDenied("draft/reply"));
+		deliver({ type: "network_prefix", networkId: NET, topic: this.prefixes + " " + this.prefixSym, noReply, noReact: noReply || this.tagDenied("draft/react") });
 	}
 
 	person(nick) {
