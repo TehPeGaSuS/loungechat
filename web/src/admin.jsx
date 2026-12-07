@@ -35,6 +35,26 @@ function PasswordReset({ user, onDone }) {
 	);
 }
 
+// an admin sets someone's avatar (e.g. a safe one before locking it)
+function AdminAvatarUpload({ u }) {
+	const [busy, setBusy] = useState(false);
+	const upload = async (file) => {
+		if (!file) return;
+		setBusy(true);
+		const fd = new FormData();
+		fd.append("file", file);
+		try {
+			const r = await fetch("/api/admin/avatar/" + u.id, { method: "POST", body: fd });
+			const d = await r.json();
+			if (!r.ok) throw new Error(d.error || "Upload failed");
+			send({ type: "admin_info" }); // refresh the list
+		} catch (e) { alert(e.message); }
+		setBusy(false);
+	};
+	return <label class="btn btn-small btn-plain">{busy ? "Uploading…" : u.avatar ? "Change avatar…" : "Set avatar…"}
+		<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>;
+}
+
 function UserCard({ u, me }) {
 	const [pwOpen, setPwOpen] = useState(false);
 	const userDefault = u.poolAddr ? `pool: ${u.poolAddr}` : "system default";
@@ -48,6 +68,7 @@ function UserCard({ u, me }) {
 				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}</small>
 				<span class="spacer" />
 				{u.username !== me && <button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_set_admin", userId: u.id, admin: !u.admin })}>{u.admin ? "Revoke admin" : "Make admin"}</button>}
+				<AdminAvatarUpload u={u} />
 				{u.avatar && <button class="btn btn-small btn-plain" onClick={() => confirmDialog("Remove avatar",
 					`Remove ${u.username}'s avatar? The picture is deleted and unset on every network. They can upload a new one.`, "Remove avatar",
 					() => send({ type: "admin_avatar_clear", userId: u.id }))}>Remove avatar</button>}
@@ -57,6 +78,8 @@ function UserCard({ u, me }) {
 					() => send({ type: "admin_user_delete", userId: u.id }))}>Delete</button>}
 			</div>
 			{pwOpen && <PasswordReset user={u} onDone={() => setPwOpen(false)} />}
+			<label class="admin-check"><input type="checkbox" checked={!!u.avatarLocked} onChange={(e) => send({ type: "admin_avatar_lock", userId: u.id, enabled: e.currentTarget.checked })} />
+				Lock avatar <small class="muted">they can't upload or remove it; you still can</small></label>
 			<label class="admin-label">Outgoing address</label>
 			<AddressField value={u.bindIp} placeholder={userDefault} onSave={(ip) => send({ type: "admin_user_ip", userId: u.id, ip })} />
 			{u.networks.length > 0 && (

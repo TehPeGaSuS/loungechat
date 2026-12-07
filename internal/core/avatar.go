@@ -124,7 +124,21 @@ func (u *UserState) SetAvatar(url string) error {
 			n.send("METADATA * SET avatar :" + ircSafe(url))
 		}
 	}
-	u.broadcast(Event{Type: "my_avatar", Avatar: url})
+	u.broadcast(Event{Type: "my_avatar", Avatar: url, Locked: u.AvatarLocked()})
+	return nil
+}
+
+// AvatarLocked: an admin set the avatar and the user can't change it.
+func (u *UserState) AvatarLocked() bool {
+	return u.m.store.AvatarLocked(context.Background(), u.User.ID)
+}
+
+// SetAvatarLocked locks or unlocks the user's avatar (admins only).
+func (u *UserState) SetAvatarLocked(locked bool) error {
+	if err := u.m.store.SetAvatarLocked(context.Background(), u.User.ID, locked); err != nil {
+		return err
+	}
+	u.broadcast(Event{Type: "my_avatar", Avatar: u.avatarURL(), Locked: locked})
 	return nil
 }
 

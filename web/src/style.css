@@ -971,3 +971,4 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 	.preview.preview-image, .preview.preview-video { min-width: 120px; }
 }
 .admin-avatar { width: 24px; height: 24px; object-fit: cover; border-radius: var(--avatar-radius, 50%); flex: none; }
+.admin-check { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }

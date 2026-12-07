@@ -7,7 +7,7 @@ import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
 import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
-import { myAvatar, applyAvatarEvent } from "./avatars.jsx";
+import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads } from "./uploadhosts.jsx";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -143,6 +143,7 @@ function handle(ev) {
 	switch (ev.type) {
 		case "init": {
 			myAvatar.value = ev.avatar || "";
+			avatarLocked.value = !!ev.avatarLocked;
 			state.username = ev.username;
 			state.admin = !!ev.isAdmin;
 			fromServer(ev.settings);

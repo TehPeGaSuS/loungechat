@@ -269,6 +269,8 @@ var migrations = []string{
 		size BIGINT NOT NULL,
 		created_at BIGINT NOT NULL
 	)`,
+	// an admin locked the user's avatar (no uploading or removing it)
+	`ALTER TABLE users ADD COLUMN avatar_locked BOOLEAN NOT NULL DEFAULT FALSE`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -1334,6 +1336,17 @@ func (s *Store) Avatar(ctx context.Context, userID int64) string {
 	var v string
 	s.queryRow(ctx, `SELECT avatar FROM users WHERE id = ?`, userID).Scan(&v)
 	return v
+}
+
+func (s *Store) AvatarLocked(ctx context.Context, userID int64) bool {
+	var v bool
+	s.queryRow(ctx, `SELECT avatar_locked FROM users WHERE id = ?`, userID).Scan(&v)
+	return v
+}
+
+func (s *Store) SetAvatarLocked(ctx context.Context, userID int64, locked bool) error {
+	_, err := s.exec(ctx, `UPDATE users SET avatar_locked = ? WHERE id = ?`, locked, userID)
+	return err
 }
 
 func (s *Store) SetAvatar(ctx context.Context, userID int64, url string) error {

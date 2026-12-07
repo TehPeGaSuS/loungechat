@@ -15,9 +15,11 @@ loungechat admin alice on|off       # the last admin can't be demoted
 
 Or in the web interface: **Settings → Users** (admins only). There you can
 add and delete users, grant or revoke admin rights, reset passwords, set
-outgoing addresses and remove a user's avatar (the picture is deleted and
-unset on every network; they can upload a new one). Avatars are always
-uploads stored on this server, never links to other sites. Admin rights are checked on every action, so revoking
+outgoing addresses, and manage avatars: set or remove a user's picture,
+and **Lock avatar** so they can't upload or remove it themselves (you
+still can). For someone who keeps uploading inappropriate pictures: set a
+safe one, then lock it. Avatars are always uploads stored on this server,
+never links to other sites. Admin rights are checked on every action, so revoking
 them takes effect immediately. Admins can't remove their own admin rights.
 
 Changing a password signs out the user's other sessions; an admin reset

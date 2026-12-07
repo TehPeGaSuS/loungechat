@@ -39,6 +39,7 @@ type Event struct {
 	Active    *bool                 `json:"active,omitempty"`
 	Nick      string                `json:"nick,omitempty"`
 	Avatar    string                `json:"avatar,omitempty"`
+	Locked    bool                  `json:"avatarLocked,omitempty"` // init/my_avatar: an admin locked it
 	Host      string                `json:"host,omitempty"`
 	Realname  string                `json:"realname,omitempty"`
 	Account   string                `json:"account,omitempty"`
@@ -248,7 +249,7 @@ func (u *UserState) net(id int64) *NetConn {
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
 	me := u.user()
-	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL()}
+	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL(), Locked: u.AvatarLocked()}
 	lines := u.m.cfg.History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()

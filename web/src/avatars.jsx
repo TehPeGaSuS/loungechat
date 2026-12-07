@@ -8,6 +8,7 @@ import { settings } from "./settings.jsx";
 import { avatarColour } from "./format.jsx";
 
 export const myAvatar = signal("");
+export const avatarLocked = signal(false); // an admin set it; no uploading or removing
 const failed = new Set();
 const failedTick = signal(0);
 
@@ -63,7 +64,7 @@ export function Avatar({ net, nick, size = 20 }) {
 const initial = (nick) => (nick.replace(/^[^A-Za-z0-9]+/, "")[0] || nick[0] || "?").toUpperCase();
 
 export function applyAvatarEvent(ev) {
-	if (ev.type === "my_avatar") { myAvatar.value = ev.avatar || ""; return; }
+	if (ev.type === "my_avatar") { myAvatar.value = ev.avatar || ""; avatarLocked.value = !!ev.avatarLocked; return; }
 	const net = state.networks.find((n) => n.id === ev.networkId);
 	if (!net) return;
 	net.avatars ??= {};
@@ -101,13 +102,13 @@ export function AvatarSettings() {
 			<h2>Avatar</h2>
 			<div class="avatar-settings">
 				{myAvatar.value ? <img class="avatar big" src={avatarSrc(myAvatar.value)} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
-				<div>
+				{avatarLocked.value ? <div><small class="muted">Your avatar was set by an admin and can't be changed.</small></div> : <div>
 					<label class="btn btn-small">{busy ? "Uploading…" : myAvatar.value ? "Change…" : "Upload…"}
 						<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>
 					{myAvatar.value && <button class="btn btn-small btn-plain" onClick={remove}>Remove</button>}
 					<small class="muted">Cut to a square and shrunk to 256 px. Shown to others on networks with IRCv3 metadata.</small>
 					{msg && <p class={msg.error ? "err" : "ok"}>{msg.error || msg.ok}</p>}
-				</div>
+				</div>}
 			</div>
 		</>
 	);

@@ -31,6 +31,7 @@ type AdminUser struct {
 	PoolAddr string         `json:"poolAddr"` // slot(s) from [upstream] user_ip
 	Online   int            `json:"online"`   // attached browser tabs
 	Avatar   string         `json:"avatar"`   // profile picture URL, "" if none
+	Locked   bool           `json:"avatarLocked"`
 	Networks []AdminNetwork `json:"networks"`
 }
 
@@ -61,6 +62,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 	for _, usr := range users {
 		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
+		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
 		pool, _ := m.planFor(store.User{ID: usr.ID}, store.Network{})
 		if pool != nil {
 			au.PoolAddr = pool.desc

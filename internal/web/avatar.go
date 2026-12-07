@@ -14,11 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
 	xdraw "golang.org/x/image/draw"
+
 	_ "golang.org/x/image/webp"
+	"loungechat/internal/core"
 )
 
 // Own avatars: uploaded in Settings → Account, cropped to a square,
@@ -66,6 +69,46 @@ func (s *Server) avatarUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "load failed", http.StatusInternalServerError)
 		return
 	}
+	if us.AvatarLocked() {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Your avatar was set by an admin and can't be changed."})
+		return
+	}
+	s.avatarChange(w, r, us)
+}
+
+// avatarAdmin: an admin uploads or removes another user's avatar (also
+// when it's locked), e.g. to replace an inappropriate one.
+func (s *Server) avatarAdmin(w http.ResponseWriter, r *http.Request) {
+	usr, err := s.sessionUser(r)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
+		http.Error(w, "cross-origin", http.StatusForbidden)
+		return
+	}
+	if actor, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !actor.Admin {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "admins only"})
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	target, err2 := s.st.UserByID(r.Context(), id)
+	if err != nil || err2 != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such user"})
+		return
+	}
+	us, err := s.mgr.User(target)
+	if err != nil {
+		http.Error(w, "load failed", http.StatusInternalServerError)
+		return
+	}
+	s.avatarChange(w, r, us)
+}
+
+// avatarChange stores a new avatar for us (POST, multipart "file") or
+// removes it (DELETE).
+func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.UserState) {
 	if r.Method == http.MethodDelete {
 		avatarMu.Lock()
 		defer avatarMu.Unlock()
