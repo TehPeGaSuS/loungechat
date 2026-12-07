@@ -14,9 +14,15 @@ tls_cert = "/etc/letsencrypt/live/chat.example.org/fullchain.pem"
 tls_key  = "/etc/letsencrypt/live/chat.example.org/privkey.pem"
 ```
 
-The certificate files are re-read when they change. The user running
-LoungeChat needs read access to them (e.g. a certbot deploy hook that
-copies them, or group permissions on `/etc/letsencrypt/archive`).
+The certificate files are re-read when they change, so renewals need no
+restart. The user running LoungeChat needs read access to them: either
+group permissions on `/etc/letsencrypt/archive`, or a certbot deploy hook
+that copies them. [examples/certbot-loungechat.sh](../examples/certbot-loungechat.sh)
+is such a hook. Set the domain, user, group and folder at the top, put it in
+`/etc/letsencrypt/scripts/`, and pass it to certbot once with
+`--deploy-hook`. Certbot remembers it for every renewal. Then point
+`tls_cert`/`tls_key` at the copies, e.g.
+`/home/chat/loungechat/certs/fullchain.pem` and `privkey.pem`.
 
 ## IRCv3 capabilities
 

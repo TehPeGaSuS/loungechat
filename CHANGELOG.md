@@ -127,6 +127,10 @@ LoungeChat 0.2.1 (unreleased)
   folder, uploads and avatars), with a log line for each, so a fresh
   install doesn't need any `mkdir` first.
 
+* `examples/certbot-loungechat.sh`: a certbot deploy hook that copies the
+  renewed certificate to where the IRC listener reads it, owned by the
+  LoungeChat user (see IRC-CLIENTS.md).
+
 ### Fixes:
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.
