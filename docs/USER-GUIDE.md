@@ -3,6 +3,16 @@
 LoungeChat keeps your IRC networks connected while you're away. Close the
 tab, come back later, and everything said in the meantime is there.
 
+## Guest chat
+
+If the server offers it, `/public` is a guest webchat: pick a nick (and tick
+**I have an account** to log in to your services account), and you're
+connected. Your browser talks to the network directly; nothing is kept once
+you close the tab, and files you send are deleted after a day (the page says
+how long). The rest of this guide applies too, except what needs an account:
+search, the highlights list, push notifications, the PM blocker and the
+ignore list.
+
 ## Networks
 
 Add one with the **+** at the bottom of the sidebar. The form has four panes:

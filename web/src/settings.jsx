@@ -1,7 +1,7 @@
 // User settings: TheLounge's set, stored locally and (with sync) on the server.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
-import { send, state } from "./state.js";
+import { send, state, guestMode } from "./state.js";
 import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
@@ -279,7 +279,7 @@ function Notifications() {
 				))}
 			</div>
 			<p class="setting-desc">Browser notifications disappear on their own after this time. Never: they stay until you dismiss them.</p>
-			<PushSettings />
+			{!guestMode && <PushSettings />}
 			<Toggle k="notification" label="Enable notification sound" />
 			<div class="setting-row segmented">
 				{[["beep", "LoungeChat"], ["irccloud", "IRCCloud"]].map(([v, l]) => (
@@ -301,6 +301,12 @@ function Notifications() {
 }
 
 function General() {
+	if (guestMode) return (
+		<>
+			<h2>Typing</h2>
+			<Toggle k="shareTyping" label="Share typing status" desc="Let others see when you're typing, and see when they are. Off: nothing is sent or shown." />
+		</>
+	);
 	return (
 		<>
 			<h2>Settings sync</h2>
@@ -388,7 +394,7 @@ const TABS = [["appearance", "Appearance", Appearance], ["general", "General", G
 
 export function SettingsWindow({ onClose }) {
 	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");
-	const tabs = state.admin ? [...TABS, ["users", "Users", Users]] : TABS;
+	const tabs = guestMode ? TABS.slice(0, 3) : state.admin ? [...TABS, ["users", "Users", Users]] : TABS;
 	const Cur = (tabs.find((t) => t[0] === tab) || tabs[0])[2];
 	return (
 		<div class="window settings-window">

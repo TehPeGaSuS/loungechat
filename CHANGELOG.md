@@ -2,6 +2,14 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Guest webchat (`/public`):** a KiwiIRC-style public mode next to the
+  bouncer (now at `/private`; `/` goes to whichever is on). Guests pick a
+  nick, optionally log in with SASL, and their **browser connects straight
+  to the network over WebSocket**, so the ircd sees their own IP without
+  WEBIRC. Same interface as the bouncer; nothing is kept on the server, and
+  settings stay in the browser. Guest uploads are on by default with their
+  own limits (24 h, 10 MB per file, 50 MB per IP), and `[private] enabled =
+  false` makes an instance guest-only. See CONFIG.md.
 * **Network locking:** with `[networks] lock = true`, users can only connect
   to the networks listed under `[[networks.allowed]]`. The form shows a
   dropdown of those networks; server, port and TLS come from the admin's

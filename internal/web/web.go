@@ -56,6 +56,10 @@ type Server struct {
 
 	avatars *preview.Fetcher // image-only proxy for other people's avatars
 
+	// per-IP request counts for /public guests (previews, avatars)
+	guestMu  sync.Mutex
+	guestHit map[string][]time.Time
+
 	// open WebSockets by session token, closed when the session ends
 	liveMu sync.Mutex
 	live   map[string]map[*int]context.CancelFunc
@@ -142,7 +146,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.ws)
 	if s.pv != nil {
 		mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
-			if _, err := s.sessionUser(r); err != nil {
+			if !s.loggedInOrGuest(r, 30) {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
 				return
 			}
@@ -155,7 +159,7 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusOK, p)
 		})
 		mux.HandleFunc("GET /api/proxy", func(w http.ResponseWriter, r *http.Request) {
-			if _, err := s.sessionUser(r); err != nil {
+			if !s.loggedInOrGuest(r, 60) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -166,7 +170,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
 	mux.HandleFunc("GET /avatar/{name}", s.avatarServe)
 	mux.HandleFunc("GET /api/avatar-img", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := s.sessionUser(r); err != nil {
+		if !s.loggedInOrGuest(r, 120) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -185,6 +189,17 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			s.up.HandleUpload(w, r, u)
+		})
+		mux.HandleFunc("POST /api/public/upload", func(w http.ResponseWriter, r *http.Request) {
+			if !s.cfg.Public.Enabled || !s.cfg.Public.Uploads {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Guest uploads are disabled."})
+				return
+			}
+			if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
+				return
+			}
+			s.up.HandleGuestUpload(w, r, s.clientIP(r))
 		})
 		mux.HandleFunc("GET /u/{token}/{name}", s.up.Serve)
 		mux.HandleFunc("GET /u/{token}", s.up.Serve)
@@ -240,6 +255,24 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /plugins/{name}/{path...}", pluginPage)
 	mux.HandleFunc("POST /plugins/{name}/{path...}", pluginPage)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		switch p := r.URL.Path; {
+		case p == "/" && r.URL.RawQuery == "":
+			// the only mode on, or the bouncer (also when both are on: the
+			// login page links to /public)
+			to := "/private"
+			if !s.cfg.Private.Enabled {
+				to = "/public"
+			}
+			http.Redirect(w, r, to, http.StatusFound)
+			return
+		case p == "/public" || p == "/private":
+			if (p == "/public" && !s.cfg.Public.Enabled) || (p == "/private" && !s.cfg.Private.Enabled) {
+				http.Redirect(w, r, "/", http.StatusFound)
+				return
+			}
+			r = r.Clone(r.Context())
+			r.URL.Path = "/" // the same app; it picks the mode from the address
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/assets/") {
@@ -309,7 +342,48 @@ func (s *Server) recordFail(ip string) {
 // dummyHash keeps login timing similar for unknown users.
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("x"), bcrypt.DefaultCost)
 
+// guestOK lets a /public guest through up to n requests a minute per IP.
+func (s *Server) guestOK(r *http.Request, n int) bool {
+	if !s.cfg.Public.Enabled {
+		return false
+	}
+	ip := s.clientIP(r)
+	now := time.Now()
+	s.guestMu.Lock()
+	defer s.guestMu.Unlock()
+	if s.guestHit == nil {
+		s.guestHit = map[string][]time.Time{}
+	}
+	if len(s.guestHit) > 10000 { // forget everyone rather than grow forever
+		s.guestHit = map[string][]time.Time{}
+	}
+	hits := s.guestHit[ip][:0]
+	for _, t := range s.guestHit[ip] {
+		if now.Sub(t) < time.Minute {
+			hits = append(hits, t)
+		}
+	}
+	if len(hits) >= n {
+		s.guestHit[ip] = hits
+		return false
+	}
+	s.guestHit[ip] = append(hits, now)
+	return true
+}
+
+// loggedInOrGuest: a session, or a rate-limited /public guest.
+func (s *Server) loggedInOrGuest(r *http.Request, n int) bool {
+	if _, err := s.sessionUser(r); err == nil {
+		return true
+	}
+	return s.guestOK(r, n)
+}
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.Private.Enabled {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Accounts are disabled on this server."})
+		return
+	}
 	ip := s.clientIP(r)
 	if s.throttled(ip) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many failed logins, try again later."})
@@ -353,6 +427,15 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"defaultNetwork": s.cfg.DefaultNetwork,
+		"private":        s.cfg.Private.Enabled,
+		"public": func() any {
+			pc := s.cfg.Public
+			if !pc.Enabled {
+				return nil
+			}
+			return map[string]any{"nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
+				"uploadMaxMB": pc.UploadMaxMB, "uploadHours": int(pc.UploadTTL.Hours())}
+		}(),
 		"lockedNetworks": func() any {
 			if !s.cfg.Networks.Lock {
 				return nil

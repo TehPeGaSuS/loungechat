@@ -4,6 +4,8 @@ package config
 import (
 	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -151,6 +153,13 @@ type Config struct {
 		Lock    bool            `toml:"lock"`
 		Allowed []LockedNetwork `toml:"allowed"`
 	} `toml:"networks"`
+	// Public is the guest webchat at /public: no account, the browser
+	// connects straight to the network over WebSocket.
+	Public Public `toml:"public"`
+	// Private is the bouncer at /private (accounts, history, push…).
+	Private struct {
+		Enabled bool `toml:"enabled"`
+	} `toml:"private"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -158,6 +167,30 @@ type Config struct {
 		Port int    `toml:"port" json:"port"`
 		TLS  bool   `toml:"tls" json:"tls"`
 	} `toml:"default_network"`
+}
+
+// Public configures the guest webchat.
+type Public struct {
+	Enabled bool `toml:"enabled"`
+	// Nick is the suggested nick; each ? becomes a random digit.
+	Nick string `toml:"nick"`
+	// Uploads lets guests send files to this server (kept UploadTTL).
+	Uploads     bool     `toml:"uploads"`
+	UploadTTL   Duration `toml:"upload_ttl"`
+	UploadMaxMB int64    `toml:"upload_max_mb"`
+	// UploadQuotaMB is what one IP may upload per UploadTTL.
+	UploadQuotaMB int64           `toml:"upload_quota_mb"`
+	Networks      []PublicNetwork `toml:"networks"`
+}
+
+// PublicNetwork is a network guests can pick. Host must be a ws:// or
+// wss:// URL: the browser connects to it directly.
+type PublicNetwork struct {
+	Name     string   `toml:"name" json:"name"`
+	Host     string   `toml:"host" json:"-"`
+	Port     int      `toml:"port" json:"-"`
+	URL      string   `toml:"-" json:"url"` // host with the port, for the browser
+	Channels []string `toml:"channels" json:"channels"`
 }
 
 // LockedNetwork is one network users may connect to when networks are locked.
@@ -187,6 +220,8 @@ func Load(path string) (*Config, error) {
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Retention.KeepLines = 200
+	c.Private.Enabled = true
+	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
@@ -219,6 +254,27 @@ func Load(path string) (*Config, error) {
 	case "sqlite", "postgres":
 	default:
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
+	}
+	if !c.Public.Enabled && !c.Private.Enabled {
+		return nil, fmt.Errorf("[public] and [private] are both disabled: nothing to serve")
+	}
+	if c.Public.Enabled {
+		if len(c.Public.Networks) == 0 {
+			return nil, fmt.Errorf("[public] is enabled but no [[public.networks]] is listed")
+		}
+		for i, n := range c.Public.Networks {
+			u, err := url.Parse(strings.TrimSpace(n.Host))
+			if err != nil || (u.Scheme != "wss" && u.Scheme != "ws") || u.Hostname() == "" || u.Port() != "" {
+				return nil, fmt.Errorf("public.networks #%d: host must be a ws:// or wss:// URL without a port (the port goes in port)", i+1)
+			}
+			if strings.TrimSpace(n.Name) == "" {
+				c.Public.Networks[i].Name = u.Hostname()
+			}
+			if n.Port != 0 {
+				u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(n.Port))
+			}
+			c.Public.Networks[i].URL = u.String()
+		}
 	}
 	if c.Networks.Lock && len(c.Networks.Allowed) == 0 {
 		return nil, fmt.Errorf("networks.lock is on but no [[networks.allowed]] is listed")

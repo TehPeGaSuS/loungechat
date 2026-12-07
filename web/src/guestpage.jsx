@@ -1,0 +1,58 @@
+// /public start page: pick a nick (and network), optionally log in with
+// SASL, then connect straight to the network from the browser.
+import { useState } from "preact/hooks";
+import { Logo, brand } from "./brand.jsx";
+import { serverCfg } from "./upload.jsx";
+import { ThemePicker } from "./theme.jsx";
+import { setSetting } from "./settings.jsx";
+import { startGuest } from "./guest.js";
+
+const randomNick = (pat) => (pat || "Guest?????").replace(/\?/g, () => String(Math.floor(Math.random() * 10)));
+
+export function GuestStart() {
+	const pc = serverCfg.value.public;
+	const q = new URLSearchParams(location.search);
+	const [account, setAccount] = useState(false);
+	const [netIdx, setNetIdx] = useState(0);
+	if (!("public" in serverCfg.value)) return null; // config still loading
+	if (!pc) return <div class="login-page"><p class="login">Guest chat is disabled on this server.</p></div>;
+	const nets = pc.networks || [];
+	const net = nets[netIdx] || nets[0];
+	const chans = q.get("channel") || q.get("channels") || (net?.channels || []).join(",");
+	const submit = (e) => {
+		e.preventDefault();
+		const f = new FormData(e.target);
+		const nick = String(f.get("nick")).trim().replace(/\s+/g, "");
+		if (!nick) return;
+		localStorage.setItem("lc.guestNick", nick);
+		startGuest({
+			network: net, nick, realname: String(f.get("realname") || "").trim(),
+			channels: String(f.get("channels") || "").split(/[\s,]+/).filter(Boolean).map((c) => /^[#&]/.test(c) ? c : "#" + c),
+			sasl: account && f.get("saslUser") ? { user: String(f.get("saslUser")), pass: String(f.get("saslPass")) } : null,
+		});
+	};
+	return (
+		<div class="login-page"><form class="login" onSubmit={submit}>
+			<Logo tag="h1" class="login-logo" />
+			{nets.length > 1 && (
+				<select class="input" value={netIdx} onChange={(e) => setNetIdx(Number(e.target.value))} aria-label="Network">
+					{nets.map((n, i) => <option key={n.name} value={i}>{n.name}</option>)}
+				</select>
+			)}
+			<input class="input" name="nick" placeholder="Nick" maxLength="30" required autofocus autocomplete="nickname"
+				defaultValue={q.get("nick") || localStorage.getItem("lc.guestNick") || randomNick(pc.nick)} />
+			<input class="input" name="channels" placeholder="Channels (comma separated)" defaultValue={chans} key={netIdx} />
+			<label class="check"><input type="checkbox" checked={account} onChange={(e) => setAccount(e.target.checked)} /> I have an account</label>
+			{account && <>
+				<input class="input" name="saslUser" placeholder="Account" autocomplete="username" required />
+				<input class="input" name="saslPass" type="password" placeholder="Password" autocomplete="current-password" required />
+			</>}
+			<button class="btn">Connect{net ? ` to ${net.name}` : ""}</button>
+			<p class="login-text">You connect straight to {net?.name || "the network"}: nothing is kept here once you close the tab.
+				{pc.uploads && ` Files you send are deleted after ${pc.uploadHours} hours.`}</p>
+			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
+			{serverCfg.value.private && <p class="login-text"><a href="/private">Log in with a {brand().name} account</a></p>}
+			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
+		</form></div>
+	);
+}

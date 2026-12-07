@@ -1,0 +1,581 @@
+// The /public guest webchat: no account and no bouncer. The browser speaks
+// IRC to the network over WebSocket itself (so the ircd sees the guest's own
+// IP) and turns it into the same events the bouncer sends, so the rest of
+// the UI works unchanged. Nothing is kept once the tab closes.
+import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
+import { settings } from "./settings.jsx";
+
+const NET = 1;
+const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl"];
+const fold = (s) => (s || "").toLowerCase();
+const strip = (s) => s.replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-fA-F]{6}(,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/g, "");
+
+// parse one IRC line (with IRCv3 tags)
+export function parse(line) {
+	const m = { tags: {}, prefix: null, command: "", params: [] };
+	let i = 0;
+	if (line[0] === "@") {
+		const sp = line.indexOf(" ");
+		for (const kv of line.slice(1, sp).split(";")) {
+			const eq = kv.indexOf("=");
+			const k = eq < 0 ? kv : kv.slice(0, eq);
+			const v = eq < 0 ? "" : kv.slice(eq + 1).replace(/\\(.)/g, (_, c) => ({ ":": ";", s: " ", "\\": "\\", r: "\r", n: "\n" })[c] ?? c);
+			m.tags[k] = v;
+		}
+		i = sp + 1;
+		while (line[i] === " ") i++;
+	}
+	if (line[i] === ":") {
+		const sp = line.indexOf(" ", i);
+		const p = line.slice(i + 1, sp);
+		const [nh, host] = p.split("@");
+		const [name, user] = nh.split("!");
+		m.prefix = { name, user: user || "", host: host || "" };
+		i = sp + 1;
+		while (line[i] === " ") i++;
+	}
+	const rest = line.slice(i);
+	const ti = rest.indexOf(" :");
+	const head = ti < 0 ? rest : rest.slice(0, ti);
+	const parts = head.split(" ").filter(Boolean);
+	m.command = (parts.shift() || "").toUpperCase();
+	m.params = parts;
+	if (ti >= 0) m.params.push(rest.slice(ti + 2));
+	return m;
+}
+const tagVal = (v) => v.replace(/[\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:", " ": "\\s", "\r": "\\r", "\n": "\\n" })[c]);
+
+let g = null; // the live session
+
+class Guest {
+	constructor({ network, nick, realname, channels, sasl }) {
+		this.netCfg = network;
+		this.wantNick = nick;
+		this.nick = nick;
+		this.realname = realname || "LoungeChat guest";
+		this.autojoin = channels;
+		this.sasl = sasl; // {user, pass} or null
+		this.caps = new Set();
+		this.ls = [];
+		this.prefixes = "ov";
+		this.prefixSym = "@+";
+		this.chanTypes = "#&";
+		this.buffers = new Map(); // folded name -> buffer
+		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
+		this.hosts = new Map();
+		this.away = new Set();
+		this.people = new Map(); // folded nick -> {realname, account}
+		this.msgs = new Map(); // bufferId -> messages (for history/thread)
+		this.nextBuf = 2;
+		this.nextMsg = 1;
+		this.connected = false;
+		this.whoisTo = null; // buffer that asked for the last /whois
+		const srv = { id: 1, name: network.name, kind: "server", joined: false, unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
+		this.buffers.set("*", srv);
+		this.msgs.set(1, []);
+	}
+
+	netInfo() {
+		return { id: NET, name: this.netCfg.name, host: this.netCfg.url, connected: this.connected, active: true, currentNick: this.nick,
+			secure: this.netCfg.url.startsWith("wss:"), prefixModes: this.prefixes, prefixSyms: this.prefixSym, nick: this.wantNick,
+			buffers: [...this.buffers.values()].map((b) => ({ ...b, users: this.userList(b.id), messages: [], more: false })) };
+	}
+
+	start() {
+		deliver({ type: "init", username: this.nick, isAdmin: false, settings: undefined, networks: [this.netInfo()] });
+		this.status(`Connecting to ${this.netCfg.url}…`);
+		connState.value = "connecting";
+		let ws;
+		try { ws = new WebSocket(this.netCfg.url, ["text.ircv3.net"]); } catch (e) { this.status("Can't connect: " + e.message, "error"); return; }
+		this.ws = ws;
+		ws.onopen = () => {
+			connState.value = "open";
+			this.status(`Connected to ${this.netCfg.url}`);
+			this.raw("CAP LS 302");
+			this.raw("NICK " + this.nick);
+			this.raw(`USER guest 0 * :${this.realname}`);
+		};
+		ws.onmessage = async (e) => {
+			const data = typeof e.data === "string" ? e.data : await e.data.text();
+			for (const l of data.split(/\r?\n/)) if (l) this.handle(parse(l));
+		};
+		ws.onclose = () => {
+			connState.value = "open"; // there's no bouncer to reconnect to: say it in the buffer instead
+			if (this.connected || !this.closedShown) this.status("Disconnected from the network. Reload the page to connect again.", "error");
+			this.closedShown = true;
+			this.connected = false;
+			for (const b of this.buffers.values()) if (b.kind === "channel") { this.users.set(b.id, new Map()); this.sendUsers(b); }
+			deliver({ type: "network_status", networkId: NET, connected: false, active: false, nick: this.nick });
+		};
+	}
+
+	raw(line) {
+		if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(line.replace(/[\r\n]/g, " "));
+	}
+
+	isChannel(name) { return !!name && this.chanTypes.includes(name[0]); }
+
+	buffer(name, kind) {
+		let b = this.buffers.get(fold(name));
+		if (b) return b;
+		b = { id: this.nextBuf++, name, kind, joined: false, topic: "", unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
+		this.buffers.set(fold(name), b);
+		this.msgs.set(b.id, []);
+		if (kind === "channel") this.users.set(b.id, new Map());
+		deliver({ type: "buffer_new", networkId: NET, buffer: { ...b, users: [] } });
+		return b;
+	}
+
+	add(b, m) {
+		m.id = this.nextMsg++;
+		m.bufferId = b.id;
+		m.time ||= Date.now();
+		const list = this.msgs.get(b.id);
+		if (m.replyTo) { // the thread's root: the parent's root, or the parent
+			const parent = list.find((x) => x.msgid === m.replyTo);
+			if (parent) m.thread = parent.thread || parent.msgid;
+			delete m.replyTo;
+		}
+		list.push(m);
+		if (list.length > 2000) list.splice(0, list.length - 2000);
+		deliver({ type: "msg", networkId: NET, bufferId: b.id, msg: m });
+	}
+
+	status(text, type = "status") { this.add(this.buffers.get("*"), { type, text }); }
+
+	userList(id) {
+		const u = this.users.get(id);
+		if (!u) return undefined;
+		return [...u.entries()].map(([k, x]) => ({ nick: x.nick, prefix: x.prefix, host: this.hosts.get(k), away: this.away.has(k) || undefined }));
+	}
+	sendUsers(b) { deliver({ type: "users", networkId: NET, bufferId: b.id, users: this.userList(b.id) || [] }); }
+
+	highlight(text) {
+		const re = new RegExp(`(^|[^\\w\\[\\]\\\\\`_^{|}-])${this.nick.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w\\[\\]\\\\\`_^{|}-])`, "i");
+		return re.test(strip(text));
+	}
+
+	handle(m) {
+		const from = m.prefix?.name || "";
+		const self = fold(from) === fold(this.nick);
+		const t = m.tags.time ? Date.parse(m.tags.time) || Date.now() : Date.now();
+		const srv = this.buffers.get("*");
+		const p = (i) => m.params[i] ?? "";
+		const last = m.params[m.params.length - 1] ?? "";
+		if (m.prefix?.user) this.hosts.set(fold(from), m.prefix.user + "@" + m.prefix.host);
+		switch (m.command) {
+			case "PING": this.raw("PONG :" + last); return;
+			case "CAP": return this.cap(m);
+			case "AUTHENTICATE":
+				if (p(0) === "+") this.raw("AUTHENTICATE " + btoa(unescape(encodeURIComponent(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`))));
+				return;
+			case "900": case "903": case "904": case "905": case "906": case "907":
+				this.status(last, m.command === "904" || m.command === "905" ? "error" : "status");
+				if (m.command !== "900" && !this.connected) this.raw("CAP END");
+				return;
+			case "001":
+				this.nick = p(0);
+				this.connected = true;
+				this.status(last);
+				deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: this.nick });
+				for (const c of this.autojoin) this.raw("JOIN " + c);
+				return;
+			case "005":
+				for (const tok of m.params.slice(1, -1)) {
+					const [k, v = ""] = tok.split("=");
+					if (k === "PREFIX") { const r = /^\((\w+)\)(.+)$/.exec(v); if (r) [this.prefixes, this.prefixSym] = [r[1], r[2]]; }
+					if (k === "CHANTYPES") this.chanTypes = v;
+				}
+				this.status(m.params.slice(1).join(" "));
+				deliver({ type: "network_prefix", networkId: NET, topic: this.prefixes + " " + this.prefixSym });
+				return;
+			case "432": case "433": case "437":
+				if (!this.connected) { this.nick = (this.nick + "_").slice(0, 30); this.raw("NICK " + this.nick); }
+				this.status(m.params.slice(1).join(" "), "error");
+				return;
+			case "AWAY": {
+				const k = fold(from);
+				p(0) ? this.away.add(k) : this.away.delete(k);
+				for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
+				return;
+			}
+			case "ACCOUNT": this.person(from).account = p(0) === "*" ? "" : p(0); return;
+			case "SETNAME": this.person(from).realname = p(0); return;
+			case "CHGHOST": this.hosts.set(fold(from), p(0) + "@" + p(1)); return;
+			case "INVITE":
+				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: t, type: "status", nick: from, highlight: true, text: `${from} invited you to ${p(1)}` });
+				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: t, type: "status", nick: from, text: `${from} invited ${p(0)} to ${p(1)}` }); }
+				return;
+			case "BATCH": return; // lines inside batches (history playback) are shown as they come, with their own time
+			case "NICK": {
+				const nn = p(0);
+				if (self) { this.nick = nn; deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn }); }
+				const ok = fold(from), nk = fold(nn);
+				if (this.hosts.has(ok)) this.hosts.set(nk, this.hosts.get(ok));
+				if (this.away.delete(ok)) this.away.add(nk);
+				for (const b of this.buffers.values()) {
+					const u = this.users.get(b.id);
+					const cu = u?.get(ok);
+					if (cu) { u.delete(ok); cu.nick = nn; u.set(nk, cu); this.add(b, { time: t, type: "nick", nick: from, text: nn, self }); this.sendUsers(b); }
+				}
+				const q = this.buffers.get(ok);
+				if (q?.kind === "query" && !this.buffers.has(nk)) {
+					this.buffers.delete(ok); q.name = nn; this.buffers.set(nk, q);
+					this.add(q, { time: t, type: "nick", nick: from, text: nn });
+					deliver({ type: "buffer_new", networkId: NET, buffer: { ...q } });
+				}
+				return;
+			}
+			case "JOIN": {
+				const b = this.buffer(p(0), "channel");
+				if (m.params.length >= 3) Object.assign(this.person(from), { account: p(1) === "*" ? "" : p(1), realname: p(2) });
+				if (self) {
+					this.users.set(b.id, new Map());
+					b.joined = true;
+					deliver({ type: "buffer_new", networkId: NET, buffer: { ...b, users: [] } });
+					if (this.pendingSwitch === fold(b.name) || this.autojoin.some((c) => fold(c) === fold(b.name)) && !this.switched) {
+						this.switched = true;
+						this.pendingSwitch = null;
+						setActive(b.id);
+					}
+				}
+				this.users.get(b.id).set(fold(from), { nick: from, prefix: "" });
+				this.add(b, { time: t, type: "join", nick: from, text: m.prefix?.user ? m.prefix.user + "@" + m.prefix.host : "", self });
+				this.sendUsers(b);
+				return;
+			}
+			case "PART": {
+				const b = this.buffers.get(fold(p(0)));
+				if (!b) return;
+				this.users.get(b.id)?.delete(fold(from));
+				this.add(b, { time: t, type: "part", nick: from, text: p(1), self });
+				if (self) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				this.sendUsers(b);
+				return;
+			}
+			case "KICK": {
+				const b = this.buffers.get(fold(p(0)));
+				if (!b) return;
+				const me = fold(p(1)) === fold(this.nick);
+				this.users.get(b.id)?.delete(fold(p(1)));
+				this.add(b, { time: t, type: "kick", nick: from, text: p(1) + " " + p(2), highlight: me });
+				if (me) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				this.sendUsers(b);
+				return;
+			}
+			case "QUIT":
+				this.away.delete(fold(from));
+				for (const b of this.buffers.values()) {
+					const u = this.users.get(b.id);
+					if (u?.delete(fold(from)) || (b.kind === "query" && fold(b.name) === fold(from))) {
+						this.add(b, { time: t, type: "quit", nick: from, text: last });
+						if (u) this.sendUsers(b);
+					}
+				}
+				return;
+			case "TAGMSG": {
+				const target = this.isChannel(p(0).replace(new RegExp(`^[${this.prefixSym.replace(/[\]\\^-]/g, "\\$&")}]+`), "")) ? p(0) : from;
+				const b = this.buffers.get(fold(self && !this.isChannel(p(0)) ? p(0) : target));
+				if (!b) return;
+				const react = m.tags["+draft/react"] || m.tags["+react"];
+				const ref = m.tags["+draft/reply"] || m.tags["+reply"];
+				if (react && ref) { this.react(b, ref, from, react, false); return; }
+				const unreact = m.tags["+draft/unreact"] || m.tags["+unreact"];
+				if (unreact && ref) { this.react(b, ref, from, unreact, true); return; }
+				const st = m.tags["+typing"] || m.tags["+draft/typing"];
+				if (st && !self) deliver({ type: "typing", networkId: NET, bufferId: b.id, nick: from, topic: st });
+				return;
+			}
+			case "PRIVMSG": case "NOTICE": {
+				let target = p(0), text = last, type = m.command === "NOTICE" ? "notice" : "message";
+				if (text.startsWith("\x01")) {
+					const c = text.replace(/\x01/g, "");
+					const [cmd, ...rest] = c.split(" ");
+					if (cmd === "ACTION") { type = "action"; text = rest.join(" "); }
+					else {
+						if (m.command === "PRIVMSG" && !this.isChannel(target) && (cmd === "VERSION" || cmd === "PING") && Date.now() - (this.lastCTCP || 0) > 2000) {
+							this.lastCTCP = Date.now();
+							this.raw(`NOTICE ${from} :\x01${cmd === "VERSION" ? "VERSION LoungeChat (guest webchat)" : "PING " + rest.join(" ").slice(0, 64)}\x01`);
+						}
+						if (m.command === "PRIVMSG") this.add(srv, { time: t, type: "ctcp", nick: from, text: c });
+						return;
+					}
+				}
+				const chan = target.replace(new RegExp(`^[${this.prefixSym.replace(/[\]\\^-]/g, "\\$&")}]+`), "");
+				let b;
+				if (this.isChannel(chan)) b = this.buffer(chan, "channel");
+				else if (!from || from.includes(".") || target === "*" || (type === "notice" && !this.buffers.has(fold(from)) && !self)) b = srv;
+				else b = this.buffer(self ? target : from, "query");
+				if (!self && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
+				this.add(b, { time: t, type, nick: from, text, self, msgid: m.tags.msgid, replyTo: m.tags["+draft/reply"] || m.tags["+reply"],
+					target: type === "notice" && b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined,
+					highlight: !self && (b.kind === "query" || this.highlight(text)) });
+				return;
+			}
+			case "TOPIC": {
+				const b = this.buffers.get(fold(p(0)));
+				if (!b) return;
+				b.topic = last;
+				this.add(b, { time: t, type: "topic", nick: from, text: last });
+				deliver({ type: "topic", networkId: NET, bufferId: b.id, topic: last });
+				return;
+			}
+			case "332": {
+				const b = this.buffers.get(fold(p(1)));
+				if (!b) return;
+				b.topic = last;
+				deliver({ type: "topic", networkId: NET, bufferId: b.id, topic: last });
+				this.add(b, { time: t, type: "status", text: "Topic: " + last });
+				return;
+			}
+			case "333": {
+				const b = this.buffers.get(fold(p(1)));
+				const sec = Number(p(3));
+				if (b) this.add(b, { time: t, type: "status", text: `Topic set by ${p(2).split("!")[0]}${sec ? " on " + new Date(sec * 1000).toLocaleString() : ""}` });
+				return;
+			}
+			case "331": { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: t, type: "status", text: "No topic is set" }); return; }
+			case "329": case "366": return;
+			case "353": {
+				const b = this.buffers.get(fold(p(2)));
+				if (!b) return;
+				const u = this.users.get(b.id);
+				for (const e of last.split(" ").filter(Boolean)) {
+					let i = 0;
+					while (i < e.length && this.prefixSym.includes(e[i])) i++;
+					const [nick, uh] = e.slice(i).split("!");
+					if (uh) this.hosts.set(fold(nick), uh);
+					u.set(fold(nick), { nick, prefix: e.slice(0, i) });
+				}
+				this.sendUsers(b);
+				return;
+			}
+			case "MODE": {
+				const b = this.buffers.get(fold(p(0)));
+				if (!b || !this.isChannel(p(0))) { this.add(srv, { time: t, type: "mode", nick: from, text: m.params.join(" ") }); return; }
+				this.modes(b, m.params.slice(1));
+				this.add(b, { time: t, type: "mode", nick: from, text: m.params.slice(1).join(" ") });
+				this.sendUsers(b);
+				return;
+			}
+			case "375": case "372": case "376": this.add(srv, { time: t, type: "motd", text: last }); return;
+			case "ERROR": this.status(last, "error"); return;
+			case "FAIL": case "WARN": case "NOTE": this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
+			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
+			case "335": case "338": case "378": case "379": case "671": case "276":
+				if (m.command === "311") this.person(p(1)).realname = last;
+				if (m.command === "330") this.person(p(1)).account = p(2);
+				if (m.command === "335") this.bot(p(1));
+				if (m.command === "301" && !this.whoisTo) { // away reply to a message
+					const q = this.buffers.get(fold(p(1)));
+					this.add(q || srv, { time: t, type: "status", text: `${p(1)} is away: ${last}` });
+					return;
+				}
+				let text = m.command === "311" ? `(${p(2)}@${p(3)}): ${last}` : m.params.slice(2).join(" ");
+				if (m.command === "317") {
+					const s = Number(p(2));
+					const idle = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, "0"));
+					text = `idle: ${idle[0]} hours ${idle[1]} minutes ${idle[2]} seconds${Number(p(3)) ? ", signon at: " + new Date(Number(p(3)) * 1000).toLocaleString() : ""}`;
+				}
+				this.add(this.whoisTo || srv, { time: t, type: "whois", nick: p(1), text });
+				if (m.command === "318") this.whoisTo = null;
+				return;
+		}
+		// other numerics: the server buffer
+		const params = /^\d{3}$/.test(m.command) ? m.params.slice(1) : m.params;
+		this.add(srv, { time: t, type: /^[45]/.test(m.command) ? "error" : "status", text: params.join(" ") });
+	}
+
+	person(nick) {
+		let x = this.people.get(fold(nick));
+		if (!x) this.people.set(fold(nick), (x = { realname: "", account: "" }));
+		return x;
+	}
+	bot(nick) {
+		if (this.bots?.has(fold(nick))) return;
+		(this.bots ||= new Set()).add(fold(nick));
+		deliver({ type: "bot", networkId: NET, nick });
+	}
+	react(b, ref, nick, emoji, remove) {
+		deliver({ type: "react", networkId: NET, bufferId: b.id, ref, nick, emoji, remove });
+	}
+
+	modes(b, params) {
+		if (!params.length) return;
+		const args = params.slice(1);
+		let add = true;
+		const u = this.users.get(b.id);
+		for (const c of params[0]) {
+			if (c === "+") add = true;
+			else if (c === "-") add = false;
+			else if (this.prefixes.includes(c)) {
+				const nick = args.shift();
+				const cu = u?.get(fold(nick));
+				if (!cu) continue;
+				const sym = this.prefixSym[this.prefixes.indexOf(c)];
+				let pfx = cu.prefix.replace(sym, "");
+				if (add) pfx += sym;
+				cu.prefix = [...this.prefixSym].filter((x) => pfx.includes(x)).join("");
+			} else if ("beIkfljLqahyH".includes(c) && (add || c !== "l") && args.length) args.shift();
+		}
+	}
+
+	cap(m) {
+		const sub = m.params[1];
+		const last = m.params[m.params.length - 1];
+		if (sub === "LS") {
+			if (m.params[2] === "*") { this.ls.push(...last.split(" ")); return; }
+			const all = [...this.ls, ...last.split(" ")];
+			this.ls = [];
+			const req = all.map((c) => c.split("=")[0]).filter((c) => WANTED.includes(c) && (c !== "sasl" || this.sasl));
+			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
+		} else if (sub === "ACK") {
+			for (const c of last.split(" ").filter(Boolean)) c.startsWith("-") ? this.caps.delete(c.slice(1)) : this.caps.add(c);
+			if (this.connected) return;
+			if (this.caps.has("sasl") && this.sasl) this.raw("AUTHENTICATE PLAIN");
+			else this.raw("CAP END");
+		} else if (sub === "NAK" && !this.connected) this.raw("CAP END");
+	}
+
+	// what the UI sends
+	send(o) {
+		const { buf } = o.bufferId ? findBuffer(o.bufferId) : {};
+		const b = buf && [...this.buffers.values()].find((x) => x.id === buf.id);
+		switch (o.type) {
+			case "input": if (b) this.input(b, o.text, o.replyTo); break;
+			case "history": { // everything kept in this tab (lines may arrive before the buffer is opened)
+				const list = (b && this.msgs.get(b.id)) || [];
+				deliver({ type: "history", bufferId: o.bufferId, messages: o.before ? list.filter((x) => x.id < o.before) : [...list], more: false });
+				break;
+			}
+			case "read": if (b) b.lastRead = o.msgId; break;
+			case "typing":
+				if (b && b.kind !== "server" && this.caps.has("message-tags") && settings.value.shareTyping !== false) this.raw(`@+typing=${o.text} TAGMSG ${b.name}`);
+				break;
+			case "react":
+				if (b && this.caps.has("message-tags")) {
+					this.raw(`@+draft/${o.remove ? "unreact" : "react"}=${tagVal(o.text)};+draft/reply=${tagVal(o.replyTo)} TAGMSG ${b.name}`);
+					if (!this.caps.has("echo-message")) this.react(b, o.replyTo, this.nick, o.text, !!o.remove);
+				}
+				break;
+			case "thread": if (b) deliver({ type: "thread", bufferId: b.id, query: o.text, messages: this.msgs.get(b.id).filter((x) => x.msgid === o.text || x.thread === o.text) }); break;
+			case "close": if (b) this.close(b); break;
+			case "mute": case "pin":
+				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				break;
+			case "history_clear":
+				if (b) { this.msgs.set(b.id, []); deliver({ type: "history_cleared", networkId: NET, bufferId: b.id, buffer: { ...b } }); }
+				break;
+			case "user_info": {
+				const k = fold(o.username);
+				const pp = this.people.get(k) || {};
+				deliver({ type: "user_info", networkId: NET, nick: o.username, host: this.hosts.get(k), realname: pp.realname, account: pp.account });
+				break;
+			}
+		}
+	}
+
+	close(b) {
+		if (b.kind === "server") return;
+		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name);
+		this.buffers.delete(fold(b.name));
+		this.msgs.delete(b.id);
+		this.users.delete(b.id);
+		deliver({ type: "buffer_remove", networkId: NET, bufferId: b.id });
+	}
+
+	say(b, text, replyTo) {
+		const tags = replyTo && this.caps.has("message-tags") ? `@+draft/reply=${tagVal(replyTo)} ` : "";
+		for (const line of text.split("\n")) {
+			if (!line) continue;
+			this.raw(`${tags}PRIVMSG ${b.name} :${line}`);
+			if (!this.caps.has("echo-message")) this.add(b, { type: "message", nick: this.nick, text: line, self: true, replyTo });
+		}
+	}
+
+	input(b, text, replyTo) {
+		if (!text.startsWith("/") || text.startsWith("//")) {
+			if (b.kind === "server") { this.status("This is the server buffer: join a channel or /msg someone to talk.", "error"); return; }
+			this.say(b, text.startsWith("//") ? text.slice(1) : text, replyTo);
+			return;
+		}
+		const [cmd0, ...rest] = text.slice(1).split(" ");
+		const cmd = cmd0.toLowerCase();
+		const args = rest.join(" ");
+		const a = rest;
+		const here = b.kind === "server" ? "" : b.name;
+		const echo = (target, type, line) => {
+			if (this.caps.has("echo-message")) return;
+			const tb = this.isChannel(target) || this.buffers.has(fold(target)) ? this.buffer(target, this.isChannel(target) ? "channel" : "query") : b;
+			this.add(tb, { type, nick: this.nick, text: line, self: true });
+		};
+		switch (cmd) {
+			case "me":
+				if (!here) return;
+				this.raw(`PRIVMSG ${here} :\x01ACTION ${args}\x01`);
+				echo(here, "action", args);
+				return;
+			case "msg": case "query": case "q": {
+				const target = a[0];
+				if (!target) return;
+				const msg = a.slice(1).join(" ");
+				const qb = this.isChannel(target) ? null : this.buffer(target, "query");
+				if (qb && cmd !== "msg") setActive(qb.id);
+				if (msg) { this.raw(`PRIVMSG ${target} :${msg}`); echo(target, "message", msg); }
+				return;
+			}
+			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.raw(`NOTICE ${a[0]} :${msg}`); echo(a[0], "notice", msg); } return;
+			case "join": case "j":
+				if (!a[0]) return;
+				this.pendingSwitch = fold(a[0].split(",")[0]);
+				this.raw("JOIN " + args);
+				return;
+			case "part": case "leave":
+				if (here && b.kind === "channel") this.raw(`PART ${here}${args ? " :" + args : ""}`);
+				return;
+			case "close": this.close(b); return;
+			case "topic":
+				if (!here) return;
+				this.raw(args ? `TOPIC ${here} :${args}` : `TOPIC ${here}`);
+				return;
+			case "op": case "deop": case "voice": case "devoice": {
+				if (!here || !a.length) return;
+				const c = { op: "+o", deop: "-o", voice: "+v", devoice: "-v" }[cmd];
+				this.raw(`MODE ${here} ${c[0]}${c[1].repeat(a.length)} ${a.join(" ")}`);
+				return;
+			}
+			case "kick": if (here && a[0]) this.raw(`KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
+			case "invite": if (here && a[0]) this.raw(`INVITE ${a[0]} ${here}`); return;
+			case "mode": this.raw("MODE " + (args || here)); return;
+			case "whois": case "wi": case "wii": {
+				const nick = a[0] || (b.kind === "query" ? b.name : "");
+				if (!nick) return;
+				this.whoisTo = b;
+				this.raw(cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
+				return;
+			}
+			case "nick": if (a[0]) this.raw("NICK " + a[0]); return;
+			case "away": this.raw(args ? "AWAY :" + args : "AWAY"); return;
+			case "ctcp": if (a[0] && a[1]) this.raw(`PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
+			case "quote": case "raw": this.raw(args); return;
+			case "banlist": if (here) this.raw(`MODE ${here} +b`); return;
+			case "list": this.raw("LIST " + args); return;
+			case "quit": case "disconnect": this.raw("QUIT :" + (args || "Leaving")); return;
+			default:
+				this.raw(cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
+		}
+	}
+}
+
+// startGuest connects a guest; settings stay in this browser only.
+export function startGuest(opts) {
+	settings.value = { ...settings.value, syncSettings: false };
+	g = new Guest(opts);
+	setTransport(g);
+	auth.value = "loggedIn";
+	g.start();
+	window.addEventListener("beforeunload", () => g?.raw("QUIT :Leaving"));
+}
+export const guestActive = () => !!g;
+export { getHistory, activeId };

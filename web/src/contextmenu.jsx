@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { send, setActive, userInfo, state } from "./state.js";
+import { send, setActive, userInfo, state, guestMode } from "./state.js";
 import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
@@ -143,6 +143,9 @@ const input = (bufferId, text) => {
 
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
+const GUEST_HIDE = new Set(["Edit this network…", "Allow private messages", "Block private messages", "Blocked users…", "Ignored users…",
+	"Connect", "Cancel connecting", "Disconnect", "Remove", "Pin to top", "Unpin"]);
+
 export function channelMenu(buf, net) {
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
@@ -192,7 +195,8 @@ export function channelMenu(buf, net) {
 	} else {
 		items.push({ label: buf.kind === "channel" ? "Leave" : "Close", icon: "close", action: () => closeBuffer(buf) });
 	}
-	return items;
+	// guests: no bouncer behind them, so nothing that needs one
+	return guestMode ? items.filter((i) => !GUEST_HIDE.has(i.label)) : items;
 }
 
 export function closeBuffer(buf) {
@@ -226,7 +230,7 @@ export function userMenu(buf, net, nick) {
 		} },
 	];
 	if (nick.toLowerCase() !== (net.currentNick || "").toLowerCase()) {
-		items.push({ label: "Ignore user", icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
+		if (!guestMode) items.push({ label: "Ignore user", icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
 	}
 	if (net.pmBlock) {
 		items.push(isAllowed(net, nick)

@@ -110,7 +110,15 @@ export function connect() {
 	};
 }
 
+// /public guests have no bouncer: guest.js speaks IRC itself and plugs in
+// here, taking what the UI sends and handing back the same events.
+let transport = null;
+export const guestMode = location.pathname.startsWith("/public");
+export function setTransport(t) { transport = t; }
+export const deliver = (ev) => handle(ev);
+
 export function send(obj) {
+	if (transport) { transport.send(obj); return; }
 	if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -490,6 +498,7 @@ export async function logout() {
 }
 
 export async function boot() {
+	if (guestMode) { auth.value = "loggedOut"; return; } // the guest start page connects
 	const r = await fetch("/api/me").catch(() => null);
 	if (r && r.ok) {
 		auth.value = "loggedIn";

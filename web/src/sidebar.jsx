@@ -1,6 +1,6 @@
 import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout } from "./state.js";
+import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 
@@ -143,10 +143,12 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 				)}
 			</div>
 			<footer id="footer">
-				<button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>
+				{!guestMode && <button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>}
 				<button class={`icon ${ui.value.settings ? "active" : ""}`} title="Settings" onClick={onSettings}><Icon name="settings" size={18} /></button>
 				<button class={`icon ${ui.value.help ? "active" : ""}`} title="Help" onClick={() => { ui.value = { ...ui.value, help: !ui.value.help, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
-				<button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>
+				{guestMode
+					? <button class="icon" title="Quit and leave" onClick={() => { send({ type: "input", bufferId: state.networks[0]?.buffers[0]?.id, text: "/quit" }); setTimeout(() => location.reload(), 300); }}><Icon name="logout" size={18} /></button>
+					: <button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>}
 			</footer>
 		</aside>
 	);

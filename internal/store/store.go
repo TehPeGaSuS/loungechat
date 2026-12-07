@@ -260,6 +260,15 @@ var migrations = []string{
 		time BIGINT NOT NULL,
 		PRIMARY KEY (buffer_id, msgid, nick, emoji)
 	)`,
+	// files sent by /public guests (no account); kept [public] upload_ttl
+	`CREATE TABLE guest_uploads (
+		token TEXT PRIMARY KEY,
+		ip TEXT NOT NULL,
+		name TEXT NOT NULL,
+		mime TEXT NOT NULL,
+		size BIGINT NOT NULL,
+		created_at BIGINT NOT NULL
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -845,7 +854,8 @@ func (s *Store) AddUpload(ctx context.Context, u *Upload) error {
 
 func (s *Store) UploadByToken(ctx context.Context, token string) (*Upload, error) {
 	u := &Upload{}
-	err := s.queryRow(ctx, `SELECT id, user_id, token, name, mime, size, created_at FROM uploads WHERE token = ?`, token).
+	err := s.queryRow(ctx, `SELECT id, user_id, token, name, mime, size, created_at FROM uploads WHERE token = ?
+		UNION ALL SELECT 0, 0, token, name, mime, size, created_at FROM guest_uploads WHERE token = ? LIMIT 1`, token, token).
 		Scan(&u.ID, &u.UserID, &u.Token, &u.Name, &u.MIME, &u.Size, &u.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -865,7 +875,29 @@ func (s *Store) ExpiredUploads(ctx context.Context, cutoff int64) ([]string, err
 }
 
 func (s *Store) AllUploadTokens(ctx context.Context) ([]string, error) {
-	return s.tokens(ctx, `SELECT token FROM uploads`)
+	return s.tokens(ctx, `SELECT token FROM uploads UNION ALL SELECT token FROM guest_uploads`)
+}
+
+// GuestUpload is a file sent by a /public guest.
+type GuestUpload struct {
+	Token, IP, Name, MIME string
+	Size                  int64
+}
+
+func (s *Store) AddGuestUpload(ctx context.Context, u *GuestUpload) error {
+	_, err := s.exec(ctx, `INSERT INTO guest_uploads (token, ip, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		u.Token, u.IP, u.Name, u.MIME, u.Size, nowMs())
+	return err
+}
+
+// GuestUsage is what an IP uploaded since a time: bytes and files.
+func (s *Store) GuestUsage(ctx context.Context, ip string, since int64) (bytes, files int64, err error) {
+	err = s.queryRow(ctx, `SELECT COALESCE(SUM(size), 0), COUNT(*) FROM guest_uploads WHERE ip = ? AND created_at >= ?`, ip, since).Scan(&bytes, &files)
+	return
+}
+
+func (s *Store) ExpiredGuestUploads(ctx context.Context, cutoff int64) ([]string, error) {
+	return s.tokens(ctx, `SELECT token FROM guest_uploads WHERE created_at < ?`, cutoff)
 }
 
 func (s *Store) tokens(ctx context.Context, q string, args ...any) ([]string, error) {
@@ -886,7 +918,10 @@ func (s *Store) tokens(ctx context.Context, q string, args ...any) ([]string, er
 }
 
 func (s *Store) DeleteUpload(ctx context.Context, token string) error {
-	_, err := s.exec(ctx, `DELETE FROM uploads WHERE token = ?`, token)
+	if _, err := s.exec(ctx, `DELETE FROM uploads WHERE token = ?`, token); err != nil {
+		return err
+	}
+	_, err := s.exec(ctx, `DELETE FROM guest_uploads WHERE token = ?`, token)
 	return err
 }
 

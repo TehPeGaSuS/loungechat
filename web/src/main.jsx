@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed } from "./state.js";
+	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -23,6 +23,7 @@ import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker } from "./thread.jsx";
+import { GuestStart } from "./guestpage.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
 function Login() {
@@ -44,6 +45,7 @@ function Login() {
 			{err && <p class="err">{err}</p>}
 			<button class="btn" disabled={busy}>Log in</button>
 			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
+			{serverCfg.value.public && <p class="login-text"><a href="/public">Chat as a guest</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>
 	);
@@ -880,7 +882,7 @@ function App() {
 				setActive(next.id);
 				return;
 			}
-			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn") {
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn" && !guestMode) {
 				e.preventDefault();
 				ui.value = { ...ui.value, settings: false, panel: { mode: "search", scope: e.shiftKey ? "all" : "buffer" } };
 			}
@@ -925,7 +927,7 @@ function App() {
 
 	useEffect(applyBrand, [serverCfg.value]);
 	if (auth.value === "unknown") return null;
-	if (auth.value === "loggedOut") return <Login />;
+	if (auth.value === "loggedOut") return guestMode ? <GuestStart /> : <Login />;
 
 	const { net, buf } = findBuffer(activeId.value);
 	const total = state.networks.reduce((a, n) => a + n.buffers.reduce((x, b) => x + (b.muted ? 0 : b.highlights), 0), 0);
@@ -954,8 +956,8 @@ function App() {
 					{buf.kind === "server"
 						? <span class="topic">{net.connected ? `Connected as ${net.currentNick}` : "Disconnected"}</span>
 						: <Topic buf={buf} />}
-					<button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title="Search (Ctrl+F, Ctrl+Shift+F everywhere)" onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
-					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title="Highlights" onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button>
+					{!guestMode && <><button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title="Search (Ctrl+F, Ctrl+Shift+F everywhere)" onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
+					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title="Highlights" onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button></>}
 					<button class="hdr-btn" title="Open the context menu" onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
 					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title="Toggle user list" onClick={toggleUsers}><Icon name="users" size={18} /></button>}
 				</div>

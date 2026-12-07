@@ -2,7 +2,7 @@
 // "send long paste as a text file" prompt.
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { send } from "./state.js";
+import { send, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
 
 export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
@@ -11,7 +11,10 @@ export const pastePrompt = signal(null); // {bufferId, text, onDone}
 
 export async function loadServerConfig() {
 	try {
-		serverCfg.value = await (await fetch("/api/config")).json();
+		const c = await (await fetch("/api/config")).json();
+		// /public guests: only the guest upload limits, no third-party hosts
+		if (guestMode) Object.assign(c, { uploads: !!c.public?.uploads, uploadMaxMB: c.public?.uploadMaxMB || 0, uploadProviders: [] });
+		serverCfg.value = c;
 	} catch { /* keep defaults */ }
 }
 
@@ -36,7 +39,7 @@ export function uploadFile(file, name = file.name) {
 		const fd = new FormData();
 		fd.append("file", file, name);
 		const xhr = new XMLHttpRequest();
-		xhr.open("POST", "/api/upload");
+		xhr.open("POST", guestMode ? "/api/public/upload" : "/api/upload");
 		xhr.upload.onprogress = (e) => e.lengthComputable && update(id, { progress: e.loaded / e.total });
 		xhr.onload = () => {
 			let data = {};

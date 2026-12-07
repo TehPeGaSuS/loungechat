@@ -66,6 +66,53 @@ one that is uses the server listed here, so moving a network to another
 server only needs a config change and a restart. `[default_network]` is
 ignored while locked.
 
+## `[public]` and `[private]`
+
+LoungeChat has two modes, each at its own address on the same host:
+
+- **`/private`**: the bouncer. Accounts, history kept on the server, push
+  notifications, attached IRC clients. On by default.
+- **`/public`**: a guest webchat, like KiwiIRC. No account: the guest picks a
+  nick (and optionally logs in to their services account with SASL) and the
+  **browser connects straight to the network over WebSocket**, so the ircd
+  sees the guest's own IP; no WEBIRC block is needed. Nothing is kept on the
+  server, and the session ends when the tab closes. Off by default.
+
+`/` goes to `/private`, or to `/public` when only that is on. With both on,
+the login page links to the guest chat and the guest page links back.
+Uploads (`/u/…`), previews and avatars live at the same addresses in both
+modes.
+
+```toml
+[private]
+enabled = true             # false: guest chat only, logins refused
+
+[public]
+enabled = true
+nick = "Guest?????"        # suggested nick; each ? becomes a random digit
+uploads = true             # guests may send files to this server
+upload_ttl = "24h"         # guest files are deleted after this
+upload_max_mb = 10         # largest guest file
+upload_quota_mb = 50       # per IP per upload_ttl
+
+[[public.networks]]        # one block per network; a dropdown when several
+name = "UnrealIRCd"
+host = "wss://irc.unrealircd.org"   # ws:// or wss:// only, without the port
+port = 443
+channels = ["#unreal-support"]      # pre-filled, the guest can change them
+```
+
+The network must accept WebSocket connections (UnrealIRCd: a `listen` block
+with `websocket { type text; }`), and with `wss://` its certificate must be
+valid for browsers. A link like `/public?channel=%23help&nick=Bob` pre-fills
+the form.
+
+Guests get the same interface (themes, layouts, replies, reactions,
+previews, colours), with settings kept in their browser only. Without a
+bouncer they have no search, highlights list, push, PM blocker or ignore
+list. Their previews, avatar pictures and uploads go through this server
+with per-IP rate limits, so their IP isn't shown to the linked sites.
+
 ## `[history]`
 
 | Key | Default | |

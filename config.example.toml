@@ -42,6 +42,26 @@ tls = true
 #tls = true
 
 
+# Guest webchat at /public: no account, the browser connects straight to the
+# network over WebSocket. The bouncer stays at /private. See docs/CONFIG.md.
+#[public]
+#enabled = true
+#nick = "Guest?????"
+#uploads = true
+#upload_ttl = "24h"
+#upload_max_mb = 10
+#upload_quota_mb = 50
+#
+#[[public.networks]]
+#name = "UnrealIRCd"
+#host = "wss://irc.unrealircd.org"
+#port = 443
+#channels = ["#unreal-support"]
+#
+#[private]
+#enabled = true             # false = guest chat only
+
+
 [history]
 # Lines per buffer sent to the browser on login/reconnect; older lines load
 # from the database as you scroll up. 0 = load a buffer when it's opened.

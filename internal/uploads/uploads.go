@@ -286,6 +286,15 @@ func (s *Service) RunJanitor(ctx context.Context, interval time.Duration) {
 
 func (s *Service) sweep(ctx context.Context) {
 	removed := 0
+	if ttl := s.cfg.Public.UploadTTL.Duration; ttl > 0 {
+		expired, _ := s.st.ExpiredGuestUploads(ctx, time.Now().Add(-ttl).UnixMilli())
+		for _, tok := range expired {
+			if err := os.Remove(s.path(tok)); err == nil || errors.Is(err, os.ErrNotExist) {
+				s.st.DeleteUpload(ctx, tok)
+				removed++
+			}
+		}
+	}
 	if ttl := s.cfg.Uploads.TTL.Duration; ttl > 0 {
 		expired, err := s.st.ExpiredUploads(ctx, time.Now().Add(-ttl).UnixMilli())
 		if err != nil {
@@ -394,4 +403,73 @@ func (s *Service) LocalPreview(ctx context.Context, u *url.URL) (*preview.Previe
 		return nil, true // ours, but nothing to show
 	}
 	return p, true
+}
+
+// HandleGuestUpload accepts one multipart "file" field from a /public guest,
+// within [public] upload_max_mb and upload_quota_mb per IP per upload_ttl.
+func (s *Service) HandleGuestUpload(w http.ResponseWriter, r *http.Request, ip string) {
+	pc := s.cfg.Public
+	max := pc.UploadMaxMB << 20
+	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expected multipart upload"})
+		return
+	}
+	var part interface {
+		io.Reader
+		FileName() string
+	}
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no file in upload"})
+			return
+		}
+		if p.FormName() == "file" {
+			part = p
+			break
+		}
+	}
+	tmp, err := os.CreateTemp(s.dir, ".upload-*")
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	defer os.Remove(tmp.Name())
+	n, err := io.Copy(tmp, io.LimitReader(part, max+1))
+	tmp.Close()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "upload interrupted"})
+		return
+	}
+	if n > max {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", pc.UploadMaxMB)})
+		return
+	}
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if quota := pc.UploadQuotaMB << 20; quota > 0 {
+		used, _, err := s.st.GuestUsage(r.Context(), ip, time.Now().Add(-pc.UploadTTL.Duration).UnixMilli())
+		if err != nil || used+n > quota {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": fmt.Sprintf("Guests can upload up to %d MB every %d hours; try again later.", pc.UploadQuotaMB, int(pc.UploadTTL.Hours()))})
+			return
+		}
+	}
+	tok := make([]byte, 12)
+	rand.Read(tok)
+	token := base64.RawURLEncoding.EncodeToString(tok)
+	name := cleanName(part.FileName())
+	mt := sniff(tmp.Name(), name)
+	if err := os.Rename(tmp.Name(), s.path(token)); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		return
+	}
+	if err := s.st.AddGuestUpload(r.Context(), &store.GuestUpload{Token: token, IP: ip, Name: name, MIME: mt, Size: n}); err != nil {
+		os.Remove(s.path(token))
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"url": s.publicURL(r) + "/u/" + token + "/" + url.PathEscape(name), "name": name, "size": n, "type": mt,
+		"note": fmt.Sprintf("Guest uploads are deleted after %d hours.", int(pc.UploadTTL.Hours()))})
 }
