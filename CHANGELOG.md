@@ -118,6 +118,10 @@ LoungeChat 0.2.1 (unreleased)
   Their avatar is served at `/avatar-redirect/<id>`, and other LoungeChat
   users on the instance see it automatically (`~lc<n>` counts too).
 
+* **Settings → Users** shows each user's avatar, and admins can remove it
+  (e.g. an inappropriate picture): the file is deleted and the avatar unset
+  on every network.
+
 ### Fixes:
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.

@@ -744,7 +744,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
 				ev = us.PluginList()
 			}
-		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip":
+		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
@@ -928,6 +928,25 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 				err = s.endUserSessions(ctx, m.UserID, "")
 			}
 		}
+		if err != nil {
+			return nil, err
+		}
+	case "admin_avatar_clear": // e.g. an inappropriate picture
+		target, err := s.st.UserByID(ctx, m.UserID)
+		if err != nil {
+			return nil, err
+		}
+		us, err := s.mgr.User(target)
+		if err != nil {
+			return nil, err
+		}
+		avatarMu.Lock()
+		old := us.AvatarURLForWeb()
+		err = us.SetAvatar("") // also unsets the metadata on every network
+		if err == nil {
+			s.removeAvatarFile(old)
+		}
+		avatarMu.Unlock()
 		if err != nil {
 			return nil, err
 		}

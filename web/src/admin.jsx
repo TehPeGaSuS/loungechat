@@ -5,6 +5,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { send, state } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
+import { avatarSrc } from "./avatars.jsx";
 
 export const adminInfo = signal(null);
 
@@ -40,12 +41,16 @@ function UserCard({ u, me }) {
 	return (
 		<div class="admin-user">
 			<div class="admin-user-head">
+				{u.avatar && <img class="admin-avatar" src={avatarSrc(u.avatar)} alt="" referrerpolicy="no-referrer" />}
 				<strong>{u.username}</strong>
 				{u.admin && <span class="pill">Admin</span>}
 				{u.username === me && <span class="pill pill-muted">You</span>}
 				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}</small>
 				<span class="spacer" />
 				{u.username !== me && <button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_set_admin", userId: u.id, admin: !u.admin })}>{u.admin ? "Revoke admin" : "Make admin"}</button>}
+				{u.avatar && <button class="btn btn-small btn-plain" onClick={() => confirmDialog("Remove avatar",
+					`Remove ${u.username}'s avatar? The picture is deleted and unset on every network. They can upload a new one.`, "Remove avatar",
+					() => send({ type: "admin_avatar_clear", userId: u.id }))}>Remove avatar</button>}
 				<button class="btn btn-small btn-plain" onClick={() => setPwOpen(!pwOpen)}>Set password</button>
 				{u.username !== me && <button class="btn btn-small btn-plain danger" onClick={() => confirmDialog("Delete user",
 					`Delete ${u.username}? Their networks, history and uploads records are removed. This cannot be undone.`, "Delete user",
