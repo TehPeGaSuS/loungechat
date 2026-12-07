@@ -137,7 +137,8 @@ function copyLines(e, msgs) {
 	const sel = getSelection();
 	if (!sel || sel.isCollapsed) return;
 	const box = e.currentTarget;
-	const lines = [...box.querySelectorAll(".line[data-id]")].filter((l) => sel.containsNode(l, true));
+	// a collapsed group copies as its summary line, as shown
+	const lines = [...box.querySelectorAll(".line[data-id], .line[data-group]")].filter((l) => sel.containsNode(l, true));
 	if (!lines.length) return;
 	if (lines.length === 1) {
 		const t = lines[0].querySelector(".text");
@@ -146,13 +147,14 @@ function copyLines(e, msgs) {
 	}
 	const byId = new Map(msgs.map((m) => [String(m.id), m]));
 	const out = lines.map((l) => {
-		const m = byId.get(l.dataset.id);
+		const m = l.dataset.id && byId.get(l.dataset.id);
 		const ts = l.querySelector("time")?.textContent || "";
 		const plain = (s) => stripIRC(s || "").replace(/\s*\n\s*/g, " ");
 		let body;
 		if (m && (m.type === "message" || m.type === "self")) body = `<${m.nick}> ${plain(m.text)}`;
 		else if (m && m.type === "action") body = `* ${m.nick} ${plain(m.text)}`;
 		else if (m && m.type === "notice") body = `-${m.nick}- ${plain(m.text)}`;
+		else if (l.dataset.group) body = "-- " + [...l.querySelectorAll(".cond-part")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(", ");
 		else body = (l.querySelector(".from")?.textContent.trim() || "--") + " " + (l.querySelector(".text")?.textContent || "").replace(/\s+/g, " ").trim();
 		return `${ts} ${body}`.trim();
 	});
@@ -426,7 +428,7 @@ function Condensed({ msgs }) {
 	const [open, setOpen] = useState(false);
 	return (
 		<div class={`condensed ${open ? "open" : ""}`}>
-			<div class="line t-condensed" onClick={() => setOpen(!open)}>
+			<div class="line t-condensed" data-group={open ? undefined : "1"} onClick={() => setOpen(!open)}>
 				<time>{time(msgs[0].time)}</time>
 				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
 				<span class="text">{condensedText(msgs)}</span>

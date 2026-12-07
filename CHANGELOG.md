@@ -115,6 +115,9 @@ LoungeChat 0.2.1 (unreleased)
   The next version comes from the first heading of this file.
 
 ### Fixes:
+* Copying across a collapsed group of joins/parts/modes now includes its
+  summary line (e.g. `-- → nick joined, 2 modes set`); expanded groups copy
+  each line.
 * 265/266 (local and global users) no longer repeat their counts before the
   text on UnrealIRCd, Solanum and Ergo (InspIRCd already sent text only).
 * Guest chat: history played back on joining a `+H` channel now sits above
