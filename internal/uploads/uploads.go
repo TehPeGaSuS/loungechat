@@ -3,6 +3,8 @@
 package uploads
 
 import (
+	"loungechat/internal/fsutil"
+
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -42,7 +44,10 @@ func New(cfg *config.Config, st *store.Store) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := fsutil.EnsureDir(dir, 0o750); err != nil {
+		return nil, err
+	}
+	if err := fsutil.EnsureDir(filepath.Join(dir, "avatars"), 0o755); err != nil {
 		return nil, err
 	}
 	return &Service{cfg: cfg, st: st, dir: dir}, nil

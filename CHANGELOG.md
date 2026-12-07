@@ -123,6 +123,10 @@ LoungeChat 0.2.1 (unreleased)
   **lock** it so the user can't upload or remove one themselves, e.g. after
   repeated inappropriate pictures.
 
+* Missing directories are created on startup (the SQLite database's
+  folder, uploads and avatars), with a log line for each, so a fresh
+  install doesn't need any `mkdir` first.
+
 ### Fixes:
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.

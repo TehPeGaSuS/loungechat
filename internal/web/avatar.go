@@ -1,6 +1,8 @@
 package web
 
 import (
+	"loungechat/internal/fsutil"
+
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -135,7 +137,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	if err := os.MkdirAll(s.avatarDir(), 0o755); err != nil {
+	if err := fsutil.EnsureDir(s.avatarDir(), 0o755); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
 		return
 	}

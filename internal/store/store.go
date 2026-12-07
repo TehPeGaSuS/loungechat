@@ -4,6 +4,9 @@
 package store
 
 import (
+	"loungechat/internal/fsutil"
+	"path/filepath"
+
 	"context"
 	"database/sql"
 	"errors"
@@ -31,6 +34,11 @@ func Open(driver, dsn string) (*Store, error) {
 	)
 	switch driver {
 	case "sqlite":
+		if d := filepath.Dir(dsn); d != "" && d != "." {
+			if err := fsutil.EnsureDir(d, 0o750); err != nil {
+				return nil, err
+			}
+		}
 		db, err = sql.Open("sqlite", "file:"+dsn+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)")
 		if err == nil {
 			db.SetMaxOpenConns(1) // single writer; avoids SQLITE_BUSY
