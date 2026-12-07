@@ -1,3 +1,4 @@
+import { settings } from "./settings.jsx";
 // Autocomplete popup for the input: /commands at the start of the line,
 // @nicks and #channels anywhere. (Tab still completes nicks inline.)
 
@@ -54,7 +55,7 @@ export function suggest(value, caret, { nicks = [], channels = [], plugins = [] 
 	} else if (word.startsWith("@") && word.length >= 1) {
 		const w = lw.slice(1);
 		if (nicks.some((n) => n.toLowerCase() === w)) return null; // already complete
-		items = nicks.filter((n) => n.toLowerCase().startsWith(w)).map((n) => ({ label: n, insert: n + " " }));
+		items = nicks.filter((n) => n.toLowerCase().startsWith(w)).map((n) => ({ label: n, insert: n + (start === 0 ? (settings.value.nickPostfix || "") + " " : " ") })); // like Tab: "nick: " starts a line
 	} else if (/^[#&]/.test(word) && word.length >= 2) {
 		if (channels.some((c) => c.toLowerCase() === lw)) return null; // already complete
 		items = channels.filter((c) => c.toLowerCase().startsWith(lw)).map((c) => ({ label: c, insert: c + " " }));

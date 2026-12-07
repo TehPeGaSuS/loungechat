@@ -119,6 +119,8 @@ LoungeChat 0.2.1 (unreleased)
   users on the instance see it automatically (`~lc<n>` counts too).
 
 ### Fixes:
+* The `@` nick popup (handy on phones) adds the nick postfix (`:` by
+  default) when the nick starts the line, like Tab does.
 * Copying across a collapsed group of joins/parts/modes now includes its
   summary line (e.g. `-- → nick joined, 2 modes set`); expanded groups copy
   each line.
