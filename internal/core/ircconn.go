@@ -157,6 +157,21 @@ func (n *NetConn) getBuffer(name, kind string) *bufState {
 }
 
 func (n *NetConn) start() {
+	n.mu.Lock()
+	cfg := *n.cfg
+	err := n.u.m.applyLock(&cfg)
+	if err == nil {
+		*n.cfg = cfg // the admin may have moved the network to another server
+	}
+	n.mu.Unlock()
+	if err != nil {
+		n.status("Not connecting: " + err.Error())
+		n.mu.Lock()
+		n.active = false
+		n.mu.Unlock()
+		n.statusEvent()
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	n.cancel = cancel
 	n.done = make(chan struct{})

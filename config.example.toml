@@ -30,6 +30,18 @@ port = 6697
 tls = true
 
 
+# Uncomment to limit users to these networks (picked from a dropdown; server,
+# port and TLS can't be changed by users). See docs/CONFIG.md.
+#[networks]
+#lock = true
+#
+#[[networks.allowed]]
+#name = "Libera.Chat"
+#host = "irc.libera.chat"
+#port = 6697
+#tls = true
+
+
 [history]
 # Lines per buffer sent to the browser on login/reconnect; older lines load
 # from the database as you scroll up. 0 = load a buffer when it's opened.

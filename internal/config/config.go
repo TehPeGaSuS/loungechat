@@ -145,6 +145,12 @@ type Config struct {
 	Listener Listener `toml:"listener"`
 	// Plugins are separate programs speaking JSON lines (see docs/PLUGINS.md).
 	Plugins []Plugin `toml:"plugin"`
+	// Networks, when locked, limits users to the networks listed here: they
+	// pick one by name; server, port and TLS come from this list.
+	Networks struct {
+		Lock    bool            `toml:"lock"`
+		Allowed []LockedNetwork `toml:"allowed"`
+	} `toml:"networks"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -152,6 +158,25 @@ type Config struct {
 		Port int    `toml:"port" json:"port"`
 		TLS  bool   `toml:"tls" json:"tls"`
 	} `toml:"default_network"`
+}
+
+// LockedNetwork is one network users may connect to when networks are locked.
+type LockedNetwork struct {
+	Name        string `toml:"name" json:"name"`
+	Host        string `toml:"host" json:"host"`
+	Port        int    `toml:"port" json:"port"`
+	TLS         bool   `toml:"tls" json:"tls"`
+	TLSInsecure bool   `toml:"tls_insecure" json:"-"`
+}
+
+// LockedNetwork returns the allowed network with this name (case-insensitive).
+func (c *Config) LockedNetwork(name string) *LockedNetwork {
+	for i := range c.Networks.Allowed {
+		if strings.EqualFold(strings.TrimSpace(name), c.Networks.Allowed[i].Name) {
+			return &c.Networks.Allowed[i]
+		}
+	}
+	return nil
 }
 
 func Load(path string) (*Config, error) {
@@ -194,6 +219,17 @@ func Load(path string) (*Config, error) {
 	case "sqlite", "postgres":
 	default:
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
+	}
+	if c.Networks.Lock && len(c.Networks.Allowed) == 0 {
+		return nil, fmt.Errorf("networks.lock is on but no [[networks.allowed]] is listed")
+	}
+	for i, a := range c.Networks.Allowed {
+		if strings.TrimSpace(a.Name) == "" || strings.TrimSpace(a.Host) == "" {
+			return nil, fmt.Errorf("networks.allowed #%d needs a name and a host", i+1)
+		}
+		if a.Port == 0 {
+			c.Networks.Allowed[i].Port = map[bool]int{true: 6697, false: 6667}[a.TLS]
+		}
 	}
 	return c, nil
 }

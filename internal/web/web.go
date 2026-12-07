@@ -353,8 +353,14 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"defaultNetwork": s.cfg.DefaultNetwork,
-		"uploads":        s.up != nil,
-		"uploadMaxMB":    s.cfg.Uploads.MaxSizeMB,
+		"lockedNetworks": func() any {
+			if !s.cfg.Networks.Lock {
+				return nil
+			}
+			return s.cfg.Networks.Allowed
+		}(),
+		"uploads":     s.up != nil,
+		"uploadMaxMB": s.cfg.Uploads.MaxSizeMB,
 		"uploadProviders": func() any {
 			if s.up == nil {
 				return []any{}

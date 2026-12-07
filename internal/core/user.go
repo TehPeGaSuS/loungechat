@@ -404,6 +404,9 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 		cfg.ClientHost = resolveClientHost(clientIP)
 	}
 	cfg.Enabled = true
+	if err := u.m.applyLock(cfg); err != nil {
+		return err
+	}
 	fillNetworkDefaults(cfg, u.User.Username)
 	if err := checkServer(cfg); err != nil {
 		return err
@@ -452,6 +455,9 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		cfg.ServicesPass = upd.ServicesPass
 	}
 	cfg.Perform, cfg.AutoRejoin, cfg.TLSInsecure = upd.Perform, upd.AutoRejoin, upd.TLSInsecure
+	if err := u.m.applyLock(&cfg); err != nil {
+		return err
+	}
 	cfg.PMBlock, cfg.PMAllow, cfg.PMReply, cfg.PMReplyOff = upd.PMBlock, normAllow(upd.PMAllow), strings.TrimSpace(upd.PMReply), upd.PMReplyOff
 	cfg.JoinDelay = max(0, min(upd.JoinDelay, 300))
 	fillNetworkDefaults(&cfg, u.User.Username)

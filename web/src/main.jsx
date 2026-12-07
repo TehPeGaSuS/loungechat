@@ -722,16 +722,22 @@ const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onc
 function NetworkForm({ net, onClose }) {
 	const [pane, setPane] = useState("connection");
 	const [wsScheme, setWsScheme] = useState(((net?.host || "").match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "");
-	const [defaults, setDefaults] = useState(net || null);
+	const [defaults, setDefaults] = useState(null);
+	const [locked, setLocked] = useState(null); // admin's allowed networks when locked
 	useEffect(() => {
-		if (!net) fetch("/api/config").then((r) => r.json()).then((c) => setDefaults({ ...(c.defaultNetwork || {}), nick: state.username, tls: c.defaultNetwork?.tls ?? true }));
+		fetch("/api/config").then((r) => r.json()).then((c) => {
+			const ln = c.lockedNetworks || null;
+			setLocked(ln);
+			if (net) setDefaults(net);
+			else setDefaults({ ...(ln ? ln[0] : c.defaultNetwork || {}), nick: state.username, tls: (ln ? ln[0] : c.defaultNetwork)?.tls ?? true });
+		});
 	}, [net]);
 	if (!defaults) return null;
 	const submit = (e) => {
 		e.preventDefault();
 		const f = Object.fromEntries(new FormData(e.target));
 		const network = {
-			id: net?.id, name: f.name, host: f.host.trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
+			id: net?.id, name: f.name, host: (f.host || "").trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
 			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
@@ -756,6 +762,16 @@ function NetworkForm({ net, onClose }) {
 						{/* every pane stays mounted (hidden) so one Save submits them all */}
 						<section hidden={pane !== "connection"}>
 							<h2>Connection</h2>
+				{locked ? <>
+				<div class="connect-row"><label>Network</label>
+					<div class="stack">
+						<select class="input" name="name" defaultValue={locked.find((l) => l.name.toLowerCase() === (defaults.name || "").toLowerCase())?.name || locked[0].name}>
+							{locked.map((l) => <option key={l.name} value={l.name}>{l.name} ({l.host}{/^wss?:/i.test(l.host) ? "" : (l.tls ? " +" : " ") + l.port})</option>)}
+						</select>
+						<p class="hint">This server only connects to the networks above; the server, port and TLS are set by the admin.</p>
+					</div>
+				</div>
+				</> : <>
 				<div class="connect-row"><label>Name</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
 				<div class="connect-row"><label>Server</label>
 					<div class="input-wrap">
@@ -768,6 +784,7 @@ function NetworkForm({ net, onClose }) {
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> Use secure connection (TLS)</label></div>
 				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
 				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
+				</>}
 				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? "(unchanged)" : ""} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>

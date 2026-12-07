@@ -23,6 +23,10 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   cloak is set), and **rejoin after kick**.
 - **Blocked users:** the PM blocker for this network (below).
 
+If your admin locked the networks, the Connection pane shows a **Network**
+dropdown instead of name, server, port and TLS; everything else is yours to
+set.
+
 ### Networks without SASL
 
 - **Undernet** has no SASL; its Login on Connect (LoC) uses the server

@@ -2,6 +2,13 @@ LoungeChat 0.2.1 (unreleased)
 =============================
 
 ### Enhancements:
+* **Network locking:** with `[networks] lock = true`, users can only connect
+  to the networks listed under `[[networks.allowed]]`. The form shows a
+  dropdown of those networks; server, port and TLS come from the admin's
+  list and can't be changed (checked on the server, not only hidden).
+  Everything else (nick, identity, SASL, certificate, perform…) stays
+  editable. Existing networks that aren't on the list don't connect, and
+  ones that are follow the admin's server if it changes. See CONFIG.md.
 * **Tighter preview cards:** a picture or video card is as wide as the media
   (a long file name gets "…", full name and size on hover), and in the
   Extended layout cards line up under the message text instead of far to

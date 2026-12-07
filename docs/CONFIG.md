@@ -41,6 +41,31 @@ Pre-fills the "Connect to a network" form.
 | `port` | `6697` |
 | `tls` | `true` |
 
+## `[networks]`
+
+Locks users to a list of networks. Off by default: users connect anywhere.
+
+```toml
+[networks]
+lock = true
+
+[[networks.allowed]]
+name = "PTirc"
+host = "irc.ptirc.org"     # or a ws:// / wss:// URL
+port = 6697                # default 6697 with TLS, 6667 without
+tls = true
+# tls_insecure = true      # skip certificate verification (self-signed)
+```
+
+With `lock` on, the network form offers these networks in a dropdown; the
+server, port and TLS settings are always taken from here, whatever the
+browser sends. Users still set their nick, username, real name, passwords,
+SASL, client certificate and perform. A network already saved that isn't on
+the list (matched by name) doesn't connect and says so in its server buffer;
+one that is uses the server listed here, so moving a network to another
+server only needs a config change and a restart. `[default_network]` is
+ignored while locked.
+
 ## `[history]`
 
 | Key | Default | |
