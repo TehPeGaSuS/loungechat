@@ -169,6 +169,21 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
 	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
 	mux.HandleFunc("GET /avatar/{name}", s.avatarServe)
+	// IRCCloud-style: lc<id> idents ([identd] ident = "id") map to this
+	mux.HandleFunc("GET /avatar-redirect/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		url := ""
+		if err == nil {
+			url = s.st.Avatar(r.Context(), id)
+		}
+		if url == "" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		http.Redirect(w, r, url, http.StatusFound)
+	})
 	mux.HandleFunc("GET /api/avatar-img", func(w http.ResponseWriter, r *http.Request) {
 		if !s.loggedInOrGuest(r, 120) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

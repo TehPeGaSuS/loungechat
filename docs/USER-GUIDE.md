@@ -238,6 +238,11 @@ IRCCloud idents (PTirc does) a picture may not be the person's. An IRCv3
 metadata avatar takes precedence; one that fails to load gives way to the
 IRCCloud picture.
 
+LoungeChat users work the same way when the admin sets `[identd] ident = "id"`:
+they connect as `lc<id>`, and their profile picture shows up for other
+LoungeChat users on the same instance automatically, with no setting. Other
+webchats can show it from `/avatar-redirect/<id>` on the instance.
+
 ## Notifications and highlights
 
 **Typing:** others see when you're typing and you see when they are (*"Fox is

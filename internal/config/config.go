@@ -255,6 +255,13 @@ func Load(path string) (*Config, error) {
 	default:
 		return nil, fmt.Errorf("database.driver must be sqlite or postgres, got %q", c.Database.Driver)
 	}
+	switch c.Identd.Ident {
+	case "":
+		c.Identd.Ident = "username"
+	case "username", "id":
+	default:
+		return nil, fmt.Errorf(`identd.ident must be "username" or "id", got %q`, c.Identd.Ident)
+	}
 	if !c.Public.Enabled && !c.Private.Enabled {
 		return nil, fmt.Errorf("[public] and [private] are both disabled: nothing to serve")
 	}
@@ -360,4 +367,8 @@ type Identd struct {
 	// "force forward 127.0.0.1 1133", or ":113" to run standalone (needs
 	// CAP_NET_BIND_SERVICE).
 	Listen string `toml:"listen"`
+	// Ident is what users connect with: "username" (default) or "id", which
+	// sends lc<user id> so other LoungeChat users can find the avatar at
+	// /avatar-redirect/<id>, like IRCCloud's uid<n>.
+	Ident string `toml:"ident"`
 }

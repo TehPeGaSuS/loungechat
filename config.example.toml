@@ -168,6 +168,9 @@ allow_private = false
 [identd]
 enabled = false
 listen = "127.0.0.1:1133"
+# "id": connect as lc<user id> so others can show your avatar from
+# /avatar-redirect/<id> (IRCCloud-style); "username" (default) uses the login
+# ident = "username"
 
 
 # IRC clients (WeeChat, Goguma, irssi…) can attach to LoungeChat.

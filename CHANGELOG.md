@@ -114,6 +114,10 @@ LoungeChat 0.2.1 (unreleased)
   and the commit, e.g. `v0.2.1-git+b10d984` instead of `v0.2.0-1-gb10d984`.
   The next version comes from the first heading of this file.
 
+* `[identd] ident = "id"`: users connect as `lc<user id>`, IRCCloud-style.
+  Their avatar is served at `/avatar-redirect/<id>`, and other LoungeChat
+  users on the instance see it automatically (`~lc<n>` counts too).
+
 ### Fixes:
 * Copying across a collapsed group of joins/parts/modes now includes its
   summary line (e.g. `-- → nick joined, 2 modes set`); expanded groups copy

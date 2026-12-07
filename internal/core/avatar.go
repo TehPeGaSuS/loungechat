@@ -1,7 +1,10 @@
 package core
 
 import (
+	"fmt"
+
 	"context"
+	"loungechat/internal/config"
 	"regexp"
 	"strings"
 )
@@ -139,10 +142,35 @@ func irccloudAvatar(ident string) string {
 	return ""
 }
 
+// LoungeChat users connect with lc<user id> when [identd] ident = "id"; this
+// instance serves their avatar at /avatar-redirect/<id>.
+var loungeIdent = regexp.MustCompile(`^~?lc(\d+)$`)
+
+func loungeAvatar(ident string) string {
+	if m := loungeIdent.FindStringSubmatch(ident); m != nil {
+		return "/avatar-redirect/" + m[1]
+	}
+	return ""
+}
+
+// IdentFor is the ident a user connects with (see [identd] ident).
+func IdentFor(cfg *config.Config, id int64, username string) string {
+	if cfg.Identd.Ident == "id" {
+		return fmt.Sprintf("lc%d", id)
+	}
+	return identName(username)
+}
+
 // cloudSeen records an IRCCloud user's avatar; browsers show it only when
 // the user turned IRCCloud avatars on. A metadata avatar wins. Caller holds
 // n.mu.
 func (n *NetConn) cloudSeen(nick, ident string) {
+	if url := loungeAvatar(ident); url != "" { // trusted like any ident; metadata wins
+		if _, has := n.avatars[fold(nick)]; !has {
+			n.avatarSet(nick, url)
+		}
+		return
+	}
 	url := irccloudAvatar(ident)
 	if url == "" {
 		return

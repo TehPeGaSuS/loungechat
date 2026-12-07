@@ -17,3 +17,11 @@ func TestIRCCloudAvatar(t *testing.T) {
 		}
 	}
 }
+
+func TestLoungeAvatar(t *testing.T) {
+	for in, want := range map[string]string{"lc7": "/avatar-redirect/7", "~lc42": "/avatar-redirect/42", "lcx": "", "alc7": "", "uid5": ""} {
+		if got := loungeAvatar(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

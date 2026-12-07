@@ -341,7 +341,11 @@ func (n *NetConn) session(ctx context.Context) error {
 	}
 	c.Write("CAP LS 302")
 	c.Writef("NICK %s", n.cfg.Nick)
-	c.Writef("USER %s 0 * :%s", n.cfg.Username, n.cfg.Realname)
+	user := n.cfg.Username
+	if n.u.m.cfg.Identd.Ident == "id" {
+		user = IdentFor(n.u.m.cfg, n.u.User.ID, "")
+	}
+	c.Writef("USER %s 0 * :%s", user, n.cfg.Realname)
 
 	sessCtx, endSess := context.WithCancel(ctx)
 	defer endSess()

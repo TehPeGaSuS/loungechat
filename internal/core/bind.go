@@ -157,7 +157,7 @@ func (m *Manager) dialer(u store.User, n store.Network) (dialFunc, string, error
 		return nil, "", err
 	}
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute, Control: pl.control}
-	ident := identName(u.Username)
+	ident := IdentFor(m.cfg, u.ID, u.Username)
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
 		if err == nil && !pl.allowPrivate {

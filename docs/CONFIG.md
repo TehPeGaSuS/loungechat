@@ -222,6 +222,7 @@ the server's own address.
 |---|---|---|
 | `enabled` | `false` | RFC 1413 ident: answers with the login name (10 characters at most). |
 | `listen` | `"127.0.0.1:1133"` | Use `:113` to run standalone (needs `CAP_NET_BIND_SERVICE`), or keep the default behind oidentd. |
+| `ident` | `"username"` | `"id"` connects every user as `lc<user id>` (e.g. `lc7`), in identd replies and the USER line, so it works without identd too. Like IRCCloud's `uid<n>`: anyone seeing the ident can show the user's avatar from `https://<this instance>/avatar-redirect/<id>`, which redirects to their profile picture (404 if none). |
 
 ## `[listener]`
 
