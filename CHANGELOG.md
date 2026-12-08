@@ -138,6 +138,7 @@ LoungeChat 0.2.1 (unreleased)
   (to copy part of it on a phone) and Quote.
 * A red "New messages" line shows where you stopped reading.
 ### Fixes:
+* The Select text dialog had no background.
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.
 * Copying across a collapsed group of joins/parts/modes now includes its

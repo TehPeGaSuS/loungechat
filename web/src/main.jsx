@@ -465,7 +465,7 @@ function SelectText() {
 	const close = () => (selectText.value = null);
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<div class="confirm select-text">
+			<div class="confirm select-text" role="dialog" aria-label="Select text">
 				<h2>{t.nick}</h2>
 				<p class="select-text-body">{t.text}</p>
 				<div class="actions"><button type="button" onClick={close} autofocus>Close</button></div>
