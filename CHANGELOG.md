@@ -139,6 +139,8 @@ LoungeChat 0.2.1 (unreleased)
   `[time] <nick> text` in the input box).
 * A red "New messages" line shows where you stopped reading.
 ### Fixes:
+* On phones, a long-press with the keyboard open now opens the message menu
+  on the first try (Chrome's own long-press closed the keyboard and lost it).
 * The Select text dialog had no background.
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.

@@ -238,6 +238,55 @@ function Messages({ bufferId, net, buf }) {
 			for (const ev of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) el.removeEventListener(ev, userScroll);
 		};
 	}, []);
+	// Our own long-press (phones): Chrome's opens the keyboard-closing word
+	// selection first, the page resizes under the finger and its contextmenu
+	// never fires. Ours fires a bit earlier and swallows Chrome's.
+	const latest = useRef();
+	latest.current = { net, buf, msgs: h.msgs };
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		let timer = 0, fired = 0, held = false, x0 = 0, y0 = 0;
+		const cancel = () => { clearTimeout(timer); timer = 0; };
+		const start = (e) => {
+			cancel();
+			if (e.touches.length !== 1) return;
+			const t = e.touches[0];
+			x0 = t.clientX; y0 = t.clientY;
+			const target = e.target;
+			timer = setTimeout(() => {
+				timer = 0;
+				fired = Date.now(); held = true;
+				const { net, buf, msgs } = latest.current;
+				const fake = { type: "contextmenu", pointerType: "touch", target, clientX: x0, clientY: y0, shiftKey: false,
+					preventDefault() {}, stopPropagation() {}, currentTarget: target };
+				onMsgClick(fake, net, buf, msgs);
+				getSelection()?.removeAllRanges();
+			}, 450);
+		};
+		const move = (e) => {
+			const t = e.touches[0];
+			if (timer && Math.hypot(t.clientX - x0, t.clientY - y0) > 10) cancel();
+		};
+		const end = (e) => {
+			cancel();
+			if (held) { held = false; e.preventDefault(); } // no click (link open) after our menu
+		};
+		const ctx = (e) => {
+			if (held || Date.now() - fired < 1000) { e.preventDefault(); e.stopImmediatePropagation(); getSelection()?.removeAllRanges(); }
+		};
+		el.addEventListener("touchstart", start, { passive: true });
+		el.addEventListener("touchmove", move, { passive: true });
+		el.addEventListener("touchend", end);
+		el.addEventListener("touchcancel", cancel);
+		el.addEventListener("contextmenu", ctx, true);
+		return () => {
+			cancel();
+			el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
+			el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", cancel);
+			el.removeEventListener("contextmenu", ctx, true);
+		};
+	}, []);
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
