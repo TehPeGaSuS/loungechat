@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
-import { formatIRC, nickColour, stripIRC } from "./format.jsx";
+import { formatIRC, nickColour, stripIRC, linksIn } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
@@ -489,12 +489,20 @@ function quoteLine(text) {
 // selected text keep the browser's own menu.
 function lineMenu(e, buf, msgs) {
 	const touch = e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
-	if (e.target.closest("a[href], img, video") || (!touch && String(getSelection()).trim())) return;
+	if (e.target.closest(touch ? "img, video" : "a[href], img, video") || (!touch && String(getSelection()).trim())) return;
 	if (touch) getSelection()?.removeAllRanges(); // the long-press picked a word
 	const id = e.target.closest(".line[data-id]")?.dataset.id;
 	const m = id && msgs?.find((x) => String(x.id) === id);
 	if (!m || !CHAT.includes(m.type)) return;
-	const items = [];
+	// IRCCloud: who said it on top, then the links, then the message actions
+	const host = buf.users?.find((u) => u.nick.toLowerCase() === (m.nick || "").toLowerCase())?.host;
+	const items = [{ label: host ? `${m.nick} (${host})` : m.nick, icon: "user", title: true, action: () => {} }];
+	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
+	for (const url of linksIn(m.text).slice(0, 3)) {
+		items.push({ label: "Copy link " + short(url.replace(/^https?:\/\//, "")), icon: "list", action: () => navigator.clipboard?.writeText(url) });
+		if (navigator.share) items.push({ label: "Share link…", icon: "send", action: () => navigator.share({ url }).catch(() => {}) });
+	}
+	items.push({ type: "divider" });
 	if (m.msgid && ["message", "action"].includes(m.type) && !findBuffer(buf.id).net?.noReply)
 		items.push({ label: "Reply in thread", icon: "reply", action: () => openThread(buf.id, m.thread || m.msgid) });
 	if (m.msgid && !findBuffer(buf.id).net?.noReact) {

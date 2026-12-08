@@ -134,8 +134,9 @@ LoungeChat 0.2.1 (unreleased)
 * Part and quit lines show the user's `user@host`, like WeeChat:
   `<-- nick (user@host) quit (reason)`.
 * Message menu: right-click a message, or long-press it on a phone, for
-  Reply in thread, React, Select text (to copy part of it on a phone) and
-  Quote (puts `[time] <nick> text` in the input box).
+  `nick (user@host)` on top, Copy link / Share link for its links, Reply in
+  thread, React, Select text (to copy part of it on a phone) and Quote (puts
+  `[time] <nick> text` in the input box).
 * A red "New messages" line shows where you stopped reading.
 ### Fixes:
 * The Select text dialog had no background.

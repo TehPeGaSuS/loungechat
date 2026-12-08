@@ -149,13 +149,16 @@ picker.
 
 ## Message menu
 
-Right-click a message, or long-press it on a phone, for **Reply in thread**,
+Right-click a message, or long-press it on a phone. Like IRCCloud's Android
+app, the menu starts with who said it (`nick (user@host)`), then **Copy link**
+and **Share link…** for each link in it (Share only where the device has a
+share sheet), then **Reply in thread**,
 **React…**, **Select text**
 (shows the message on its own so you can select part of it, with the phone's
 usual handles) and **Quote** (puts `[12:34] <nick> text` in the input box, ready
 to keep typing).
-Links, pictures and selected text keep the browser's own menu; Shift+right-click
-always does.
+On a computer, links, pictures and selected text keep the browser's own
+menu, and Shift+right-click always does.
 
 ## New messages line
 

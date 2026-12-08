@@ -13,6 +13,18 @@ export function colour(n) {
 
 const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&][^\s,\x07]{1,199})/gi;
 
+// linksIn: the URLs in a message, as linkify would link them.
+export function linksIn(text) {
+	const out = [];
+	for (const m of stripIRC(text || "").matchAll(URL_RE)) {
+		if (m[2]) continue;
+		let url = m[0];
+		while (/[.,;:!?'")\]]$/.test(url) && !(url.endsWith(")") && url.includes("("))) url = url.slice(0, -1);
+		out.push(url.startsWith("www.") ? "https://" + url : url);
+	}
+	return [...new Set(out)];
+}
+
 function linkify(text, key, opts) {
 	const out = [];
 	let last = 0;
