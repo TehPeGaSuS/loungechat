@@ -147,6 +147,18 @@ chips under the message (`👍 3`); hover one to see who reacted, click it to
 add or take back yours. Hover a message and click the smiley for a quick
 picker.
 
+## Message menu
+
+Right-click a message, or long-press it on a phone, for **Reply in thread**,
+**React…**, **Copy text** and **Quote** (puts `<nick> text` in the input box).
+Links, pictures and selected text keep the browser's own menu; Shift+right-click
+always does.
+
+## New messages line
+
+When you open a buffer with unread lines, a red **New messages** line marks
+where you stopped reading. It moves when you leave and come back.
+
 ## Search and highlights
 
 The **magnifier** in the channel header (or **Ctrl+F**) searches this

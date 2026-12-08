@@ -972,3 +972,6 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 }
 .admin-avatar { width: 24px; height: 24px; object-fit: cover; border-radius: var(--avatar-radius, 50%); flex: none; }
 .admin-check { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+/* "New messages": where you stopped reading (IRCCloud) */
+.unread-marker { display: flex; align-items: center; gap: 10px; margin: 6px 16px; color: var(--danger); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.unread-marker::before { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .6; }

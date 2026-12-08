@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
+	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -22,7 +22,7 @@ import { IgnoreWindow } from "./ignores.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
-import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker } from "./thread.jsx";
+import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestStart } from "./guestpage.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
@@ -281,7 +281,7 @@ function Messages({ bufferId, net, buf }) {
 
 	let lastDay = "";
 	return (
-		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf)}>
+		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf, h.msgs)}>
 			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
 			{h.waiting && <p class="loading">Fetching older messages from the server…</p>}
 			{!h.loaded && <p class="loading">Loading…</p>}
@@ -303,6 +303,7 @@ function Messages({ bufferId, net, buf }) {
 					run = null;
 				};
 				const add = (el) => (run ? run.kids.push(el) : items.push(el));
+				let marker = h.marker != null && h.msgs.some((x) => x.id > h.marker && !x.self) ? h.marker : null;
 				for (const g of groupMessages(h.msgs, reveal)) {
 					if (g.hiddenIgnored) {
 						closeRun();
@@ -314,6 +315,12 @@ function Messages({ bufferId, net, buf }) {
 						continue;
 					}
 					const first = g.msgs ? g.msgs[0] : g;
+					if (marker != null && first.id > marker) {
+						marker = null;
+						closeRun();
+						items.push(<div class="unread-marker" key="unread"><span>New messages</span></div>);
+						prev = null;
+					}
 					const d = day(first.time);
 					if (d !== lastDay) {
 						lastDay = d;
@@ -440,11 +447,44 @@ function Condensed({ msgs }) {
 	);
 }
 
-function onMsgClick(e, net, buf) {
+function onMsgClick(e, net, buf, msgs) {
 	const nickEl = e.target.closest("[data-nick]");
 	if (nickEl) return openMenu(e, userMenu(buf, net, nickEl.dataset.nick));
 	const chanEl = e.target.closest("[data-chan]");
 	if (chanEl) return openMenu(e, inlineChannelMenu(net, buf, chanEl.dataset.chan));
+	if (e.type === "contextmenu") lineMenu(e, buf, msgs);
+}
+
+// quoteLine puts "<nick> text" in the input box, after what's there.
+function quoteLine(nick, text) {
+	const ta = document.querySelector(".chat-input textarea");
+	if (!ta) return;
+	ta.value = (ta.value ? ta.value.replace(/\s*$/, " ") : "") + `<${nick}> ${text} `;
+	ta.dispatchEvent(new Event("input", { bubbles: true }));
+	ta.focus();
+}
+
+// lineMenu: right-click on a message, or a long-press on a phone (which the
+// browser turns into a contextmenu event): Reply, React, Copy. Links and
+// selected text keep the browser's own menu.
+function lineMenu(e, buf, msgs) {
+	const touch = e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
+	if (e.target.closest("a[href], img, video") || (!touch && String(getSelection()).trim())) return;
+	if (touch) getSelection()?.removeAllRanges(); // the long-press picked a word
+	const id = e.target.closest(".line[data-id]")?.dataset.id;
+	const m = id && msgs?.find((x) => String(x.id) === id);
+	if (!m || !CHAT.includes(m.type)) return;
+	const items = [];
+	if (m.msgid && ["message", "action"].includes(m.type) && !findBuffer(buf.id).net?.noReply)
+		items.push({ label: "Reply in thread", icon: "reply", action: () => openThread(buf.id, m.thread || m.msgid) });
+	if (m.msgid && !findBuffer(buf.id).net?.noReact) {
+		const x = e.clientX, y = e.clientY;
+		items.push({ label: "React…", icon: "smile", action: () => (reactPicker.value = { bufferId: buf.id, msgid: m.msgid, x, y }) });
+	}
+	const plain = stripIRC(m.text || "");
+	items.push({ label: "Copy text", icon: "list", action: () => navigator.clipboard?.writeText(plain) });
+	items.push({ label: "Quote", icon: "edit", action: () => quoteLine(m.nick, plain) });
+	openMenu(e, items);
 }
 
 function UserList({ buf, net }) {
@@ -870,6 +910,7 @@ function App() {
 	useEffect(() => {
 		const onFocus = () => {
 			const h = getHistory(activeId.value);
+			noteMarker(activeId.value, true);
 			if (h.msgs.length && !h.detached) markRead(activeId.value, newestId(h));
 		};
 		window.addEventListener("focus", onFocus);

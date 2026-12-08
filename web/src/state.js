@@ -450,9 +450,19 @@ export function markRead(id, msgId) {
 	bump();
 }
 
+// noteMarker remembers where the "New messages" line goes: after the last
+// line read, when there's something unread. keep=false clears an old one.
+export function noteMarker(id, keep) {
+	const { buf } = findBuffer(id);
+	const h = hist(id);
+	if (buf?.unread > 0) h.marker = buf.lastRead || 0;
+	else if (!keep) h.marker = null;
+}
+
 export function setActive(id) {
 	activeId.value = id;
 	localStorage.setItem("lc.active", String(id));
+	noteMarker(id, false);
 	const h = hist(id);
 	if (!h.loaded) loadHistory(id);
 	if (h.msgs.length && !h.detached) markRead(id, newestId(h));
