@@ -857,7 +857,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			return
 		}
 		delete(b.Users, fold(from))
-		n.addMsg(b, &store.Message{Time: t, Type: "part", Nick: from, Text: m.Param(1), Self: self})
+		n.addMsg(b, &store.Message{Time: t, Type: "part", Nick: from, Text: withHost(m.Prefix, m.Param(1)), Self: self})
 		if self {
 			clear(b.Users)
 			n.partSelf(b)
@@ -908,7 +908,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
 				delete(b.Users, fold(from))
-				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: m.Trailing()})
+				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: withHost(m.Prefix, m.Trailing())})
 				n.sendUsers(b)
 			}
 		}
@@ -1547,4 +1547,13 @@ func dropEchoedCounts(params []string) []string {
 		}
 	}
 	return params[len(params)-1:]
+}
+
+// withHost puts user@host before a part/quit reason, split by \x1f (never
+// sent on IRC), so the client can show "nick (user@host) quit (reason)".
+func withHost(p *irc.Prefix, reason string) string {
+	if p == nil || p.User == "" || p.Host == "" {
+		return reason
+	}
+	return p.User + "@" + p.Host + "\x1f" + reason
 }

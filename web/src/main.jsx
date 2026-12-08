@@ -89,8 +89,10 @@ function Line({ m, cont }) {
 			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}{m.target && <span class="notice-target">:{m.target}</span>}-</span></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
-		case "part": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} left{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
-		case "quit": body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} quit{m.text && <> ({formatIRC(m.text)})</>}</span></>; break;
+		case "part": case "quit": {
+			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} {host && <span class="host">({host}) </span>}{m.type === "part" ? "left" : "quit"}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
+		}
 		case "kick": {
 			const [victim, ...reason] = m.text.split(" ");
 			body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;

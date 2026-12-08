@@ -167,6 +167,7 @@ class Guest {
 		const p = (i) => m.params[i] ?? "";
 		const last = m.params[m.params.length - 1] ?? "";
 		if (m.prefix?.user) this.hosts.set(fold(from), m.prefix.user + "@" + m.prefix.host);
+		const uh = m.prefix?.user && m.prefix.host ? m.prefix.user + "@" + m.prefix.host + "\x1f" : "";
 		switch (m.command) {
 			case "PING": this.raw("PONG :" + last); return;
 			case "CAP": return this.cap(m);
@@ -253,7 +254,7 @@ class Guest {
 				const b = this.buffers.get(fold(p(0)));
 				if (!b) return;
 				this.users.get(b.id)?.delete(fold(from));
-				this.add(b, { time: t, type: "part", nick: from, text: p(1), self });
+				this.add(b, { time: t, type: "part", nick: from, text: uh + p(1), self });
 				if (self) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
 				this.sendUsers(b);
 				return;
@@ -273,7 +274,7 @@ class Guest {
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
 					if (u?.delete(fold(from)) || (b.kind === "query" && fold(b.name) === fold(from))) {
-						this.add(b, { time: t, type: "quit", nick: from, text: last });
+						this.add(b, { time: t, type: "quit", nick: from, text: uh + last });
 						if (u) this.sendUsers(b);
 					}
 				}

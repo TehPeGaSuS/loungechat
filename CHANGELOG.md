@@ -131,6 +131,8 @@ LoungeChat 0.2.1 (unreleased)
   renewed certificate to where the IRC listener reads it, owned by the
   LoungeChat user (see IRC-CLIENTS.md).
 
+* Part and quit lines show the user's `user@host`, like WeeChat:
+  `<-- nick (user@host) quit (reason)`.
 ### Fixes:
 * The `@` nick popup (handy on phones) adds the nick postfix (`:` by
   default) when the nick starts the line, like Tab does.
