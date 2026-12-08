@@ -975,3 +975,4 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 /* "New messages": where you stopped reading (IRCCloud) */
 .unread-marker { display: flex; align-items: center; gap: 10px; margin: 6px 16px; color: var(--danger); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .unread-marker::before { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .6; }
+.select-text-body { white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; max-height: 60vh; overflow: auto; }

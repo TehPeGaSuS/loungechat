@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
 import { formatIRC, nickColour, stripIRC } from "./format.jsx";
@@ -455,6 +456,24 @@ function onMsgClick(e, net, buf, msgs) {
 	if (e.type === "contextmenu") lineMenu(e, buf, msgs);
 }
 
+// Select text: the message alone in a dialog, where the phone's own
+// long-press selection (handles, Copy/Share bar) works as usual.
+const selectText = signal(null);
+function SelectText() {
+	const t = selectText.value;
+	if (!t) return null;
+	const close = () => (selectText.value = null);
+	return (
+		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
+			<div class="confirm select-text">
+				<h2>{t.nick}</h2>
+				<p class="select-text-body">{t.text}</p>
+				<div class="actions"><button type="button" onClick={close} autofocus>Close</button></div>
+			</div>
+		</div>
+	);
+}
+
 // quoteLine puts "<nick> text" in the input box, after what's there.
 function quoteLine(nick, text) {
 	const ta = document.querySelector(".chat-input textarea");
@@ -481,8 +500,10 @@ function lineMenu(e, buf, msgs) {
 		const x = e.clientX, y = e.clientY;
 		items.push({ label: "React…", icon: "smile", action: () => (reactPicker.value = { bufferId: buf.id, msgid: m.msgid, x, y }) });
 	}
-	const plain = stripIRC(m.text || "");
-	items.push({ label: "Copy text", icon: "list", action: () => navigator.clipboard?.writeText(plain) });
+	const plain = stripIRC(m.text || "").replace(/\s*\n\s*/g, " ");
+	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
+	items.push({ label: "Copy message", icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
+	items.push({ label: "Select text", icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
 	items.push({ label: "Quote", icon: "edit", action: () => quoteLine(m.nick, plain) });
 	openMenu(e, items);
 }
@@ -1053,6 +1074,7 @@ function App() {
 			<ConfirmDialog />
 			<WhoisDialog />
 			<ReactPicker />
+			<SelectText />
 			<PMWindow />
 			<IgnoreWindow />
 			<PasteDialog />

@@ -150,7 +150,9 @@ picker.
 ## Message menu
 
 Right-click a message, or long-press it on a phone, for **Reply in thread**,
-**React…**, **Copy text** and **Quote** (puts `<nick> text` in the input box).
+**React…**, **Copy message** (copies `[12:34] <nick> text`), **Select text**
+(shows the message on its own so you can select part of it, with the phone's
+usual handles) and **Quote** (puts `<nick> text` in the input box).
 Links, pictures and selected text keep the browser's own menu; Shift+right-click
 always does.
 
