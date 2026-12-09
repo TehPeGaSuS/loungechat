@@ -153,7 +153,7 @@ LoungeChat 0.2.1 (unreleased)
 * Docs: plugins run as LoungeChat's OS user (the API limits are not a
   sandbox); with `ident = "id"`, log in to bouncers with SASL.
 * **Code formatting:** like IRCCloud, text between `backticks` shows as inline code and ```triple backticks``` as a code block (Settings → Appearance → Show code formatting, on by default). Only the display changes.
-* **Message menu:** Copy message is back, next to Quote.
+* **Message menu:** Copy message is back (`[12:34] <nick> text`), and Quote now puts `> <nick> text` in the input box, like IRCCloud.
 
 ### Fixes:
 * A read marker can only point at a line of its own buffer (a crafted id of

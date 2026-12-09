@@ -528,7 +528,9 @@ function SelectText() {
 function quoteLine(text) {
 	const ta = document.querySelector(".chat-input textarea");
 	if (!ta) return;
-	ta.value = (ta.value ? ta.value.replace(/\s*$/, " ") : "") + text + " ";
+	// "> " quotes go on their own line, so what you type next isn't part of it
+	const nl = text.startsWith("> ");
+	ta.value = (ta.value ? ta.value.replace(/\s*$/, nl ? "\n" : " ") : "") + text + (nl ? "\n" : " ");
 	ta.dispatchEvent(new Event("input", { bubbles: true }));
 	ta.focus();
 }
@@ -562,7 +564,7 @@ function lineMenu(e, buf, msgs) {
 	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
 	items.push({ label: "Select text", icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
 	items.push({ label: "Copy message", icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
-	items.push({ label: "Quote", icon: "list", action: () => quoteLine(`[${time(m.time)}] ${who} ${plain}`) });
+	items.push({ label: "Quote", icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
 	openMenu(e, items);
 }
 

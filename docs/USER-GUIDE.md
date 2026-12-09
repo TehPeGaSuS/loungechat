@@ -156,7 +156,7 @@ and **Share link…** for each link in it (Share only where the device has a
 share sheet), then **Reply in thread**,
 **React…**, **Select text**
 (shows the message on its own so you can select part of it, with the phone's
-usual handles), **Copy message** (copies `[12:34] <nick> text`) and **Quote** (puts `[12:34] <nick> text` in the input box, ready
+usual handles), **Copy message** (copies `[12:34] <nick> text`) and **Quote** (puts `> <nick> text` in the input box, IRCCloud style, ready
 to keep typing).
 
 Text between `backticks` is shown as inline code and text between
