@@ -311,7 +311,7 @@ func (u *UserState) MarkRead(bufferID, msgID int64) {
 		return
 	}
 	n.mu.Lock()
-	if msgID != b.LastRead && u.m.store.IsLater(context.Background(), msgID, b.LastRead) {
+	if msgID != b.LastRead && u.m.store.IsLater(context.Background(), b.ID, msgID, b.LastRead) {
 		b.LastRead = msgID
 		u.m.store.SetLastRead(context.Background(), b.ID, msgID)
 	}

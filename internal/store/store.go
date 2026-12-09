@@ -1658,13 +1658,15 @@ func (s *Store) SetNetworkNick(ctx context.Context, id, userID int64, nick strin
 
 // IsLater reports whether message a comes after message b in (time, id)
 // order, the order unread lines are counted in. b == 0 means "nothing read".
-func (s *Store) IsLater(ctx context.Context, a, b int64) bool {
-	if b <= 0 {
-		return a > 0
-	}
+func (s *Store) IsLater(ctx context.Context, bufferID, a, b int64) bool {
 	var at, bt int64
-	if s.queryRow(ctx, `SELECT time FROM messages WHERE id = ?`, a).Scan(&at) != nil {
+	// a must be a line of this buffer: a read marker can't point at (and so
+	// reveal the time of) another user's message
+	if s.queryRow(ctx, `SELECT time FROM messages WHERE id = ? AND buffer_id = ?`, a, bufferID).Scan(&at) != nil {
 		return false
+	}
+	if b <= 0 {
+		return true
 	}
 	if s.queryRow(ctx, `SELECT time FROM messages WHERE id = ?`, b).Scan(&bt) != nil {
 		return true // the old marker is gone (retention): any real line is later

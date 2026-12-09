@@ -153,6 +153,8 @@ LoungeChat 0.2.1 (unreleased)
 * Docs: plugins run as LoungeChat's OS user (the API limits are not a
   sandbox); with `ident = "id"`, log in to bouncers with SASL.
 ### Fixes:
+* A read marker can only point at a line of its own buffer (a crafted id of
+  another user's message could reveal when it was sent).
 * Ignored users could still highlight you (and send a push) with INVITE.
 * Locked networks: the WEBIRC hostname was looked up before the network's
   host was filled in, so it was missing.
