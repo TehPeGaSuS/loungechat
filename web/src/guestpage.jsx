@@ -49,8 +49,7 @@ export function GuestStart() {
 				<input class="input" name="saslPass" type="password" placeholder="Password" autocomplete="current-password" required />
 			</>}
 			<button class="btn">Connect{net ? ` to ${net.name}` : ""}</button>
-			<p class="login-text">You connect straight to {net?.name || "the network"}: nothing is kept here once you close the tab.
-				{pc.uploads && ` Files you send are deleted after ${pc.uploadHours} hours.`}</p>
+			<p class="login-text">You'll chat on {net?.name || "the network"} directly from your browser. Nothing is saved on this server{pc.uploads ? `, and files you send are removed after ${pc.uploadHours} hours.` : "."}</p>
 			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
 			{serverCfg.value.private && <p class="login-text"><a href="/private">Log in with a {brand().name} account</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
