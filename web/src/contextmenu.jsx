@@ -13,7 +13,7 @@ import { formatIRC } from "./format.jsx";
 export const menu = signal(null); // {x, y, items}
 
 // UserCard: the top of a nick's menu, IRCCloud style: their picture (when
-// they have one), nick, real name, user@host and account.
+// they have one), nick, (user@host), real name and account.
 function UserCard({ net, nick }) {
 	useEffect(() => { send({ type: "user_info", networkId: net.id, username: nick }); }, [net.id, nick]);
 	const i = userInfo.value?.networkId === net.id && userInfo.value?.nick === nick ? userInfo.value : null;
@@ -22,8 +22,8 @@ function UserCard({ net, nick }) {
 		<li class="user-card" role="presentation">
 			{pic && <img class="user-card-pic" src={pic} alt="" referrerpolicy="no-referrer" />}
 			<div class="user-card-nick">{nick}</div>
+			{i?.host && <div class="user-card-line mono">({i.host})</div>}
 			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
-			{i?.host && <div class="user-card-line mono">{i.host}</div>}
 			{i?.account && <div class="user-card-line">Logged in as <strong>{i.account}</strong></div>}
 		</li>
 	);
