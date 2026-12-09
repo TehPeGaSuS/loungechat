@@ -138,6 +138,8 @@ LoungeChat 0.2.1 (unreleased)
   thread, React, Select text (to copy part of it on a phone) and Quote (puts
   `[time] <nick> text` in the input box).
 * A red "New messages" line shows where you stopped reading.
+* Guest mode: with "I have an account" ticked, the Account field may stay
+  empty and your nick is used, so most people only type the password.
 ### Fixes:
 * On phones, a long-press with the keyboard open now opens the message menu
   on the first try (Chrome's own long-press closed the keyboard and lost it).

@@ -14,6 +14,7 @@ export function GuestStart() {
 	const q = new URLSearchParams(location.search);
 	const [account, setAccount] = useState(false);
 	const [netIdx, setNetIdx] = useState(0);
+	const [nickNow, setNickNow] = useState(() => q.get("nick") || localStorage.getItem("lc.guestNick") || randomNick(serverCfg.value.public?.nick));
 	if (!("public" in serverCfg.value)) return null; // config still loading
 	if (!pc) return <div class="login-page"><p class="login">Guest chat is disabled on this server.</p></div>;
 	const nets = pc.networks || [];
@@ -28,7 +29,7 @@ export function GuestStart() {
 		startGuest({
 			network: net, nick, realname: String(f.get("realname") || "").trim(),
 			channels: String(f.get("channels") || "").split(/[\s,]+/).filter(Boolean).map((c) => /^[#&]/.test(c) ? c : "#" + c),
-			sasl: account && f.get("saslUser") ? { user: String(f.get("saslUser")), pass: String(f.get("saslPass")) } : null,
+			sasl: account ? { user: String(f.get("saslUser") || "").trim() || nick, pass: String(f.get("saslPass")) } : null,
 		});
 	};
 	return (
@@ -40,11 +41,11 @@ export function GuestStart() {
 				</select>
 			)}
 			<input class="input" name="nick" placeholder="Nick" maxLength="30" required autofocus autocomplete="nickname"
-				defaultValue={q.get("nick") || localStorage.getItem("lc.guestNick") || randomNick(pc.nick)} />
+				value={nickNow} onInput={(e) => setNickNow(e.target.value)} />
 			<input class="input" name="channels" placeholder="Channels (comma separated)" defaultValue={chans} key={netIdx} />
-			<label class="check"><input type="checkbox" checked={account} onChange={(e) => setAccount(e.target.checked)} /> I have an account</label>
+			<label class="check"><input type="checkbox" checked={account} onChange={(e) => { setAccount(e.target.checked); if (e.target.checked) setTimeout(() => document.querySelector('.login [name="saslPass"]')?.focus()); }} /> I have an account</label>
 			{account && <>
-				<input class="input" name="saslUser" placeholder="Account" autocomplete="username" required />
+				<input class="input" name="saslUser" placeholder={`Account (${nickNow.trim() || "your nick"})`} title="Leave empty to use your nick" autocomplete="username" />
 				<input class="input" name="saslPass" type="password" placeholder="Password" autocomplete="current-password" required />
 			</>}
 			<button class="btn">Connect{net ? ` to ${net.name}` : ""}</button>
