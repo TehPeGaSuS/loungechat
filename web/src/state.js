@@ -320,7 +320,7 @@ function handle(ev) {
 			break;
 		}
 		case "whois":
-			if ((settings.value?.whoisOutput || "popup") === "popup") whoisPopup.value = { netId: ev.networkId, ...ev.whois };
+			if ((settings.value?.whoisOutput || "popup") !== "query") whoisPopup.value = { netId: ev.networkId, ...ev.whois };
 			break;
 		case "user_info":
 			userInfo.value = ev;

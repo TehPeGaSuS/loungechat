@@ -141,6 +141,8 @@ LoungeChat 0.2.1 (unreleased)
 * Guest mode: with "I have an account" ticked, the Account field may stay
   empty and your nick is used, so most people only type the password.
 ### Fixes:
+* WHOIS in popup mode no longer also prints every line in the server buffer
+  (like IRCCloud); the "Server buffer" choice is now "Popup + server buffer".
 * On phones, a long-press with the keyboard open now opens the message menu
   on the first try (Chrome's own long-press closed the keyboard and lost it).
 * The Select text dialog had no background.

@@ -273,10 +273,10 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			switch n.u.highlightRules().whois {
 			case "query":
 				req.buf = n.getBuffer(first, "query").ID
-			case "server":
-				req.buf = 0 // server buffer
-			default: // popup; the lines go to the server buffer too
+			case "server": // popup + the lines in the server buffer
 				req.buf, req.info = 0, &WhoisInfo{Nick: first}
+			default: // popup only, like IRCCloud
+				req.buf, req.info, req.only = 0, &WhoisInfo{Nick: first}, true
 			}
 			n.whoisTo[fold(first)] = req
 			n.mu.Unlock()

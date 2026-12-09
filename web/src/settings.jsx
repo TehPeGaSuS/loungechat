@@ -322,7 +322,7 @@ function General() {
 			</label>
 			<h2>WHOIS replies</h2>
 			<div class="segmented">
-				{[["popup", "Popup"], ["query", "Query"], ["server", "Server buffer"]].map(([v, l]) => (
+				{[["popup", "Popup"], ["query", "Query"], ["server", "Popup + server buffer"]].map(([v, l]) => (
 					<button key={v} class={(settings.value.whoisOutput || "popup") === v ? "selected" : ""} onClick={() => setSetting("whoisOutput", v)}>{l}</button>
 				))}
 			</div>

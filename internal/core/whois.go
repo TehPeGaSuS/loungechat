@@ -84,6 +84,7 @@ type whoisReq struct {
 	buf  int64
 	at   time.Time
 	info *WhoisInfo // collected for the popup, sent on 318/369
+	only bool       // popup only: no lines in the buffers
 }
 
 // WhoisInfo is a WHOIS reply gathered for the IRCCloud-style popup.
@@ -170,6 +171,9 @@ func (n *NetConn) whoisPrint(m *irc.Message, nick, cmd string, t int64, text str
 		if req.info != nil {
 			n.u.broadcast(Event{Type: "whois", NetworkID: n.cfg.ID, Whois: req.info})
 		}
+	}
+	if req.only {
+		return true // popup: the dialog shows it, nothing in the buffers
 	}
 	if b == nil {
 		return false

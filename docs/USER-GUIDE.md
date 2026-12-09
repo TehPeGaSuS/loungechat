@@ -120,7 +120,7 @@ shortcuts, every command and the version.
 | `/topic [text]`, `/mode …`, `/invite <nick>`, `/kick <nick> [reason]` | |
 | `/op`, `/deop`, `/voice`, `/devoice <nick…>` | |
 | `/banlist`, `/list` | |
-| `/whois <nick>` (`/wi`), `/wii <nick>` | User information; `/wii` asks their server too, for idle and sign-on time. In a query the nick can be left out. Where the reply goes is set in **Settings → General → WHOIS replies**: a popup (default), a query with them, or the server buffer. |
+| `/whois <nick>` (`/wi`), `/wii <nick>` | User information; `/wii` asks their server too, for idle and sign-on time. In a query the nick can be left out. Where the reply goes is set in **Settings → General → WHOIS replies**: a popup only (default, like IRCCloud), a query with them, or the popup plus the lines in the server buffer. |
 | `/away [message]`, `/ctcp <nick> <what>` | |
 | `/nick <new>` | |
 | `/ignore [mask] [duration] [#chan…]`, `/unignore <nick\|mask\|number>` | Ignore list; `/ignore` alone lists it. |
