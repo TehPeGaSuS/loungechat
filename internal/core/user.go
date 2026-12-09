@@ -401,12 +401,12 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	cfg.UserID = u.User.ID
 	cfg.ClientIP = clientIP
+	cfg.Enabled = true
+	if err := u.m.applyLock(cfg); err != nil { // first: a locked network fills in the host
+		return err
+	}
 	if clientIP != "" && u.m.cfg.WebIRCFor(serverHost(cfg.Host)) != nil {
 		cfg.ClientHost = resolveClientHost(clientIP)
-	}
-	cfg.Enabled = true
-	if err := u.m.applyLock(cfg); err != nil {
-		return err
 	}
 	fillNetworkDefaults(cfg, u.User.Username)
 	if err := checkServer(cfg); err != nil {

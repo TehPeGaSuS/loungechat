@@ -265,6 +265,14 @@ func Load(path string) (*Config, error) {
 	if !c.Public.Enabled && !c.Private.Enabled {
 		return nil, fmt.Errorf("[public] and [private] are both disabled: nothing to serve")
 	}
+	if c.Public.Enabled && c.Public.Uploads {
+		if c.Public.UploadTTL.Duration <= 0 {
+			return nil, fmt.Errorf("public.upload_ttl must be more than 0 when guest uploads are on (files would never expire)")
+		}
+		if c.Public.UploadMaxMB <= 0 || c.Public.UploadQuotaMB <= 0 {
+			return nil, fmt.Errorf("public.upload_max_mb and public.upload_quota_mb must be more than 0 when guest uploads are on (set uploads = false instead)")
+		}
+	}
 	if c.Public.Enabled {
 		if len(c.Public.Networks) == 0 {
 			return nil, fmt.Errorf("[public] is enabled but no [[public.networks]] is listed")

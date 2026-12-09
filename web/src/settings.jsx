@@ -370,8 +370,8 @@ function Account() {
 			<h2>Change password</h2>
 			<form class="password-form" onSubmit={submit}>
 				<input class="input" name="old" type="password" placeholder="Enter current password" autocomplete="current-password" required />
-				<input class="input" name="new" type="password" placeholder="Enter desired new password" autocomplete="new-password" minLength="6" required />
-				<input class="input" name="verify" type="password" placeholder="Repeat new password" autocomplete="new-password" minLength="6" required />
+				<input class="input" name="new" type="password" placeholder="Enter desired new password" autocomplete="new-password" minLength="8" required />
+				<input class="input" name="verify" type="password" placeholder="Repeat new password" autocomplete="new-password" minLength="8" required />
 				{accountMsg.value && <p class={accountMsg.value.error ? "err" : "ok"}>{accountMsg.value.error || accountMsg.value.ok}</p>}
 				<div><button class="btn">Change password</button></div>
 			</form>

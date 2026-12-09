@@ -519,6 +519,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		switch m.Command {
 		case "PRIVMSG", "NOTICE", "JOIN", "PART", "KICK", "TOPIC", "MODE", "TAGMSG":
 			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, m.Param(0))
+		case "INVITE":
+			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, m.Param(1))
 		case "QUIT", "NICK", "AWAY", "CHGHOST":
 			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, "")
 		}

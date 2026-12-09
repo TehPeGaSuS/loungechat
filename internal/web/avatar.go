@@ -50,7 +50,7 @@ func (s *Server) avatarBase(r *http.Request) string {
 		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")
 	}
 	scheme := "http"
-	if r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
+	if s.isHTTPS(r) {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host

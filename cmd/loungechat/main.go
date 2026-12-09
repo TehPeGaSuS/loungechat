@@ -151,8 +151,8 @@ func readPasswordHash() string {
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		pw = strings.TrimRight(line, "\r\n")
 	}
-	if len(pw) < 6 {
-		log.Fatal("password must be at least 6 characters")
+	if len(pw) < 8 {
+		log.Fatal("password must be at least 8 characters")
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	if err != nil {
@@ -210,7 +210,7 @@ func serve(cfg *config.Config, st *store.Store) {
 			return uploads.Prefs{Provider: p, Expiry: e, Options: o}
 		}
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		log.Printf("LoungeChat %s listening on http://%s (%s)", core.Version, cfg.Listen, cfg.Database.Driver)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

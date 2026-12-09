@@ -7,17 +7,23 @@ import { ThemePicker } from "./theme.jsx";
 import { setSetting } from "./settings.jsx";
 import { startGuest } from "./guest.js";
 
-const randomNick = (pat) => (pat || "Guest?????").replace(/\?/g, () => String(Math.floor(Math.random() * 10)));
+const randomNick = (pat, seed) => {
+	let x = Math.floor(seed * 1e9);
+	return (pat || "Guest?????").replace(/\?/g, () => String((x = (x * 1103515245 + 12345) % 2147483648) % 10));
+};
 
 export function GuestStart() {
 	const pc = serverCfg.value.public;
 	const q = new URLSearchParams(location.search);
 	const [account, setAccount] = useState(false);
 	const [netIdx, setNetIdx] = useState(0);
-	const [nickNow, setNickNow] = useState(() => q.get("nick") || localStorage.getItem("lc.guestNick") || randomNick(serverCfg.value.public?.nick));
+	const [typed, setNickNow] = useState(null);
+	const [rnd] = useState(() => Math.random()); // keeps the random nick stable across renders
 	if (!("public" in serverCfg.value)) return null; // config still loading
 	if (!pc) return <div class="login-page"><p class="login">Guest chat is disabled on this server.</p></div>;
 	const nets = pc.networks || [];
+	// the config is loaded by now, so the admin's [public] nick pattern is known
+	const nickNow = typed ?? (q.get("nick") || localStorage.getItem("lc.guestNick") || randomNick(pc.nick, rnd));
 	const net = nets[netIdx] || nets[0];
 	const chans = q.get("channel") || q.get("channels") || (net?.channels || []).join(",");
 	const submit = (e) => {

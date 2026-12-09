@@ -39,6 +39,14 @@ plugin in plain Python.
 - See lines from users the user ignores, or private messages the PM
   blocker held back.
 
+These limits are what the **plugin API** allows. A plugin is still a
+program running as the same OS user as LoungeChat, not a sandbox: a
+malicious one could read files that account can read (the config, the
+database) and open its own network connections. Only install plugins you
+trust, as you would any program on the server, or run LoungeChat (and so its
+plugins) under a dedicated account, container or systemd unit with
+`ProtectHome=`, `ReadOnlyPaths=` and similar restrictions.
+
 ## Scopes
 
 | scope | gives |

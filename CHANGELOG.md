@@ -142,7 +142,27 @@ LoungeChat 0.2.1 (unreleased)
   empty and your nick is used, so most people only type the password.
 * "User information" in the nick and query menus asks the user's own server
   (`WHOIS nick nick`), so idle and sign-on time show for remote users too.
+* The session cookie is marked `Secure` whenever the page was reached over
+  HTTPS, even if `secure_cookies` was left off.
+* Passwords must now be at least 8 characters (was 6). Existing passwords
+  keep working.
+* At most 16 media-proxy requests and 3 uploads in flight per IP (IPv6 /64)
+  at once; idle HTTP keep-alive connections close after 2 minutes.
+* `[public] upload_ttl`, `upload_max_mb` and `upload_quota_mb` must be more
+  than 0 when guest uploads are on; LoungeChat refuses to start otherwise.
+* Docs: plugins run as LoungeChat's OS user (the API limits are not a
+  sandbox); with `ident = "id"`, log in to bouncers with SASL.
 ### Fixes:
+* Ignored users could still highlight you (and send a push) with INVITE.
+* Locked networks: the WEBIRC hostname was looked up before the network's
+  host was filled in, so it was missing.
+* Attached IRC clients could silently lose capabilities (away-notify,
+  multi-prefix…) when they reattached while the network was reconnecting.
+  `CAP LS 302` now also counts as cap-notify.
+* Guest page: the `[public] nick` pattern was ignored on a first visit.
+* Guest mode: a taken nick no longer loops on NICK until the server drops
+  the connection when the network's NICKLEN is short.
+* Guest mode: backslashes in reply/react tag values are escaped.
 * WHOIS in popup mode no longer also prints every line in the server buffer
   (like IRCCloud); the "Server buffer" choice is now "Popup + server buffer".
 * On phones, a long-press with the keyboard open now opens the message menu

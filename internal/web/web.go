@@ -50,6 +50,8 @@ type Server struct {
 	st                   *store.Store
 	mgr                  *core.Manager
 
+	inflight slots // concurrent proxy streams / uploads per IP bucket
+
 	// crude per-IP login throttling
 	failMu sync.Mutex
 	fails  map[string][]time.Time
@@ -163,7 +165,7 @@ func (s *Server) Handler() http.Handler {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
-			s.pv.Proxy(w, r)
+			s.inflight.limit(w, "proxy "+ipBucket(s.clientIP(r)), 16, func() { s.pv.Proxy(w, r) })
 		})
 	}
 	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
@@ -204,7 +206,7 @@ func (s *Server) Handler() http.Handler {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
 				return
 			}
-			s.up.HandleUpload(w, r, u)
+			s.inflight.limit(w, "upload "+ipBucket(s.clientIP(r)), 3, func() { s.up.HandleUpload(w, r, u) })
 		})
 		mux.HandleFunc("POST /api/public/upload", func(w http.ResponseWriter, r *http.Request) {
 			if !s.cfg.Public.Enabled || !s.cfg.Public.Uploads {
@@ -215,7 +217,8 @@ func (s *Server) Handler() http.Handler {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
 				return
 			}
-			s.up.HandleGuestUpload(w, r, s.clientIP(r))
+			ip := s.clientIP(r)
+			s.inflight.limit(w, "upload "+ipBucket(ip), 3, func() { s.up.HandleGuestUpload(w, r, ip) })
 		})
 		mux.HandleFunc("GET /u/{token}/{name}", s.up.Serve)
 		mux.HandleFunc("GET /u/{token}", s.up.Serve)
@@ -428,7 +431,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
-		Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 3600})
+		Secure: s.cfg.SecureCookies || s.isHTTPS(r), SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 3600})
 	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
 }
 
@@ -472,6 +475,13 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"brand":          s.brandConfig(),
 		"version":        core.Version,
 	})
+}
+
+// isHTTPS reports whether the browser reached us over HTTPS: directly, or
+// through a trusted proxy that says so. The session cookie is then Secure
+// even when secure_cookies was forgotten.
+func (s *Server) isHTTPS(r *http.Request) bool {
+	return r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https")
 }
 
 func sameOrigin(origin, host string) bool {
@@ -817,8 +827,8 @@ func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, new
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(oldPw)) != nil {
 		return errors.New("The current password is not correct.")
 	}
-	if len(newPw) < 6 {
-		return errors.New("The new password must be at least 6 characters.")
+	if len(newPw) < 8 {
+		return errors.New("The new password must be at least 8 characters.")
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(newPw), bcrypt.DefaultCost)
 	if err != nil {
@@ -895,8 +905,8 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 	}
 	switch m.Type {
 	case "admin_user_add":
-		if len(m.Password) < 6 {
-			return nil, errors.New("passwords must be at least 6 characters")
+		if len(m.Password) < 8 {
+			return nil, errors.New("passwords must be at least 8 characters")
 		}
 		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
 		if err == nil {
@@ -920,8 +930,8 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 			return nil, err
 		}
 	case "admin_set_password":
-		if len(m.Password) < 6 {
-			return nil, errors.New("passwords must be at least 6 characters")
+		if len(m.Password) < 8 {
+			return nil, errors.New("passwords must be at least 8 characters")
 		}
 		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
 		if err == nil {

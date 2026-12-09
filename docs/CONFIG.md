@@ -18,7 +18,7 @@ Changes need a restart, except for what admins change in the web interface
 | Key | Default | |
 |---|---|---|
 | `listen` | `"127.0.0.1:9000"` | Address of the web interface. |
-| `secure_cookies` | `false` | Mark the session cookie `Secure`. Set to `true` when served over HTTPS. |
+| `secure_cookies` | `false` | Mark the session cookie `Secure`. It already is when the request came over HTTPS (direct TLS, or `X-Forwarded-Proto: https` with `trust_proxy`); set `true` to force it. |
 | `trust_proxy` | `false` | Take the client IP from the last `X-Forwarded-For` hop and the scheme from `X-Forwarded-Proto`. Only behind a reverse proxy you control: otherwise clients can fake their IP. |
 
 ## `[database]`
@@ -222,7 +222,7 @@ the server's own address.
 |---|---|---|
 | `enabled` | `false` | RFC 1413 ident: answers with the login name (10 characters at most). |
 | `listen` | `"127.0.0.1:1133"` | Use `:113` to run standalone (needs `CAP_NET_BIND_SERVICE`), or keep the default behind oidentd. |
-| `ident` | `"username"` | `"id"` connects every user as `lc<user id>` (e.g. `lc7`), in identd replies and the USER line, so it works without identd too. Like IRCCloud's `uid<n>`: anyone seeing the ident can show the user's avatar from `https://<this instance>/avatar-redirect/<id>`, which redirects to their profile picture (404 if none). |
+| `ident` | `"username"` | `"id"` connects every user as `lc<user id>` (e.g. `lc7`), in identd replies and the USER line, so it works without identd too. Like IRCCloud's `uid<n>`: anyone seeing the ident can show the user's avatar from `https://<this instance>/avatar-redirect/<id>`, which redirects to their profile picture (404 if none). With `"id"` the network's Username is not sent, so log in to a bouncer (ZNC, soju) with **SASL** (account `user/network` plus the password); ZNC needs its `saslplainauth` module, loaded by default. A server password (`user/network:password`) is untested with bouncers. |
 
 ## `[listener]`
 

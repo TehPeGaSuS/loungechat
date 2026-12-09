@@ -29,7 +29,7 @@ function PasswordReset({ user, onDone }) {
 		<form class="addr-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_set_password", userId: user.id, password: pw }); onDone(); }}>
 			<input class="input" type="password" autocomplete="new-password" placeholder={`New password for ${user.username}`} value={pw}
 				onInput={(e) => setPw(e.currentTarget.value)} autofocus />
-			<button class="btn btn-small" disabled={pw.length < 6}>Set</button>
+			<button class="btn btn-small" disabled={pw.length < 8}>Set</button>
 			<button type="button" class="btn btn-small btn-plain" onClick={onDone}>Cancel</button>
 		</form>
 	);

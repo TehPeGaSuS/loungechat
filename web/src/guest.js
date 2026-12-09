@@ -44,7 +44,7 @@ export function parse(line) {
 	if (ti >= 0) m.params.push(rest.slice(ti + 2));
 	return m;
 }
-const tagVal = (v) => v.replace(/[\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:", " ": "\\s", "\r": "\\r", "\n": "\\n" })[c]);
+const tagVal = (v) => v.replace(/[\\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:", " ": "\\s", "\r": "\\r", "\n": "\\n" })[c]);
 
 let g = null; // the live session
 
@@ -196,7 +196,13 @@ class Guest {
 				this.sendPrefix();
 				return;
 			case "432": case "433": case "437":
-				if (!this.connected) { this.nick = (this.nick + "_").slice(0, 30); this.raw("NICK " + this.nick); }
+				// Before 001 there's no 005 NICKLEN yet, so don't just append "_" (a server
+				// that truncates would hand back the same taken nick forever): keep it
+				// within 9 characters, the RFC minimum, with random digits; give up after 5.
+				if (!this.connected && (this.nickTries = (this.nickTries || 0) + 1) <= 5) {
+					this.nick = (this.wantNick ??= this.nick).slice(0, 6) + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
+					this.raw("NICK " + this.nick);
+				}
 				this.status(m.params.slice(1).join(" "), "error");
 				return;
 			case "AWAY": {

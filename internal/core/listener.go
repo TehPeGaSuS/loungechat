@@ -66,6 +66,9 @@ func capSet(netCaps map[string]bool) map[string]bool {
 // syncCaps tells a cap-notify client what its network now offers. Called
 // with the network's mu held.
 func (d *Down) syncCaps(netCaps map[string]bool, srv string) {
+	if len(netCaps) == 0 {
+		return // network not registered yet (reconnecting): wait for its 001
+	}
 	want := capSet(netCaps)
 	d.mu.Lock()
 	old := d.offered
@@ -80,7 +83,9 @@ func (d *Down) syncCaps(netCaps map[string]bool, srv string) {
 	for c := range old {
 		if !want[c] {
 			del = append(del, c)
-			delete(d.caps, c)
+			if notify { // a client that can't be told keeps what it negotiated
+				delete(d.caps, c)
+			}
 		}
 	}
 	d.mu.Unlock()
@@ -649,6 +654,9 @@ func (d *Down) capCmd(m *irc.Message) {
 		set := capSet(netCaps)
 		d.mu.Lock()
 		d.offered = set
+		if v, _ := strconv.Atoi(m.Param(1)); v >= 302 {
+			d.caps["cap-notify"] = true // implied by CAP LS 302
+		}
 		d.mu.Unlock()
 		var l []string
 		for _, c := range ownCaps {
