@@ -561,6 +561,7 @@ function lineMenu(e, buf, msgs) {
 	const plain = stripIRC(m.text || "").replace(/\s*\n\s*/g, " ");
 	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
 	items.push({ label: "Select text", icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
+	items.push({ label: "Copy message", icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
 	items.push({ label: "Quote", icon: "list", action: () => quoteLine(`[${time(m.time)}] ${who} ${plain}`) });
 	openMenu(e, items);
 }

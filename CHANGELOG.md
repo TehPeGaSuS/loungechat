@@ -152,6 +152,9 @@ LoungeChat 0.2.1 (unreleased)
   than 0 when guest uploads are on; LoungeChat refuses to start otherwise.
 * Docs: plugins run as LoungeChat's OS user (the API limits are not a
   sandbox); with `ident = "id"`, log in to bouncers with SASL.
+* **Code formatting:** like IRCCloud, text between `backticks` shows as inline code and ```triple backticks``` as a code block (Settings → Appearance → Show code formatting, on by default). Only the display changes.
+* **Message menu:** Copy message is back, next to Quote.
+
 ### Fixes:
 * A read marker can only point at a line of its own buffer (a crafted id of
   another user's message could reveal when it was sent).

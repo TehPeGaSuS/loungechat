@@ -1,3 +1,4 @@
+import { settings } from "./settings.jsx";
 // mIRC formatting (bold, italic, underline, strike, monospace, colours,
 // hex colours, reverse, reset) and URL linkifying.
 const PALETTE = ["#ffffff", "#000000", "#00007f", "#009300", "#ff0000", "#7f0000", "#9c009c", "#fc7f00",
@@ -50,10 +51,28 @@ function linkify(text, key, opts) {
 	return out;
 }
 
+// IRCCloud-style code: ```block``` (may span lines) and `inline`.
+const CODE_RE = /```\n?([\s\S]+?)\n?```|`([^`\n]+)`/g;
+
 // opts.toggle(url, key) may return an element placed right after each link
 // (the link-preview toggle, as in TheLounge).
 export function formatIRC(text, opts) {
 	if (!text) return null;
+	if (opts?.code !== false && settings.value.markdownCode !== false && text.includes("`")) {
+		const out = [];
+		let last = 0, n = 0;
+		for (const m of text.matchAll(CODE_RE)) {
+			if (m.index > last) out.push(<span key={"p" + n++}>{formatIRC(text.slice(last, m.index), { ...opts, code: false })}</span>);
+			out.push(m[1] !== undefined
+				? <pre key={"c" + n++} class="md-block">{stripIRC(m[1])}</pre>
+				: <code key={"c" + n++} class="md-code">{stripIRC(m[2])}</code>);
+			last = m.index + m[0].length;
+		}
+		if (n) {
+			if (last < text.length) out.push(<span key={"p" + n++}>{formatIRC(text.slice(last), { ...opts, code: false })}</span>);
+			return out;
+		}
+	}
 	const parts = [];
 	let st = { b: false, i: false, u: false, s: false, m: false, fg: null, bg: null, rev: false };
 	let buf = "";

@@ -29,6 +29,7 @@ export const DEFAULTS = {
 	fontSize: 14, // px: messages, user list and input
 	avatarShape: "round", // "round" | "square"
 	groupUsers: true, // user list grouped by rank, IRCCloud style
+	markdownCode: true, // `inline` and ```blocks``` shown as code, IRCCloud style
 	irccloudAvatars: false, // IRCCloud users' pictures, from their uid/sid ident
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
@@ -215,6 +216,7 @@ function Appearance() {
 			<p class="setting-desc">Messages, user list and input, in pixels (14 is the default).</p>
 			<h2>User list</h2>
 			<Toggle k="collapseThreads" label="Collapse threads" desc="Replies are shown only in their thread; the original message shows how many replies it has and who wrote them." />
+			<Toggle k="markdownCode" label="Show code formatting" desc="Text between `backticks` and ```triple backticks``` is shown as code, like IRCCloud. Only the display changes: the message is sent as typed." />
 			<Toggle k="groupUsers" label="Group users by rank" desc="Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style" />
 			<h2>Messages</h2>
 			<Toggle k="motd" label="Show MOTD" desc="Display the server's Message of the Day when connecting" />
