@@ -176,7 +176,7 @@ export function channelMenu(buf, net) {
 		);
 	}
 	if (buf.kind === "query") {
-		items.push({ label: "User information", icon: "info", action: () => { setActive(buf.id); input(buf.id, "/whois " + buf.name); } });
+		items.push({ label: "User information", icon: "info", action: () => { setActive(buf.id); input(buf.id, "/wii " + buf.name); } });
 	}
 	if (buf.kind !== "server") {
 		items.push({ label: "Clear history", icon: "trash", action: () => confirmDialog("Clear history",
@@ -217,7 +217,7 @@ export function userMenu(buf, net, nick) {
 	const whois = () => {
 		const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
 		if (q) setActive(q.id);
-		input(buf.id, "/whois " + nick);
+		input(buf.id, "/wii " + nick);
 	};
 	const items = [
 		{ type: "card", net, nick },

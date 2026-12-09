@@ -140,6 +140,8 @@ LoungeChat 0.2.1 (unreleased)
 * A red "New messages" line shows where you stopped reading.
 * Guest mode: with "I have an account" ticked, the Account field may stay
   empty and your nick is used, so most people only type the password.
+* "User information" in the nick and query menus asks the user's own server
+  (`WHOIS nick nick`), so idle and sign-on time show for remote users too.
 ### Fixes:
 * WHOIS in popup mode no longer also prints every line in the server buffer
   (like IRCCloud); the "Server buffer" choice is now "Popup + server buffer".
