@@ -24,7 +24,7 @@ const JS = [
 	new RegExp(String.raw`\btn\([^,()]*(?:\([^()]*\))?[^,()]*,\s*` + STR + String.raw`\s*,\s*` + STR, "g"),
 ];
 const GO = [
-	new RegExp(String.raw`\b(?:statusL|tr|errL)\(\s*` + STR, "g"),
+	new RegExp(String.raw`\b(?:statusL|tr|errL|i18n\.T)\(\s*` + STR, "g"),
 	new RegExp(String.raw`\bmsgL\(\s*"[^"]*"\s*,\s*` + STR, "g"),
 	new RegExp(String.raw`\bmsgL\(\s*\w+\s*,\s*` + STR, "g"),
 ];
