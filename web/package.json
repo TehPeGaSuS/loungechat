@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "i18n": "node scripts/i18n.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

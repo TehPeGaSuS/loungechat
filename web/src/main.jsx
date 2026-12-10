@@ -15,6 +15,7 @@ import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
 import "./style.css";
+import { initLanguage, t, tn, tx, lineText } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
@@ -1145,4 +1146,4 @@ function App() {
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
 setOnOpen(initPWA());
 boot();
-render(<App />, document.getElementById("app"));
+initLanguage().then(() => render(<App />, document.getElementById("app")));

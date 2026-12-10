@@ -9,6 +9,7 @@ import { THEMES, applyTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
 import { AvatarSettings } from "./avatars.jsx";
 import { PushSettings } from "./pwa.jsx";
+import { LANGUAGES, getLanguage, setLanguage, t, tn, tx } from "./i18n.js";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -305,12 +306,22 @@ function Notifications() {
 function General() {
 	if (guestMode) return (
 		<>
+			<h2>Language</h2>
+			<select class="input" value={getLanguage()} onChange={(e) => setLanguage(e.target.value)}>
+				{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+			</select>
+			<p class="hint">For this device. The page reloads to apply it. Messages from IRC servers are never translated.</p>
 			<h2>Typing</h2>
 			<Toggle k="shareTyping" label="Share typing status" desc="Let others see when you're typing, and see when they are. Off: nothing is sent or shown." />
 		</>
 	);
 	return (
 		<>
+			<h2>Language</h2>
+			<select class="input" value={getLanguage()} onChange={(e) => setLanguage(e.target.value)}>
+				{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+			</select>
+			<p class="hint">For this device. The page reloads to apply it. Messages from IRC servers are never translated.</p>
 			<h2>Settings sync</h2>
 			<label class="setting-toggle">
 				<input type="checkbox" checked={settings.value.syncSettings} onChange={(e) => {

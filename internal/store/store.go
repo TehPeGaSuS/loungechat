@@ -279,6 +279,9 @@ var migrations = []string{
 	)`,
 	// an admin locked the user's avatar (no uploading or removing it)
 	`ALTER TABLE users ADD COLUMN avatar_locked BOOLEAN NOT NULL DEFAULT FALSE`,
+	// LoungeChat's own lines (status, errors) as a translation key plus its
+	// values: JSON ["Connecting to {host}…", {"host": "…"}]; text keeps English
+	`ALTER TABLE messages ADD COLUMN i18n TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -670,6 +673,9 @@ type Message struct {
 	Ignored string `json:"ignored,omitempty"`
 	// Target of a notice when it differs from the buffer (@#channel, a nick)
 	Target string `json:"target,omitempty"`
+	// I18n is LoungeChat's own wording as a translation key plus values,
+	// JSON ["key", {"name": "value"}]; Text has the English line.
+	I18n string `json:"i18n,omitempty"`
 }
 
 func (s *Store) AddMessage(ctx context.Context, m *Message) error {
@@ -682,8 +688,8 @@ func (s *Store) AddMessage(ctx context.Context, m *Message) error {
 			m.Thread = m.ReplyTo
 		}
 	}
-	if err := s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid, ignored, target, thread) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID, m.Ignored, m.Target, m.Thread).Scan(&m.ID); err != nil {
+	if err := s.queryRow(ctx, `INSERT INTO messages (buffer_id, time, type, nick, text, self, highlight, msgid, ignored, target, thread, i18n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		m.BufferID, m.Time, m.Type, m.Nick, m.Text, m.Self, m.Highlight, m.MsgID, m.Ignored, m.Target, m.Thread, m.I18n).Scan(&m.ID); err != nil {
 		return err
 	}
 	if m.Thread != "" {
@@ -751,10 +757,10 @@ func (s *Store) withReactions(ctx context.Context, bufferID int64, msgs []Messag
 	return msgs
 }
 
-const msgCols = `id, buffer_id, time, type, nick, text, self, highlight, ignored, target, msgid, thread, replies`
+const msgCols = `id, buffer_id, time, type, nick, text, self, highlight, ignored, target, msgid, thread, replies, i18n`
 
 func scanMsg(rows interface{ Scan(...any) error }, m *Message) error {
-	return rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored, &m.Target, &m.MsgID, &m.Thread, &m.Replies)
+	return rows.Scan(&m.ID, &m.BufferID, &m.Time, &m.Type, &m.Nick, &m.Text, &m.Self, &m.Highlight, &m.Ignored, &m.Target, &m.MsgID, &m.Thread, &m.Replies, &m.I18n)
 }
 
 // Thread returns a thread's root message (when stored) and its replies, oldest first.
