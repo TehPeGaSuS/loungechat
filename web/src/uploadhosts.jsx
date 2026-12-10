@@ -5,15 +5,17 @@ import { useEffect } from "preact/hooks";
 import { send } from "./state.js";
 import { settings, setSetting } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
+import { t, tn, getLanguage } from "./i18n.js";
 
 export const remoteUploads = signal(null);
 
-const EXPIRY_LABEL = {
-	"1h": "1 hour", "12h": "12 hours", "24h": "1 day", "72h": "3 days",
-	minute: "1 minute", hour: "1 hour", day: "1 day", week: "1 week", fortnight: "2 weeks",
-	month: "1 month", quarter: "3 months", year: "1 year", none: "Never",
-};
-const expiryLabel = (p, v) => (p.type === "0x0" && /^\d+$/.test(v) ? `${v} hours` : EXPIRY_LABEL[v] || v);
+const hours = (n) => tn(n, "{n} hour", "{n} hours"), days = (n) => tn(n, "{n} day", "{n} days");
+const EXPIRY_LABEL = () => ({
+	"1h": hours(1), "12h": hours(12), "24h": days(1), "72h": days(3),
+	minute: tn(1, "{n} minute", "{n} minutes"), hour: hours(1), day: days(1), week: tn(1, "{n} week", "{n} weeks"), fortnight: tn(2, "{n} week", "{n} weeks"),
+	month: tn(1, "{n} month", "{n} months"), quarter: tn(3, "{n} month", "{n} months"), year: tn(1, "{n} year", "{n} years"), none: t("Never"),
+});
+const expiryLabel = (p, v) => (p.type === "0x0" && /^\d+$/.test(v) ? hours(Number(v)) : EXPIRY_LABEL()[v] || v);
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function currentProvider() {
@@ -31,18 +33,18 @@ export function UploadSettings() {
 	const list = remoteUploads.value || [];
 	return (
 		<>
-			<h2>Uploads</h2>
+			<h2>{t("Uploads")}</h2>
 			<label class="setting-text">
-				<strong>Upload files to</strong>
-				<small>{provs.length ? "Files go to this server by default; your admin also allows these hosts." : "Files are stored on this LoungeChat server."}</small>
+				<strong>{t("Upload files to")}</strong>
+				<small>{provs.length ? t("Files go to this server by default; your admin also allows these hosts.") : t("Files are stored on this LoungeChat server.")}</small>
 				<select class="input" value={p ? p.id : ""} disabled={!provs.length} onChange={(e) => { setSetting("uploadProvider", e.target.value); setSetting("uploadExpiry", ""); }}>
-					<option value="">This server (built-in)</option>
-					{provs.map((x) => <option key={x.id} value={x.id}>{x.label}{x.maxSizeMB ? ` — up to ${x.maxSizeMB} MB` : ""}</option>)}
+					<option value="">{t("This server (built-in)")}</option>
+					{provs.map((x) => <option key={x.id} value={x.id}>{x.label}{x.maxSizeMB ? " — " + t("up to {size} MB", { size: x.maxSizeMB }) : ""}</option>)}
 				</select>
 			</label>
 			{p && p.expiry?.length > 0 && (
 				<label class="setting-text">
-					<strong>Delete files after</strong>
+					<strong>{t("Delete files after")}</strong>
 					<select class="input" value={settings.value.uploadExpiry || p.expiry[0]} onChange={(e) => setSetting("uploadExpiry", e.target.value)}>
 						{p.expiry.map((v) => <option key={v} value={v}>{expiryLabel(p, v)}</option>)}
 					</select>
@@ -50,35 +52,35 @@ export function UploadSettings() {
 			)}
 			{p?.fields.includes("password") && (
 				<label class="setting-text">
-					<strong>Download password</strong>
-					<small>People need it to open your files (empty = none).</small>
+					<strong>{t("Download password")}</strong>
+					<small>{t("People need it to open your files (empty = none).")}</small>
 					<input class="input" type="password" autocomplete="new-password" value={opts.password || ""} onInput={(e) => setOpt("password", e.target.value)} />
 				</label>
 			)}
 			{p?.fields.includes("one_time") && (
 				<label class="setting-toggle">
 					<input type="checkbox" checked={opts.one_time === "true"} onChange={(e) => setOpt("one_time", e.target.checked ? "true" : "")} />
-					<span><strong>One-time download</strong><small>Each file disappears after its first download.</small></span>
+					<span><strong>{t("One-time download")}</strong><small>{t("Each file disappears after its first download.")}</small></span>
 				</label>
 			)}
 			{p?.fields.includes("userhash") && (
 				<label class="setting-text">
-					<strong>Catbox userhash</strong>
-					<small>Optional: files go to your Catbox account, and you can delete them from here.</small>
+					<strong>{t("Catbox userhash")}</strong>
+					<small>{t("Optional: files go to your Catbox account, and you can delete them from here.")}</small>
 					<input class="input" value={opts.userhash || ""} onInput={(e) => setOpt("userhash", e.target.value)} />
 				</label>
 			)}
 			{list.length > 0 && (
 				<>
-					<h3 class="uploads-title">Sent to other hosts</h3>
+					<h3 class="uploads-title">{t("Sent to other hosts")}</h3>
 					<ul class="remote-uploads">
 						{list.map((u) => (
 							<li key={u.id}>
 								<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
-								<small>{u.provider} · {size(u.size)}{u.expires ? ` · until ${new Date(u.expires).toLocaleString()}` : ""}</small>
-								<button class="btn btn-small btn-plain" title={u.canDelete ? "Delete from the host" : "This host doesn't allow deleting; remove from this list"}
-									onClick={() => (!u.canDelete || confirm(`Delete ${u.name} from ${u.provider}?`)) && send({ type: "remote_upload_delete", uploadId: u.id })}>
-									{u.canDelete ? "Delete" : "Forget"}
+								<small>{u.provider} · {size(u.size)}{u.expires ? " · " + t("until {date}", { date: new Date(u.expires).toLocaleString(getLanguage()) }) : ""}</small>
+								<button class="btn btn-small btn-plain" title={u.canDelete ? t("Delete from the host") : t("This host doesn't allow deleting; remove from this list")}
+									onClick={() => (!u.canDelete || confirm(t("Delete {file} from {host}?", { file: u.name, host: u.provider }))) && send({ type: "remote_upload_delete", uploadId: u.id })}>
+									{u.canDelete ? t("Delete") : t("Forget")}
 								</button>
 							</li>
 						))}

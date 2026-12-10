@@ -5,8 +5,10 @@ import { state, whoisPopup, send, setActive } from "./state.js";
 import { settings } from "./settings.jsx";
 import { formatIRC } from "./format.jsx";
 import { expectQuery, expectJoin } from "./contextmenu.jsx";
+import { t, getLanguage } from "./i18n.js";
 
-const RANKS = [["~", "Owner in"], ["&", "Admin in"], ["@", "Operator in"], ["%", "Half-operator in"], ["+", "Voiced in"]];
+// a function: t() needs the catalog, which loads after the modules
+const RANKS = () => [["~", t("Owner in")], ["&", t("Admin in")], ["@", t("Operator in")], ["%", t("Half-operator in")], ["+", t("Voiced in")]];
 
 // noteWhois: called before sending a /whois; in "query" mode the query the
 // lines go to becomes the active buffer.
@@ -26,16 +28,17 @@ export function WhoisDialog() {
 	const net = state.networks.find((n) => n.id === w.netId);
 	const close = () => (whoisPopup.value = null);
 	const syms = net?.prefixSyms || "~&@%+";
+	const ranks = RANKS();
 	const groups = new Map();
 	for (const c of w.channels || []) {
 		let i = 0;
 		while (i < c.length && syms.includes(c[i])) i++;
 		const top = i ? c[0] : "";
-		const label = RANKS.find(([s]) => s === top)?.[1] || (top ? top + " in" : "Member of");
+		const label = ranks.find(([s]) => s === top)?.[1] || (top ? t("{mode} in", { mode: top }) : t("Member of"));
 		if (!groups.has(label)) groups.set(label, []);
 		groups.get(label).push(c.slice(i));
 	}
-	const order = [...RANKS.map(([, l]) => l), "Member of"];
+	const order = [...ranks.map(([, l]) => l), t("Member of")];
 	const sorted = [...groups].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
 	const join = (ch) => {
 		close();
@@ -48,18 +51,18 @@ export function WhoisDialog() {
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
 			<div role="dialog" class="whois-dialog" tabIndex={-1} ref={(el) => el && !el.contains(document.activeElement) && el.focus()}>
-				<h2>{w.was ? "WHOWAS" : "WHOIS"} response for {who}</h2>
-				{w.noSuch && !w.user && <p>No such nick.</p>}
-				{(w.realname || w.account) && <section><h3>Name</h3><p>{formatIRC(w.realname || who)}{w.account && <span class="muted"> (authed as {w.account})</span>}</p></section>}
-				{w.user && <section><h3>User mask</h3><p>{w.user}@{w.host}</p></section>}
-				{w.server && <section><h3>IRC server</h3><p>{w.server}{w.serverInfo && <span class="muted"> ({w.serverInfo})</span>}</p></section>}
-				{w.away && <section><h3>Away</h3><p>{formatIRC(w.away)}</p></section>}
+				<h2>{t("{cmd} response for {nick}", { cmd: w.was ? "WHOWAS" : "WHOIS", nick: who })}</h2>
+				{w.noSuch && !w.user && <p>{t("No such nick.")}</p>}
+				{(w.realname || w.account) && <section><h3>{t("Name")}</h3><p>{formatIRC(w.realname || who)}{w.account && <span class="muted"> {t("(authed as {account})", { account: w.account })}</span>}</p></section>}
+				{w.user && <section><h3>{t("User mask")}</h3><p>{w.user}@{w.host}</p></section>}
+				{w.server && <section><h3>{t("IRC server")}</h3><p>{w.server}{w.serverInfo && <span class="muted"> ({w.serverInfo})</span>}</p></section>}
+				{w.away && <section><h3>{t("Away")}</h3><p>{formatIRC(w.away)}</p></section>}
 				{(w.bot || w.secure || w.oper || w.lines?.length) && (
 					<section class="whois-facts">
-						{w.bot && <p>{who} is a bot{net ? " on " + net.name : ""}</p>}
+						{w.bot && <p>{net ? t("{nick} is a bot on {network}", { nick: who, network: net.name }) : t("{nick} is a bot", { nick: who })}</p>}
 						{w.oper && <p>{formatIRC(who + " " + w.oper)}</p>}
 						{(w.lines || []).map((l, i) => <p key={i}>{formatIRC(who + " " + l)}</p>)}
-						{w.secure && <p>{who} is using a secure connection</p>}
+						{w.secure && <p>{t("{nick} is using a secure connection", { nick: who })}</p>}
 					</section>
 				)}
 				{sorted.map(([label, chans]) => (
@@ -67,8 +70,8 @@ export function WhoisDialog() {
 						<ul>{chans.map((c) => <li key={c}><button type="button" class="link-btn" onClick={() => join(c)}>{c}</button></li>)}</ul>
 					</section>
 				))}
-				{w.idle > 0 && <section><h3>Idle</h3><p>{dur(w.idle)}{w.signon > 0 && <span class="muted"> · signed on {new Date(w.signon * 1000).toLocaleString()}</span>}</p></section>}
-				<div class="actions"><button type="button" class="primary" onClick={close} autofocus>Close</button></div>
+				{w.idle > 0 && <section><h3>{t("Idle")}</h3><p>{dur(w.idle)}{w.signon > 0 && <span class="muted"> · {t("signed on {date}", { date: new Date(w.signon * 1000).toLocaleString(getLanguage()) })}</span>}</p></section>}
+				<div class="actions"><button type="button" class="primary" onClick={close} autofocus>{t("Close")}</button></div>
 			</div>
 		</div>
 	);

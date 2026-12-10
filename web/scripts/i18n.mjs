@@ -20,7 +20,7 @@ const COMPLETE = ["pt-PT"];
 
 const STR = String.raw`"((?:[^"\\\n]|\\.)*)"`;
 const JS = [
-	new RegExp(String.raw`\b(?:t|tx)\(\s*` + STR, "g"),
+	new RegExp(String.raw`\b(?:t|tx|N_)\(\s*` + STR, "g"),
 	new RegExp(String.raw`\btn\([^,()]*(?:\([^()]*\))?[^,()]*,\s*` + STR + String.raw`\s*,\s*` + STR, "g"),
 ];
 const GO = [

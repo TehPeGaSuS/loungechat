@@ -305,6 +305,15 @@ size (12–20 px),
 timestamps (left or right), link previews, status messages (show, condense, hide), coloured
 nicks, avatars, and your own CSS.
 
+## Language
+
+Settings → General → Language picks the interface language for this device
+(English and Portuguese for now); by default it follows the browser. The page
+reloads to apply it. LoungeChat's own wording is translated, including the
+lines it writes itself ("Connecting to…", ignore and PM blocker messages);
+messages from IRC servers (MOTD, notices, errors) are always shown as sent.
+Want to add your language? See [TRANSLATING.md](TRANSLATING.md).
+
 ## Settings sync and sessions
 
 Settings sync across your browsers and devices unless you turn that off in

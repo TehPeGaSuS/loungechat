@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"loungechat/internal/i18n"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -317,7 +318,7 @@ func extractURL(rule string, body []byte) (string, error) {
 	case strings.HasPrefix(rule, "json:"):
 		var v any
 		if err := json.Unmarshal(body, &v); err != nil {
-			return "", errors.New("reply isn't JSON")
+			return "", errors.New(i18n.T("reply isn't JSON"))
 		}
 		for _, k := range strings.Split(rule[5:], ".") {
 			switch x := v.(type) {
@@ -342,18 +343,18 @@ func extractURL(rule string, body []byte) (string, error) {
 		}
 		m := re.FindSubmatch(body)
 		if len(m) < 2 {
-			return "", errors.New("link not found in the reply")
+			return "", errors.New(i18n.T("link not found in the reply"))
 		}
 		return string(m[1]), nil
 	}
-	return "", errors.New("unknown response rule")
+	return "", errors.New(i18n.T("unknown response rule"))
 }
 
 // DeleteRemote removes a file from its host, then forgets it.
 func (s *Service) DeleteRemote(ctx context.Context, userID, id int64) error {
 	r, err := s.st.RemoteUpload(ctx, userID, id)
 	if err != nil {
-		return errors.New("no such upload")
+		return errors.New(i18n.T("no such upload"))
 	}
 	p := s.providers()[r.Provider]
 	if p == nil || r.DeleteInfo == "" {

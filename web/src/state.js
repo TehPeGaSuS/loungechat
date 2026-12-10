@@ -9,6 +9,7 @@ import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads } from "./uploadhosts.jsx";
+import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
@@ -378,19 +379,21 @@ function handle(ev) {
 			sessions.value = ev.sessions || [];
 			break;
 		case "password_changed":
-			accountMsg.value = { ok: "Password changed." };
+			accountMsg.value = { ok: t("Password changed.") };
 			break;
-		case "error":
+		case "error": {
+			const text = t(ev.error);
 			if ((ev.re === "search" || ev.re === "highlights") && findPending > 0) {
 				findPending--;
-				if (!findPending) findResult.value = { type: ev.re, hits: findResult.value?.hits || [], error: ev.error };
+				if (!findPending) findResult.value = { type: ev.re, hits: findResult.value?.hits || [], error: text };
 				break;
 			}
 			if (ev.re === "around") jumpTarget.value = null;
-			if (/password/i.test(ev.error) && !ev.bufferId) { accountMsg.value = { error: ev.error }; break; }
-			lastError.value = ev.error;
-			setTimeout(() => lastError.value === ev.error && (lastError.value = ""), 6000);
+			if (/password/i.test(ev.error) && !ev.bufferId) { accountMsg.value = { error: text }; break; }
+			lastError.value = text;
+			setTimeout(() => lastError.value === text && (lastError.value = ""), 6000);
 			break;
+		}
 	}
 	bump();
 }
@@ -499,7 +502,7 @@ export async function login(username, password) {
 		body: JSON.stringify({ username, password }),
 	});
 	const data = await r.json();
-	if (!r.ok) throw new Error(data.error || "Login failed");
+	if (!r.ok) throw new Error(data.error ? t(data.error) : t("Login failed"));
 	auth.value = "loggedIn";
 	connect();
 }

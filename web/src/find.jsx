@@ -5,6 +5,7 @@ import { state, find, findResult, jumpTo, findBuffer } from "./state.js";
 import { stripIRC, nickColour } from "./format.jsx";
 import { settings, formatTime } from "./settings.jsx";
 import { Icon } from "./icons.jsx";
+import { t, tx, getLanguage } from "./i18n.js";
 
 function where(hit) {
 	const { net, buf } = findBuffer(hit.bufferId);
@@ -23,7 +24,7 @@ function mark(text, q) {
 }
 
 function Hits({ res, query, onPick, empty }) {
-	if (!res || res.loading) return <p class="find-note">Searching…</p>;
+	if (!res || res.loading) return <p class="find-note">{t("Searching…")}</p>;
 	if (res.error && !res.hits.length) return <p class="find-note err">{res.error}</p>;
 	if (!res.hits.length) return <p class="find-note">{empty}</p>;
 	let lastDay = "";
@@ -31,15 +32,15 @@ function Hits({ res, query, onPick, empty }) {
 		<ul class="find-hits">
 			{res.hits.map((h) => {
 				const w = where(h);
-				const d = new Date(h.time).toLocaleDateString();
+				const d = new Date(h.time).toLocaleDateString(getLanguage());
 				const showDay = d !== lastDay;
 				lastDay = d;
 				return (
 					<>
 						{showDay && <li class="find-day" key={"d" + h.id}>{d}</li>}
 						<li key={h.id}>
-							<button class="find-hit" disabled={!w} onClick={() => onPick(h)} title={w ? "Show in context" : "This conversation was closed"}>
-								<span class="find-meta"><span class="find-where">{w || "(closed)"}</span><time>{formatTime(h.time)}</time></span>
+							<button class="find-hit" disabled={!w} onClick={() => onPick(h)} title={w ? t("Show in context") : t("This conversation was closed")}>
+								<span class="find-meta"><span class="find-where">{w || t("(closed)")}</span><time>{formatTime(h.time)}</time></span>
 								<span class="find-text">
 									{h.type === "action" ? "* " : ""}<b style={settings.value.coloredNicks ? { color: nickColour(h.nick) } : undefined}>{h.nick}</b>{" "}{mark(h.text, query)}
 								</span>
@@ -48,7 +49,7 @@ function Hits({ res, query, onPick, empty }) {
 					</>
 				);
 			})}
-			{res.more && <li><button class="btn btn-small btn-plain find-more" disabled={res.loadingMore} onClick={() => onPick(null)}>{res.loadingMore ? "Loading…" : "Load more"}</button></li>}
+			{res.more && <li><button class="btn btn-small btn-plain find-more" disabled={res.loadingMore} onClick={() => onPick(null)}>{res.loadingMore ? t("Loading…") : t("Load more")}</button></li>}
 		</ul>
 	);
 }
@@ -85,25 +86,25 @@ export function FindPanel({ mode, buf, net, initialScope, onClose }) {
 	};
 	const here = buf ? (buf.kind === "server" ? net.name : buf.name) : "";
 	return (
-		<aside class="find-panel" aria-label={mode === "search" ? "Search" : "Highlights"}>
+		<aside class="find-panel" aria-label={mode === "search" ? t("Search") : t("Highlights")}>
 			<div class="find-head">
-				<strong>{mode === "search" ? "Search" : "Highlights"}</strong>
-				<button class="hdr-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" size={16} /></button>
+				<strong>{mode === "search" ? t("Search") : t("Highlights")}</strong>
+				<button class="hdr-btn" title={t("Close (Esc)")} onClick={onClose}><Icon name="close" size={16} /></button>
 			</div>
 			{mode === "search" && (
 				<form class="find-form" onSubmit={run}>
-					<input ref={input} class="input" type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="Search messages… (from:nick)" />
+					<input ref={input} class="input" type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder={t("Search messages… (from:nick)")} />
 					<select class="input" value={scope} onChange={(e) => { setScope(e.target.value); }}>
-						{buf && <option value="buffer">In {here}</option>}
-						{net && <option value="network">In {net.name}</option>}
-						<option value="all">Everywhere</option>
+						{buf && <option value="buffer">{t("In {name}", { name: here })}</option>}
+						{net && <option value="network">{t("In {name}", { name: net.name })}</option>}
+						<option value="all">{t("Everywhere")}</option>
 					</select>
 				</form>
 			)}
 			{mode === "search" && !res
-				? <p class="find-note">Words to find, and/or <code>from:nick</code>. Enter to search.</p>
+				? <p class="find-note">{tx("Words to find, and/or {from}. Enter to search.", { from: <code>from:nick</code> })}</p>
 				: <Hits res={res} query={mode === "search" ? res?.query : ""} onPick={pick}
-					empty={mode === "search" ? "Nothing found." : "No highlights yet. Mentions of your nick and your highlight words show up here."} />}
+					empty={mode === "search" ? t("Nothing found.") : t("No highlights yet. Mentions of your nick and your highlight words show up here.")} />}
 		</aside>
 	);
 }

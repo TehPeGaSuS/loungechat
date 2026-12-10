@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"loungechat/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -162,11 +163,11 @@ func parseDuration(s string) (time.Duration, error) {
 func (u *UserState) AddIgnore(networkID int64, target, duration, channels, note string) error {
 	n := u.net(networkID)
 	if n == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	target = strings.TrimSpace(target)
 	if target == "" || strings.ContainsAny(target, " \t") {
-		return errors.New("give a nick or a nick!user@host mask")
+		return errors.New(i18n.T("give a nick or a nick!user@host mask"))
 	}
 	mask := target
 	if !strings.ContainsAny(target, "!@*?") {
@@ -174,7 +175,7 @@ func (u *UserState) AddIgnore(networkID int64, target, duration, channels, note 
 	}
 	mask = normMask(mask)
 	if mask == "*!*@*" {
-		return errors.New("that would ignore everyone")
+		return errors.New(i18n.T("that would ignore everyone"))
 	}
 	d, err := parseDuration(duration)
 	if err != nil {
@@ -190,15 +191,16 @@ func (u *UserState) AddIgnore(networkID int64, target, duration, channels, note 
 	n.mu.Lock()
 	n.ignLoaded = false
 	n.mu.Unlock()
-	where := "everywhere on " + n.cfg.Name
-	if ig.Channels != "" {
-		where = "in " + ig.Channels
+	switch {
+	case ig.Channels == "" && d > 0:
+		n.statusL("Ignoring {mask} everywhere on {network} for {duration}", "mask", mask, "network", n.cfg.Name, "duration", duration)
+	case ig.Channels == "":
+		n.statusL("Ignoring {mask} everywhere on {network}", "mask", mask, "network", n.cfg.Name)
+	case d > 0:
+		n.statusL("Ignoring {mask} in {channels} for {duration}", "mask", mask, "channels", ig.Channels, "duration", duration)
+	default:
+		n.statusL("Ignoring {mask} in {channels}", "mask", mask, "channels", ig.Channels)
 	}
-	until := ""
-	if d > 0 {
-		until = " for " + duration
-	}
-	n.status("Ignoring " + mask + " " + where + until)
 	return nil
 }
 
@@ -206,7 +208,7 @@ func (u *UserState) AddIgnore(networkID int64, target, duration, channels, note 
 func (u *UserState) RemoveIgnore(networkID, id int64, maskOrNick string) error {
 	n := u.net(networkID)
 	if n == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	list, err := u.m.store.Ignores(context.Background(), networkID)
 	if err != nil {
@@ -228,11 +230,11 @@ func (u *UserState) RemoveIgnore(networkID, id int64, maskOrNick string) error {
 				return err
 			}
 			removed++
-			n.status("No longer ignoring " + ig.Mask)
+			n.statusL("No longer ignoring {mask}", "mask", ig.Mask)
 		}
 	}
 	if removed == 0 {
-		return errors.New("no matching ignore")
+		return errors.New(i18n.T("no matching ignore"))
 	}
 	n.mu.Lock()
 	n.ignLoaded = false
@@ -252,7 +254,7 @@ func (n *NetConn) hostOf(nick string) string {
 // IgnoreList returns the rules (expired ones are dropped on the way).
 func (u *UserState) IgnoreList(networkID int64) (*Event, error) {
 	if u.net(networkID) == nil {
-		return nil, errors.New("no such network")
+		return nil, errors.New(i18n.T("no such network"))
 	}
 	ctx := context.Background()
 	list, err := u.m.store.Ignores(ctx, networkID)
@@ -276,7 +278,7 @@ func (n *NetConn) ignoreCmd(add bool, args string) error {
 	f := strings.Fields(args)
 	if !add {
 		if len(f) == 0 {
-			return errors.New("usage: /unignore <nick|mask|number>")
+			return errors.New(i18n.T("usage: /unignore <nick|mask|number>"))
 		}
 		return n.u.RemoveIgnore(n.cfg.ID, 0, f[0])
 	}
@@ -286,20 +288,34 @@ func (n *NetConn) ignoreCmd(add bool, args string) error {
 			return err
 		}
 		if len(ev.Ignores) == 0 {
-			n.status("Nobody is ignored on " + n.cfg.Name)
+			n.statusL("Nobody is ignored on {network}", "network", n.cfg.Name)
 		}
 		for i, ig := range ev.Ignores {
-			line := fmt.Sprintf("%d. %s", i+1, ig.Mask)
-			if ig.Channels != "" {
-				line += " in " + ig.Channels
+			// the note is the user's own text, kept as a value
+			kv := []string{"n", strconv.Itoa(i + 1), "mask", ig.Mask, "channels", ig.Channels,
+				"until", time.UnixMilli(ig.Expires).Format("2006-01-02 15:04"), "note", ig.Note}
+			var m *store.Message
+			switch ch, ex, no := ig.Channels != "", ig.Expires > 0, ig.Note != ""; {
+			case ch && ex && no:
+				m = msgL("status", "{n}. {mask} in {channels} until {until} ({note})", kv...)
+			case ch && ex:
+				m = msgL("status", "{n}. {mask} in {channels} until {until}", kv...)
+			case ch && no:
+				m = msgL("status", "{n}. {mask} in {channels} ({note})", kv...)
+			case ch:
+				m = msgL("status", "{n}. {mask} in {channels}", kv...)
+			case ex && no:
+				m = msgL("status", "{n}. {mask} until {until} ({note})", kv...)
+			case ex:
+				m = msgL("status", "{n}. {mask} until {until}", kv...)
+			case no:
+				m = msgL("status", "{n}. {mask} ({note})", kv...)
+			default:
+				m = msgL("status", "{n}. {mask}", kv...)
 			}
-			if ig.Expires > 0 {
-				line += " until " + time.UnixMilli(ig.Expires).Format("2006-01-02 15:04")
-			}
-			if ig.Note != "" {
-				line += " (" + ig.Note + ")"
-			}
-			n.status(line)
+			n.mu.Lock()
+			n.addMsg(n.buffers["*"], m)
+			n.mu.Unlock()
 		}
 		return nil
 	}

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"loungechat/internal/i18n"
 	"sort"
 	"strings"
 	"time"
@@ -95,15 +96,15 @@ func (n *NetConn) savePM(update func(cfg *store.Network)) error {
 func (u *UserState) SetPMBlock(networkID int64, on bool) error {
 	n := u.net(networkID)
 	if n == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	if err := n.savePM(func(c *store.Network) { c.PMBlock = on }); err != nil {
 		return err
 	}
 	if on {
-		n.status("Private messages from nicks without an open conversation are now blocked (/allow <nick> to let someone through)")
+		n.statusL("Private messages from nicks without an open conversation are now blocked (/allow <nick> to let someone through)")
 	} else {
-		n.status("Private messages are no longer blocked")
+		n.statusL("Private messages are no longer blocked")
 	}
 	return nil
 }
@@ -113,19 +114,21 @@ func (n *NetConn) allowCmd(add bool, args string) error {
 	nicks := strings.Fields(args)
 	if len(nicks) == 0 {
 		if !add {
-			return errors.New("usage: /unallow <nick>")
+			return errors.New(i18n.T("usage: /unallow <nick>"))
 		}
 		n.mu.Lock()
 		list, on := n.cfg.PMAllow, n.cfg.PMBlock
 		n.mu.Unlock()
-		state := "off"
-		if on {
-			state = "on"
-		}
-		if list == "" {
-			n.status("PM blocker is " + state + "; nobody is on the allow list")
-		} else {
-			n.status("PM blocker is " + state + "; allowed: " + strings.ReplaceAll(list, "\n", ", "))
+		allowed := strings.ReplaceAll(list, "\n", ", ")
+		switch {
+		case on && list == "":
+			n.statusL("PM blocker is on; nobody is on the allow list")
+		case list == "":
+			n.statusL("PM blocker is off; nobody is on the allow list")
+		case on:
+			n.statusL("PM blocker is on; allowed: {nicks}", "nicks", allowed)
+		default:
+			n.statusL("PM blocker is off; allowed: {nicks}", "nicks", allowed)
 		}
 		return nil
 	}
@@ -149,11 +152,11 @@ func (n *NetConn) allowCmd(add bool, args string) error {
 		c.PMAllow = strings.Join(keep, "\n")
 	})
 	if err == nil {
-		verb := "Allowed"
-		if !add {
-			verb = "Removed from the allow list:"
+		if add {
+			n.statusL("Allowed {nicks}", "nicks", strings.Join(nicks, ", "))
+		} else {
+			n.statusL("Removed from the allow list: {nicks}", "nicks", strings.Join(nicks, ", "))
 		}
-		n.status(verb + " " + strings.Join(nicks, ", "))
 	}
 	return err
 }
@@ -162,7 +165,7 @@ func (n *NetConn) allowCmd(add bool, args string) error {
 func (u *UserState) PMList(networkID int64) (*Event, error) {
 	n := u.net(networkID)
 	if n == nil {
-		return nil, errors.New("no such network")
+		return nil, errors.New(i18n.T("no such network"))
 	}
 	n.mu.Lock()
 	srv := n.buffers["*"]
@@ -178,7 +181,7 @@ func (u *UserState) PMList(networkID int64) (*Event, error) {
 func (u *UserState) PMAccept(networkID int64, nick string) error {
 	n := u.net(networkID)
 	if n == nil || nick == "" {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	if err := n.allowCmd(true, nick); err != nil {
 		return err
@@ -199,7 +202,7 @@ func (u *UserState) PMAccept(networkID int64, nick string) error {
 func (u *UserState) PMDismiss(networkID int64, nick string) error {
 	n := u.net(networkID)
 	if n == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	n.mu.Lock()
 	srv := n.buffers["*"]
@@ -223,7 +226,7 @@ func (n *NetConn) reload(b *bufState) {
 func (u *UserState) PMAllow(networkID int64, nick string, allow bool) error {
 	n := u.net(networkID)
 	if n == nil || strings.TrimSpace(nick) == "" {
-		return errors.New("no such network or nick")
+		return errors.New(i18n.T("no such network or nick"))
 	}
 	return n.allowCmd(allow, nick)
 }

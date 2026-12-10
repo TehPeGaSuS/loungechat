@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { send, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
+import { t } from "./i18n.js";
 
 export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
 export const uploads = signal([]); // [{id, name, progress, error}]
@@ -48,13 +49,13 @@ export function uploadFile(file, name = file.name) {
 				if (data.note) { update(id, { error: data.note }); drop(id, 8000); } else drop(id);
 				resolve(data.url);
 			} else {
-				const err = data.error || `Upload failed (${xhr.status})`;
+				const err = data.error || t("Upload failed ({status})", { status: xhr.status });
 				update(id, { error: err });
 				drop(id, 6000);
 				reject(new Error(err));
 			}
 		};
-		xhr.onerror = () => { update(id, { error: "Network error" }); drop(id, 6000); reject(new Error("Network error")); };
+		xhr.onerror = () => { update(id, { error: t("Network error") }); drop(id, 6000); reject(new Error(t("Network error"))); };
 		xhr.send(fd);
 	});
 }
@@ -121,13 +122,13 @@ export function PasteDialog() {
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
 			<form class="paste-dialog" onSubmit={(e) => { e.preventDefault(); asFile(); }}>
 				<h2>Send {lines.length} lines?</h2>
-				<p>Long pastes flood the channel and are slowed down by the server. Send it as a text file link instead?</p>
+				<p>{t("Long pastes flood the channel and are slowed down by the server. Send it as a text file link instead?")}</p>
 				<pre class="paste-preview">{p.text.length > 4000 ? p.text.slice(0, 4000) + "\n…" : p.text}</pre>
-				<label class="paste-name">File name <input class="input" value={name} onInput={(e) => setName(e.target.value)} /></label>
+				<label class="paste-name">{t("File name")} <input class="input" value={name} onInput={(e) => setName(e.target.value)} /></label>
 				<div class="actions">
-					<button type="button" onClick={close}>Cancel</button>
+					<button type="button" onClick={close}>{t("Cancel")}</button>
 					<button type="button" onClick={asLines}>Send as {lines.length} lines</button>
-					<button type="submit" class="primary" disabled={busy} autofocus><Icon name="upload" /> {busy ? "Uploading…" : "Send as text file"}</button>
+					<button type="submit" class="primary" disabled={busy} autofocus><Icon name="upload" /> {busy ? t("Uploading…") : t("Send as text file")}</button>
 				</div>
 			</form>
 		</div>

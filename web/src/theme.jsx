@@ -2,6 +2,7 @@
 // is the Cloud layout with an IRCCloud palette, as in Cirrus.
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
+import { t } from "./i18n.js";
 
 export const THEMES = [
 	["auto", "Auto"], ["lounge", "Lounge"], ["lounge-dark", "Lounge Dark"], ["light", "Light"], ["dark", "Dark"],
@@ -39,7 +40,7 @@ export function ThemePicker({ label, onPick }) {
 	const pick = (v) => { localStorage.setItem("lc.theme", v); setCur(v); applyTheme(v); setOpen(false); onPick?.(v); };
 	return (
 		<div class="theme-picker">
-			<button type="button" class={open ? "active" : ""} title="Theme" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
+			<button type="button" class={open ? "active" : ""} title={t("Theme")} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
 				<Icon name="palette" size={18} />{label && THEMES.find((t) => t[0] === cur)?.[1]}
 			</button>
 			{open && (

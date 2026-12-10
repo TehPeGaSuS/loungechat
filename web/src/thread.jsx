@@ -9,6 +9,7 @@ import { settings, setSetting } from "./settings.jsx";
 import { formatIRC, colour } from "./format.jsx";
 import { Avatar } from "./avatars.jsx";
 import { Icon } from "./icons.jsx";
+import { t, tn, getLanguage } from "./i18n.js";
 import { ui } from "./contextmenu.jsx";
 
 export const threadView = signal(null); // { bufferId, root, msgs }
@@ -22,10 +23,10 @@ export function openThread(bufferId, root) {
 export function ThreadMark({ m, bufferId }) {
 	tick.value;
 	const root = m.thread || (m.replies > 0 ? m.msgid : "");
-	if (root) return <button type="button" class="thread-mark" title="Show the thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, root); }}><Icon name="chan" size={14} /></button>;
+	if (root) return <button type="button" class="thread-mark" title={t("Show the thread")} onClick={(e) => { e.stopPropagation(); openThread(bufferId, root); }}><Icon name="chan" size={14} /></button>;
 	if (!m.msgid || !["message", "action"].includes(m.type) || findBuffer(bufferId).net?.noReply) return null;
 	// IRCCloud: a reply arrow on the right, next to the time, on hover
-	return <button type="button" class="react-btn reply-hover" title="Reply in a thread" onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}><Icon name="reply" size={15} /></button>;
+	return <button type="button" class="react-btn reply-hover" title={t("Reply in a thread")} onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}><Icon name="reply" size={15} /></button>;
 }
 
 // repliers: who replied to a root, from the loaded lines.
@@ -40,12 +41,12 @@ export function ThreadSummary({ m, bufferId, msgs }) {
 	const n = Math.max(m.replies || 0, who.length);
 	return (
 		<button type="button" class="thread-summary" onClick={(e) => { e.stopPropagation(); openThread(bufferId, m.msgid); }}>
-			<Icon name="chan" size={13} /> {n} {n === 1 ? "reply" : "replies"}{who.length ? ": " + who.join(", ") : ""}
+			<Icon name="chan" size={13} /> {tn(n, "{n} reply", "{n} replies")}{who.length ? ": " + who.join(", ") : ""}
 		</button>
 	);
 }
 
-const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const hhmm = (ts) => new Date(ts).toLocaleTimeString(getLanguage(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export function ThreadPanel({ bufferId, root, net, onClose }) {
 	tick.value;
@@ -79,12 +80,12 @@ export function ThreadPanel({ bufferId, root, net, onClose }) {
 	return (
 		<aside class="find-panel thread-panel">
 			<div class="find-head">
-				<div class="thread-title"><strong>Thread from {buf?.name || "?"}</strong>{people.length > 0 && <small>{people.join(" and ").replace(/ and (?=.* and )/g, ", ")}</small>}</div>
-				<button class="icon" title="Close" onClick={onClose}><Icon name="close" size={16} /></button>
+				<div class="thread-title"><strong>{t("Thread from {name}", { name: buf?.name || "?" })}</strong>{people.length > 0 && <small>{people.join(" and ").replace(/ and (?=.* and )/g, ", ")}</small>}</div>
+				<button class="icon" title={t("Close")} onClick={onClose}><Icon name="close" size={16} /></button>
 			</div>
-			<label class="thread-collapse"><input type="checkbox" checked={collapsed} onChange={() => setSetting("collapseThreads", !collapsed)} /> Collapse threads in the channel</label>
+			<label class="thread-collapse"><input type="checkbox" checked={collapsed} onChange={() => setSetting("collapseThreads", !collapsed)} /> {t("Collapse threads in the channel")}</label>
 			<div class="thread-list" ref={list}>
-				{msgs.length === 0 && <p class="find-note">No messages yet. Write the first reply below.</p>}
+				{msgs.length === 0 && <p class="find-note">{t("No messages yet. Write the first reply below.")}</p>}
 				{msgs.map((x) => (
 					<div class="thread-line" key={x.id}>
 						<Avatar net={net} nick={x.nick} size={28} />
@@ -96,8 +97,8 @@ export function ThreadPanel({ bufferId, root, net, onClose }) {
 				))}
 			</div>
 			<form class="thread-input" onSubmit={(e) => { e.preventDefault(); sendReply(); }}>
-				<textarea ref={input} rows={1} placeholder="Reply in thread…" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); } }} />
-				<button type="submit" class="icon" title="Send"><Icon name="send" size={16} /></button>
+				<textarea ref={input} rows={1} placeholder={t("Reply in thread…")} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); } }} />
+				<button type="submit" class="icon" title={t("Send")}><Icon name="send" size={16} /></button>
 			</form>
 		</aside>
 	);
@@ -136,7 +137,7 @@ export function Reactions({ m, bufferId }) {
 // ReactButton: shown on hover; opens the quick picker.
 export function ReactButton({ m, bufferId }) {
 	if (!m.msgid || !["message", "action", "notice"].includes(m.type) || findBuffer(bufferId).net?.noReact) return null;
-	return <button type="button" class="react-btn" title="Add a reaction" onClick={(e) => {
+	return <button type="button" class="react-btn" title={t("Add a reaction")} onClick={(e) => {
 		e.stopPropagation();
 		const r = e.currentTarget.getBoundingClientRect();
 		reactPicker.value = { bufferId, msgid: m.msgid, x: r.left, y: r.top };

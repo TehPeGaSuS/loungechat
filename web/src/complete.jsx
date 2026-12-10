@@ -1,38 +1,42 @@
 import { settings } from "./settings.jsx";
+import { t } from "./i18n.js";
 // Autocomplete popup for the input: /commands at the start of the line,
 // @nicks and #channels anywhere. (Tab still completes nicks inline.)
 
+// N_("…") marks a key for scripts/i18n.mjs without translating it at load time; the English stays the value (help.jsx shows it too), t() translates at display.
+const N_ = (s) => s;
+
 export const COMMANDS = [
-	["me", "<action>", "Send an action"],
-	["msg", "<nick> <text>", "Private message"],
-	["query", "<nick>", "Open a conversation"],
-	["notice", "<target> <text>", "Send a notice"],
-	["join", "<#channel> [key]", "Join a channel"],
-	["part", "[reason]", "Leave this channel"],
-	["close", "", "Close this buffer"],
-	["topic", "[text]", "Show or set the topic"],
-	["nick", "<new nick>", "Change your nick"],
-	["whois", "<nick>", "User information"],
-	["wi", "<nick>", "Alias of /whois"],
-	["wii", "<nick>", "Whois with idle time (asks their server)"],
-	["away", "[message]", "Set or clear away"],
-	["invite", "<nick> [#channel]", "Invite someone"],
-	["kick", "<nick> [reason]", "Kick from this channel"],
-	["mode", "<modes>", "Set modes"],
-	["op", "<nick…>", "Give operator"],
-	["deop", "<nick…>", "Take operator"],
-	["voice", "<nick…>", "Give voice"],
-	["devoice", "<nick…>", "Take voice"],
-	["banlist", "", "List bans"],
-	["list", "[filter]", "List channels"],
-	["ctcp", "<nick> <what>", "Send a CTCP"],
-	["ignore", "[mask] [duration] [#chan]", "Ignore someone (alone: list)"],
-	["unignore", "<nick|mask|number>", "Remove an ignore"],
-	["allow", "[nick]", "PM blocker: allow (alone: list)"],
-	["unallow", "<nick>", "PM blocker: revoke"],
-	["quote", "<raw line>", "Send a raw IRC line"],
-	["connect", "", "Connect this network"],
-	["disconnect", "", "Disconnect this network"],
+	["me", "<action>", N_("Send an action")],
+	["msg", "<nick> <text>", N_("Private message")],
+	["query", "<nick>", N_("Open a conversation")],
+	["notice", "<target> <text>", N_("Send a notice")],
+	["join", "<#channel> [key]", N_("Join a channel")],
+	["part", "[reason]", N_("Leave this channel")],
+	["close", "", N_("Close this buffer")],
+	["topic", "[text]", N_("Show or set the topic")],
+	["nick", "<new nick>", N_("Change your nick")],
+	["whois", "<nick>", N_("User information")],
+	["wi", "<nick>", N_("Alias of /whois")],
+	["wii", "<nick>", N_("Whois with idle time (asks their server)")],
+	["away", "[message]", N_("Set or clear away")],
+	["invite", "<nick> [#channel]", N_("Invite someone")],
+	["kick", "<nick> [reason]", N_("Kick from this channel")],
+	["mode", "<modes>", N_("Set modes")],
+	["op", "<nick…>", N_("Give operator")],
+	["deop", "<nick…>", N_("Take operator")],
+	["voice", "<nick…>", N_("Give voice")],
+	["devoice", "<nick…>", N_("Take voice")],
+	["banlist", "", N_("List bans")],
+	["list", "[filter]", N_("List channels")],
+	["ctcp", "<nick> <what>", N_("Send a CTCP")],
+	["ignore", "[mask] [duration] [#chan]", N_("Ignore someone (alone: list)")],
+	["unignore", "<nick|mask|number>", N_("Remove an ignore")],
+	["allow", "[nick]", N_("PM blocker: allow (alone: list)")],
+	["unallow", "<nick>", N_("PM blocker: revoke")],
+	["quote", "<raw line>", N_("Send a raw IRC line")],
+	["connect", "", N_("Connect this network")],
+	["disconnect", "", N_("Disconnect this network")],
 ];
 
 // suggest returns {start, end, items:[{label, insert, hint}]} for the word
@@ -48,9 +52,9 @@ export function suggest(value, caret, { nicks = [], channels = [], plugins = [] 
 	if (start === 0 && word.startsWith("/") && !word.startsWith("//")) {
 		const w = lw.slice(1);
 		const seen = new Set();
-		items = [...COMMANDS, ...plugins.map((c) => [c, "", "Plugin command"])]
+		items = [...COMMANDS, ...plugins.map((c) => [c, "", N_("Plugin command")])]
 			.filter(([c]) => c.startsWith(w) && !seen.has(c) && seen.add(c))
-			.map(([c, usage, desc]) => ({ label: "/" + c, insert: "/" + c + " ", hint: `${usage}${usage ? " — " : ""}${desc}` }));
+			.map(([c, usage, desc]) => ({ label: "/" + c, insert: "/" + c + " ", hint: `${usage}${usage ? " — " : ""}${t(desc)}` }));
 		if (items.length === 1 && items[0].label === word) return null; // already typed in full
 	} else if (word.startsWith("@") && word.length >= 1) {
 		const w = lw.slice(1);

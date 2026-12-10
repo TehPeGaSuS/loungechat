@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"loungechat/internal/i18n"
 	"math/big"
 	"strings"
 	"time"
@@ -37,13 +38,13 @@ func parseClientCert(bundle string) (*tls.Certificate, error) {
 			certPEM = append(certPEM, enc...)
 		case strings.HasSuffix(b.Type, "PRIVATE KEY"):
 			if strings.Contains(b.Type, "ENCRYPTED") || b.Headers["Proc-Type"] != "" {
-				return nil, errors.New("the private key is encrypted; export it without a passphrase")
+				return nil, errors.New(i18n.T("the private key is encrypted; export it without a passphrase"))
 			}
 			keyPEM = enc
 		}
 	}
 	if certPEM == nil || keyPEM == nil {
-		return nil, errors.New("the file needs both a CERTIFICATE and a PRIVATE KEY block (like ZNC's .pem)")
+		return nil, errors.New(i18n.T("the file needs both a CERTIFICATE and a PRIVATE KEY block (like ZNC's .pem)"))
 	}
 	c, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
@@ -95,7 +96,7 @@ func generateClientCert(cn string) (string, error) {
 func (u *UserState) SetClientCert(networkID int64, bundle string, generate bool) error {
 	n := u.net(networkID)
 	if n == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	switch {
 	case generate:
@@ -105,7 +106,7 @@ func (u *UserState) SetClientCert(networkID int64, bundle string, generate bool)
 		}
 	case bundle != "":
 		if len(bundle) > 64*1024 {
-			return errors.New("that file is too large for a certificate")
+			return errors.New(i18n.T("that file is too large for a certificate"))
 		}
 		if _, err := parseClientCert(bundle); err != nil {
 			return err

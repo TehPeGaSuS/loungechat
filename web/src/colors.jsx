@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { settings, setSetting } from "./settings.jsx";
 import { colour, formatIRC } from "./format.jsx";
 import { insertAtCursor } from "./upload.jsx";
+import { t } from "./i18n.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -88,30 +89,30 @@ export function ColorPopup({ textarea, onClose }) {
 	};
 	const cur = keep ? draft : {};
 	return (
-		<div class="color-popup" ref={box} role="dialog" aria-label="Colours and formatting" onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
+		<div class="color-popup" ref={box} role="dialog" aria-label={t("Colours and formatting")} onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
 			<div class="color-head">
 				<div class="segmented small">
-					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>Text</button>
-					<button type="button" class={target === "bg" ? "selected" : ""} onClick={() => setTarget("bg")}>Background</button>
+					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>{t("Text")}</button>
+					<button type="button" class={target === "bg" ? "selected" : ""} onClick={() => setTarget("bg")}>{t("Background")}</button>
 				</div>
 				<div class="fmt-btns">
-					<button type="button" class={cur.b ? "on" : ""} title="Bold (Ctrl+B)" onClick={() => change({ b: !cur.b })}><b>B</b></button>
-					<button type="button" class={cur.i ? "on" : ""} title="Italic (Ctrl+I)" onClick={() => change({ i: !cur.i })}><i>I</i></button>
-					<button type="button" class={cur.u ? "on" : ""} title="Underline (Ctrl+U)" onClick={() => change({ u: !cur.u })}><u>U</u></button>
-					<button type="button" class={cur.s ? "on" : ""} title="Strikethrough" onClick={() => change({ s: !cur.s })}><s>S</s></button>
+					<button type="button" class={cur.b ? "on" : ""} title={t("Bold (Ctrl+B)")} onClick={() => change({ b: !cur.b })}><b>B</b></button>
+					<button type="button" class={cur.i ? "on" : ""} title={t("Italic (Ctrl+I)")} onClick={() => change({ i: !cur.i })}><i>I</i></button>
+					<button type="button" class={cur.u ? "on" : ""} title={t("Underline (Ctrl+U)")} onClick={() => change({ u: !cur.u })}><u>U</u></button>
+					<button type="button" class={cur.s ? "on" : ""} title={t("Strikethrough")} onClick={() => change({ s: !cur.s })}><s>S</s></button>
 				</div>
 			</div>
 			<div class="swatches">
 				{Array.from({ length: 16 }, (_, n) => (
 					<button type="button" key={n} class={`swatch ${(target === "fg" ? cur.fg : cur.bg) === n ? "on" : ""}`} style={{ background: colour(n) }}
-						title={`${target === "fg" ? "Text" : "Background"} colour ${n}`} onClick={() => change(target === "fg" ? { fg: cur.fg === n && keep ? null : n } : { bg: cur.bg === n && keep ? null : n })} />
+						title={target === "fg" ? t("Text colour {n}", { n }) : t("Background colour {n}", { n })} onClick={() => change(target === "fg" ? { fg: cur.fg === n && keep ? null : n } : { bg: cur.bg === n && keep ? null : n })} />
 				))}
 			</div>
 			<div class="color-foot">
-				<label class="keep"><input type="checkbox" checked={keep} onChange={(e) => toggleKeep(e.target.checked)} /> Keep for next messages</label>
-				<button type="button" class="btn btn-small btn-plain" onClick={reset}>Reset</button>
+				<label class="keep"><input type="checkbox" checked={keep} onChange={(e) => toggleKeep(e.target.checked)} /> {t("Keep for next messages")}</label>
+				<button type="button" class="btn btn-small btn-plain" onClick={reset}>{t("Reset")}</button>
 			</div>
-			{keep && !empty(cur) && <div class="color-sample">{formatIRC(codes(cur) + "This is how your messages look")}</div>}
+			{keep && !empty(cur) && <div class="color-sample">{formatIRC(codes(cur) + t("This is how your messages look"))}</div>}
 		</div>
 	);
 }

@@ -9,6 +9,7 @@ import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
 import { avatarURL } from "./avatars.jsx";
 import { formatIRC } from "./format.jsx";
+import { t, tx } from "./i18n.js";
 
 export const menu = signal(null); // {x, y, items}
 
@@ -24,7 +25,7 @@ function UserCard({ net, nick }) {
 			<div class="user-card-nick">{nick}</div>
 			{i?.host && <div class="user-card-line mono">({i.host})</div>}
 			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
-			{i?.account && <div class="user-card-line">Logged in as <strong>{i.account}</strong></div>}
+			{i?.account && <div class="user-card-line">{tx("Logged in as {account}", { account: <strong>{i.account}</strong> })}</div>}
 		</li>
 	);
 }
@@ -33,7 +34,7 @@ function UserCard({ net, nick }) {
 function Compose({ it, close }) {
 	return (
 		<li class="user-compose" role="presentation">
-			<label>Send a message:
+			<label>{t("Send a message:")}
 				<input type="text" class="input" onKeyDown={(e) => {
 					e.stopPropagation();
 					if (e.key === "Escape") close();
@@ -128,7 +129,7 @@ export function ConfirmDialog() {
 				<h2>{d.title}</h2>
 				<p>{d.text}</p>
 				<div class="actions">
-					<button type="button" onClick={close}>Cancel</button>
+					<button type="button" onClick={close}>{t("Cancel")}</button>
 					<button type="submit" class="primary danger" autofocus>{d.button}</button>
 				</div>
 			</form>
@@ -143,10 +144,9 @@ const input = (bufferId, text) => {
 
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
-const GUEST_HIDE = new Set(["Edit this network…", "Allow private messages", "Block private messages", "Blocked users…", "Ignored users…",
-	"Connect", "Cancel connecting", "Disconnect", "Remove", "Pin to top", "Unpin"]);
-
 export function channelMenu(buf, net) {
+	const GUEST_HIDE = new Set([t("Edit this network…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
+		t("Connect"), t("Cancel connecting"), t("Disconnect"), t("Remove"), t("Pin to top"), t("Unpin")]);
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
 		{ label: buf.kind === "server" ? net.name : buf.name, icon: typeIcon, title: true, action: () => setActive(buf.id) },
@@ -154,46 +154,45 @@ export function channelMenu(buf, net) {
 	];
 	if (buf.kind === "server") {
 		items.push(
-			{ label: "Edit this network…", icon: "edit", action: () => (ui.value = { ...ui.value, editNetwork: net.id }) },
-			{ label: "Join a channel…", icon: "plus", action: () => (ui.value = { ...ui.value, joinFor: net.id }) },
-			{ label: "List all channels", icon: "list", action: () => input(buf.id, "/list") },
+			{ label: t("Edit this network…"), icon: "edit", action: () => (ui.value = { ...ui.value, editNetwork: net.id }) },
+			{ label: t("Join a channel…"), icon: "plus", action: () => (ui.value = { ...ui.value, joinFor: net.id }) },
+			{ label: t("List all channels"), icon: "list", action: () => input(buf.id, "/list") },
 			net.pmBlock
-				? { label: "Allow private messages", icon: "query", action: () => send({ type: "network_pmblock", networkId: net.id, muted: false }) }
-				: { label: "Block private messages", icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },
-			{ label: "Blocked users…", icon: "list", action: () => (pmWindow.value = net.id) },
-			{ label: "Ignored users…", icon: "ignore", action: () => (ignoreWindow.value = net.id) },
+				? { label: t("Allow private messages"), icon: "query", action: () => send({ type: "network_pmblock", networkId: net.id, muted: false }) }
+				: { label: t("Block private messages"), icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },
+			{ label: t("Blocked users…"), icon: "list", action: () => (pmWindow.value = net.id) },
+			{ label: t("Ignored users…"), icon: "ignore", action: () => (ignoreWindow.value = net.id) },
 			net.connected
-				? { label: "Disconnect", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
+				? { label: t("Disconnect"), icon: "disconnect", action: () => input(buf.id, "/disconnect") }
 				: net.active
-					? { label: "Cancel connecting", icon: "disconnect", action: () => input(buf.id, "/disconnect") }
-					: { label: "Connect", icon: "connect", action: () => input(buf.id, "/connect") },
+					? { label: t("Cancel connecting"), icon: "disconnect", action: () => input(buf.id, "/disconnect") }
+					: { label: t("Connect"), icon: "connect", action: () => input(buf.id, "/connect") },
 		);
 	}
 	if (buf.kind === "channel") {
 		items.push(
-			{ label: "Edit topic", icon: "edit", action: () => { setActive(buf.id); ui.value = { ...ui.value, editTopic: buf.id }; } },
-			{ label: "List banned users", icon: "list", action: () => input(buf.id, "/banlist") },
+			{ label: t("Edit topic"), icon: "edit", action: () => { setActive(buf.id); ui.value = { ...ui.value, editTopic: buf.id }; } },
+			{ label: t("List banned users"), icon: "list", action: () => input(buf.id, "/banlist") },
 		);
 	}
 	if (buf.kind === "query") {
-		items.push({ label: "User information", icon: "info", action: () => { setActive(buf.id); input(buf.id, "/wii " + buf.name); } });
+		items.push({ label: t("User information"), icon: "info", action: () => { setActive(buf.id); input(buf.id, "/wii " + buf.name); } });
 	}
 	if (buf.kind !== "server") {
-		items.push({ label: "Clear history", icon: "trash", action: () => confirmDialog("Clear history",
-			`Are you sure you want to clear history for ${buf.name}? This cannot be undone.`, "Clear history",
+		items.push({ label: t("Clear history"), icon: "trash", action: () => confirmDialog(t("Clear history"),
+			t("Are you sure you want to clear history for {name}? This cannot be undone.", { name: buf.name }), t("Clear history"),
 			() => send({ type: "history_clear", bufferId: buf.id })) });
 	}
-	const human = { server: "network", channel: "channel", query: "conversation" }[buf.kind];
-	if (buf.kind !== "server") {
-		items.push({ label: buf.pinned ? "Unpin" : "Pin to top", icon: "pin", action: () => send({ type: "pin", bufferId: buf.id, muted: !buf.pinned }) });
+		if (buf.kind !== "server") {
+		items.push({ label: buf.pinned ? t("Unpin") : t("Pin to top"), icon: "pin", action: () => send({ type: "pin", bufferId: buf.id, muted: !buf.pinned }) });
 	}
-	items.push({ label: `${buf.muted ? "Unmute" : "Mute"} ${human}`, icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });
+	items.push({ label: { server: buf.muted ? t("Unmute network") : t("Mute network"), channel: buf.muted ? t("Unmute channel") : t("Mute channel"), query: buf.muted ? t("Unmute conversation") : t("Mute conversation") }[buf.kind], icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });
 	if (buf.kind === "server") {
-		items.push({ label: "Remove", icon: "close", action: () => confirmDialog("Remove network",
-			`Are you sure you want to quit and remove ${net.name}? This cannot be undone.`, "Remove network",
+		items.push({ label: t("Remove"), icon: "close", action: () => confirmDialog(t("Remove network"),
+			t("Are you sure you want to quit and remove {name}? This cannot be undone.", { name: net.name }), t("Remove network"),
 			() => send({ type: "network_remove", networkId: net.id })) });
 	} else {
-		items.push({ label: buf.kind === "channel" ? "Leave" : "Close", icon: "close", action: () => closeBuffer(buf) });
+		items.push({ label: buf.kind === "channel" ? t("Leave") : t("Close"), icon: "close", action: () => closeBuffer(buf) });
 	}
 	// guests: no bouncer behind them, so nothing that needs one
 	return guestMode ? items.filter((i) => !GUEST_HIDE.has(i.label)) : items;
@@ -201,14 +200,21 @@ export function channelMenu(buf, net) {
 
 export function closeBuffer(buf) {
 	if (buf.kind === "channel" && buf.joined) {
-		confirmDialog("Leave channel", `Are you sure you want to leave ${buf.name}?`, "Leave",
+		confirmDialog(t("Leave channel"), t("Are you sure you want to leave {name}?", { name: buf.name }), t("Leave"),
 			() => send({ type: "close", bufferId: buf.id }));
 	} else {
 		send({ type: "close", bufferId: buf.id });
 	}
 }
 
-const MODE_NAMES = { "~": "owner", "&": "admin", "@": "operator", "%": "half-op", "+": "voice" };
+// whole labels per prefix, so translators get full phrases; {mode} is the mode letter
+const MODE_LABELS = () => ({
+	"~": [t("Give owner (+{mode})"), t("Revoke owner (-{mode})")],
+	"&": [t("Give admin (+{mode})"), t("Revoke admin (-{mode})")],
+	"@": [t("Give operator (+{mode})"), t("Revoke operator (-{mode})")],
+	"%": [t("Give half-op (+{mode})"), t("Revoke half-op (-{mode})")],
+	"+": [t("Give voice (+{mode})"), t("Revoke voice (-{mode})")],
+});
 
 // userMenu: `buf` is the buffer the menu was opened from (channel or query).
 export function userMenu(buf, net, nick) {
@@ -222,20 +228,20 @@ export function userMenu(buf, net, nick) {
 	const items = [
 		{ type: "card", net, nick },
 		{ type: "divider" },
-		{ label: "User information", icon: "info", action: whois },
-		{ label: "Direct messages", icon: "query", action: () => {
+		{ label: t("User information"), icon: "info", action: whois },
+		{ label: t("Direct messages"), icon: "query", action: () => {
 			const q = net.buffers.find((b) => b.kind === "query" && b.name.toLowerCase() === nick.toLowerCase());
 			if (q) setActive(q.id);
 			else { pendingQuery = nick.toLowerCase(); input(buf.id, "/query " + nick); }
 		} },
 	];
 	if (nick.toLowerCase() !== (net.currentNick || "").toLowerCase()) {
-		if (!guestMode) items.push({ label: "Ignore user", icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
+		if (!guestMode) items.push({ label: t("Ignore user"), icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
 	}
 	if (net.pmBlock) {
 		items.push(isAllowed(net, nick)
-			? { label: "Revoke private messages", icon: "ignore", action: () => send({ type: "pm_revoke", networkId: net.id, username: nick }) }
-			: { label: "Allow private messages", icon: "query", action: () => send({ type: "pm_allow", networkId: net.id, username: nick }) });
+			? { label: t("Revoke private messages"), icon: "ignore", action: () => send({ type: "pm_revoke", networkId: net.id, username: nick }) }
+			: { label: t("Allow private messages"), icon: "query", action: () => send({ type: "pm_allow", networkId: net.id, username: nick }) });
 	}
 	if (buf.kind !== "channel") return withCompose(items);
 
@@ -247,18 +253,19 @@ export function userMenu(buf, net, nick) {
 	if (!mine) return withCompose(items);
 	// ~ and @ may act on their own level, the others only below (TL's compare())
 	const can = (p1, p2) => ("~@".includes(p1) ? syms.indexOf(p1) <= syms.indexOf(p2) : syms.indexOf(p1) < syms.indexOf(p2));
+	const labels = MODE_LABELS();
 	for (let i = 0; i < syms.length; i++) {
-		const sym = syms[i], mode = modes[i], name = MODE_NAMES[sym];
+		const sym = syms[i], mode = modes[i], name = labels[sym];
 		if (!name || !can(mine, sym)) continue;
 		const has = target?.prefix?.includes(sym);
 		items.push(has
-			? { label: `Revoke ${name} (-${mode})`, icon: "minus", action: () => input(buf.id, `/mode -${mode} ${nick}`) }
-			: { label: `Give ${name} (+${mode})`, icon: "plus", action: () => input(buf.id, `/mode +${mode} ${nick}`) });
+			? { label: name[1].replace("{mode}", mode), icon: "minus", action: () => input(buf.id, `/mode -${mode} ${nick}`) }
+			: { label: name[0].replace("{mode}", mode), icon: "plus", action: () => input(buf.id, `/mode +${mode} ${nick}`) });
 	}
 	const kickLevel = syms.includes("%") ? "%" : "@";
 	if (syms.indexOf(mine) <= syms.indexOf(kickLevel)) {
 		if (!target?.prefix || can(mine, target.prefix[0])) {
-			items.push({ label: "Kick", icon: "kick", action: () => input(buf.id, "/kick " + nick) });
+			items.push({ label: t("Kick"), icon: "kick", action: () => input(buf.id, "/kick " + nick) });
 		}
 	}
 	return withCompose(items);
@@ -294,8 +301,8 @@ export function consumePendingQuery(buffer, netId) {
 export function inlineChannelMenu(net, fromBuf, chan) {
 	const existing = net.buffers.find((b) => b.kind === "channel" && b.name.toLowerCase() === chan.toLowerCase());
 	if (existing && existing.joined) {
-		return [{ label: "Go to channel", icon: "chan", action: () => setActive(existing.id) }];
+		return [{ label: t("Go to channel"), icon: "chan", action: () => setActive(existing.id) }];
 	}
-	return [{ label: "Join channel", icon: "plus", action: () => { if (existing) setActive(existing.id); input(fromBuf.id, "/join " + chan); } }];
+	return [{ label: t("Join channel"), icon: "plus", action: () => { if (existing) setActive(existing.id); input(fromBuf.id, "/join " + chan); } }];
 }
 

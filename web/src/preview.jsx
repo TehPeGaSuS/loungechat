@@ -5,6 +5,7 @@ import { signal } from "@preact/signals";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { Icon } from "./icons.jsx";
+import { t, tn } from "./i18n.js";
 
 const cache = new Map(); // url -> Promise<preview|null>
 const opened = new Map(); // `${msgId} ${url}` -> bool (user toggled)
@@ -45,13 +46,13 @@ export function Viewer() {
 	const close = () => (viewer.value = null);
 	let y0 = null;
 	return (
-		<div class="viewer" role="dialog" aria-label="Preview" onClick={(e) => e.target === e.currentTarget && close()}
+		<div class="viewer" role="dialog" aria-label={t("Preview")} onClick={(e) => e.target === e.currentTarget && close()}
 			onTouchStart={(e) => (y0 = e.touches[0].clientY)}
 			onTouchEnd={(e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }}>
 			<div class="viewer-bar">
-				<a href={v.url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+				<a href={v.url} target="_blank" rel="noopener noreferrer">{t("Open in new tab")}</a>
 				<span class="viewer-title">{v.title}</span>
-				<button onClick={close} aria-label="Close" title="Close (Esc)"><Icon name="close" size={18} /></button>
+				<button onClick={close} aria-label={t("Close")} title={t("Close (Esc)")}><Icon name="close" size={18} /></button>
 			</div>
 			{v.type === "video"
 				? <video src={v.media} controls autoplay class="viewer-media" />
@@ -65,14 +66,14 @@ const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 102
 function CardBody({ p }) {
 	switch (p.type) {
 		case "image":
-			return <a href={p.url} target="_blank" rel="noopener noreferrer" class="preview-media" title="Click to enlarge"
+			return <a href={p.url} target="_blank" rel="noopener noreferrer" class="preview-media" title={t("Click to enlarge")}
 				onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); viewer.value = { type: "image", media: p.media, url: p.url, title: p.title }; }}>
 				<img src={p.media} alt={p.title || ""} loading="lazy" /></a>;
 		case "video":
 			return (
 				<div class="preview-media">
 					<video src={p.media} controls preload="metadata" />
-					<button class="preview-expand" title="Enlarge" aria-label="Enlarge" onClick={(e) => { e.currentTarget.previousSibling.pause(); viewer.value = { type: "video", media: p.media, url: p.url, title: p.title }; }}><Icon name="expand" size={16} /></button>
+					<button class="preview-expand" title={t("Enlarge")} aria-label={t("Enlarge")} onClick={(e) => { e.currentTarget.previousSibling.pause(); viewer.value = { type: "video", media: p.media, url: p.url, title: p.title }; }}><Icon name="expand" size={16} /></button>
 				</div>
 			);
 		case "audio":
@@ -129,7 +130,7 @@ export function PreviewToggle({ msgId, text, url, onLoad }) {
 	const open = isOpen(msgId, url, p, text);
 	return (
 		<button class={`preview-toggle ${open ? "opened" : ""}`} aria-expanded={open}
-			aria-label={open ? "Hide preview" : "Show preview"} title={open ? "Hide preview" : "Show preview"}
+			aria-label={open ? t("Hide preview") : t("Show preview")} title={open ? t("Hide preview") : t("Show preview")}
 			onClick={(e) => { e.stopPropagation(); opened.set(msgId + " " + url, !open); openTick.value++; onLoad?.(); }}>
 			<Icon name="caret" size={12} />
 		</button>
@@ -142,13 +143,13 @@ function Card({ msgId, text, url }) {
 	if (!p || !isOpen(msgId, url, p, text)) return null;
 	const close = () => { opened.set(msgId + " " + url, false); openTick.value++; };
 	const label = p.type === "link" ? p.site : p.title || p.site;
-	const meta = [p.type === "text" && p.lines ? `${p.lines} line${p.lines === 1 ? "" : "s"}` : "", p.size > 0 ? fmtSize(p.size) : ""].filter(Boolean).join(" · ");
+	const meta = [p.type === "text" && p.lines ? tn(p.lines, "{n} line", "{n} lines") : "", p.size > 0 ? fmtSize(p.size) : ""].filter(Boolean).join(" · ");
 	return (
 		<div class={`preview preview-${p.type}`}>
-			<div class="preview-bar" onClick={(e) => e.target === e.currentTarget && close()} title="Click to collapse">
-				<a class="preview-open" href={p.url} target="_blank" rel="noopener noreferrer">Open</a>
+			<div class="preview-bar" onClick={(e) => e.target === e.currentTarget && close()} title={t("Click to collapse")}>
+				<a class="preview-open" href={p.url} target="_blank" rel="noopener noreferrer">{t("Open")}</a>
 				<span class="preview-label" title={meta ? `${label} · ${meta}` : label} onClick={close}>{label}{meta && <small>{meta}</small>}</span>
-				<button class="preview-close" onClick={close} aria-label="Close preview" title="Close preview"><Icon name="close" size={14} /></button>
+				<button class="preview-close" onClick={close} aria-label={t("Close preview")} title={t("Close preview")}><Icon name="close" size={14} /></button>
 			</div>
 			<CardBody p={p} />
 		</div>

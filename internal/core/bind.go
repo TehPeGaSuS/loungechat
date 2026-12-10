@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"loungechat/internal/i18n"
 	"loungechat/internal/preview"
 	"math/big"
 	"net"
@@ -103,7 +104,7 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 	return pl, nil
 }
 
-var errNoFamily = errors.New("no bind address for this address family")
+var errNoFamily = errors.New(i18n.T("no bind address for this address family"))
 
 // control binds the socket to the planned address for its family.
 func (pl *bindPlan) control(network, address string, rc syscall.RawConn) error {

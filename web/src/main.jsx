@@ -15,7 +15,7 @@ import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
 import "./style.css";
-import { initLanguage, t, tn, tx, lineText } from "./i18n.js";
+import { t, tn, tx, lineText, getLanguage } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
@@ -42,19 +42,21 @@ function Login() {
 	return (
 		<div class="login-page"><form class="login" onSubmit={submit}>
 			<Logo tag="h1" class="login-logo" />
-			<input class="input" name="username" placeholder="Username" autocomplete="username" required autofocus />
-			<input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" required />
+			<input class="input" name="username" placeholder={t("Username")} autocomplete="username" required autofocus />
+			<input class="input" name="password" type="password" placeholder={t("Password")} autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
-			<button class="btn" disabled={busy}>Log in</button>
+			<button class="btn" disabled={busy}>{t("Log in")}</button>
 			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
-			{serverCfg.value.public && <p class="login-text"><a href="/public">Chat as a guest</a></p>}
+			{serverCfg.value.public && <p class="login-text"><a href="/public">{t("Chat as a guest")}</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>
 	);
 }
 
 const time = formatTime;
-const day = (ms) => new Date(ms).toDateString();
+// day separators: English keeps its "Wed Dec 09 2026"; other languages their own order
+const day = (ms) => getLanguage() === "en-US" ? new Date(ms).toDateString()
+	: new Date(ms).toLocaleDateString(getLanguage(), { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
 
 const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick) } : undefined);
 
@@ -71,7 +73,7 @@ function Rank({ nick }) {
 // Material Symbols "robot_2" (google/material-design-icons, Apache-2.0)
 // Bot: a robot icon for IRCv3 bot-mode users.
 function Bot({ nick, net = lineNet }) {
-	return net?.bots?.includes(nick?.toLowerCase()) ? <span class="bot-badge" title="Bot">BOT</span> : null;
+	return net?.bots?.includes(nick?.toLowerCase()) ? <span class="bot-badge" title={t("Bot")}>BOT</span> : null;
 }
 
 const CHAT = ["message", "notice", "action"];
@@ -90,40 +92,40 @@ function Line({ m, cont }) {
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
 			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}{m.target && <span class="notice-target">:{m.target}</span>}-</span></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
-		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} <span class="host">({m.text})</span> joined</span></>; break;
+		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} {tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
-			body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} {host && <span class="host">({host}) </span>}{m.type === "part" ? "left" : "quit"}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{tx(m.type === "part" ? "{nick} {host} left" : "{nick} {host} quit", { nick, host: host ? <span class="host">({host})</span> : "" })}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
 		}
 		case "kick": {
 			const [victim, ...reason] = m.text.split(" ");
-			body = <><span class="from leave-mark">&lt;--</span><span class="text">{nick} kicked {victim}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{tx("{nick} kicked {victim}", { nick, victim })}{reason.length > 0 && <> ({formatIRC(reason.join(" "))})</>}</span></>;
 			break;
 		}
-		case "nick": body = <><span class="from">•</span><span class="text">{nick} is now known as <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span></span></>; break;
-		case "topic": body = <><span class="from">•</span><span class="text">{nick} changed the topic to: {formatIRC(m.text)}</span></>; break;
+		case "nick": body = <><span class="from">•</span><span class="text">{tx("{nick} is now known as {newnick}", { nick, newnick: <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span> })}</span></>; break;
+		case "topic": body = <><span class="from">•</span><span class="text">{tx("{nick} changed the topic to: {topic}", { nick, topic: formatIRC(m.text) })}</span></>; break;
 		case "whois": body = <><span class="from status-mark">--</span><span class="text">[<span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>] {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
-		case "mode": body = <><span class="from">•</span><span class="text">{nick} sets mode {m.text}</span></>; break;
+		case "mode": body = <><span class="from">•</span><span class="text">{tx("{nick} sets mode {modes}", { nick, modes: m.text })}</span></>; break;
 		case "blocked": {
 			const act = m.text.startsWith("\x01ACTION ");
 			const txt = act ? m.text.slice(8) : m.text;
 			body = <><span class="from">--</span><span class="text blocked">
-				<span class="blocked-line">{nick} tried to start a query with you: {act && "* "}{fmt(txt)}</span>
-				<span class="blocked-line">to allow the query: <button class="link-btn mono" onClick={(e) => { e.stopPropagation(); send({ type: "input", bufferId: activeId.value, text: "/allow " + m.nick }); }} title="Run it">/allow {m.nick}</button>
-					<button class="link-btn" onClick={(e) => { e.stopPropagation(); pmWindow.value = findBuffer(activeId.value)?.net?.id; }}>Blocked users…</button></span>
+				<span class="blocked-line">{tx("{nick} tried to start a query with you: {message}", { nick, message: <>{act && "* "}{fmt(txt)}</> })}</span>
+				<span class="blocked-line">{tx("to allow the query: {cmd}", { cmd: <button class="link-btn mono" onClick={(e) => { e.stopPropagation(); send({ type: "input", bufferId: activeId.value, text: "/allow " + m.nick }); }} title={t("Run it")}>/allow {m.nick}</button> })}
+					<button class="link-btn" onClick={(e) => { e.stopPropagation(); pmWindow.value = findBuffer(activeId.value)?.net?.id; }}>{t("Blocked users…")}</button></span>
 			</span></>;
 			break;
 		}
-		case "plugin": body = <><span class="from plugin-from" title="Shown by a plugin">{m.nick}</span><span class="text">{fmt(m.text)}</span></>; break;
-		case "ctcp": body = <><span class="from">•</span><span class="text">CTCP from {nick}: {m.text}</span></>; break;
-		case "error": body = <><span class="from err-mark" title="Error">=!=</span><span class="text">{formatIRC(m.text)}</span></>; break;
-		default: body = <><span class="from status-mark">--</span><span class="text">{formatIRC(m.text)}</span></>; // WeeChat's prefixes
+		case "plugin": body = <><span class="from plugin-from" title={t("Shown by a plugin")}>{m.nick}</span><span class="text">{fmt(m.text)}</span></>; break;
+		case "ctcp": body = <><span class="from">•</span><span class="text">{tx("CTCP from {nick}: {text}", { nick, text: m.text })}</span></>; break;
+		case "error": body = <><span class="from err-mark" title={t("Error")}>=!=</span><span class="text">{formatIRC(lineText(m))}</span></>; break;
+		default: body = <><span class="from status-mark">--</span><span class="text">{formatIRC(lineText(m))}</span></>; // WeeChat's prefixes
 	}
 	return (
 		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
-			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
-			<time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>
+			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
+			<time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>
 			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
 			{body}
 			{CHAT.includes(m.type) && <ReactButton m={m} bufferId={m.bufferId} />}
@@ -171,12 +173,12 @@ function copyLines(e, msgs) {
 function ExtLine({ m, cont }) {
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
-	const t = <time title={new Date(m.time).toLocaleString()}>{time(m.time)}</time>;
+	const stamp = <time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>;
 	// IRCCloud style: a bigger avatar beside the name and the messages under it
 	return (
 		<div data-id={m.id} class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
-			title={m.ignored ? `Ignored (${m.ignored})` : undefined}>
-			{t}
+			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
+			{stamp}
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
@@ -333,9 +335,9 @@ function Messages({ bufferId, net, buf }) {
 	let lastDay = "";
 	return (
 		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf, h.msgs)}>
-			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>Load older messages</button>}
-			{h.waiting && <p class="loading">Fetching older messages from the server…</p>}
-			{!h.loaded && <p class="loading">Loading…</p>}
+			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>{t("Load older messages")}</button>}
+			{h.waiting && <p class="loading">{t("Fetching older messages from the server…")}</p>}
+			{!h.loaded && <p class="loading">{t("Loading…")}</p>}
 			{(() => {
 				// one flat, keyed list
 				const items = [];
@@ -360,8 +362,8 @@ function Messages({ bufferId, net, buf }) {
 						closeRun();
 						const n = g.hiddenIgnored.length;
 						items.push(<div class="ignored-marker" key={"i" + g.hiddenIgnored[0].id}>
-							<span>{n} ignored message{n > 1 ? "s" : ""}</span>
-							<button class="link-btn" onClick={() => setReveal(true)}>Show</button>
+							<span>{tn(n, "{n} ignored message", "{n} ignored messages")}</span>
+							<button class="link-btn" onClick={() => setReveal(true)}>{t("Show")}</button>
 						</div>);
 						continue;
 					}
@@ -369,7 +371,7 @@ function Messages({ bufferId, net, buf }) {
 					if (marker != null && first.id > marker) {
 						marker = null;
 						closeRun();
-						items.push(<div class="unread-marker" key="unread"><span>New messages</span></div>);
+						items.push(<div class="unread-marker" key="unread"><span>{t("New messages")}</span></div>);
 						prev = null;
 					}
 					const d = day(first.time);
@@ -392,8 +394,8 @@ function Messages({ bufferId, net, buf }) {
 				return items;
 			})()}
 			{h.detached
-				? <button class="jump-latest" onClick={() => { stick.current = true; pinLine.current = null; jumpLatest(bufferId); }}>Jump to latest messages ↓</button>
-				: away && <button class="jump-latest" title="Jump to the bottom" onClick={() => {
+				? <button class="jump-latest" onClick={() => { stick.current = true; pinLine.current = null; jumpLatest(bufferId); }}>{t("Jump to latest messages ↓")}</button>
+				: away && <button class="jump-latest" title={t("Jump to the bottom")} onClick={() => {
 					const el = ref.current; stick.current = true; pinLine.current = null; setAway(false);
 					el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
 				}}>↓</button>}
@@ -468,19 +470,19 @@ function condensedText(msgs) {
 		else leftType.push(e.nick);
 	}
 	const names = (list) => {
-		const shown = list.length > 5 ? [...list.slice(0, 4), `${list.length - 4} others`] : list;
-		return shown.map((n, i) => <>{i > 0 && (i === shown.length - 1 ? " and " : ", ")}{n.includes(" ") ? n : <span class="nick" data-nick={n} style={colour(n)}>{n}</span>}</>);
+		const shown = list.length > 5 ? [...list.slice(0, 4), t("{n} others", { n: list.length - 4 })] : list;
+		return shown.map((n, i) => <>{i > 0 && (i === shown.length - 1 ? t(" and ") : ", ")}{n.includes(" ") ? n : <span class="nick" data-nick={n} style={colour(n)}>{n}</span>}</>);
 	};
 	const part = (cls, mark, list, verb) => list.length > 0 && out.push(<span class="cond-part"><span class={cls}>{mark}</span> {names(list)} {verb}</span>);
-	part("join-mark", "→", joined, "joined");
-	part("leave-mark", "←", left, "left");
-	part("leave-mark", "←", quit, "quit");
-	part("status-mark", "↔", popped, "popped in");
+	part("join-mark", "→", joined, t("joined"));
+	part("leave-mark", "←", left, t("left"));
+	part("leave-mark", "←", quit, t("quit"));
+	part("status-mark", "↔", popped, t("popped in"));
 	if (nicks.length) out.push(<span class="cond-part">{nicks.map(([a, b], i) => <>{i > 0 && ", "}{a} → <span class="nick" data-nick={b} style={colour(b)}>{b}</span></>)}</span>);
-	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {names(kicks)} {kicks.length > 1 ? "were" : "was"} kicked</span>);
-	if (modes) out.push(<span class="cond-part">{modes} mode{modes > 1 ? "s" : ""} set</span>);
-	if (hosts) out.push(<span class="cond-part">{hosts} host change{hosts > 1 ? "s" : ""}</span>);
-	if (away) out.push(<span class="cond-part">{away} away change{away > 1 ? "s" : ""}</span>);
+	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {tx(kicks.length > 1 ? "{names} were kicked" : "{names} was kicked", { names: names(kicks) })}</span>);
+	if (modes) out.push(<span class="cond-part">{tn(modes, "{n} mode set", "{n} modes set")}</span>);
+	if (hosts) out.push(<span class="cond-part">{tn(hosts, "{n} host change", "{n} host changes")}</span>);
+	if (away) out.push(<span class="cond-part">{tn(away, "{n} away change", "{n} away changes")}</span>);
 	return out;
 }
 
@@ -510,15 +512,15 @@ function onMsgClick(e, net, buf, msgs) {
 // long-press selection (handles, Copy/Share bar) works as usual.
 const selectText = signal(null);
 function SelectText() {
-	const t = selectText.value;
-	if (!t) return null;
+	const sel = selectText.value;
+	if (!sel) return null;
 	const close = () => (selectText.value = null);
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<div class="confirm select-text" role="dialog" aria-label="Select text">
-				<h2>{t.nick}</h2>
-				<p class="select-text-body">{t.text}</p>
-				<div class="actions"><button type="button" onClick={close} autofocus>Close</button></div>
+			<div class="confirm select-text" role="dialog" aria-label={t("Select text")}>
+				<h2>{sel.nick}</h2>
+				<p class="select-text-body">{sel.text}</p>
+				<div class="actions"><button type="button" onClick={close} autofocus>{t("Close")}</button></div>
 			</div>
 		</div>
 	);
@@ -551,21 +553,21 @@ function lineMenu(e, buf, msgs) {
 	const items = [{ label: host ? `${m.nick} (${host})` : m.nick, icon: "user", title: true, action: () => {} }];
 	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
 	for (const url of linksIn(m.text).slice(0, 3)) {
-		items.push({ label: "Copy link " + short(url.replace(/^https?:\/\//, "")), icon: "list", action: () => navigator.clipboard?.writeText(url) });
-		if (navigator.share) items.push({ label: "Share link…", icon: "send", action: () => navigator.share({ url }).catch(() => {}) });
+		items.push({ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => navigator.clipboard?.writeText(url) });
+		if (navigator.share) items.push({ label: t("Share link…"), icon: "send", action: () => navigator.share({ url }).catch(() => {}) });
 	}
 	items.push({ type: "divider" });
 	if (m.msgid && ["message", "action"].includes(m.type) && !findBuffer(buf.id).net?.noReply)
-		items.push({ label: "Reply in thread", icon: "reply", action: () => openThread(buf.id, m.thread || m.msgid) });
+		items.push({ label: t("Reply in thread"), icon: "reply", action: () => openThread(buf.id, m.thread || m.msgid) });
 	if (m.msgid && !findBuffer(buf.id).net?.noReact) {
 		const x = e.clientX, y = e.clientY;
-		items.push({ label: "React…", icon: "smile", action: () => (reactPicker.value = { bufferId: buf.id, msgid: m.msgid, x, y }) });
+		items.push({ label: t("React…"), icon: "smile", action: () => (reactPicker.value = { bufferId: buf.id, msgid: m.msgid, x, y }) });
 	}
 	const plain = stripIRC(m.text || "").replace(/\s*\n\s*/g, " ");
 	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
-	items.push({ label: "Select text", icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
-	items.push({ label: "Copy message", icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
-	items.push({ label: "Quote", icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
+	items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
+	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
+	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
 	openMenu(e, items);
 }
 
@@ -579,7 +581,7 @@ function UserList({ buf, net }) {
 	});
 	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
 	const item = (u) => (
-		<button key={u.nick} class={u.away ? "user away" : "user"} data-nick={u.nick} title={(u.host ? `${u.nick} (${u.host})` : u.nick) + (u.away ? " (away)" : "")} style={colour(u.nick)}
+		<button key={u.nick} class={u.away ? "user away" : "user"} data-nick={u.nick} title={(u.host ? `${u.nick} (${u.host})` : u.nick) + (u.away ? t(" (away)") : "")} style={colour(u.nick)}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
 			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Bot nick={u.nick} net={net} />
@@ -588,8 +590,8 @@ function UserList({ buf, net }) {
 	return (
 		<aside class="userlist">
 			<div class="count">
-				<input type="search" class="search" placeholder={`Search ${users.length} user${users.length === 1 ? "" : "s"}…`}
-					value={q} onInput={(e) => setQ(e.target.value)} aria-label="Search users" />
+				<input type="search" class="search" placeholder={tn(users.length, "Search {n} user…", "Search {n} users…")}
+					value={q} onInput={(e) => setQ(e.target.value)} aria-label={t("Search users")} />
 			</div>
 			<div class={"names" + (settings.value.groupUsers === false ? "" : " grouped")}>
 				{settings.value.groupUsers === false ? shown.map(item) : rankGroups(shown, net).map((g) => (
@@ -606,11 +608,11 @@ function UserList({ buf, net }) {
 // Rank groups for the user list (IRCCloud style, as in ptirc-webchat):
 // one per prefix the network has (ISUPPORT PREFIX), highest first, then
 // everyone else. Empty groups are left out.
-const RANK_NAMES = { "~": ["owner", "Owners"], "&": ["admin", "Admins"], "@": ["operator", "Ops"], "%": ["halfop", "Halfops"], "+": ["voice", "Voiced"] };
+const RANK_NAMES = { "~": ["owner", t("Owners")], "&": ["admin", t("Admins")], "@": ["operator", t("Ops")], "%": ["halfop", t("Halfops")], "+": ["voice", t("Voiced")] };
 function rankGroups(users, net) {
 	const syms = net?.prefixSyms || "~&@%+";
 	const groups = [...syms].map((sym) => ({ sym, rank: RANK_NAMES[sym]?.[0] || "other", label: RANK_NAMES[sym]?.[1] || sym, users: [] }));
-	const rest = { sym: "", rank: "member", label: "Members", users: [] };
+	const rest = { sym: "", rank: "member", label: t("Members"), users: [] };
 	for (const u of users) (groups.find((g) => g.sym === u.prefix?.[0]) || rest).users.push(u);
 	return [...groups, rest].filter((g) => g.users.length);
 }
@@ -626,7 +628,7 @@ function NickButton({ nick, bufferId, onDone }) {
 			onDone?.();
 		};
 		return (
-			<input class="input-nick editing" defaultValue={nick} maxLength="64" aria-label="New nick" spellcheck={false}
+			<input class="input-nick editing" defaultValue={nick} maxLength="64" aria-label={t("New nick")} spellcheck={false}
 				ref={(el) => el && !el.dataset.f && (el.dataset.f = "1", setTimeout(() => { el.focus(); el.select(); }))}
 				onKeyDown={(e) => {
 					if (e.key === "Enter") { e.preventDefault(); finish(true, e.currentTarget.value); }
@@ -636,7 +638,7 @@ function NickButton({ nick, bufferId, onDone }) {
 		);
 	}
 	const rank = findBuffer(bufferId)?.buf?.users?.find((u) => u.nick.toLowerCase() === nick.toLowerCase())?.prefix?.[0];
-	return <button type="button" class="input-nick" title="Change nick" style={colour(nick)} onClick={() => setEditing(true)}>
+	return <button type="button" class="input-nick" title={t("Change nick")} style={colour(nick)} onClick={() => setEditing(true)}>
 		{rank && <span class="rank" data-rank={RANK_OF[rank] || "other"}>{rank}</span>}{nick}</button>;
 }
 
@@ -793,7 +795,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			<Typing bufferId={bufferId} />
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder="Message… (/help for commands)" enterkeyhint="send" style={inputStyle()}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
 					const files = [...(e.clipboardData?.files || [])];
 					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
@@ -801,17 +803,17 @@ function Input({ bufferId, nicks, nick, channels }) {
 			{serverCfg.value.uploads && (
 				<>
 					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], ref.current); e.target.value = ""; }} />
-					<button type="button" class="attach" title="Upload files" aria-label="Upload files" onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
+					<button type="button" class="attach" title={t("Upload files")} aria-label={t("Upload files")} onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
 				</>
 			)}
-			<button type="button" class={`color-btn ${colorOpen ? "active" : ""} ${stickyActive() ? "sticky" : ""}`} title={stickyActive() ? "Colours and formatting (kept for your messages)" : "Colours and formatting"}
-				aria-label="Colours and formatting" aria-expanded={colorOpen}
+			<button type="button" class={`color-btn ${colorOpen ? "active" : ""} ${stickyActive() ? "sticky" : ""}`} title={stickyActive() ? t("Colours and formatting (kept for your messages)") : t("Colours and formatting")}
+				aria-label={t("Colours and formatting")} aria-expanded={colorOpen}
 				onMouseDown={(e) => e.preventDefault()} onClick={() => { setColorOpen(!colorOpen); setEmojiOpen(false); }}><Icon name="palette" size={18} /></button>
 			{colorOpen && <ColorPopup textarea={ref.current} onClose={() => setColorOpen(false)} />}
-			<button type="button" class={`emoji-btn ${emojiOpen ? "active" : ""}`} title="Emoji" aria-label="Emoji" aria-expanded={emojiOpen}
+			<button type="button" class={`emoji-btn ${emojiOpen ? "active" : ""}`} title={t("Emoji")} aria-label={t("Emoji")} aria-expanded={emojiOpen}
 				onMouseDown={(e) => e.preventDefault()} onClick={() => { setEmojiOpen(!emojiOpen); setColorOpen(false); }}><Icon name="smile" size={18} /></button>
 			{emojiOpen && <EmojiPopup onPick={pickEmoji} onClose={() => setEmojiOpen(false)} onFocusInput={() => ref.current?.focus()} />}
-			<button type="submit" class="send" aria-label="Send"><Icon name="send" size={16} /></button>
+			<button type="submit" class="send" aria-label={t("Send")}><Icon name="send" size={16} /></button>
 		</form>
 	);
 }
@@ -832,20 +834,20 @@ function CertBox({ net }) {
 				<>
 					<div class="fp"><span>SHA-256</span><code>{net.certFP}</code></div>
 					<div class="fp"><span>SHA-512</span><code>{net.certFP512}</code></div>
-					<p class="hint">Register it once with <code>/NS CERT ADD {net.certFP}</code> (the services may want the SHA-512 one). With a certificate, SASL EXTERNAL is tried first and the SASL password stays as a fallback.</p>
+					<p class="hint">{tx("Register it once with {cmd} (the services may want the SHA-512 one). With a certificate, SASL EXTERNAL is tried first and the SASL password stays as a fallback.", { cmd: <code>/NS CERT ADD {net.certFP}</code> })}</p>
 				</>
-			) : <p class="hint">No certificate. Generate one, or upload the <code>.pem</code> you used with ZNC: certificate and unencrypted key concatenated in one file, in either order.</p>}
+			) : <p class="hint">{tx("No certificate. Generate one, or upload the {pem} you used with ZNC: certificate and unencrypted key concatenated in one file, in either order.", { pem: <code>.pem</code> })}</p>}
 			<div class="inline">
-				<button type="button" class="btn btn-small" onClick={() => send({ type: "network_cert", networkId: net.id, generate: true })}>{net.certFP ? "Regenerate" : "Generate"}</button>
-				<button type="button" class="btn btn-small btn-plain" onClick={() => fileRef.current.click()}>Upload .pem…</button>
-				{net.certFP && <button type="button" class="btn btn-small btn-plain danger" onClick={() => send({ type: "network_cert", networkId: net.id, pem: "" })}>Remove</button>}
+				<button type="button" class="btn btn-small" onClick={() => send({ type: "network_cert", networkId: net.id, generate: true })}>{net.certFP ? t("Regenerate") : t("Generate")}</button>
+				<button type="button" class="btn btn-small btn-plain" onClick={() => fileRef.current.click()}>{t("Upload .pem…")}</button>
+				{net.certFP && <button type="button" class="btn btn-small btn-plain danger" onClick={() => send({ type: "network_cert", networkId: net.id, pem: "" })}>{t("Remove")}</button>}
 				<input ref={fileRef} type="file" accept=".pem,.crt,.key,text/plain" hidden onChange={(e) => { upload(e.currentTarget.files[0]); e.currentTarget.value = ""; }} />
 			</div>
 		</div>
 	);
 }
 
-const NET_PANES = [["connection", "Connection"], ["identity", "Identity"], ["onconnect", "On connect"], ["pm", "Blocked users"]];
+const NET_PANES = [["connection", t("Connection")], ["identity", t("Identity")], ["onconnect", t("On connect")], ["pm", t("Blocked users")]];
 
 function NetworkForm({ net, onClose }) {
 	const [pane, setPane] = useState("connection");
@@ -878,8 +880,8 @@ function NetworkForm({ net, onClose }) {
 	return (
 		<div class="window" role="tabpanel">
 			<div class="header">
-				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
-				<span class="title">{net ? `Edit ${net.name}` : "Connect to network"}</span>
+				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+				<span class="title">{net ? t("Edit {name}", { name: net.name }) : t("Connect to network")}</span>
 			</div>
 			<form class="network-form" onSubmit={submit} autocomplete="off">
 				<div class="settings-body">
@@ -889,78 +891,78 @@ function NetworkForm({ net, onClose }) {
 					<div class="settings-content">
 						{/* every pane stays mounted (hidden) so one Save submits them all */}
 						<section hidden={pane !== "connection"}>
-							<h2>Connection</h2>
+							<h2>{t("Connection")}</h2>
 				{locked ? <>
-				<div class="connect-row"><label>Network</label>
+				<div class="connect-row"><label>{t("Network")}</label>
 					<div class="stack">
 						<select class="input" name="name" defaultValue={locked.find((l) => l.name.toLowerCase() === (defaults.name || "").toLowerCase())?.name || locked[0].name}>
 							{locked.map((l) => <option key={l.name} value={l.name}>{l.name} ({l.host}{/^wss?:/i.test(l.host) ? "" : (l.tls ? " +" : " ") + l.port})</option>)}
 						</select>
-						<p class="hint">This server only connects to the networks above; the server, port and TLS are set by the admin.</p>
+						<p class="hint">{t("This server only connects to the networks above; the server, port and TLS are set by the admin.")}</p>
 					</div>
 				</div>
 				</> : <>
-				<div class="connect-row"><label>Name</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
-				<div class="connect-row"><label>Server</label>
+				<div class="connect-row"><label>{t("Name")}</label><input class="input" name="name" defaultValue={defaults.name} maxLength="100" /></div>
+				<div class="connect-row"><label>{t("Server")}</label>
 					<div class="input-wrap">
-						<input class="input" name="host" defaultValue={defaults.host} required placeholder="irc.example.org or wss://irc.example.org"
+						<input class="input" name="host" defaultValue={defaults.host} required placeholder={t("irc.example.org or wss://irc.example.org")}
 							onInput={(e) => setWsScheme((e.target.value.match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "")} />
 					</div>
 				</div>
-				<div class="connect-row"><label>Port</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} /></div>
+				<div class="connect-row"><label>{t("Port")}</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} /></div>
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
-					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> Use secure connection (TLS)</label></div>
-				<div class="connect-row"><label /><label class="tls" title="For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server."><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> Skip server certificate verification</label></div>
-				<div class="connect-row"><label /><p class="hint">For WebSocket, enter <code>wss://host</code> or <code>wss://host/path</code> (<code>ws://</code> is unencrypted), without a port: the port goes in the Port box.</p></div>
+					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> {t("Use secure connection (TLS)")}</label></div>
+				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
+				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
-				<div class="connect-row"><label>Password</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? "(unchanged)" : ""} /></div>
+				<div class="connect-row"><label>{t("Password")}</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? t("(unchanged)") : ""} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>
-							<h2>Identity</h2>
-				<div class="connect-row"><label>Nick</label><input class="input" name="nick" defaultValue={defaults.nick} required maxLength="100" /></div>
-				<div class="connect-row"><label>Username</label><input class="input" name="username" defaultValue={defaults.username} maxLength="100" /></div>
-				<div class="connect-row"><label>Real name</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
-				<h3>Authentication</h3>
-				<div class="connect-row"><label>SASL account</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
-				<div class="connect-row"><label>SASL password</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net?.hasSaslPass ? "(unchanged)" : ""} /></div>
-					<div class="connect-row"><label>Services password</label>
+							<h2>{t("Identity")}</h2>
+				<div class="connect-row"><label>{t("Nick")}</label><input class="input" name="nick" defaultValue={defaults.nick} required maxLength="100" /></div>
+				<div class="connect-row"><label>{t("Username")}</label><input class="input" name="username" defaultValue={defaults.username} maxLength="100" /></div>
+				<div class="connect-row"><label>{t("Real name")}</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
+				<h3>{t("Authentication")}</h3>
+				<div class="connect-row"><label>{t("SASL account")}</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
+				<div class="connect-row"><label>{t("SASL password")}</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net?.hasSaslPass ? t("(unchanged)") : ""} /></div>
+					<div class="connect-row"><label>{t("Services password")}</label>
 						<div class="stack">
-							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? "(unchanged)" : ""} />
-							<p class="hint">Sent as <code>/NS IDENTIFY</code> only when SASL isn't available or fails.
-								{net?.hasServicesPass && <label class="check"> <input type="checkbox" name="clearServices" /> Remove the saved password</label>}</p>
+							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? t("(unchanged)") : ""} />
+							<p class="hint">{tx("Sent as {cmd} only when SASL isn't available or fails.", { cmd: <code>/NS IDENTIFY</code> })}
+								{net?.hasServicesPass && <label class="check"> <input type="checkbox" name="clearServices" /> {t("Remove the saved password")}</label>}</p>
 						</div>
 					</div>
-					<div class="connect-row"><label>Client certificate</label>{net ? <CertBox net={net} /> : <p class="hint">Save the network first, then generate or upload a certificate.</p>}</div>
+					<div class="connect-row"><label>{t("Client certificate")}</label>{net ? <CertBox net={net} /> : <p class="hint">{t("Save the network first, then generate or upload a certificate.")}</p>}</div>
 						</section>
 						<section hidden={pane !== "onconnect"}>
-							<h2>On connect</h2>
-					<div class="connect-row"><label>Perform</label>
+							<h2>{t("On connect")}</h2>
+					<div class="connect-row"><label>{t("Perform")}</label>
 						<div class="stack">
 							<textarea class="input" name="perform" rows="4" spellcheck={false} defaultValue={defaults.perform || ""} placeholder={"/mode $nick +x\n/oper name password"} />
-							<p class="hint">Run after connecting, one per line. <code>/commands</code> work as typed; lines without <code>/</code> are sent raw; <code>$nick</code> is your current nick.</p>
+							<p class="hint">{tx("Run after connecting, one per line. {cmds} work as typed; lines without {slash} are sent raw; {nickvar} is your current nick.", { cmds: <code>/commands</code>, slash: <code>/</code>, nickvar: <code>$nick</code> })}</p>
 						</div>
 					</div>
-					<div class="connect-row"><label>Join delay</label>
-						<div class="stack"><div class="inline"><input class="input num" name="joinDelay" type="number" min="0" max="300" defaultValue={defaults.joinDelay || 0} /> seconds</div>
-							<p class="hint">Wait before joining channels, e.g. until a vhost or perform applies.</p></div>
+					<div class="connect-row"><label>{t("Join delay")}</label>
+						<div class="stack"><div class="inline"><input class="input num" name="joinDelay" type="number" min="0" max="300" defaultValue={defaults.joinDelay || 0} /> {t("seconds")}</div>
+							<p class="hint">{t("Wait before joining channels, e.g. until a vhost or perform applies.")}</p></div>
 					</div>
-					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> Rejoin channels after being kicked</label></div>
+					<div class="connect-row"><label /><label class="tls"><input name="autoRejoin" type="checkbox" defaultChecked={defaults.autoRejoin} /> {t("Rejoin channels after being kicked")}</label></div>
 						</section>
 						<section hidden={pane !== "pm"}>
-							<h2>Blocked users</h2>
-					<div class="connect-row"><label>PM blocker</label>
+							<h2>{t("Blocked users")}</h2>
+					<div class="connect-row"><label>{t("PM blocker")}</label>
 						<div class="stack">
-							<label class="tls"><input name="pmBlock" type="checkbox" defaultChecked={defaults.pmBlock} /> Hold back private messages from nicks without an open conversation</label>
-							<textarea class="input" name="pmAllow" rows="3" spellcheck={false} defaultValue={defaults.pmAllow || ""} placeholder={"Always allowed, one nick per line"} />
-							<label class="tls"><input name="pmReplyOn" type="checkbox" defaultChecked={!defaults.pmReplyOff} /> Reply once per nick and connection</label>
+							<label class="tls"><input name="pmBlock" type="checkbox" defaultChecked={defaults.pmBlock} /> {t("Hold back private messages from nicks without an open conversation")}</label>
+							<textarea class="input" name="pmAllow" rows="3" spellcheck={false} defaultValue={defaults.pmAllow || ""} placeholder={t("Always allowed, one nick per line")} />
+							<label class="tls"><input name="pmReplyOn" type="checkbox" defaultChecked={!defaults.pmReplyOff} /> {t("Reply once per nick and connection")}</label>
 							<input class="input" name="pmReply" maxLength="300" defaultValue={defaults.pmReply || ""} placeholder={serverCfg.value.pmReply} />
-							<p class="hint">Leave empty for the default shown; <code>{"{nick}"}</code> is the sender's nick.</p>
-							<p class="hint">Only the first message of each sender is kept (the rest are dropped, like query_blocker.pl) and shown in the server buffer and the buffer you're in. Writing to someone allows them; <code>/allow nick</code>, <code>/unallow nick</code> and <code>/allow</code> (list) work too. Also from the network's right-click menu.</p>
+							<p class="hint">{tx("Leave empty for the default shown; {var} is the sender's nick.", { var: <code>{"{nick}"}</code> })}</p>
+							<p class="hint">{tx("Only the first message of each sender is kept (the rest are dropped, like query_blocker.pl) and shown in the server buffer and the buffer you're in. Writing to someone allows them; {allow}, {unallow} and {list} (list) work too. Also from the network's right-click menu.", { allow: <code>/allow nick</code>, unallow: <code>/unallow nick</code>, list: <code>/allow</code> })}</p>
 						</div>
 					</div>
-							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>Review blocked users…</button></div>}
+							{net && <div class="connect-row"><label /><button type="button" class="btn btn-small btn-plain" onClick={() => (pmWindow.value = net.id)}>{t("Review blocked users…")}</button></div>}
 						</section>
-				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? "Save" : "Connect"}</button> <button type="button" class="btn btn-plain" onClick={onClose}>Cancel</button></div></div>
+				<div class="connect-row"><label /><div><button type="submit" class="btn">{net ? t("Save") : t("Connect")}</button> <button type="button" class="btn btn-plain" onClick={onClose}>{t("Cancel")}</button></div></div>
 					</div>
 				</div>
 			</form>
@@ -973,7 +975,7 @@ function Topic({ buf }) {
 	const stop = () => (ui.value = { ...ui.value, editTopic: null });
 	if (editing) {
 		return (
-			<input class="topic-input" defaultValue={buf.topic || ""} placeholder="Set channel topic" autofocus
+			<input class="topic-input" defaultValue={buf.topic || ""} placeholder={t("Set channel topic")} autofocus
 				ref={(el) => el && setTimeout(() => el.focus())}
 				onKeyDown={(e) => {
 					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: "/topic " + e.target.value }); stop(); }
@@ -1078,17 +1080,17 @@ function App() {
 		main = (
 			<div class={`window chan-${buf.kind}`} role="tabpanel">
 				<div class="header">
-					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label="Toggle channel list"><Icon name="menu" size={18} /></button>
+					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
 					<span class="title" title={title}>{title}</span>
 					{buf.kind === "server"
-						? <span class="topic">{net.connected ? `Connected as ${net.currentNick}` : "Disconnected"}</span>
+						? <span class="topic">{net.connected ? t("Connected as {nick}", { nick: net.currentNick }) : t("Disconnected")}</span>
 						: <Topic buf={buf} />}
-					{!guestMode && <><button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title="Search (Ctrl+F, Ctrl+Shift+F everywhere)" onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
-					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title="Highlights" onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button></>}
-					<button class="hdr-btn" title="Open the context menu" onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
-					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title="Toggle user list" onClick={toggleUsers}><Icon name="users" size={18} /></button>}
+					{!guestMode && <><button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title={t("Search (Ctrl+F, Ctrl+Shift+F everywhere)")} onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
+					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title={t("Highlights")} onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button></>}
+					<button class="hdr-btn" title={t("Open the context menu")} onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
+					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title={t("Toggle user list")} onClick={toggleUsers}><Icon name="users" size={18} /></button>}
 				</div>
-				{connState.value !== "open" && <div class="banner">Reconnecting to {brand().name}…</div>}
+				{connState.value !== "open" && <div class="banner">{t("Reconnecting to {name}…", { name: brand().name })}</div>}
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
 				<div class="chat-content">
 					<div class={`chat ${dragging ? "dragging" : ""}`}
@@ -1118,9 +1120,9 @@ function App() {
 			<div class="window">
 				<div class="header">
 					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")}><Icon name="menu" size={18} /></button>
-					<span class="title">Welcome</span>
+					<span class="title">{t("Welcome")}</span>
 				</div>
-				<p class="container">You are not connected to any networks yet. <button class="btn" onClick={() => (ui.value = { ...ui.value, connect: true })}>Connect to a network</button></p>
+				<p class="container">{t("You are not connected to any networks yet.")} <button class="btn" onClick={() => (ui.value = { ...ui.value, connect: true })}>{t("Connect to a network")}</button></p>
 			</div>
 		);
 	}
@@ -1146,4 +1148,4 @@ function App() {
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
 setOnOpen(initPWA());
 boot();
-initLanguage().then(() => render(<App />, document.getElementById("app")));
+render(<App />, document.getElementById("app"));

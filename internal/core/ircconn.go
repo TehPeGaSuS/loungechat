@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"loungechat/internal/i18n"
 	"net"
 	"regexp"
 	"strconv"
@@ -165,7 +166,7 @@ func (n *NetConn) start() {
 	}
 	n.mu.Unlock()
 	if err != nil {
-		n.status("Not connecting: " + err.Error())
+		n.statusL("Not connecting: {error}", "error", err.Error())
 		n.mu.Lock()
 		n.active = false
 		n.mu.Unlock()
@@ -224,7 +225,7 @@ func (n *NetConn) loop(ctx context.Context) {
 		if time.Since(started) > 2*time.Minute {
 			backoff = 5 * time.Second
 		}
-		n.status(fmt.Sprintf("Reconnecting in %s…", backoff))
+		n.statusL("Reconnecting in {delay}…", "delay", backoff.String())
 		select {
 		case <-ctx.Done():
 			return
@@ -254,9 +255,12 @@ func (n *NetConn) setDisconnected(err error) {
 	}
 	n.mu.Unlock()
 	if err != nil {
-		n.status(disconnectText(err))
+		m := disconnectMsg(err)
+		n.mu.Lock()
+		n.addMsg(n.buffers["*"], m)
+		n.mu.Unlock()
 	} else {
-		n.status("Disconnected")
+		n.statusL("Disconnected")
 	}
 	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: new(bool), Nick: n.nick})
 }
@@ -270,17 +274,17 @@ func (n *NetConn) session(ctx context.Context) error {
 		return err
 	}
 	if from != "" {
-		n.status("Connecting to " + cfg.Host + " from " + from + "…")
+		n.statusL("Connecting to {host} from {from}…", "host", cfg.Host, "from", from)
 	} else {
-		n.status("Connecting to " + cfg.Host + "…")
+		n.statusL("Connecting to {host}…", "host", cfg.Host)
 	}
 	var cert *tls.Certificate
 	if cfg.ClientCert != "" {
 		if cert, err = parseClientCert(cfg.ClientCert); err != nil {
-			n.status("Client certificate ignored: " + err.Error())
+			n.statusL("Client certificate ignored: {error}", "error", err.Error())
 			cert = nil
 		} else if !cfg.TLS && !strings.HasPrefix(cfg.Host, "wss://") {
-			n.status("Client certificate ignored: the connection isn't TLS")
+			n.statusL("Client certificate ignored: the connection isn't TLS")
 			cert = nil
 		}
 	}
@@ -309,9 +313,9 @@ func (n *NetConn) session(ctx context.Context) error {
 			n.forgetIP(n.connIP)
 		}
 	}()
-	n.status("Connected to " + addr)
+	n.statusL("Connected to {address}", "address", addr)
 	if cert != nil && !asked.Load() {
-		n.status("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
+		n.statusL("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
 	}
 	c := irc.NewConn(writeDeadline{raw})
 	n.mu.Lock()
@@ -367,7 +371,7 @@ func (n *NetConn) session(ctx context.Context) error {
 			stuck := !n.connected
 			n.mu.Unlock()
 			if stuck {
-				n.status("No welcome from the server after 2 minutes; trying another address")
+				n.statusL("No welcome from the server after 2 minutes; trying another address")
 				raw.Close()
 			}
 		}
@@ -583,9 +587,13 @@ func (n *NetConn) handle(m *irc.Message) {
 		// ours: server buffer, highlighted; someone else's (invite-notify): that channel
 		who, ch := m.Param(0), m.Param(1)
 		if fold(who) == fold(n.nick) {
-			n.addMsg(srv, &store.Message{Time: t, Type: "status", Nick: from, Highlight: true, Text: from + " invited you to " + ch})
+			im := msgL("status", "{nick} invited you to {channel}", "nick", from, "channel", ch)
+			im.Time, im.Nick, im.Highlight = t, from, true
+			n.addMsg(srv, im)
 		} else if b := n.buffers[fold(ch)]; b != nil {
-			n.addMsg(b, &store.Message{Time: t, Type: "status", Nick: from, Text: from + " invited " + who + " to " + ch})
+			im := msgL("status", "{nick} invited {target} to {channel}", "nick", from, "target", who, "channel", ch)
+			im.Time, im.Nick = t, from
+			n.addMsg(b, im)
 		}
 	case "BATCH":
 		n.handleBatch(m)
@@ -675,7 +683,9 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 		if d := n.cfg.JoinDelay; d > 0 && len(joins) > 0 {
-			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: fmt.Sprintf("Joining channels in %d s", d)})
+			jm := msgL("status", "Joining channels in {seconds} s", "seconds", strconv.Itoa(int(d)))
+			jm.Time = t
+			n.addMsg(srv, jm)
 			go func() {
 				time.Sleep(time.Duration(d) * time.Second)
 				for _, j := range joins {
@@ -750,7 +760,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		if fold(m.Param(1)) == "nickserv" && n.nsAlias == "NICKSERV" {
 			n.nsAlias = "none"
-			n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: "This server has no NS or NICKSERV command, so the services password wasn't sent. Use SASL or a client certificate instead."})
+			em := msgL("error", "This server has no NS or NICKSERV command, so the services password wasn't sent. Use SASL or a client certificate instead.")
+			em.Time = t
+			n.addMsg(srv, em)
 			return
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params[1:], " ")})
@@ -887,7 +899,9 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 			n.kicks[fold(b.Name)] = append(recent, time.Now())
 			if n.cfg.AutoRejoin && len(recent) >= 3 {
-				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Kicked 4 times in 10 minutes: not rejoining automatically"})
+				km := msgL("status", "Kicked 4 times in 10 minutes: not rejoining automatically")
+				km.Time = t
+				n.addMsg(b, km)
 			}
 			if n.cfg.AutoRejoin && len(recent) < 3 {
 				name, key := b.Name, b.ChanKey
@@ -1019,7 +1033,9 @@ func (n *NetConn) handle(m *irc.Message) {
 			// Shown on the first join, on /topic, and when it changed while
 			// we were away; not again on every rejoin after a reconnect.
 			if n.topicQ[k] || n.topicSeen[k] != b.Topic {
-				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "Topic: " + b.Topic})
+				tm := msgL("status", "Topic: {topic}", "topic", b.Topic)
+				tm.Time = t
+				n.addMsg(b, tm)
 				n.topicAsk(b.Name)
 			} else {
 				delete(n.topicQ, k)
@@ -1029,20 +1045,25 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			who, _, _ := strings.Cut(m.Param(2), "!")
-			text := "Topic set by " + who
+			tm := msgL("status", "Topic set by {nick}", "nick", who)
 			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
-				text += " on " + time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04")
+				tm = msgL("status", "Topic set by {nick} on {date}", "nick", who, "date", time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04"))
 			}
+			tm.Time = t
 			if k := fold(b.Name); n.topicQ[k] {
 				delete(n.topicQ, k)
-				n.addMsg(b, &store.Message{Time: t, Type: "status", Text: text})
+				n.addMsg(b, tm)
 			}
 		}
 	case "331": // RPL_NOTOPIC
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
-			n.addMsg(b, &store.Message{Time: t, Type: "status", Text: "No topic is set"})
+			tm := msgL("status", "No topic is set")
+			tm.Time = t
+			n.addMsg(b, tm)
 		} else {
-			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Param(1) + " has no topic"})
+			tm := msgL("status", "{channel} has no topic", "channel", m.Param(1))
+			tm.Time = t
+			n.addMsg(srv, tm)
 		}
 	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
 	case "353":
@@ -1151,7 +1172,7 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 func (u *UserState) UserInfo(networkID int64, nick string) (*Event, error) {
 	n := u.net(networkID)
 	if n == nil {
-		return nil, errors.New("no such network")
+		return nil, errors.New(i18n.T("no such network"))
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -1353,8 +1374,9 @@ func (n *NetConn) keepnick(from, newNick string, self bool) {
 				if n.monitor {
 					n.conn.Writef("MONITOR - %s", want)
 				}
-				n.addMsg(n.buffers["*"], &store.Message{Time: time.Now().UnixMilli(), Type: "status",
-					Text: "Nick changed away from " + want + "; not reclaiming it again until the next reconnect"})
+				nm := msgL("status", "Nick changed away from {nick}; not reclaiming it again until the next reconnect", "nick", want)
+				nm.Time = time.Now().UnixMilli()
+				n.addMsg(n.buffers["*"], nm)
 			}
 		}
 		return
@@ -1389,7 +1411,7 @@ func (n *NetConn) runPerform(text string) {
 			line = "/quote " + line
 		}
 		if err := n.u.Input(srv.ID, line, ""); err != nil {
-			n.status("Perform: " + err.Error())
+			n.statusL("Perform: {error}", "error", err.Error())
 		}
 	}
 }

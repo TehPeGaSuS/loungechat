@@ -2,6 +2,7 @@ package web
 
 import (
 	"loungechat/internal/fsutil"
+	"loungechat/internal/i18n"
 
 	"crypto/rand"
 	"encoding/base64"
@@ -72,7 +73,7 @@ func (s *Server) avatarUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if us.AvatarLocked() {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Your avatar was set by an admin and can't be changed."})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Your avatar was set by an admin and can't be changed.")})
 		return
 	}
 	s.avatarChange(w, r, us)
@@ -91,13 +92,13 @@ func (s *Server) avatarAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if actor, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !actor.Admin {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "admins only"})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("admins only")})
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	target, err2 := s.st.UserByID(r.Context(), id)
 	if err != nil || err2 != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such user"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": i18n.T("no such user")})
 		return
 	}
 	us, err := s.mgr.User(target)
@@ -116,7 +117,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 		defer avatarMu.Unlock()
 		old := us.AvatarURLForWeb()
 		if err := us.SetAvatar(""); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("database error")})
 			return
 		}
 		s.removeAvatarFile(old)
@@ -128,7 +129,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 	r.Body = http.MaxBytesReader(w, r.Body, avatarMaxInput+1<<16)
 	f, _, err := r.FormFile("file")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No image (5 MB at most)."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": i18n.T("No image (5 MB at most).")})
 		return
 	}
 	defer f.Close()
@@ -138,7 +139,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 		return
 	}
 	if err := fsutil.EnsureDir(s.avatarDir(), 0o755); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("storage error")})
 		return
 	}
 	tok := make([]byte, 15)
@@ -146,7 +147,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 	name := base64.RawURLEncoding.EncodeToString(tok) + ".jpg"
 	tmp, err := os.CreateTemp(s.avatarDir(), ".new-*")
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("storage error")})
 		return
 	}
 	defer os.Remove(tmp.Name())
@@ -156,14 +157,14 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 		err = os.Rename(tmp.Name(), filepath.Join(s.avatarDir(), name))
 	}
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("storage error")})
 		return
 	}
 	old := us.AvatarURLForWeb()
 	url := s.avatarBase(r) + "/avatar/" + name
 	if err := us.SetAvatar(url); err != nil {
 		os.Remove(filepath.Join(s.avatarDir(), name))
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("database error")})
 		return
 	}
 	s.removeAvatarFile(old)
@@ -181,7 +182,7 @@ func (s *Server) removeAvatarFile(url string) {
 func decodeAvatar(f io.ReadSeeker) (image.Image, error) {
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
-		return nil, errors.New("That isn't a JPEG, PNG, GIF or WebP image.")
+		return nil, errors.New(i18n.T("That isn't a JPEG, PNG, GIF or WebP image."))
 	}
 	if cfg.Width*cfg.Height > avatarMaxPixels || cfg.Width < 1 || cfg.Height < 1 {
 		return nil, fmt.Errorf("The image is too large (%d×%d).", cfg.Width, cfg.Height)
@@ -191,7 +192,7 @@ func decodeAvatar(f io.ReadSeeker) (image.Image, error) {
 	}
 	src, _, err := image.Decode(f)
 	if err != nil {
-		return nil, errors.New("The image couldn't be read.")
+		return nil, errors.New(i18n.T("The image couldn't be read."))
 	}
 	b := src.Bounds()
 	side := min(b.Dx(), b.Dy())

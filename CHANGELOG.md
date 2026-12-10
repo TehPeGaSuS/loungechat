@@ -155,6 +155,7 @@ LoungeChat 0.2.1 (unreleased)
 * **Code formatting:** like IRCCloud, text between `backticks` shows as inline code and ```triple backticks``` as a code block (Settings → Appearance → Show code formatting, on by default). Only the display changes.
 * **Message menu:** Copy message is back (`[12:34] <nick> text`), and Quote now puts `> <nick> text` in the input box, like IRCCloud.
 
+* **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 ### Fixes:
 * A read marker can only point at a line of its own buffer (a crafted id of
   another user's message could reveal when it was sent).

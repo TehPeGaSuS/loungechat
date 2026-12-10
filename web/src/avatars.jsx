@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { state } from "./state.js";
 import { settings } from "./settings.jsx";
 import { avatarColour } from "./format.jsx";
+import { t } from "./i18n.js";
 
 export const myAvatar = signal("");
 export const avatarLocked = signal(false); // an admin set it; no uploading or removing
@@ -87,9 +88,9 @@ export function AvatarSettings() {
 		try {
 			const r = await fetch("/api/avatar", { method: "POST", body: fd });
 			const d = await r.json();
-			if (!r.ok) throw new Error(d.error || "Upload failed");
+			if (!r.ok) throw new Error(d.error || t("Upload failed"));
 			myAvatar.value = d.url;
-			setMsg({ ok: "Saved. It's shown on networks that support avatars." });
+			setMsg({ ok: t("Saved. It's shown on networks that support avatars.") });
 		} catch (e) { setMsg({ error: e.message }); }
 		setBusy(false);
 	};
@@ -99,14 +100,14 @@ export function AvatarSettings() {
 	};
 	return (
 		<>
-			<h2>Avatar</h2>
+			<h2>{t("Avatar")}</h2>
 			<div class="avatar-settings">
-				{myAvatar.value ? <img class="avatar big" src={avatarSrc(myAvatar.value)} alt="Your avatar" /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
-				{avatarLocked.value ? <div><small class="muted">Your avatar was set by an admin and can't be changed.</small></div> : <div>
-					<label class="btn btn-small">{busy ? "Uploading…" : myAvatar.value ? "Change…" : "Upload…"}
+				{myAvatar.value ? <img class="avatar big" src={avatarSrc(myAvatar.value)} alt={t("Your avatar")} /> : <span class="avatar big initial" style={{ background: avatarColour(state.username || "?") }}>{initial(state.username || "?")}</span>}
+				{avatarLocked.value ? <div><small class="muted">{t("Your avatar was set by an admin and can't be changed.")}</small></div> : <div>
+					<label class="btn btn-small">{busy ? t("Uploading…") : myAvatar.value ? t("Change…") : t("Upload…")}
 						<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>
-					{myAvatar.value && <button class="btn btn-small btn-plain" onClick={remove}>Remove</button>}
-					<small class="muted">Cut to a square and shrunk to 256 px. Shown to others on networks with IRCv3 metadata.</small>
+					{myAvatar.value && <button class="btn btn-small btn-plain" onClick={remove}>{t("Remove")}</button>}
+					<small class="muted">{t("Cut to a square and shrunk to 256 px. Shown to others on networks with IRCv3 metadata.")}</small>
 					{msg && <p class={msg.error ? "err" : "ok"}>{msg.error || msg.ok}</p>}
 				</div>}
 			</div>

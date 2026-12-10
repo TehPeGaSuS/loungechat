@@ -4,19 +4,22 @@
 // picker opens; the data is then cached in IndexedDB.
 import { useEffect, useRef, useState } from "preact/hooks";
 import dataUrl from "emoji-picker-element-data/en/emojibase/data.json?url";
+import { t } from "./i18n.js";
 
 export const emojiDataUrl = new URL(dataUrl, location.href).href;
 
 // Plain-text emoticons, like GBoard's ":-)" key: everyone on IRC sees the same thing.
+// N_("…") marks a key for scripts/i18n.mjs without translating it at load time; t() translates at display.
+const N_ = (s) => s;
 const EMOTICONS = [
-	["Happy", ["(◕‿◕)", "(´▽`)", "ヽ(•‿•)ノ", "(＾▽＾)", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "٩(◕‿◕)۶", "(￣▽￣)", "(≧◡≦)", "(^_^)", "(*^‿^*)", "\\(^o^)/", "(o^▽^o)", "(•̀ᴗ•́)و"]],
-	["Love", ["(♥ω♥)", "(´∀`)♡", "(｡♥‿♥｡)", "♡(˘▽˘>ԅ( ˘⌣˘)", "(づ｡◕‿‿◕｡)づ", "(っ˘з(˘⌣˘ )", "(*˘︶˘*).｡.:*♡", "<3"]],
-	["Sad", ["(╥﹏╥)", "(ಥ﹏ಥ)", "(._.)", "(T_T)", "(｡•́︿•̀｡)", "( ˘︹˘ )", "(;_;)", "(っ˘̩╭╮˘̩)っ"]],
-	["Angry", ["(╬ Ò﹏Ó)", "(ಠ益ಠ)", "(ノಠ益ಠ)ノ", "ಠ_ಠ", "(¬_¬)", "(눈_눈)", ">:("]],
-	["Tables", ["(╯°□°)╯︵ ┻━┻", "┬─┬ノ( º _ ºノ)", "┻━┻ ︵ヽ(`Д´)ﾉ︵ ┻━┻", "(ノ°Д°）ノ︵ ┻━┻", "┬─┬ ¯\\_(ツ)"]],
-	["Shrug & more", ["¯\\_(ツ)_/¯", "( ͡° ͜ʖ ͡°)", "(•_•) ( •_•)>⌐■-■ (⌐■_■)", "(☞ﾟヮﾟ)☞", "☜(ﾟヮﾟ☜)", "(ง'̀-'́)ง", "(⊙_⊙)", "(°ロ°)", "¯\\(°_o)/¯", "( ˘ω˘ )zzZ"]],
-	["Animals", ["ʕ•ᴥ•ʔ", "(=^･ω･^=)", "(=①ω①=)", "U・ᴥ・U", "(・⊝・)", "<コ:彡", "><(((('>", "🐟<"]],
-	["Classic", [":)", ":D", ";)", ":P", ":(", ":'(", ":O", "XD", "^_^", "-_-", "o/", "\\o/", ":3", "</3"]],
+	[N_("Happy"), ["(◕‿◕)", "(´▽`)", "ヽ(•‿•)ノ", "(＾▽＾)", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "٩(◕‿◕)۶", "(￣▽￣)", "(≧◡≦)", "(^_^)", "(*^‿^*)", "\\(^o^)/", "(o^▽^o)", "(•̀ᴗ•́)و"]],
+	[N_("Love"), ["(♥ω♥)", "(´∀`)♡", "(｡♥‿♥｡)", "♡(˘▽˘>ԅ( ˘⌣˘)", "(づ｡◕‿‿◕｡)づ", "(っ˘з(˘⌣˘ )", "(*˘︶˘*).｡.:*♡", "<3"]],
+	[N_("Sad"), ["(╥﹏╥)", "(ಥ﹏ಥ)", "(._.)", "(T_T)", "(｡•́︿•̀｡)", "( ˘︹˘ )", "(;_;)", "(っ˘̩╭╮˘̩)っ"]],
+	[N_("Angry"), ["(╬ Ò﹏Ó)", "(ಠ益ಠ)", "(ノಠ益ಠ)ノ", "ಠ_ಠ", "(¬_¬)", "(눈_눈)", ">:("]],
+	[N_("Tables"), ["(╯°□°)╯︵ ┻━┻", "┬─┬ノ( º _ ºノ)", "┻━┻ ︵ヽ(`Д´)ﾉ︵ ┻━┻", "(ノ°Д°）ノ︵ ┻━┻", "┬─┬ ¯\\_(ツ)"]],
+	[N_("Shrug & more"), ["¯\\_(ツ)_/¯", "( ͡° ͜ʖ ͡°)", "(•_•) ( •_•)>⌐■-■ (⌐■_■)", "(☞ﾟヮﾟ)☞", "☜(ﾟヮﾟ☜)", "(ง'̀-'́)ง", "(⊙_⊙)", "(°ロ°)", "¯\\(°_o)/¯", "( ˘ω˘ )zzZ"]],
+	[N_("Animals"), ["ʕ•ᴥ•ʔ", "(=^･ω･^=)", "(=①ω①=)", "U・ᴥ・U", "(・⊝・)", "<コ:彡", "><(((('>", "🐟<"]],
+	[N_("Classic"), [":)", ":D", ";)", ":P", ":(", ":'(", ":O", "XD", "^_^", "-_-", "o/", "\\o/", ":3", "</3"]],
 ];
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -25,7 +28,7 @@ const keep = (e) => e.preventDefault(); // don't steal focus from the message bo
 function Emoticons({ onPick }) {
 	const [recent, setRecent] = useState(() => load("lc.recentEmoticons", []).filter((x) => typeof x === "string"));
 	const listRef = useRef();
-	const groups = recent.length ? [["Recent", recent], ...EMOTICONS] : EMOTICONS;
+	const groups = recent.length ? [[N_("Recent"), recent], ...EMOTICONS] : EMOTICONS;
 	const pick = (text) => {
 		const next = [text, ...recent.filter((x) => x !== text)].slice(0, 12);
 		setRecent(next);
@@ -37,13 +40,13 @@ function Emoticons({ onPick }) {
 			<div class="emoticon-groups">
 				{groups.map(([name]) => (
 					<button key={name} type="button" onMouseDown={keep}
-						onClick={() => listRef.current.querySelector(`[data-group="${name}"]`)?.scrollIntoView({ block: "start" })}>{name}</button>
+						onClick={() => listRef.current.querySelector(`[data-group="${name}"]`)?.scrollIntoView({ block: "start" })}>{t(name)}</button>
 				))}
 			</div>
 			<div class="emoticon-list" ref={listRef}>
 				{groups.map(([name, items]) => (
 					<section key={name} data-group={name}>
-						<h4>{name}</h4>
+						<h4>{t(name)}</h4>
 						<div class="emoticon-grid">
 							{items.map((text) => <button key={text} type="button" title={text} onMouseDown={keep} onClick={() => pick(text)}><span>{text}</span></button>)}
 						</div>
@@ -86,8 +89,8 @@ export function EmojiPopup({ onPick, onClose, onFocusInput }) {
 			<div class="emoji-pane" ref={pane} hidden={tab !== "emoji"} />
 			{tab === "emoticons" && <Emoticons onPick={onPick} />}
 			<div class="emoji-tabs" role="tablist">
-				<button type="button" role="tab" aria-selected={tab === "emoji"} class={tab === "emoji" ? "active" : ""} onMouseDown={keep} onClick={() => switchTab("emoji")} title="Emoji">😀</button>
-				<button type="button" role="tab" aria-selected={tab === "emoticons"} class={tab === "emoticons" ? "active" : ""} onMouseDown={keep} onClick={() => switchTab("emoticons")} title="Emoticons">:-)</button>
+				<button type="button" role="tab" aria-selected={tab === "emoji"} class={tab === "emoji" ? "active" : ""} onMouseDown={keep} onClick={() => switchTab("emoji")} title={t("Emoji")}>😀</button>
+				<button type="button" role="tab" aria-selected={tab === "emoticons"} class={tab === "emoticons" ? "active" : ""} onMouseDown={keep} onClick={() => switchTab("emoticons")} title={t("Emoticons")}>:-)</button>
 			</div>
 		</div>
 	);

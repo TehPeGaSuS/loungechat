@@ -1,6 +1,7 @@
 package web
 
 import (
+	"loungechat/internal/i18n"
 	"net/http"
 	"sync"
 )
@@ -37,7 +38,7 @@ func (l *slots) give(key string) {
 // limit runs h only when key has a free slot, else answers 429.
 func (l *slots) limit(w http.ResponseWriter, key string, max int, h func()) {
 	if !l.take(key, max) {
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many requests at once, try again shortly."})
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": i18n.T("Too many requests at once, try again shortly.")})
 		return
 	}
 	defer l.give(key)

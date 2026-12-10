@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"loungechat/internal/i18n"
 	"net/netip"
 	"regexp"
 	"sort"
@@ -155,7 +156,7 @@ func (m *Manager) SetNetworkBindIP(networkID int64, ip string) error {
 	}
 	m.mu.Unlock()
 	if target == nil {
-		return errors.New("no such network")
+		return errors.New(i18n.T("no such network"))
 	}
 	if err := m.store.SetNetworkBindIPByID(context.Background(), networkID, ip); err != nil {
 		return err
@@ -184,10 +185,10 @@ func ValidUsername(s string) bool { return validUsername.MatchString(s) }
 
 func (m *Manager) CreateUser(name, hash string, admin bool) error {
 	if !ValidUsername(name) {
-		return errors.New("usernames are 1-32 letters, digits, '.', '_' or '-'")
+		return errors.New(i18n.T("usernames are 1-32 letters, digits, '.', '_' or '-'"))
 	}
 	if _, err := m.store.UserByName(context.Background(), name); err == nil {
-		return errors.New("that username is taken")
+		return errors.New(i18n.T("that username is taken"))
 	}
 	id, err := m.store.CreateUser(context.Background(), name, hash, admin)
 	if err != nil {
@@ -210,7 +211,7 @@ func (m *Manager) SetAdmin(userID int64, admin bool) error {
 	}
 	if usr.Admin && !admin {
 		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
-			return errors.New("can't remove the last admin")
+			return errors.New(i18n.T("can't remove the last admin"))
 		}
 	}
 	if err := m.store.SetAdmin(ctx, userID, admin); err != nil {
@@ -234,7 +235,7 @@ func (m *Manager) DeleteUser(userID int64) error {
 	}
 	if usr.Admin {
 		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
-			return errors.New("can't delete the last admin")
+			return errors.New(i18n.T("can't delete the last admin"))
 		}
 	}
 	m.mu.Lock()

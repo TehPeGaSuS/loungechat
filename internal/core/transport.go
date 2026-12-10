@@ -275,27 +275,37 @@ func setClientCert(c *tls.Config, cert *tls.Certificate, asked *atomic.Bool) {
 
 // disconnectText turns a connection error into a readable status line,
 // keeping the server's address when there is one.
-func disconnectText(err error) string {
-	where := ""
+func disconnectText(err error) string { return disconnectMsg(err).Text }
+
+// disconnectMsg is disconnectText as a translatable status message.
+func disconnectMsg(err error) *store.Message {
+	addr := ""
 	var op *net.OpError
 	if errors.As(err, &op) && op.Addr != nil {
-		where = " from " + op.Addr.String()
+		addr = op.Addr.String()
+	}
+	var ne net.Error
+	timeout := errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) ||
+		(errors.As(err, &ne) && ne.Timeout())
+	pick := func(plain, from string) *store.Message {
+		if addr == "" {
+			return msgL("status", plain)
+		}
+		return msgL("status", from, "address", addr)
 	}
 	switch {
 	case errors.Is(err, net.ErrClosed):
-		return "Disconnected (closed by LoungeChat)" + where
+		return pick("Disconnected (closed by LoungeChat)", "Disconnected (closed by LoungeChat) from {address}")
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
-		return "Disconnected" + where + ": the server closed the connection"
+		return pick("Disconnected: the server closed the connection", "Disconnected from {address}: the server closed the connection")
 	case errors.Is(err, os.ErrDeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
-		return "Disconnected" + where + ": no reply from the server (timed out)"
+		return pick("Disconnected: no reply from the server (timed out)", "Disconnected from {address}: no reply from the server (timed out)")
 	case errors.Is(err, syscall.ECONNRESET):
-		return "Disconnected" + where + ": connection reset by the server"
+		return pick("Disconnected: connection reset by the server", "Disconnected from {address}: connection reset by the server")
+	case timeout:
+		return pick("Disconnected: no reply from the server (timed out)", "Disconnected from {address}: no reply from the server (timed out)")
 	}
-	var ne net.Error
-	if errors.As(err, &ne) && ne.Timeout() {
-		return "Disconnected" + where + ": no reply from the server (timed out)"
-	}
-	return "Disconnected: " + err.Error()
+	return msgL("status", "Disconnected: {error}", "error", err.Error())
 }
 
 // dialRotating resolves host and dials its addresses starting at a different

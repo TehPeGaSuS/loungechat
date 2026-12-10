@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"loungechat/internal/i18n"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -253,19 +254,19 @@ func (p *pluginProc) call(v map[string]any, timeout time.Duration) (map[string]j
 		p.mu.Unlock()
 	}()
 	if !p.write(v) {
-		return nil, errors.New("plugin not running")
+		return nil, errors.New(i18n.T("plugin not running"))
 	}
 	select {
 	case r, ok := <-ch:
 		if !ok {
-			return nil, errors.New("plugin exited")
+			return nil, errors.New(i18n.T("plugin exited"))
 		}
 		if e := jsonStr(r["error"]); e != "" {
 			return r, errors.New(e)
 		}
 		return r, nil
 	case <-time.After(timeout):
-		return nil, errors.New("plugin timed out")
+		return nil, errors.New(i18n.T("plugin timed out"))
 	}
 }
 
@@ -688,11 +689,11 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 	}
 	u := p.m.userByName(msg.User)
 	if u == nil {
-		return nil, errors.New("unknown user")
+		return nil, errors.New(i18n.T("unknown user"))
 	}
 	on, settings := u.pluginState(p.cfg.Name)
 	if !on {
-		return nil, errors.New("plugin not enabled by this user")
+		return nil, errors.New(i18n.T("plugin not enabled by this user"))
 	}
 	need := map[string]string{"send": "send", "say": "send", "print": "print", "state": "events",
 		"kv_get": "storage", "kv_set": "storage", "kv_delete": "storage", "kv_keys": "storage", "settings": ""}
@@ -712,11 +713,11 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 	case "send":
 		n := u.net(msg.Network)
 		if n == nil || !u.pluginOn(p.cfg.Name, n) {
-			return nil, errors.New("no such network")
+			return nil, errors.New(i18n.T("no such network"))
 		}
 		m, err := irc.ParseMessage(cleanLine(msg.Line))
 		if err != nil {
-			return nil, errors.New("bad IRC line")
+			return nil, errors.New(i18n.T("bad IRC line"))
 		}
 		if pluginBlocked[strings.ToUpper(m.Command)] {
 			return nil, fmt.Errorf("%s isn't allowed", m.Command)
@@ -726,7 +727,7 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 	case "say":
 		n, b := u.findBuffer(msg.Buffer)
 		if b == nil || b.Kind == "server" || !u.pluginOn(p.cfg.Name, n) {
-			return nil, errors.New("no such channel or query")
+			return nil, errors.New(i18n.T("no such channel or query"))
 		}
 		typ, verb := "message", "PRIVMSG"
 		if msg.Action {
@@ -738,14 +739,14 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 		if b == nil {
 			n = u.net(msg.Network)
 			if n == nil {
-				return nil, errors.New("no such buffer or network")
+				return nil, errors.New(i18n.T("no such buffer or network"))
 			}
 		}
 		if !u.pluginOn(p.cfg.Name, n) {
-			return nil, errors.New("no such buffer or network")
+			return nil, errors.New(i18n.T("no such buffer or network"))
 		}
 		if !u.printAllowed(p.cfg.Name) {
-			return nil, errors.New("slow down")
+			return nil, errors.New(i18n.T("slow down"))
 		}
 		n.mu.Lock()
 		if b == nil {
@@ -759,10 +760,10 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 		return map[string]any{"value": v, "found": found}, err
 	case "kv_set":
 		if msg.Key == "" || len(msg.Key) > 200 || msg.Value == nil {
-			return nil, errors.New("need key (≤200 bytes) and value")
+			return nil, errors.New(i18n.T("need key (≤200 bytes) and value"))
 		}
 		if int64(len(*msg.Value))+p.m.store.PluginKVSize(ctx, u.User.ID, p.cfg.Name) > 5<<20 {
-			return nil, errors.New("storage quota (5 MiB per user) exceeded")
+			return nil, errors.New(i18n.T("storage quota (5 MiB per user) exceeded"))
 		}
 		return nil, p.m.store.PluginKVSet(ctx, u.User.ID, p.cfg.Name, msg.Key, *msg.Value)
 	case "kv_delete":
@@ -882,7 +883,7 @@ func (u *UserState) PluginList() *Event {
 func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any, networks []int64) error {
 	p := u.m.plugins[name]
 	if p == nil {
-		return errors.New("no such plugin")
+		return errors.New(i18n.T("no such plugin"))
 	}
 	_, old := u.pluginState(name)
 	u.mu.Lock()
@@ -928,7 +929,7 @@ func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any
 		}
 	}
 	if len(networks) > 0 && len(ids) == 0 {
-		return errors.New("none of those networks exist any more")
+		return errors.New(i18n.T("none of those networks exist any more"))
 	}
 	nets := strings.Join(ids, ",")
 	if networks == nil && touched {
@@ -962,7 +963,7 @@ type PluginHTTPResponse struct {
 func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query string, body []byte) (*PluginHTTPResponse, error) {
 	p := m.plugins[name]
 	if p == nil || !p.has("http") {
-		return nil, errors.New("not found")
+		return nil, errors.New(i18n.T("not found"))
 	}
 	p.mu.Lock()
 	public := p.reg.HTTPPublic
@@ -974,7 +975,7 @@ func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query stri
 		}
 	}
 	if user == "" && !public {
-		return nil, errors.New("forbidden")
+		return nil, errors.New(i18n.T("forbidden"))
 	}
 	r, err := p.call(map[string]any{"type": "http", "user": user, "method": method, "path": "/" + strings.TrimPrefix(filepath.ToSlash(path), "/"),
 		"query": query, "body": string(body)}, 15*time.Second)
@@ -1000,7 +1001,7 @@ func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query stri
 func (m *Manager) SetPluginGlobal(name string, global bool) error {
 	p := m.plugins[name]
 	if p == nil {
-		return errors.New("no such plugin")
+		return errors.New(i18n.T("no such plugin"))
 	}
 	if err := m.store.SetPluginGlobal(context.Background(), name, global); err != nil {
 		return err

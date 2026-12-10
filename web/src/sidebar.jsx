@@ -2,6 +2,7 @@ import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
+import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
@@ -17,24 +18,24 @@ function Item({ net, buf, active, onPick, filtering }) {
 			onClick={() => onPick(buf.id)} onContextMenu={(e) => openMenu(e, channelMenu(buf, net))}>
 			{lobby && !filtering ? (
 				net.buffers.length > 1
-					? <button class="collapse-network" aria-expanded={!collapsed.has(net.id)} aria-label="Collapse"
+					? <button class="collapse-network" aria-expanded={!collapsed.has(net.id)} aria-label={t("Collapse")}
 						onClick={(e) => { e.stopPropagation(); toggleCollapsed(net.id); }}><Icon name="caret" /></button>
 					: <span class="collapse-network" />
 			) : <Icon name={{ server: "network", channel: "chan", query: "query" }[buf.kind]} class="type" />}
 			<span class="name">{name}</span>
-			{buf.pinned > 0 && !lobby && <span title="Pinned"><Icon name="pin" class="state flag" /></span>}
-			{buf.muted && <span title="Muted"><Icon name="mute" class="state flag" /></span>}
-			{lobby && net.connected && !net.secure && <span title="Insecure connection"><Icon name="unlock" class="state" /></span>}
-			{lobby && !net.connected && <span title="Disconnected"><Icon name="disconnect" class="state" /></span>}
-			{buf.kind === "channel" && !buf.joined && <span title="Not currently joined"><Icon name="disconnect" class="state" /></span>}
+			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
+			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
+			{lobby && net.connected && !net.secure && <span title={t("Insecure connection")}><Icon name="unlock" class="state" /></span>}
+			{lobby && !net.connected && <span title={t("Disconnected")}><Icon name="disconnect" class="state" /></span>}
+			{buf.kind === "channel" && !buf.joined && <span title={t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
 			{buf.unread > 0 && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
 			{lobby && !filtering ? (
-				<button class={`add-channel ${ui.value.joinFor === net.id ? "opened" : ""}`} title="Join a channel…"
+				<button class={`add-channel ${ui.value.joinFor === net.id ? "opened" : ""}`} title={t("Join a channel…")}
 					onClick={(e) => { e.stopPropagation(); ui.value = { ...ui.value, joinFor: ui.value.joinFor === net.id ? null : net.id }; }}>
 					<Icon name="plus" />
 				</button>
 			) : !lobby && !filtering && (
-				<button class="close" title={buf.kind === "channel" ? "Leave" : "Close"} onClick={(e) => { e.stopPropagation(); closeBuffer(buf); }}>
+				<button class="close" title={buf.kind === "channel" ? t("Leave") : t("Close")} onClick={(e) => { e.stopPropagation(); closeBuffer(buf); }}>
 					<Icon name="close" />
 				</button>
 			)}
@@ -56,10 +57,10 @@ function JoinChannel({ net }) {
 	};
 	return (
 		<form class="join-form" autocomplete="off" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<input name="channel" placeholder="Channel" pattern="[^\s]+" maxLength="200" required autofocus
-				ref={(el) => el && setTimeout(() => el.focus())} title="The channel name may not contain spaces" />
-			<input name="key" type="password" placeholder="Password (optional)" pattern="[^\s]+" maxLength="200" autocomplete="new-password" />
-			<button class="btn btn-small">Join</button>
+			<input name="channel" placeholder={t("Channel")} pattern="[^\s]+" maxLength="200" required autofocus
+				ref={(el) => el && setTimeout(() => el.focus())} title={t("The channel name may not contain spaces")} />
+			<input name="key" type="password" placeholder={t("Password (optional)")} pattern="[^\s]+" maxLength="200" autocomplete="new-password" />
+			<button class="btn btn-small">{t("Join")}</button>
 		</form>
 	);
 }
@@ -96,7 +97,7 @@ function JumpTo({ onPick }) {
 		<>
 			<div class="jump-to-input">
 				<Icon name="search" />
-				<input ref={ref} type="search" value={q} placeholder="Jump to..." aria-label="Search among the channel list"
+				<input ref={ref} type="search" value={q} placeholder={t("Jump to...")} aria-label={t("Search among the channel list")}
 					onInput={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey} />
 			</div>
 			{q && (
@@ -105,7 +106,7 @@ function JumpTo({ onPick }) {
 						<div key={b.id} onMouseEnter={() => setSel(i)}>
 							<Item net={net} buf={b} active={i === sel} onPick={pick} filtering />
 						</div>
-					)) : <div class="no-results">No results found.</div>}
+					)) : <div class="no-results">{t("No results found.")}</div>}
 				</div>
 			)}
 		</>
@@ -118,9 +119,9 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 			<div class="scrollable-area">
 				<div class="logo-container"><Logo /></div>
 				{state.networks.length === 0 ? (
-					<div class="empty">You are not connected to any networks yet.</div>
+					<div class="empty">{t("You are not connected to any networks yet.")}</div>
 				) : (
-					<div role="navigation" aria-label="Network and Channel list">
+					<div role="navigation" aria-label={t("Network and Channel list")}>
 						<JumpTo onPick={onPick} />
 						<div class="networks">
 							{state.networks.map((net) => {
@@ -143,12 +144,12 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 				)}
 			</div>
 			<footer id="footer">
-				{!guestMode && <button class={`icon ${ui.value.connect ? "active" : ""}`} title="Connect to network" onClick={onConnect}><Icon name="plus" size={18} /></button>}
-				<button class={`icon ${ui.value.settings ? "active" : ""}`} title="Settings" onClick={onSettings}><Icon name="settings" size={18} /></button>
-				<button class={`icon ${ui.value.help ? "active" : ""}`} title="Help" onClick={() => { ui.value = { ...ui.value, help: !ui.value.help, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
+				{!guestMode && <button class={`icon ${ui.value.connect ? "active" : ""}`} title={t("Connect to network")} onClick={onConnect}><Icon name="plus" size={18} /></button>}
+				<button class={`icon ${ui.value.settings ? "active" : ""}`} title={t("Settings")} onClick={onSettings}><Icon name="settings" size={18} /></button>
+				<button class={`icon ${ui.value.help ? "active" : ""}`} title={t("Help")} onClick={() => { ui.value = { ...ui.value, help: !ui.value.help, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
 				{guestMode
-					? <button class="icon" title="Quit and leave" onClick={() => { send({ type: "input", bufferId: state.networks[0]?.buffers[0]?.id, text: "/quit" }); setTimeout(() => location.reload(), 300); }}><Icon name="logout" size={18} /></button>
-					: <button class="icon" title={`Sign out (${state.username})`} onClick={logout}><Icon name="logout" size={18} /></button>}
+					? <button class="icon" title={t("Quit and leave")} onClick={() => { send({ type: "input", bufferId: state.networks[0]?.buffers[0]?.id, text: "/quit" }); setTimeout(() => location.reload(), 300); }}><Icon name="logout" size={18} /></button>
+					: <button class="icon" title={t("Sign out ({user})", { user: state.username })} onClick={logout}><Icon name="logout" size={18} /></button>}
 			</footer>
 		</aside>
 	);

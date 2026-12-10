@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"loungechat/internal/i18n"
 	"mime"
 	"net"
 	"net/http"
@@ -140,7 +141,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.sessionUser(r)
 		if err != nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("not logged in")})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "admin": u.Admin})
@@ -149,7 +150,7 @@ func (s *Server) Handler() http.Handler {
 	if s.pv != nil {
 		mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
 			if !s.loggedInOrGuest(r, 30) {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("not logged in")})
 				return
 			}
 			p, err := s.pv.Get(r.Context(), r.URL.Query().Get("url"))
@@ -198,23 +199,23 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/upload", func(w http.ResponseWriter, r *http.Request) {
 			u, err := s.sessionUser(r)
 			if err != nil {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("not logged in")})
 				return
 			}
 			// CSRF: the cookie is SameSite=Lax, but also require same-origin fetches.
 			if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("cross-origin upload")})
 				return
 			}
 			s.inflight.limit(w, "upload "+ipBucket(s.clientIP(r)), 3, func() { s.up.HandleUpload(w, r, u) })
 		})
 		mux.HandleFunc("POST /api/public/upload", func(w http.ResponseWriter, r *http.Request) {
 			if !s.cfg.Public.Enabled || !s.cfg.Public.Uploads {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Guest uploads are disabled."})
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Guest uploads are disabled.")})
 				return
 			}
 			if o := r.Header.Get("Origin"); (o != "" && !sameOrigin(o, r.Host)) || (o == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin") {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin upload"})
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("cross-origin upload")})
 				return
 			}
 			ip := s.clientIP(r)
@@ -400,17 +401,17 @@ func (s *Server) loggedInOrGuest(r *http.Request, n int) bool {
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !s.cfg.Private.Enabled {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Accounts are disabled on this server."})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Accounts are disabled on this server.")})
 		return
 	}
 	ip := s.clientIP(r)
 	if s.throttled(ip) {
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many failed logins, try again later."})
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": i18n.T("Too many failed logins, try again later.")})
 		return
 	}
 	var req struct{ Username, Password string }
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": i18n.T("bad request")})
 		return
 	}
 	u, err := s.st.UserByName(r.Context(), req.Username)
@@ -420,14 +421,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(req.Password)) != nil || err != nil {
 		s.recordFail(ip)
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid username or password."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("Invalid username or password.")})
 		return
 	}
 	buf := make([]byte, 32)
 	rand.Read(buf)
 	token := base64.RawURLEncoding.EncodeToString(buf)
 	if err := s.st.CreateSession(r.Context(), token, u.ID, ip, r.UserAgent()); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session error"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("session error")})
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
@@ -640,13 +641,13 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.CloseBuffer(m.BufferID)
 		case "network_add":
 			if m.Network == nil || m.Network.Host == "" {
-				opErr = errors.New("host is required")
+				opErr = errors.New(i18n.T("host is required"))
 			} else {
 				opErr = us.AddNetwork(m.Network, s.clientIP(r))
 			}
 		case "network_edit":
 			if m.Network == nil {
-				opErr = errors.New("missing network")
+				opErr = errors.New(i18n.T("missing network"))
 			} else {
 				opErr = us.EditNetwork(m.Network)
 			}
@@ -658,7 +659,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.ClearHistory(m.BufferID)
 		case "settings_set":
 			if len(m.Settings) > 64*1024 {
-				opErr = errors.New("settings too large")
+				opErr = errors.New(i18n.T("settings too large"))
 			} else {
 				opErr = us.SetSettings(m.Settings)
 			}
@@ -680,7 +681,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			us.SetFocus(client, m.Focused)
 		case "push_subscribe":
 			if !strings.HasPrefix(m.Endpoint, "https://") || len(m.Endpoint) > 1024 || m.P256dh == "" || m.Auth == "" || len(m.P256dh) > 200 || len(m.Auth) > 100 {
-				opErr = errors.New("bad push subscription")
+				opErr = errors.New(i18n.T("bad push subscription"))
 			} else {
 				label := m.Label
 				if len(label) > 100 {
@@ -692,7 +693,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = s.st.DeletePushSub(r.Context(), usr.ID, m.Endpoint)
 		case "remote_uploads", "remote_upload_delete":
 			if s.up == nil {
-				opErr = errors.New("uploads are disabled")
+				opErr = errors.New(i18n.T("uploads are disabled"))
 				break
 			}
 			if m.Type == "remote_upload_delete" {
@@ -751,7 +752,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.RemoveNetwork(m.ID)
 		case "plugin_global":
 			if actor, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !actor.Admin {
-				opErr = errors.New("admins only")
+				opErr = errors.New(i18n.T("admins only"))
 			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
 				ev = us.PluginList()
 			}
@@ -810,13 +811,13 @@ func (s *Server) revokeSession(ctx context.Context, userID int64, current, id st
 	for _, x := range list {
 		if sessionID(x.Token) == id {
 			if x.Token == current {
-				return errors.New("use Sign out for the current session")
+				return errors.New(i18n.T("use Sign out for the current session"))
 			}
 			s.endSession(ctx, x.Token)
 			return nil
 		}
 	}
-	return errors.New("no such session")
+	return errors.New(i18n.T("no such session"))
 }
 
 func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, newPw string) error {
@@ -825,10 +826,10 @@ func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, new
 		return err
 	}
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(oldPw)) != nil {
-		return errors.New("The current password is not correct.")
+		return errors.New(i18n.T("The current password is not correct."))
 	}
 	if len(newPw) < 8 {
-		return errors.New("The new password must be at least 8 characters.")
+		return errors.New(i18n.T("The new password must be at least 8 characters."))
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(newPw), bcrypt.DefaultCost)
 	if err != nil {
@@ -901,12 +902,12 @@ func serveGzip(w http.ResponseWriter, r *http.Request, fsys fs.FS) bool {
 func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*core.Event, error) {
 	actor, err := s.st.UserByID(ctx, actorID)
 	if err != nil || !actor.Admin {
-		return nil, errors.New("admins only")
+		return nil, errors.New(i18n.T("admins only"))
 	}
 	switch m.Type {
 	case "admin_user_add":
 		if len(m.Password) < 8 {
-			return nil, errors.New("passwords must be at least 8 characters")
+			return nil, errors.New(i18n.T("passwords must be at least 8 characters"))
 		}
 		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
 		if err == nil {
@@ -917,21 +918,21 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		}
 	case "admin_user_delete":
 		if m.UserID == actorID {
-			return nil, errors.New("you can't delete your own account here")
+			return nil, errors.New(i18n.T("you can't delete your own account here"))
 		}
 		if err := s.mgr.DeleteUser(m.UserID); err != nil {
 			return nil, err
 		}
 	case "admin_set_admin":
 		if m.UserID == actorID && !m.Admin {
-			return nil, errors.New("you can't remove your own admin rights")
+			return nil, errors.New(i18n.T("you can't remove your own admin rights"))
 		}
 		if err := s.mgr.SetAdmin(m.UserID, m.Admin); err != nil {
 			return nil, err
 		}
 	case "admin_set_password":
 		if len(m.Password) < 8 {
-			return nil, errors.New("passwords must be at least 8 characters")
+			return nil, errors.New(i18n.T("passwords must be at least 8 characters"))
 		}
 		h, err := bcrypt.GenerateFromPassword([]byte(m.Password), bcrypt.DefaultCost)
 		if err == nil {

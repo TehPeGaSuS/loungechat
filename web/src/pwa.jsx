@@ -3,6 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { send, activeId, setActive } from "./state.js";
 import { serverCfg } from "./upload.jsx";
+import { t } from "./i18n.js";
 
 const swOK = "serviceWorker" in navigator;
 export const pushSupported = swOK && "PushManager" in window && window.isSecureContext;
@@ -44,13 +45,13 @@ export function PushSettings() {
 	const [err, setErr] = useState("");
 	useEffect(() => { if (pushSupported) currentSub().then((s) => setOn(!!s)).catch(() => {}); }, []);
 	if (!pushSupported) {
-		return <p class="hint">{window.isSecureContext ? "This browser doesn't support push notifications." : "Push notifications need HTTPS."}</p>;
+		return <p class="hint">{window.isSecureContext ? t("This browser doesn't support push notifications.") : t("Push notifications need HTTPS.")}</p>;
 	}
 	const toggle = async (want) => {
 		setBusy(true); setErr("");
 		try {
 			if (want) {
-				if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked for this site.");
+				if ((await Notification.requestPermission()) !== "granted") throw new Error(t("Notifications are blocked for this site."));
 				const reg = await navigator.serviceWorker.ready;
 				const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(serverCfg.value.vapidPublicKey) });
 				send({ type: "push_subscribe", endpoint: sub.endpoint, p256dh: enc(sub.getKey("p256dh")), auth: enc(sub.getKey("auth")), label: device() });
@@ -63,7 +64,7 @@ export function PushSettings() {
 		} catch (e) {
 			let msg = e.message || String(e);
 			if (/push service error/i.test(msg) && navigator.brave)
-				msg = "Brave has push turned off. Enable \"Use Google services for push messaging\" in brave://settings/privacy, restart Brave and try again.";
+				msg = t("Brave has push turned off. Enable \"Use Google services for push messaging\" in brave://settings/privacy, restart Brave and try again.");
 			setErr(msg);
 		}
 		setBusy(false);
@@ -72,8 +73,8 @@ export function PushSettings() {
 		<>
 			<label class="setting-toggle">
 				<input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
-				<span><strong>Push notifications on this device</strong>
-					<small>Highlights and private messages, even when LoungeChat is closed. Not sent while LoungeChat has focus on any of your devices.</small></span>
+				<span><strong>{t("Push notifications on this device")}</strong>
+					<small>{t("Highlights and private messages, even when LoungeChat is closed. Not sent while LoungeChat has focus on any of your devices.")}</small></span>
 			</label>
 			{err && <p class="hint error">{err}</p>}
 		</>
