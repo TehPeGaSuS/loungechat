@@ -8,12 +8,14 @@
 # Address of the web interface. Keep it on 127.0.0.1 behind a reverse proxy.
 listen = "127.0.0.1:9000"
 
-# Mark the session cookie Secure. Set to true when users reach LoungeChat
-# over HTTPS (normally: behind a reverse proxy that terminates TLS).
+# Only send the login cookie over HTTPS. Set to true when users reach
+# LoungeChat over https:// (normally: through a reverse proxy). With true,
+# logging in over plain http:// doesn't work.
 secure_cookies = false
 
-# Take the browser's IP from the last X-Forwarded-For hop and the scheme
-# from X-Forwarded-Proto. Only behind a reverse proxy you control.
+# Set to true behind a reverse proxy (Apache, nginx, Caddy), so LoungeChat
+# sees each user's real IP (X-Forwarded-For) and not the proxy's. Leave it
+# false without one: anyone could fake their IP.
 trust_proxy = false
 
 
@@ -22,56 +24,82 @@ driver = "sqlite"            # or "postgres"
 dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
 
 
+# ---------------------------------------------------------------------------
+# Networks
+#
+# LoungeChat has two modes:
+#   /private  accounts: LoungeChat stays connected and keeps the history.
+#   /public   guests: no account, nothing kept. Off until you enable it.
+#
 # Who connects to the IRC network?
-#   /private (accounts): LoungeChat's server, over normal IRC or WebSocket.
-#   /public  (guests):   the guest's own browser, over WebSocket only.
-# Certificates, IP addresses and WEBIRC depend on that. See "Who connects to
+#   /private                      browser -> LoungeChat -> network
+#   /public, host = "irc.…"       browser -> LoungeChat -> network  (relayed)
+#   /public, host = "wss://irc.…" browser --------------> network  (direct)
+# Certificates, IP addresses and WEBIRC depend on that: see "Who connects to
 # the IRC network" in docs/CONFIG.md.
+# ---------------------------------------------------------------------------
 
-# /private: pre-filled in the "Connect to a network" form.
+[private]
+enabled = true               # false = guest chat only, nobody can log in
+
+# /private: what the "Connect to a network" form is pre-filled with. Users
+# can still change it and add any other network, unless you lock them below.
 [default_network]
 name = "Libera.Chat"
 host = "irc.libera.chat"     # or a ws:// / wss:// URL for IRC over WebSocket
 port = 6697
 tls = true
 
-
-# /private: uncomment to limit users to these networks (picked from a dropdown; server,
-# port and TLS can't be changed by users). See docs/CONFIG.md.
+# /private: only allow the networks you list. Users pick one from a dropdown
+# and can't change its server, port or TLS. Without lock = true the list is
+# ignored and users can add any network. Remove the # to use it.
 #[networks]
 #lock = true
 #
+# One block per network:
 #[[networks.allowed]]
 #name = "Libera.Chat"
-#host = "irc.libera.chat"
+#host = "irc.libera.chat"    # or a ws:// / wss:// URL
 #port = 6697
 #tls = true
-#tls_insecure = true        # accept a self-signed certificate, also for wss:// hosts (default: false)
+#tls_insecure = false        # true = accept a self-signed certificate (also for wss://)
 
-
-# Guest webchat at /public: no account, the browser connects straight to the
-# network over WebSocket. The bouncer stays at /private. See docs/CONFIG.md.
+# /public: the guest webchat. Remove the # to use it, and list at least one
+# network.
 #[public]
 #enabled = true
-#nick = "Guest?????"
-#uploads = true
-#upload_ttl = "24h"
-#upload_max_mb = 10
-#upload_quota_mb = 50
+#nick = "Guest?????"         # suggested nick; each ? becomes a random digit
+#uploads = true              # guests may send files to this server
+#upload_ttl = "24h"          # guest files are deleted after this
+#upload_max_mb = 10          # largest guest file
+#upload_quota_mb = 50        # per IP, per upload_ttl
+#relay_max_per_ip = 3        # relayed connections one IP may have open
 #
-# ws:// or wss:// only. The guest's browser makes this connection, so:
-#  - the certificate must be VALID for the host name (Let's Encrypt is fine);
-#    self-signed ones never work here and there is no tls_insecure.
-#  - the network must allow your site (UnrealIRCd:
-#    set::websocket::allowed-origins).
+# Relayed network: LoungeChat connects, over normal IRC. Works with any
+# network that gives you a WEBIRC block. Also needs:
+#  - a [[webirc]] block with the same host (further down), so the network
+#    sees each guest's own IP;
+#  - trust_proxy = true (at the top) when behind a reverse proxy.
+#[[public.networks]]
+#name = "Example"
+#host = "irc.example.org"
+#port = 6697
+#tls = true
+#tls_insecure = false        # true = accept a self-signed certificate
+#shared_ip = false           # true = no [[webirc]]: all guests share this
+#                            # server's IP, and one ban hits them all
+#channels = ["#help"]        # pre-filled, the guest can change them
+#
+# Direct network: the guest's browser connects, over WebSocket. No WEBIRC
+# needed, but the network must:
+#  - have a VALID certificate for the host name (Let's Encrypt is fine).
+#    Browsers never accept self-signed ones, so there's no tls_insecure;
+#  - allow your site (UnrealIRCd: set::websocket::allowed-origins).
 #[[public.networks]]
 #name = "UnrealIRCd"
 #host = "wss://irc.unrealircd.org"
 #port = 443
 #channels = ["#unreal-support"]
-#
-#[private]
-#enabled = true             # false = guest chat only
 
 
 [history]
@@ -196,13 +224,16 @@ tls_cert = ""                # re-read when it changes (certbot renewals just wo
 tls_key = ""
 
 
-# WEBIRC (/private only; guests on /public already connect from their own
-# IP): pass each user's real IP/hostname to the ircd. The ircd
-# needs a matching webirc/proxy block for LoungeChat's IP. One block per host.
+# WEBIRC: tell the network each user's real IP instead of LoungeChat's. Used
+# for /private users and relayed /public guests (direct guests already connect
+# from their own IP). The network's admin must add a matching block for
+# LoungeChat's IP, with the same password. One block per network. Behind a
+# reverse proxy, set trust_proxy = true too.
+# UnrealIRCd: proxy webirc { type webirc; match { ip 192.0.2.1; } password "secret"; }
 # [[webirc]]
-# host = "irc.example.org"     # network host, or the host of a wss:// URL
+# host = "irc.example.org"     # same host as the network (without wss://)
 # password = "secret"
-# gateway = "loungechat"
+# gateway = "loungechat"       # name the network sees for this gateway
 
 
 # Plugins: separate programs talking JSON lines on stdin/stdout. Users turn

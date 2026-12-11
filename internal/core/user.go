@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"loungechat/internal/config"
@@ -541,6 +542,7 @@ type Manager struct {
 	users               map[int64]*UserState
 	pools               []netip.Prefix // [upstream] user_ip
 	ident               *identTable
+	guestTry            atomic.Uint32 // rotates server addresses for GuestRelay
 
 	plugins map[string]*pluginProc
 }

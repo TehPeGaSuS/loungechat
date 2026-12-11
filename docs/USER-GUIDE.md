@@ -8,8 +8,9 @@ tab, come back later, and everything said in the meantime is there.
 If the server offers it, `/public` is a guest webchat: pick a nick (and tick
 **I have an account** to log in to your services account; leave Account empty
 to use your nick, so only the password is needed), and you're
-connected. Your browser talks to the network directly; nothing is kept once
-you close the tab, and files you send are deleted after a day (the page says
+connected, directly or through the LoungeChat server (the page says which).
+If your browser can't connect, the chat says why. Nothing is kept once you
+close the tab, and files you send are deleted after a day (the page says
 how long). The rest of this guide applies too, except what needs an account:
 search, the highlights list, push notifications, the PM blocker and the
 ignore list.
@@ -293,8 +294,8 @@ them: on the others it sees and does nothing.
 
 ## Appearance
 
-**Settings → Appearance:** theme (Lounge, Light, Dark, Cloud with palettes, including IRCCloud's light
-Dawn),
+**Settings → Appearance:** theme (Auto follows your system with Light or Dark; or pick Lounge, Light,
+Dark, or Cloud with palettes, including IRCCloud's light Dawn),
 message layout (**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
 that person's messages underneath, grouped while they keep talking; joins and

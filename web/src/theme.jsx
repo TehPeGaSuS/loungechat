@@ -1,4 +1,4 @@
-// Theme handling. "auto" follows the OS (Lounge / Lounge Dark); "cloud-x"
+// Theme handling. "auto" follows the OS (Light / Dark); "cloud-x"
 // is the Cloud layout with an IRCCloud palette, as in Cirrus.
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
@@ -15,7 +15,7 @@ const mq = window.matchMedia("(prefers-color-scheme: dark)");
 export function applyTheme(value = localStorage.getItem("lc.theme") || "auto") {
 	const root = document.documentElement;
 	let theme = value;
-	if (value === "auto") theme = mq.matches ? "lounge-dark" : "lounge";
+	if (value === "auto") theme = mq.matches ? "dark" : "light";
 	if (theme.startsWith("cloud-")) {
 		root.dataset.theme = "cloud";
 		root.dataset.palette = theme.slice(6);

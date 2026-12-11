@@ -1,6 +1,6 @@
 // The /public guest webchat: no account and no bouncer. The browser speaks
-// IRC to the network over WebSocket itself (so the ircd sees the guest's own
-// IP) and turns it into the same events the bouncer sends, so the rest of
+// IRC over WebSocket, straight to the network or through LoungeChat's relay
+// (netCfg.relay: networks without WebSocket; the server adds WEBIRC), and turns it into the same events the bouncer sends, so the rest of
 // the UI works unchanged. Nothing is kept once the tab closes.
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
@@ -78,37 +78,67 @@ class Guest {
 	}
 
 	netInfo() {
-		return { id: NET, name: this.netCfg.name, host: this.netCfg.url, connected: this.connected, active: true, currentNick: this.nick,
-			secure: this.netCfg.url.startsWith("wss:"), prefixModes: this.prefixes, prefixSyms: this.prefixSym, nick: this.wantNick,
+		return { id: NET, name: this.netCfg.name, host: this.netCfg.address, connected: this.connected, active: true, currentNick: this.nick,
+			secure: this.netCfg.secure, prefixModes: this.prefixes, prefixSyms: this.prefixSym, nick: this.wantNick,
 			buffers: [...this.buffers.values()].map((b) => ({ ...b, users: this.userList(b.id), messages: [], more: false })) };
 	}
 
 	start() {
 		deliver({ type: "init", username: this.nick, isAdmin: false, settings: undefined, networks: [this.netInfo()] });
-		this.status(t("Connecting to {url}…", { url: this.netCfg.url }));
+		this.status(t("Connecting to {url}…", { url: this.netCfg.address }));
 		connState.value = "connecting";
 		let ws;
-		try { ws = new WebSocket(this.netCfg.url, ["text.ircv3.net"]); } catch (e) { this.status(t("Can't connect: {error}", { error: e.message }), "error"); return; }
+		const url = this.netCfg.relay ? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${this.netCfg.url}` : this.netCfg.url;
+		try { ws = new WebSocket(url, ["text.ircv3.net"]); } catch (e) { this.status(t("Can't connect: {error}", { error: e.message }), "error"); return; }
 		this.ws = ws;
+		let opened = false;
 		ws.onopen = () => {
+			opened = true;
 			connState.value = "open";
-			this.status(t("Connected to {url}", { url: this.netCfg.url }));
+			if (!this.netCfg.relay) this.status(t("Connected to {url}", { url: this.netCfg.address }));
 			this.raw("CAP LS 302");
 			this.raw("NICK " + this.nick);
 			this.raw(`USER guest 0 * :${this.realname}`);
 		};
+		let heard = !this.netCfg.relay; // relayed: the network is only there once it says something
 		ws.onmessage = async (e) => {
+			if (!heard) { heard = true; this.status(t("Connected to {url}", { url: this.netCfg.address })); }
 			const data = typeof e.data === "string" ? e.data : await e.data.text();
 			for (const l of data.split(/\r?\n/)) if (l) this.handle(parse(l));
 		};
-		ws.onclose = () => {
+		ws.onclose = (e) => {
+			// codes from the relay (internal/core/guestrelay.go)
+			const refused = e.code === 4001 || e.code === 4002;
+			if (e.code === 4001) this.status(t("LoungeChat can't reach the network right now."), "error");
+			if (e.code === 4002) this.status(t("Too many connections from your address. Close another guest chat and try again."), "error");
 			connState.value = "open"; // there's no bouncer to reconnect to: say it in the buffer instead
-			if (this.connected || !this.closedShown) this.status(t("Disconnected from the network. Reload the page to connect again."), "error");
+			if (!opened && !this.netCfg.relay) this.explain();
+			else if (!refused && (this.connected || !this.closedShown)) this.status(t("Disconnected from the network. Reload the page to connect again."), "error");
 			this.closedShown = true;
 			this.connected = false;
 			for (const b of this.buffers.values()) if (b.kind === "channel") { this.users.set(b.id, new Map()); this.sendUsers(b); }
 			deliver({ type: "network_status", networkId: NET, connected: false, active: false, nick: this.nick });
 		};
+	}
+
+	// The browser couldn't open the WebSocket and won't say why: ask the
+	// server to look (see core.CheckGuestNetwork).
+	async explain() {
+		const url = this.netCfg.url;
+		this.status(t("Your browser couldn't connect to {url}. Checking why…", { url }), "error");
+		let r = "";
+		try { r = (await (await fetch("/api/public/check/" + this.netCfg.index)).json()).result; } catch { /* below */ }
+		const cert = {
+			"cert-expired": t("The network's certificate has expired, so your browser refuses to connect."),
+			"cert-name": t("The network's certificate is for another host name, so your browser refuses to connect."),
+			"cert-untrusted": t("The network's certificate is self-signed or from an unknown issuer, so your browser refuses to connect."),
+		}[r];
+		if (cert) {
+			this.status(cert, "error");
+			this.status(t("The network's admin should install a valid certificate. If you trust this network anyway, open {link} in a new tab, accept the warning there (an error page afterwards is normal), then reload this page.", { link: url.replace(/^ws/, "http") }), "error");
+		} else if (r === "origin") this.status(t("The network doesn't accept connections from this site ({site}). Its admin has to allow it.", { site: location.hostname }), "error");
+		else if (r === "ok") this.status(t("The network answers this server, so something between you and the network is blocking the connection: a firewall, a browser extension or a ban. Reload the page to try again."), "error");
+		else this.status(t("The network isn't answering. Reload the page to try again later."), "error");
 	}
 
 	raw(line) {

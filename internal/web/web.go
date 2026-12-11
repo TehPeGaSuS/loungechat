@@ -147,6 +147,8 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "admin": u.Admin})
 	})
 	mux.HandleFunc("GET /ws", s.ws)
+	mux.HandleFunc("GET /ws/guest/{n}", s.guestRelay)
+	mux.HandleFunc("GET /api/public/check/{n}", s.guestCheck)
 	if s.pv != nil {
 		mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
 			if !s.loggedInOrGuest(r, 30) {
@@ -540,6 +542,70 @@ type clientMsg struct {
 	// plugin_set
 	Plugin  string `json:"plugin"`
 	Enabled bool   `json:"enabled"`
+}
+
+// guestCheck tells a guest why their browser couldn't reach a network
+// directly (see core.CheckGuestNetwork).
+func (s *Server) guestCheck(w http.ResponseWriter, r *http.Request) {
+	i, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || !s.cfg.Public.Enabled || i < 0 || i >= len(s.cfg.Public.Networks) || s.cfg.Public.Networks[i].Relay {
+		http.NotFound(w, r)
+		return
+	}
+	// one check at a time per IP and a few overall: each one connects out
+	s.inflight.limit(w, "check "+ipBucket(s.clientIP(r)), 1, func() {
+		s.inflight.limit(w, "check", 5, func() {
+			if !s.guestOK(r, 20) {
+				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": i18n.T("Too many requests at once, try again shortly.")})
+				return
+			}
+			scheme := "http://"
+			if s.isHTTPS(r) {
+				scheme = "https://"
+			}
+			writeJSON(w, http.StatusOK, map[string]string{"result": core.CheckGuestNetwork(r.Context(), s.cfg.Public.Networks[i].URL, scheme+r.Host)})
+		})
+	})
+}
+
+// maxRelayed bounds all relayed guest connections together.
+const maxRelayed = 1000
+
+// guestRelay is where a /public guest's browser connects for a network
+// that's reached through this server (see core.GuestRelay).
+func (s *Server) guestRelay(w http.ResponseWriter, r *http.Request) {
+	i, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || !s.cfg.Public.Enabled || i < 0 || i >= len(s.cfg.Public.Networks) || !s.cfg.Public.Networks[i].Relay {
+		http.NotFound(w, r)
+		return
+	}
+	n := &s.cfg.Public.Networks[i]
+	if !s.cfg.TrustProxy && r.Header.Get("X-Forwarded-For") != "" && !n.SharedIP {
+		// the network would see every guest with the proxy's IP, often
+		// 127.0.0.1, which ircds tend to exempt from bans
+		log.Printf("guest relay refused: the request came through a reverse proxy but trust_proxy is off, so the guest's IP is unknown")
+		http.Error(w, "server misconfigured", http.StatusInternalServerError)
+		return
+	}
+	// Same-origin check is done by websocket.Accept, as in ws.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"text.ircv3.net"}})
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	ip := s.clientIP(r)
+	key := "relay " + ipBucket(ip)
+	if !s.inflight.take(key, s.cfg.Public.RelayMaxPerIP) {
+		c.Close(core.RelayTooMany, "too many connections")
+		return
+	}
+	defer s.inflight.give(key)
+	if !s.inflight.take("relay", maxRelayed) {
+		c.Close(core.RelayTooMany, "too many connections")
+		return
+	}
+	defer s.inflight.give("relay")
+	s.mgr.GuestRelay(r.Context(), c, n, ip)
 }
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {

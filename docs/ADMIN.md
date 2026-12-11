@@ -126,7 +126,8 @@ in the systemd unit.
 
 ## WEBIRC
 
-So a network sees each browser user's real IP and hostname:
+So a network sees each browser user's real IP and hostname (accounts, and
+guests on [relayed `/public` networks](CONFIG.md#public-and-private)):
 
 ```toml
 [[webirc]]

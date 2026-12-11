@@ -1,5 +1,5 @@
 // /public start page: pick a nick (and network), optionally log in with
-// SASL, then connect straight to the network from the browser.
+// SASL, then connect to the network (directly or through the server).
 import { useState } from "preact/hooks";
 import { Logo, brand } from "./brand.jsx";
 import { serverCfg } from "./upload.jsx";
@@ -34,7 +34,7 @@ export function GuestStart() {
 		if (!nick) return;
 		localStorage.setItem("lc.guestNick", nick);
 		startGuest({
-			network: net, nick, realname: String(f.get("realname") || "").trim(),
+			network: { ...net, index: nets.indexOf(net) }, nick, realname: String(f.get("realname") || "").trim(),
 			channels: String(f.get("channels") || "").split(/[\s,]+/).filter(Boolean).map((c) => /^[#&]/.test(c) ? c : "#" + c),
 			sasl: account ? { user: String(f.get("saslUser") || "").trim() || nick, pass: String(f.get("saslPass")) } : null,
 		});
@@ -55,10 +55,10 @@ export function GuestStart() {
 				<input class="input" name="saslUser" placeholder={t("Account ({nick})", { nick: nickNow.trim() || t("your nick") })} title={t("Leave empty to use your nick")} autocomplete="username" />
 				<input class="input" name="saslPass" type="password" placeholder={t("Password")} autocomplete="current-password" required />
 			</>}
-			<button class="btn">Connect{net ? ` to ${net.name}` : ""}</button>
-			<p class="login-text">{t("You'll chat on {network} directly from your browser.", { network: net?.name || t("the network") })} {pc.uploads ? tn(pc.uploadHours, "Nothing is saved on this server, and files you send are removed after {n} hour.", "Nothing is saved on this server, and files you send are removed after {n} hours.") : t("Nothing is saved on this server.")}</p>
+			<button class="btn">{net ? t("Connect to {network}", { network: net.name }) : t("Connect")}</button>
+			<p class="login-text">{net?.relay ? t("You'll chat on {network} through this server.", { network: net.name }) : t("You'll chat on {network} directly from your browser.", { network: net?.name || t("the network") })} {pc.uploads ? tn(pc.uploadHours, "Nothing is saved on this server, and files you send are removed after {n} hour.", "Nothing is saved on this server, and files you send are removed after {n} hours.") : t("Nothing is saved on this server.")}</p>
 			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
-			{serverCfg.value.private && <p class="login-text"><a href="/private">Log in with a {brand().name} account</a></p>}
+			{serverCfg.value.private && <p class="login-text"><a href="/private">{t("Log in with a {name} account", { name: brand().name })}</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>
 	);

@@ -153,8 +153,8 @@ type Config struct {
 		Lock    bool            `toml:"lock"`
 		Allowed []LockedNetwork `toml:"allowed"`
 	} `toml:"networks"`
-	// Public is the guest webchat at /public: no account, the browser
-	// connects straight to the network over WebSocket.
+	// Public is the guest webchat at /public: no account, and the browser
+	// speaks IRC to the network, directly or through LoungeChat.
 	Public Public `toml:"public"`
 	// Private is the bouncer at /private (accounts, history, push…).
 	Private struct {
@@ -179,19 +179,36 @@ type Public struct {
 	UploadTTL   Duration `toml:"upload_ttl"`
 	UploadMaxMB int64    `toml:"upload_max_mb"`
 	// UploadQuotaMB is what one IP may upload per UploadTTL.
-	UploadQuotaMB int64           `toml:"upload_quota_mb"`
+	UploadQuotaMB int64 `toml:"upload_quota_mb"`
+	// RelayMaxPerIP is how many relayed connections one IP may have open.
+	RelayMaxPerIP int             `toml:"relay_max_per_ip"`
 	Networks      []PublicNetwork `toml:"networks"`
 }
 
-// PublicNetwork is a network guests can pick. Host must be a ws:// or
-// wss:// URL: the browser connects to it directly.
+// PublicNetwork is a network guests can pick. With a ws:// or wss:// URL as
+// Host the browser connects to it directly; with a plain host name the
+// connection goes through LoungeChat (Relay), which announces the guest's
+// IP with the host's [[webirc]] block.
 type PublicNetwork struct {
 	Name     string   `toml:"name" json:"name"`
 	Host     string   `toml:"host" json:"-"`
 	Port     int      `toml:"port" json:"-"`
-	URL      string   `toml:"-" json:"url"` // host with the port, for the browser
+	URL      string   `toml:"-" json:"url"`     // where the browser connects
+	Address  string   `toml:"-" json:"address"` // what the guest sees
+	Relay    bool     `toml:"-" json:"relay"`
+	Secure   bool     `toml:"-" json:"secure"`
 	Channels []string `toml:"channels" json:"channels"`
+
+	// Relayed networks only.
+	TLS         *bool `toml:"tls" json:"-"` // default true
+	TLSInsecure bool  `toml:"tls_insecure" json:"-"`
+	// SharedIP allows a network without a [[webirc]] block: every guest
+	// then has the server's IP there, so one ban hits them all.
+	SharedIP bool `toml:"shared_ip" json:"-"`
 }
+
+// UseTLS: relayed connections use TLS unless tls = false.
+func (n *PublicNetwork) UseTLS() bool { return n.TLS == nil || *n.TLS }
 
 // LockedNetwork is one network users may connect to when networks are locked.
 type LockedNetwork struct {
@@ -212,6 +229,51 @@ func (c *Config) LockedNetwork(name string) *LockedNetwork {
 	return nil
 }
 
+// checkPublicNetwork validates one [[public.networks]] entry and decides how
+// guests reach it: directly (ws:// or wss://) or through this server.
+func (c *Config) checkPublicNetwork(i int) error {
+	n := &c.Public.Networks[i]
+	n.Host = strings.TrimSpace(n.Host)
+	if strings.Contains(n.Host, "://") {
+		u, err := url.Parse(n.Host)
+		if err != nil || (u.Scheme != "wss" && u.Scheme != "ws") || u.Hostname() == "" || u.Port() != "" {
+			return fmt.Errorf("host must be irc.example.org, or a ws:// or wss:// URL, without a port (the port goes in port)")
+		}
+		if n.TLS != nil || n.TLSInsecure || n.SharedIP {
+			log.Printf("public.networks #%d: tls, tls_insecure and shared_ip are ignored with a ws:// or wss:// host: the guest's browser makes that connection and always checks the certificate (use a plain host name to connect through LoungeChat)", i+1)
+		}
+		if strings.TrimSpace(n.Name) == "" {
+			n.Name = u.Hostname()
+		}
+		if n.Port != 0 {
+			u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(n.Port))
+		}
+		n.URL, n.Address, n.Secure = u.String(), u.String(), u.Scheme == "wss"
+		return nil
+	}
+	if n.Host == "" || strings.ContainsAny(n.Host, "/ ?#@") || (strings.Contains(n.Host, ":") && net.ParseIP(n.Host) == nil) {
+		return fmt.Errorf("host must be irc.example.org, or a ws:// or wss:// URL, without a port (the port goes in port)")
+	}
+	if n.TLSInsecure && !n.UseTLS() {
+		return fmt.Errorf("tls_insecure needs tls = true")
+	}
+	if w := c.WebIRCFor(n.Host); w == nil && !n.SharedIP {
+		return fmt.Errorf("%s needs a [[webirc]] block with host = %q, so the network sees each guest's own IP; without one, set shared_ip = true (all guests then share this server's IP, and one ban hits them all)", n.Host, n.Host)
+	} else if w != nil && w.Password == "" {
+		return fmt.Errorf("the [[webirc]] block for %s has no password", n.Host)
+	}
+	if strings.TrimSpace(n.Name) == "" {
+		n.Name = n.Host
+	}
+	if n.Port == 0 {
+		n.Port = map[bool]int{true: 6697, false: 6667}[n.UseTLS()]
+	}
+	n.Relay, n.Secure = true, n.UseTLS()
+	n.URL = "/ws/guest/" + strconv.Itoa(i) // under /ws, which proxies already pass on
+	n.Address = net.JoinHostPort(n.Host, strconv.Itoa(n.Port))
+	return nil
+}
+
 func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
 	c.History = History{InitialLines: 100, PageLines: 200}
@@ -221,7 +283,7 @@ func Load(path string) (*Config, error) {
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Retention.KeepLines = 200
 	c.Private.Enabled = true
-	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50}
+	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
@@ -277,18 +339,13 @@ func Load(path string) (*Config, error) {
 		if len(c.Public.Networks) == 0 {
 			return nil, fmt.Errorf("[public] is enabled but no [[public.networks]] is listed")
 		}
-		for i, n := range c.Public.Networks {
-			u, err := url.Parse(strings.TrimSpace(n.Host))
-			if err != nil || (u.Scheme != "wss" && u.Scheme != "ws") || u.Hostname() == "" || u.Port() != "" {
-				return nil, fmt.Errorf("public.networks #%d: host must be a ws:// or wss:// URL without a port (the port goes in port)", i+1)
+		if c.Public.RelayMaxPerIP <= 0 {
+			return nil, fmt.Errorf("public.relay_max_per_ip must be more than 0")
+		}
+		for i := range c.Public.Networks {
+			if err := c.checkPublicNetwork(i); err != nil {
+				return nil, fmt.Errorf("public.networks #%d: %w", i+1, err)
 			}
-			if strings.TrimSpace(n.Name) == "" {
-				c.Public.Networks[i].Name = u.Hostname()
-			}
-			if n.Port != 0 {
-				u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(n.Port))
-			}
-			c.Public.Networks[i].URL = u.String()
 		}
 	}
 	if c.Networks.Lock && len(c.Networks.Allowed) == 0 {

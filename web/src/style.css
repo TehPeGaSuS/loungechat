@@ -397,7 +397,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .theme-swatch:hover { background: var(--subtle); }
 .theme-swatch.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); font-weight: 600; }
 .sw { width: 26px; height: 18px; border-radius: 4px; flex: none; border: 1px solid rgb(0 0 0 / 15%); background: linear-gradient(90deg, var(--a) 0 40%, var(--b) 40%); }
-[data-swatch="auto"] { --a: #415364; --b: #303e4a; }
+[data-swatch="auto"] { --a: #131618; --b: #ffffff; }
 [data-swatch="lounge"] { --a: #415364; --b: #ffffff; }
 [data-swatch="lounge-dark"] { --a: #333c4a; --b: #303e4a; }
 [data-swatch="light"] { --a: #e3e3e3; --b: #ffffff; }

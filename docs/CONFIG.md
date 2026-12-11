@@ -33,29 +33,33 @@ The schema is created and migrated automatically on start.
 ## Who connects to the IRC network
 
 Two things are easy to mix up: the **mode** (accounts or guests) and the
-**protocol** (normal IRC or WebSocket). Certificates, IP addresses and WEBIRC
-depend on the mode, because it decides *who* opens the connection:
+**protocol** (normal IRC or WebSocket). What matters for certificates, IP
+addresses and WEBIRC is *who* opens the connection to the network:
 
 ```
-/private (accounts)   browser ──► LoungeChat server ──► IRC network
-/public  (guests)     browser ────────────────────────► IRC network
+/private (accounts)            browser ──► LoungeChat ──► network
+/public, host = "irc.…"        browser ──► LoungeChat ──► network   (relayed)
+/public, host = "wss://irc.…"  browser ─────────────────► network   (direct)
 ```
 
-| | `/private` (accounts) | `/public` (guests) |
-|---|---|---|
-| Who connects to the network | LoungeChat's server | the guest's browser |
-| Network addresses | normal IRC (`irc.example.org`) **or** WebSocket (`wss://irc.example.org`) | WebSocket only (`wss://…`; `ws://…` only if the page itself isn't on HTTPS) |
-| Where they're set | the network form, `[default_network]`, `[[networks.allowed]]` | `[[public.networks]]` |
-| Self-signed certificate | possible, for normal IRC and `wss://`: the checkbox in the network form, or `tls_insecure = true` when networks are locked | **not possible**: browsers always check the certificate |
-| IP the network sees | LoungeChat's, or the user's with [`[[webirc]]`](#webirc) | the guest's own |
-| `[[webirc]]` | used, for normal IRC and WebSocket | not used, not needed |
-| Allowed sites on the ircd (UnrealIRCd: `set::websocket::allowed-origins`) | doesn't matter | must include the host name in the guest's address bar, e.g. `chat.example.org` |
+| | `/private` | `/public`, relayed | `/public`, direct |
+|---|---|---|---|
+| Who connects to the network | LoungeChat | LoungeChat | the guest's browser |
+| `host` | `irc.example.org` or `wss://irc.example.org` | `irc.example.org` | `wss://irc.example.org` (`ws://` only works if LoungeChat itself isn't on HTTPS) |
+| Where it's set | the network form, `[default_network]`, `[[networks.allowed]]` | `[[public.networks]]` | `[[public.networks]]` |
+| The network needs | nothing special | a WEBIRC block for LoungeChat's IP | a WebSocket port that allows your site |
+| IP the network sees | LoungeChat's, or the user's with [`[[webirc]]`](#webirc) | the guest's, through [`[[webirc]]`](#webirc) | the guest's |
+| Self-signed certificate | the checkbox in the network form, or `tls_insecure = true` when networks are locked | `tls_insecure = true` | not possible: browsers always check the certificate |
+| Allowed sites (UnrealIRCd: `set::websocket::allowed-origins`) | doesn't matter | doesn't matter | must include the host name in the guest's address bar, e.g. `chat.example.org` |
 
-So a `wss://` address doesn't make a network "public": a `/private` network can
-use one too, and LoungeChat's server still makes the connection.
+**Which one for `/public`?** Use the relay when the network gives you a WEBIRC
+block; that works with any IRC network. Use a `wss://` host when the network
+offers WebSocket and you'd rather not be in the middle.
 
-If a guest only gets "Disconnected from the network", check the certificate and
-the allowed sites first.
+When a direct connection fails, the guest's browser doesn't say why, so
+LoungeChat checks the network itself and tells the guest: an invalid
+certificate (with a link to accept it), a site that isn't allowed, or no
+answer.
 
 ## `[default_network]`
 
@@ -100,10 +104,9 @@ LoungeChat has two modes, each at its own address on the same host:
 - **`/private`**: the bouncer. Accounts, history kept on the server, push
   notifications, attached IRC clients. On by default.
 - **`/public`**: a guest webchat, like KiwiIRC. No account: the guest picks a
-  nick (and optionally logs in to their services account with SASL) and the
-  **browser connects straight to the network over WebSocket**, so the ircd
-  sees the guest's own IP; no WEBIRC block is needed. Nothing is kept on the
-  server, and the session ends when the tab closes. Off by default.
+  nick (and optionally logs in to their services account with SASL) and
+  chats on one of the networks you list. Nothing is kept on the server, and
+  the session ends when the tab closes. Off by default.
 
 `/` goes to `/private`, or to `/public` when only that is on. With both on,
 the login page links to the guest chat and the guest page links back.
@@ -121,24 +124,49 @@ uploads = true             # guests may send files to this server
 upload_ttl = "24h"         # guest files are deleted after this
 upload_max_mb = 10         # largest guest file
 upload_quota_mb = 50       # per IP per upload_ttl
+relay_max_per_ip = 3       # relayed connections one IP may have open
 
-[[public.networks]]        # one block per network; a dropdown when several
+# One block per network; a dropdown when there are several.
+
+# Relayed: a plain host name. LoungeChat connects, over normal IRC.
+[[public.networks]]
+name = "Example"
+host = "irc.example.org"            # without the port
+port = 6697                         # default 6697 with TLS, 6667 without
+tls = true                          # the default
+# tls_insecure = true               # accept a self-signed certificate
+channels = ["#help"]                # pre-filled, the guest can change them
+
+[[webirc]]                          # so the network sees each guest's own IP
+host = "irc.example.org"            # the same host
+password = "secret"
+
+# Direct: a ws:// or wss:// URL. The guest's browser connects.
+[[public.networks]]
 name = "UnrealIRCd"
-host = "wss://irc.unrealircd.org"   # ws:// or wss:// only, without the port
+host = "wss://irc.unrealircd.org"   # without the port
 port = 443
-channels = ["#unreal-support"]      # pre-filled, the guest can change them
+channels = ["#unreal-support"]
 ```
 
-The network must:
+**Relayed networks** need a `[[webirc]]` block with the same `host`, and the
+matching block on the ircd (see [`[[webirc]]`](#webirc)). Without it LoungeChat
+refuses to start, because every guest would have the server's IP and one ban
+would hit them all. If you accept that, set `shared_ip = true` on the network.
+Behind a reverse proxy, `trust_proxy = true` is required too, or LoungeChat
+only knows the proxy's IP and refuses the guests. Guests can only reach the
+networks you list, always have the ident `guest`, and the server may connect
+to a private address you list here whatever `[upstream] allow_private` says.
+`[upstream] user_ip` pools are per account and don't apply to guests.
 
-- accept WebSocket connections (UnrealIRCd: a `listen` block with
-  `websocket { type text; }`);
-- with `wss://`, have a certificate that is valid for that host name (Let's
-  Encrypt is fine). `tls_insecure` doesn't exist here;
-- allow your site (UnrealIRCd: `set::websocket::allowed-origins`).
+**Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
+block with `websocket { type text; }`), allow your site
+(`set::websocket::allowed-origins`) and, with `wss://`, have a certificate that
+is valid for the host name (Let's Encrypt is fine). `tls`, `tls_insecure` and
+`shared_ip` are ignored here.
 
-See [Who connects to the IRC network](#who-connects-to-the-irc-network) for
-why. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.
+[Who connects to the IRC network](#who-connects-to-the-irc-network) compares
+the two. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.
 
 Guests get the same interface (themes, layouts, replies, reactions,
 previews, colours), with settings kept in their browser only. Without a
@@ -270,11 +298,12 @@ Lets IRC clients attach to LoungeChat. See [IRC-CLIENTS.md](IRC-CLIENTS.md).
 ## `[[webirc]]`
 
 One block per IRC server that trusts LoungeChat with WEBIRC, so the server
-sees each browser user's IP and hostname instead of LoungeChat's.
+sees each browser user's IP and hostname instead of LoungeChat's. Used for
+accounts (`/private`) and for relayed guests (`/public`).
 
 | Key | |
 |---|---|
-| `host` | The network's host as entered in the network form, or the host of its `wss://` URL. |
+| `host` | The network's host, exactly as in the network form or `[[public.networks]]`; for a `wss://` address, only the host part. |
 | `password` | The WEBIRC password from the ircd's config. |
 | `gateway` | Gateway name sent to the ircd (default `loungechat`). |
 

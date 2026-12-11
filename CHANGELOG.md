@@ -13,6 +13,15 @@ LoungeChat 0.2.1 (unreleased)
   Tested on the UnrealIRCd network (`wss://irc.unrealircd.org`). Guests
   follow the network's `CLIENTTAGDENY` like the bouncer does (no react button
   where reactions are blocked), and WHOIS idle times read as in WeeChat.
+* **Guest webchat on any network:** a `[[public.networks]]` with a plain host
+  (`irc.example.org`) connects through LoungeChat with WEBIRC, for networks
+  without WebSocket or with a self-signed certificate. It needs a `[[webirc]]`
+  block (or `shared_ip = true`), reaches only the networks in the config, and
+  is limited per IP (`relay_max_per_ip`). `wss://` hosts still connect straight
+  from the browser.
+* **Guest chat says why it can't connect:** an expired, self-signed or
+  mismatched certificate (with a link to accept it), a site the network
+  doesn't allow, or no answer.
 * **Network locking:** with `[networks] lock = true`, users can only connect
   to the networks listed under `[[networks.allowed]]`. The form shows a
   dropdown of those networks; server, port and TLS come from the admin's
@@ -158,8 +167,11 @@ LoungeChat 0.2.1 (unreleased)
 * **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 ### Fixes:
 * CONFIG.md and `config.example.toml` explain who connects to the IRC network
-  in each mode (the server for `/private`, the browser for `/public`), and what
-  that means for self-signed certificates (`tls_insecure`), IPs and WEBIRC.
+  in each mode, and what that means for self-signed certificates
+  (`tls_insecure`), IPs and WEBIRC. The example config's comments are clearer.
+* The **Auto** theme switches between Light and Dark (it was Lounge and Lounge
+  Dark).
+* The guest page's Connect button and account link are translated.
 * A read marker can only point at a line of its own buffer (a crafted id of
   another user's message could reveal when it was sent).
 * Ignored users could still highlight you (and send a push) with INVITE.
