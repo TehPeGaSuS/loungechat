@@ -580,9 +580,9 @@ func (s *Server) guestRelay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n := &s.cfg.Public.Networks[i]
-	if !s.cfg.TrustProxy && r.Header.Get("X-Forwarded-For") != "" && !n.SharedIP {
-		// the network would see every guest with the proxy's IP, often
-		// 127.0.0.1, which ircds tend to exempt from bans
+	if !s.cfg.TrustProxy && r.Header.Get("X-Forwarded-For") != "" {
+		// every guest would have the proxy's IP, in WEBIRC (often 127.0.0.1,
+		// which ircds tend to exempt from bans) or in the hashed ident
 		log.Printf("guest relay refused: the request came through a reverse proxy but trust_proxy is off, so the guest's IP is unknown")
 		http.Error(w, "server misconfigured", http.StatusInternalServerError)
 		return

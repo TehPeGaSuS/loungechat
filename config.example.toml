@@ -86,8 +86,15 @@ tls = true
 #port = 6697
 #tls = true
 #tls_insecure = false        # true = accept a self-signed certificate
-#shared_ip = false           # true = no [[webirc]]: all guests share this
-#                            # server's IP, and one ban hits them all
+#
+# No WEBIRC block from the network? LoungeChat then refuses to start, unless
+# you set shared_ip = true on it. The price: every guest has this server's IP.
+#  - A network ban on that IP (G-line, Z-line, blocklist) hits all guests.
+#  - The network's limit of connections per IP counts them all together: ask
+#    its admin to raise it for your server.
+#  - Channel ops can still ban one guest: each one's ident is a code made from
+#    their IP, e.g. /mode #chan +b *!*g3k7x2ab9@*
+#shared_ip = false
 #channels = ["#help"]        # pre-filled, the guest can change them
 #
 # Direct network: the guest's browser connects, over WebSocket. No WEBIRC

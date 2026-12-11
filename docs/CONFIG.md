@@ -48,7 +48,7 @@ addresses and WEBIRC is *who* opens the connection to the network:
 | `host` | `irc.example.org` or `wss://irc.example.org` | `irc.example.org` | `wss://irc.example.org` (`ws://` only works if LoungeChat itself isn't on HTTPS) |
 | Where it's set | the network form, `[default_network]`, `[[networks.allowed]]` | `[[public.networks]]` | `[[public.networks]]` |
 | The network needs | nothing special | a WEBIRC block for LoungeChat's IP | a WebSocket port that allows your site |
-| IP the network sees | LoungeChat's, or the user's with [`[[webirc]]`](#webirc) | the guest's, through [`[[webirc]]`](#webirc) | the guest's |
+| IP the network sees | LoungeChat's, or the user's with [`[[webirc]]`](#webirc) | the guest's, through [`[[webirc]]`](#webirc) (LoungeChat's with `shared_ip`) | the guest's |
 | Self-signed certificate | the checkbox in the network form, or `tls_insecure = true` when networks are locked | `tls_insecure = true` | not possible: browsers always check the certificate |
 | Allowed sites (UnrealIRCd: `set::websocket::allowed-origins`) | doesn't matter | doesn't matter | must include the host name in the guest's address bar, e.g. `chat.example.org` |
 
@@ -151,13 +151,26 @@ channels = ["#unreal-support"]
 
 **Relayed networks** need a `[[webirc]]` block with the same `host`, and the
 matching block on the ircd (see [`[[webirc]]`](#webirc)). Without it LoungeChat
-refuses to start, because every guest would have the server's IP and one ban
-would hit them all. If you accept that, set `shared_ip = true` on the network.
+refuses to start, unless you set `shared_ip = true` on the network (see below).
 Behind a reverse proxy, `trust_proxy = true` is required too, or LoungeChat
 only knows the proxy's IP and refuses the guests. Guests can only reach the
-networks you list, always have the ident `guest`, and the server may connect
+networks you list, can't choose their ident (`guest`), and the server may connect
 to a private address you list here whatever `[upstream] allow_private` says.
 `[upstream] user_ip` pools are per account and don't apply to guests.
+
+**`shared_ip = true`** (default `false`) is for a network that won't give you a
+WEBIRC block. It works, at a price: every guest has the server's IP, so
+
+- a network-wide ban on that IP (G-line, Z-line, a blocklist) hits all guests;
+- the network's limit of connections per IP counts them together, so its admin
+  has to raise it for your server.
+
+To let ops ban one guest, the ident is then `g` and 8 characters made from the
+guest's IP instead of `guest`: `/mode #chan +b *!*g3k7x2ab9@*`. It's the same
+each time that person connects, for IPv6 it covers their whole `/64`, and it
+doesn't reveal the IP (it's hashed with a secret kept in the database). People
+behind one IPv4 address, like a school, share an ident. A `[[webirc]]` block is
+always better when you can get one.
 
 **Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
 block with `websocket { type text; }`), allow your site

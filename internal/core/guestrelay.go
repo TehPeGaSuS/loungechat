@@ -3,11 +3,18 @@ package core
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base32"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log"
 	"net"
+	"net/netip"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,9 +29,55 @@ const (
 	RelayTooMany     websocket.StatusCode = 4002 // too many connections from this IP
 )
 
-// guestIdent is what every relayed guest connects as. It's fixed here, not
-// in the browser, so a guest can't pose as an account's lc<id>.
-const guestIdent = "guest"
+// guestIdent is what a relayed guest connects as. It's set here, not in the
+// browser, so a guest can't pose as an account's lc<id>. With WEBIRC it's
+// just "guest": the network sees the guest's IP. Without, guests share the
+// server's IP, so the ident tells them apart: "g" and 8 characters hashed
+// from the IP (an IPv6 /64, since one home has all of it), the same each time
+// they connect, to have something to ban. The hash is keyed because all IPv4
+// addresses can be tried in seconds.
+func (m *Manager) guestIdent(webirc bool, ip string) string {
+	if webirc {
+		return "guest"
+	}
+	if a, err := netip.ParseAddr(ip); err == nil {
+		a = a.Unmap().WithZone("")
+		ip = a.String()
+		if a.Is6() {
+			p, _ := a.Prefix(64)
+			ip = p.String()
+		}
+	}
+	h := hmac.New(sha256.New, m.guestKey())
+	h.Write([]byte(ip))
+	return "g" + strings.ToLower(base32.StdEncoding.EncodeToString(h.Sum(nil)))[:8]
+}
+
+var guestKeyMu sync.Mutex
+
+// guestKey is the secret for guestIdent, created once and kept in the
+// database so bans outlive a restart.
+func (m *Manager) guestKey() []byte {
+	guestKeyMu.Lock()
+	defer guestKeyMu.Unlock()
+	if m.guestSecret != nil {
+		return m.guestSecret
+	}
+	ctx := context.Background()
+	if v, ok := m.store.ServerKV(ctx, "guest_ident_key"); ok {
+		if k, err := hex.DecodeString(v); err == nil && len(k) == 32 {
+			m.guestSecret = k
+			return k
+		}
+	}
+	k := make([]byte, 32)
+	rand.Read(k)
+	if err := m.store.SetServerKV(ctx, "guest_ident_key", hex.EncodeToString(k)); err != nil {
+		log.Printf("guest relay: storing the ident key (idents will change after a restart): %v", err)
+	}
+	m.guestSecret = k
+	return k
+}
 
 // GuestRelay connects a /public guest to a network from [[public.networks]]
 // that the browser can't reach itself: IRC lines over ws on one side, normal
@@ -34,13 +87,15 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ws.SetReadLimit(64 * 1024)
+	w := m.cfg.WebIRCFor(n.Host)
+	ident := m.guestIdent(w != nil, ip)
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
 		if err != nil {
 			return nil, err
 		}
-		return m.ident.track(c, guestIdent), nil
+		return m.ident.track(c, ident), nil
 	}
 	raw, _, err := dialTransport(ctx, n.Host, n.Port, n.UseTLS(), dial, nil, n.TLSInsecure, nil, int(m.guestTry.Add(1)), "")
 	if err != nil {
@@ -50,7 +105,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	}
 	defer raw.Close()
 	up := writeDeadline{raw}
-	if w := m.cfg.WebIRCFor(n.Host); w != nil {
+	if w != nil {
 		if _, err := fmt.Fprintf(up, "WEBIRC %s %s %s %s\r\n", w.Password, w.Gateway, ircParam(resolveClientHost(ip)), ircParam(ip)); err != nil {
 			ws.Close(RelayUnreachable, "can't reach the network")
 			return
@@ -69,7 +124,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 				return
 			}
 			for _, l := range strings.FieldsFunc(string(data), func(r rune) bool { return r == '\r' || r == '\n' }) {
-				l, cmd := guestLine(l)
+				l, cmd := guestLine(l, ident)
 				if l == "" {
 					continue
 				}
@@ -117,8 +172,8 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 
 // guestLine checks one line from a guest's browser and returns it with its
 // command; "" drops it. Commands a gateway's IP might be trusted for are
-// dropped (the network only hears WEBIRC from us) and the ident is fixed.
-func guestLine(l string) (string, string) {
+// dropped (the network only hears WEBIRC from us) and the ident is ours.
+func guestLine(l, ident string) (string, string) {
 	l = strings.TrimLeft(strings.ReplaceAll(l, "\x00", ""), " ")
 	rest := l
 	for rest != "" && (rest[0] == '@' || rest[0] == ':') { // tags, prefix
@@ -132,7 +187,7 @@ func guestLine(l string) (string, string) {
 		return "", cmd
 	case "USER":
 		_, args, _ = strings.Cut(strings.TrimLeft(args, " "), " ")
-		return "USER " + guestIdent + " " + args, cmd
+		return "USER " + ident + " " + args, cmd
 	}
 	return l, cmd
 }

@@ -543,6 +543,7 @@ type Manager struct {
 	pools               []netip.Prefix // [upstream] user_ip
 	ident               *identTable
 	guestTry            atomic.Uint32 // rotates server addresses for GuestRelay
+	guestSecret         []byte        // see guestKey
 
 	plugins map[string]*pluginProc
 }

@@ -16,9 +16,10 @@ LoungeChat 0.2.1 (unreleased)
 * **Guest webchat on any network:** a `[[public.networks]]` with a plain host
   (`irc.example.org`) connects through LoungeChat with WEBIRC, for networks
   without WebSocket or with a self-signed certificate. It needs a `[[webirc]]`
-  block (or `shared_ip = true`), reaches only the networks in the config, and
-  is limited per IP (`relay_max_per_ip`). `wss://` hosts still connect straight
-  from the browser.
+  block, or `shared_ip = true`: guests then share the server's IP, and each
+  one's ident is a hash of their IP so ops can ban them one by one. It
+  reaches only the networks in the config, and is limited per IP
+  (`relay_max_per_ip`). `wss://` hosts still connect straight from the browser.
 * **Guest chat says why it can't connect:** an expired, self-signed or
   mismatched certificate (with a link to accept it), a site the network
   doesn't allow, or no answer.

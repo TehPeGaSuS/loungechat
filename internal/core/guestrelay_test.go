@@ -6,11 +6,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"loungechat/internal/config"
+	"loungechat/internal/store"
 
 	"github.com/coder/websocket"
 )
@@ -30,9 +33,43 @@ func TestGuestLine(t *testing.T) {
 		"@+draft/reply=1 PRIVMSG #a :hi": "@+draft/reply=1 PRIVMSG #a :hi",
 		"":                               "",
 	} {
-		if got, _ := guestLine(in); got != want {
+		if got, _ := guestLine(in, "guest"); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestGuestIdent(t *testing.T) {
+	dsn := filepath.Join(t.TempDir(), "t.db")
+	open := func() *Manager {
+		st, err := store.Open("sqlite", dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Close() })
+		m, err := NewManager(&config.Config{}, st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := open()
+	id := func(ip string) string { return m.guestIdent(false, ip) }
+	a := id("203.0.113.7")
+	if !regexp.MustCompile(`^g[a-z2-7]{8}$`).MatchString(a) {
+		t.Errorf("ident %q", a)
+	}
+	if a == id("203.0.113.8") || id("2001:db8:0:1::1") == id("2001:db8:0:2::1") {
+		t.Error("different addresses share an ident")
+	}
+	if a != id("::ffff:203.0.113.7") || id("2001:db8:0:1::1") != id("2001:db8:0:1:aaaa::9") {
+		t.Error("the same client got different idents")
+	}
+	if b := open().guestIdent(false, "203.0.113.7"); b != a {
+		t.Errorf("changed after a restart: %q, %q", a, b)
+	}
+	if got := m.guestIdent(true, "203.0.113.7"); got != "guest" {
+		t.Errorf("with WEBIRC: %q", got)
 	}
 }
 
