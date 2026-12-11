@@ -170,6 +170,8 @@ LoungeChat 0.2.1 (unreleased)
 
 * **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 ### Fixes:
+* Guest chat shows IRCCloud avatars too (the setting was there, but did
+  nothing), and those of LoungeChat accounts with an `lc<id>` ident.
 * CONFIG.md and `config.example.toml` explain who connects to the IRC network
   in each mode, and what that means for self-signed certificates
   (`tls_insecure`), IPs and WEBIRC. The example config's comments are clearer.

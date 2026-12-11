@@ -65,6 +65,7 @@ class Guest {
 		this.buffers = new Map(); // folded name -> buffer
 		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
 		this.hosts = new Map();
+		this.pics = new Set(); // folded nicks with an avatar from their ident
 		this.away = new Set();
 		this.people = new Map(); // folded nick -> {realname, account}
 		this.msgs = new Map(); // bufferId -> messages (for history/thread)
@@ -145,6 +146,20 @@ class Guest {
 		if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(line.replace(/[\r\n]/g, " "));
 	}
 
+	// setHost remembers a nick's user@host and, like the bouncer
+	// (internal/core/avatar.go), finds the avatar behind the ident: uid/sid<n>
+	// is IRCCloud's, lc<n> a LoungeChat account's.
+	setHost(nick, uh) {
+		const k = fold(nick);
+		if (this.hosts.get(k) === uh) return;
+		this.hosts.set(k, uh);
+		const m = /^~?(uid|sid|lc)(\d+)@/.exec(uh);
+		const url = !m ? "" : m[1] === "lc" ? "/avatar-redirect/" + m[2] : "https://static.irccloud-cdn.com/avatar-redirect/" + m[2];
+		if (!url && !this.pics.has(k)) return;
+		if (url) this.pics.add(k); else this.pics.delete(k); // someone else has the nick now
+		deliver({ type: "avatar", networkId: NET, nick, avatar: url, fallback: m && m[1] !== "lc" ? url : "" });
+	}
+
 	isChannel(name) { return !!name && this.chanTypes.includes(name[0]); }
 
 	buffer(name, kind) {
@@ -197,7 +212,7 @@ class Guest {
 		const srv = this.buffers.get("*");
 		const p = (i) => m.params[i] ?? "";
 		const last = m.params[m.params.length - 1] ?? "";
-		if (m.prefix?.user) this.hosts.set(fold(from), m.prefix.user + "@" + m.prefix.host);
+		if (m.prefix?.user) this.setHost(from, m.prefix.user + "@" + m.prefix.host);
 		const uh = m.prefix?.user && m.prefix.host ? m.prefix.user + "@" + m.prefix.host + "\x1f" : "";
 		switch (m.command) {
 			case "PING": this.raw("PONG :" + last); return;
@@ -244,7 +259,7 @@ class Guest {
 			}
 			case "ACCOUNT": this.person(from).account = p(0) === "*" ? "" : p(0); return;
 			case "SETNAME": this.person(from).realname = p(0); return;
-			case "CHGHOST": this.hosts.set(fold(from), p(0) + "@" + p(1)); return;
+			case "CHGHOST": this.setHost(from, p(0) + "@" + p(1)); return;
 			case "INVITE":
 				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: ts, type: "status", nick: from, highlight: true, text: t("{nick} invited you to {channel}", { nick: from, channel: p(1) }) });
 				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", nick: from, text: t("{nick} invited {target} to {channel}", { nick: from, target: p(0), channel: p(1) }) }); }
@@ -254,7 +269,7 @@ class Guest {
 				const nn = p(0);
 				if (self) { this.nick = nn; deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn }); }
 				const ok = fold(from), nk = fold(nn);
-				if (this.hosts.has(ok)) this.hosts.set(nk, this.hosts.get(ok));
+				if (this.hosts.has(ok)) this.setHost(p(0), this.hosts.get(ok));
 				if (this.away.delete(ok)) this.away.add(nk);
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
@@ -387,7 +402,7 @@ class Guest {
 					let i = 0;
 					while (i < e.length && this.prefixSym.includes(e[i])) i++;
 					const [nick, uh] = e.slice(i).split("!");
-					if (uh) this.hosts.set(fold(nick), uh);
+					if (uh) this.setHost(nick, uh);
 					u.set(fold(nick), { nick, prefix: e.slice(0, i) });
 				}
 				this.sendUsers(b);
