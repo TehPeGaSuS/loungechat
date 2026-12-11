@@ -180,6 +180,11 @@ LoungeChat 0.2.1 (unreleased)
   IRC lines sent and received while it's open (passwords hidden, nothing
   saved), and an input line for raw lines. For any account, to help with
   debugging.
+* **Host and login changes** (IRCv3 `chghost` and `account-notify`) show
+  in the channels you share with that person, like WeeChat: "alice
+  (~a@old.host) changed host to ~a@new.cloak", "alice is now logged in as
+  Alice", "alice logged out". They follow the join/part setting (condensed:
+  "2 host changes", "1 login change"). For accounts and guests.
 * **Plain-text logs** (`[logs] text = true`): every account's chat is also
   written to `logs/<account>/<network>/<channel>/YYYY-MM-DD.log`, like
   TheLounge's text storage. Off by default; see CONFIG.md.

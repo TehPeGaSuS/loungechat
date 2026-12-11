@@ -109,6 +109,12 @@ function Line({ m, cont }) {
 		case "whois": body = <><span class="from status-mark">--</span><span class="text">[<span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>] {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{tx("{nick} sets mode {modes}", { nick, modes: m.text })}</span></>; break;
+		case "chghost": {
+			const [old, uh] = (m.text || "").split(" ");
+			body = <><span class="from status-mark">--</span><span class="text">{tx("{nick} {host} changed host to {newhost}", { nick, host: <span class="host">({old})</span>, newhost: <span class="host">{uh}</span> })}</span></>;
+			break;
+		}
+		case "account": body = <><span class="from status-mark">--</span><span class="text">{m.text ? tx("{nick} is now logged in as {account}", { nick, account: m.text }) : tx("{nick} logged out", { nick })}</span></>; break;
 		case "blocked": {
 			const act = m.text.startsWith("\x01ACTION ");
 			const txt = act ? m.text.slice(8) : m.text;
@@ -405,7 +411,7 @@ function Messages({ bufferId, net, buf }) {
 	);
 }
 
-const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "chghost", "away", "back"]);
+const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "chghost", "account", "away", "back"]);
 
 // groupMessages applies the status-message and MOTD settings: runs of 2+
 // status lines become one condensed group (TheLounge's behaviour).
@@ -450,7 +456,7 @@ function groupMessages(msgs, revealIgnored) {
 function condensedText(msgs) {
 	const st = new Map(); // folded nick → { nick, first, last } of join/leave
 	const nicks = [], kicks = [];
-	let modes = 0, hosts = 0, away = 0;
+	let modes = 0, hosts = 0, accounts = 0, away = 0;
 	for (const m of msgs) {
 		if (m.type === "join" || m.type === "part" || m.type === "quit") {
 			const k = (m.nick || "").toLowerCase();
@@ -461,6 +467,7 @@ function condensedText(msgs) {
 		else if (m.type === "kick") kicks.push(m.text.split(" ")[0]);
 		else if (m.type === "mode") modes += Math.max(1, (m.text.split(" ")[0] || "").replace(/[+-]/g, "").length);
 		else if (m.type === "chghost") hosts++;
+		else if (m.type === "account") accounts++;
 		else away++;
 	}
 	const joined = [], left = [], quit = [], popped = [], out = [];
@@ -484,6 +491,7 @@ function condensedText(msgs) {
 	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {tx(kicks.length > 1 ? "{names} were kicked" : "{names} was kicked", { names: names(kicks) })}</span>);
 	if (modes) out.push(<span class="cond-part">{tn(modes, "{n} mode set", "{n} modes set")}</span>);
 	if (hosts) out.push(<span class="cond-part">{tn(hosts, "{n} host change", "{n} host changes")}</span>);
+	if (accounts) out.push(<span class="cond-part">{tn(accounts, "{n} login change", "{n} login changes")}</span>);
 	if (away) out.push(<span class="cond-part">{tn(away, "{n} away change", "{n} away changes")}</span>);
 	return out;
 }

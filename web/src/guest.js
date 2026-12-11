@@ -150,6 +150,22 @@ class Guest {
 	// setHost remembers a nick's user@host and, like the bouncer
 	// (internal/core/avatar.go), finds the avatar behind the ident: uid/sid<n>
 	// is IRCCloud's, lc<n> a LoungeChat account's.
+	// personLine: a host or account change, in every channel shared with
+	// nick and their query; our own with nowhere else to go, in the server buffer
+	personLine(nick, msg) {
+		let shown = false;
+		for (const b of this.buffers.values()) {
+			if (this.users.get(b.id)?.has(fold(nick)) || (b.kind === "query" && fold(b.name) === fold(nick))) {
+				this.add(b, { ...msg });
+				shown = true;
+			}
+		}
+		if (!shown && fold(nick) === fold(this.nick)) {
+			const srv = this.buffers.get("*");
+			if (srv) this.add(srv, msg);
+		}
+	}
+
 	setHost(nick, uh) {
 		const k = fold(nick);
 		if (this.hosts.get(k) === uh) return;
@@ -270,9 +286,17 @@ class Guest {
 				for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
 				return;
 			}
-			case "ACCOUNT": this.person(from).account = p(0) === "*" ? "" : p(0); return;
+			case "ACCOUNT": {
+				const acct = p(0) === "*" || p(0) === "0" ? "" : p(0);
+				this.person(from).account = acct;
+				this.personLine(from, { time: ts, type: "account", nick: from, text: acct });
+				return;
+			}
 			case "SETNAME": this.person(from).realname = p(0); return;
-			case "CHGHOST": this.setHost(from, p(0) + "@" + p(1)); return;
+			case "CHGHOST":
+				if (m.prefix?.user && p(1)) this.personLine(from, { time: ts, type: "chghost", nick: from, text: m.prefix.user + "@" + m.prefix.host + " " + p(0) + "@" + p(1) });
+				this.setHost(from, p(0) + "@" + p(1));
+				return;
 			case "INVITE":
 				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: ts, type: "status", nick: from, highlight: true, text: t("{nick} invited you to {channel}", { nick: from, channel: p(1) }) });
 				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", nick: from, text: t("{nick} invited {target} to {channel}", { nick: from, target: p(0), channel: p(1) }) }); }

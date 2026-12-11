@@ -730,5 +730,10 @@
 	"Raw buffer": "Janela em bruto",
 	"{network} raw": "{network} (em bruto)",
 	"raw": "em bruto",
-	"Lines sent (>>) and received (<<) while this buffer is open; nothing is saved. Passwords are hidden.": "Linhas enviadas (>>) e recebidas (<<) enquanto esta janela estiver aberta; nada é guardado. As palavras-passe ficam ocultas."
+	"Lines sent (>>) and received (<<) while this buffer is open; nothing is saved. Passwords are hidden.": "Linhas enviadas (>>) e recebidas (<<) enquanto esta janela estiver aberta; nada é guardado. As palavras-passe ficam ocultas.",
+	"{nick} {host} changed host to {newhost}": "{nick} {host} mudou de host para {newhost}",
+	"{nick} is now logged in as {account}": "{nick} tem agora sessão iniciada como {account}",
+	"{nick} logged out": "{nick} terminou a sessão",
+	"{n} login change": "{n} mudança de sessão",
+	"{n} login changes": "{n} mudanças de sessão"
 }

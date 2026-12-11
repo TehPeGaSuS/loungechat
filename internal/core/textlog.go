@@ -148,6 +148,14 @@ func textLogBody(m *store.Message) string {
 		return "*** " + nick + " changed the topic to: " + text
 	case "mode":
 		return "*** " + nick + " sets mode " + text
+	case "chghost":
+		old, uh, _ := strings.Cut(text, " ")
+		return "*** " + nick + paren(old) + " changed host to " + uh
+	case "account":
+		if text == "" {
+			return "*** " + nick + " logged out"
+		}
+		return "*** " + nick + " is now logged in as " + text
 	case "ctcp":
 		return "-- CTCP from " + nick + ": " + text
 	case "whois":

@@ -597,8 +597,19 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "305", "306": // RPL_UNAWAY / RPL_NOWAWAY: our own away state (no away-notify for ourselves)
 		n.setAway(n.nick, m.Command == "306", true)
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
-	case "ACCOUNT": // account-notify
+	case "ACCOUNT": // account-notify: "alice is now logged in as alice" / "alice logged out"
 		n.notePerson(from, "", m.Param(0), true)
+		acct := m.Param(0)
+		if acct == "*" || acct == "0" {
+			acct = ""
+		}
+		n.personLine(from, self, &store.Message{Time: t, Type: "account", Nick: from, Text: acct})
+	case "CHGHOST": // "alice (~a@old) changed host to ~a@new"; the source still has the old host
+		if m.Prefix != nil && m.Param(1) != "" {
+			old, uh := m.Prefix.User+"@"+m.Prefix.Host, m.Param(0)+"@"+m.Param(1)
+			n.hosts[fold(from)] = uh
+			n.personLine(from, self, &store.Message{Time: t, Type: "chghost", Nick: from, Text: old + " " + uh})
+		}
 	case "SETNAME":
 		n.notePerson(from, m.Param(0), "", false)
 	case "INVITE":
@@ -1183,6 +1194,25 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 			account = ""
 		}
 		p.Account = account
+	}
+}
+
+// personLine adds a line about someone (host or account change) to every
+// channel they share with us and to their query; our own changes with no
+// channel to show them in go to the server buffer.
+func (n *NetConn) personLine(nick string, self bool, m *store.Message) {
+	shown := false
+	for _, b := range n.buffers {
+		if b.Users[fold(nick)] != nil || (b.Kind == "query" && fold(b.Name) == fold(nick)) {
+			c := *m
+			n.addMsg(b, &c)
+			shown = true
+		}
+	}
+	if !shown && self {
+		if srv := n.buffers["*"]; srv != nil {
+			n.addMsg(srv, m)
+		}
 	}
 }
 

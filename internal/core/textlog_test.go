@@ -28,6 +28,9 @@ func TestTextLogBody(t *testing.T) {
 		{store.Message{Type: "topic", Nick: "op", Text: "new topic"}, "*** op changed the topic to: new topic"},
 		{store.Message{Type: "mode", Nick: "op", Text: "+o carol"}, "*** op sets mode +o carol"},
 		{store.Message{Type: "status", Text: "Connecting to irc.example.org…"}, "-- Connecting to irc.example.org…"},
+		{store.Message{Type: "chghost", Nick: "alice", Text: "~a@old.host ~a@new.cloak"}, "*** alice (~a@old.host) changed host to ~a@new.cloak"},
+		{store.Message{Type: "account", Nick: "alice", Text: "Alice"}, "*** alice is now logged in as Alice"},
+		{store.Message{Type: "account", Nick: "alice"}, "*** alice logged out"},
 		{store.Message{Type: "plugin", Nick: "x", Text: "y"}, ""},
 		{store.Message{Type: "blocked", Nick: "x", Text: "y"}, ""},
 	} {
