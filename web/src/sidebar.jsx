@@ -117,13 +117,40 @@ function JumpTo({ onPick }) {
 // Networks are reordered by dragging their row (the network's name); the
 // order is saved for the account. "Move up/down" in the menu does the same.
 let dragNet = null;
-const dropSide = (e) => { const r = e.currentTarget.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+// dropAt finds where a dragged network would land for pointer height y:
+// before the first network whose middle is below y, else after the last.
+// The whole sidebar is the drop zone, so dropping in the empty space below
+// the list puts it last.
+function dropAt(y) {
+	const els = [...document.querySelectorAll("#sidebar .networks > .network[data-net]")];
+	for (const el of els) {
+		const r = el.getBoundingClientRect();
+		if (y < r.top + r.height / 2) return { id: Number(el.dataset.net), after: false };
+	}
+	return els.length ? { id: Number(els[els.length - 1].dataset.net), after: true } : null;
+}
 
 export function Sidebar({ onPick, onConnect, onSettings }) {
 	const [drop, setDrop] = useState(null); // {id, after}
 	const canDrag = !guestMode && state.networks.length > 1;
 	return (
-		<aside id="sidebar">
+		<aside id="sidebar"
+			onDragOver={(e) => {
+				if (dragNet == null) return;
+				e.preventDefault();
+				e.dataTransfer.dropEffect = "move";
+				const d = dropAt(e.clientY);
+				if (d?.id !== drop?.id || d?.after !== drop?.after) setDrop(d);
+			}}
+			onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
+			onDrop={(e) => {
+				if (dragNet == null) return;
+				e.preventDefault();
+				const d = dropAt(e.clientY);
+				if (d) moveNetwork(dragNet, d.id, d.after);
+				dragNet = null;
+				setDrop(null);
+			}}>
 			<div class="scrollable-area">
 				<div class="logo-container"><Logo /></div>
 				{state.networks.length === 0 ? (
@@ -136,16 +163,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 								const lobby = net.buffers.find((b) => b.kind === "server");
 								const isCollapsed = collapsed.has(net.id);
 								return (
-									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"} ${drop?.id === net.id ? (drop.after ? "drop-after" : "drop-before") : ""}`}
-										onDragOver={(e) => {
-											if (dragNet == null || dragNet === net.id) return;
-											e.preventDefault();
-											e.dataTransfer.dropEffect = "move";
-											const after = dropSide(e);
-											if (drop?.id !== net.id || drop.after !== after) setDrop({ id: net.id, after });
-										}}
-										onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
-										onDrop={(e) => { e.preventDefault(); if (dragNet != null) moveNetwork(dragNet, net.id, dropSide(e)); dragNet = null; setDrop(null); }}>
+									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"} ${drop?.id === net.id ? (drop.after ? "drop-after" : "drop-before") : ""}`} data-net={net.id}>
 										{lobby && <div draggable={canDrag} title={canDrag ? t("Drag to reorder networks") : undefined}
 											onDragStart={(e) => { dragNet = net.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", net.name); }}
 											onDragEnd={() => { dragNet = null; setDrop(null); }}>
