@@ -827,6 +827,10 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
 		case "network_remove":
 			opErr = us.RemoveNetwork(m.ID)
+		case "network_order":
+			opErr = us.SetNetworkOrder(m.Networks)
+		case "raw":
+			us.SetRaw(client, m.ID, m.Muted) // reuses the boolean field: on/off
 		case "plugin_global":
 			if actor, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !actor.Admin {
 				opErr = errors.New(i18n.T("admins only"))

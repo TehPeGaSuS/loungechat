@@ -1,0 +1,83 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"loungechat/internal/store"
+)
+
+func TestTextLogBody(t *testing.T) {
+	for _, c := range []struct {
+		m    store.Message
+		want string
+	}{
+		{store.Message{Type: "message", Nick: "alice", Text: "\x02hi\x02 \x0304there"}, "<alice> hi there"},
+		{store.Message{Type: "action", Nick: "alice", Text: "waves"}, "* alice waves"},
+		{store.Message{Type: "notice", Nick: "bob", Text: "psst"}, "-bob- psst"},
+		{store.Message{Type: "notice", Nick: "bob", Target: "@#chan", Text: "ops"}, "-bob:@#chan- ops"},
+		{store.Message{Type: "notice", Nick: "irc.example.org", Text: "*** Looking up"}, "-- irc.example.org: *** Looking up"},
+		{store.Message{Type: "join", Nick: "carol", Text: "c@host"}, "*** carol (c@host) joined"},
+		{store.Message{Type: "part", Nick: "carol", Text: "c@host\x1fbye"}, "*** carol (c@host) left (bye)"},
+		{store.Message{Type: "quit", Nick: "carol", Text: "c@host\x1f"}, "*** carol (c@host) quit"},
+		{store.Message{Type: "kick", Nick: "op", Text: "carol go away"}, "*** op kicked carol (go away)"},
+		{store.Message{Type: "nick", Nick: "carol", Text: "caz"}, "*** carol is now known as caz"},
+		{store.Message{Type: "topic", Nick: "op", Text: "new topic"}, "*** op changed the topic to: new topic"},
+		{store.Message{Type: "mode", Nick: "op", Text: "+o carol"}, "*** op sets mode +o carol"},
+		{store.Message{Type: "status", Text: "Connecting to irc.example.org…"}, "-- Connecting to irc.example.org…"},
+		{store.Message{Type: "plugin", Nick: "x", Text: "y"}, ""},
+		{store.Message{Type: "blocked", Nick: "x", Text: "y"}, ""},
+	} {
+		if got := textLogBody(&c.m); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.m.Type, got, c.want)
+		}
+	}
+}
+
+func TestPathPart(t *testing.T) {
+	for in, want := range map[string]string{"#Chan": "#chan", "../etc": ".._etc", "..": "_..", ".": "_.", "": "_", "a/b\\c\x00": "a_b_c_"} {
+		if got := pathPart(in); got != want {
+			t.Errorf("pathPart(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTextLogWrites(t *testing.T) {
+	dir := t.TempDir()
+	m := &Manager{textlog: newTextLog(dir)}
+	u := &UserState{m: m, User: store.User{Username: "Alice"}}
+	n := &NetConn{u: u, cfg: &store.Network{Name: "Libera"}}
+	when := time.Date(2026, 12, 11, 22, 57, 25, 0, time.Local)
+	ch := &bufState{Buffer: &store.Buffer{Name: "#LoungeChat", Kind: "channel"}}
+	srv := &bufState{Buffer: &store.Buffer{Name: "Libera", Kind: "server"}}
+	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "bob", Text: "one\ntwo"})
+	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "eve", Text: "hidden", Ignored: "eve!*@*"})
+	n.textLogLine(srv, &store.Message{Time: when.UnixMilli(), Type: "status", Text: "Connected"})
+	chFile := filepath.Join(dir, "alice", "libera", "#loungechat", "2026-12-11.log")
+	srvFile := filepath.Join(dir, "alice", "libera", "-server", "2026-12-11.log")
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		a, _ := os.ReadFile(chFile)
+		b, _ := os.ReadFile(srvFile)
+		if len(a) > 0 && len(b) > 0 {
+			want := "[2026-12-11 22:57:25] <bob> one\n[2026-12-11 22:57:25] | two\n"
+			if string(a) != want {
+				t.Fatalf("channel log = %q, want %q", a, want)
+			}
+			if !strings.Contains(string(b), "-- Connected") {
+				t.Fatalf("server log = %q", b)
+			}
+			if fi, _ := os.Stat(chFile); fi.Mode().Perm() != 0o600 {
+				t.Fatalf("log mode %v, want 0600", fi.Mode().Perm())
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("logs not written: %q %q", a, b)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

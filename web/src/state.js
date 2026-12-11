@@ -5,6 +5,7 @@ import { fromServer, settings, playSound, sessions, accountMsg } from "./setting
 import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
+import { addRaw } from "./rawlog.jsx";
 import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
@@ -117,6 +118,17 @@ let transport = null;
 export const guestMode = location.pathname.startsWith("/public");
 export function setTransport(t) { transport = t; }
 export const deliver = (ev) => handle(ev);
+
+// moveNetwork puts network id before (or with after, behind) target id and
+// saves the order for the account.
+export function moveNetwork(id, target, after) {
+	if (id === target) return;
+	const ids = state.networks.map((n) => n.id).filter((x) => x !== id);
+	const i = ids.indexOf(target);
+	if (i < 0) return;
+	ids.splice(after ? i + 1 : i, 0, id);
+	send({ type: "network_order", networks: ids });
+}
 
 export function send(obj) {
 	if (transport) { transport.send(obj); return; }
@@ -366,6 +378,14 @@ function handle(ev) {
 		case "plugin_list":
 			pluginList.value = ev.plugins || [];
 			break;
+		case "raw":
+			addRaw(ev);
+			return; // no re-render of everything per line
+		case "network_order": {
+			const pos = new Map((ev.order || []).map((id, i) => [id, i]));
+			state.networks = [...state.networks].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+			break;
+		}
 		case "ignore_list":
 			ignoreList.value = { ...ignoreList.value, [ev.networkId]: ev.ignores || [] };
 			break;

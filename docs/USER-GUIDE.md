@@ -35,6 +35,16 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   cloak is set), and **rejoin after kick**.
 - **Blocked users:** the PM blocker for this network (below).
 
+**Order:** drag a network by its name in the sidebar, or use **Move up** /
+**Move down** in its right-click menu. The order is saved with your account,
+so every device shows the same.
+
+**Raw log:** **Raw log…** in a network's right-click menu shows the IRC lines
+sent (`>>`) and received (`<<`) on it while the window is open, for
+debugging. Nothing is saved, passwords (`PASS`, SASL, `OPER`, `/NS
+IDENTIFY` and the like) show as `***`, and the box at the bottom sends a raw
+line like `/quote`. **Pause**, **Copy** and **Clear** work on what's shown.
+
 If your admin locked the networks, the Connection pane shows a **Network**
 dropdown instead of name, server, port and TLS; everything else is yours to
 set.

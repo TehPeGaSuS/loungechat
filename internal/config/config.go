@@ -129,6 +129,7 @@ type Config struct {
 	SecureCookies bool      `toml:"secure_cookies"`
 	History       History   `toml:"history"`
 	Retention     Retention `toml:"retention"`
+	Logs          Logs      `toml:"logs"`
 	Branding      Branding  `toml:"branding"`
 	Uploads       Uploads   `toml:"uploads"`
 	// Previews enables server-side link previews and the media proxy.
@@ -289,6 +290,7 @@ func Load(path string) (*Config, error) {
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Retention.KeepLines = 200
+	c.Logs.Dir = "logs"
 	c.Private.Enabled = true
 	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3}
 	c.Database.Driver = "sqlite"
@@ -385,6 +387,14 @@ type Retention struct {
 	// The newest KeepLines lines of every buffer are kept regardless of age,
 	// so quiet channels don't end up empty.
 	KeepLines int `toml:"keep_lines"`
+}
+
+// Logs: plain-text copies of every account's chat, on the server's disk
+// (like TheLounge's "text" message storage). History still comes from the
+// database.
+type Logs struct {
+	Text bool   `toml:"text"`
+	Dir  string `toml:"dir"`
 }
 
 type Upstream struct {

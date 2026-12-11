@@ -48,6 +48,9 @@ type NetConn struct {
 	avatars map[string]string // folded nick → avatar URL (draft/metadata)
 	u       *UserState
 	cfg     *store.Network
+	pos     int          // sidebar order (guarded by u.mu; see SetNetworkOrder)
+	rawSubs atomic.Int32 // browser windows showing this network's raw log
+	rawIn   []byte       // partial inbound line for the raw log (reader goroutine only)
 
 	mu           sync.Mutex
 	conn         *irc.Conn
@@ -122,7 +125,7 @@ func (n *NetConn) isChannel(name string) bool {
 }
 
 func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
-	n := &NetConn{u: u, cfg: cfg, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
+	n := &NetConn{u: u, cfg: cfg, pos: cfg.Position, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
 		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}}
 	for _, b := range bufs {
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
@@ -317,7 +320,8 @@ func (n *NetConn) session(ctx context.Context) error {
 	if cert != nil && !asked.Load() {
 		n.statusL("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
 	}
-	c := irc.NewConn(writeDeadline{raw})
+	n.rawIn = n.rawIn[:0]
+	c := irc.NewConn(rawTap{writeDeadline{raw}, n})
 	n.mu.Lock()
 	n.raw, n.conn = raw, c
 	n.caps = map[string]bool{}
@@ -461,6 +465,7 @@ func (n *NetConn) addMsg(b *bufState, m *store.Message) {
 	if err := n.u.m.store.AddMessage(context.Background(), m); err != nil {
 		log.Printf("store message: %v", err)
 	}
+	n.textLogLine(b, m)
 	n.u.broadcast(Event{Type: "msg", NetworkID: n.cfg.ID, BufferID: b.ID, Msg: m})
 	n.pluginLine(b, m)
 	n.maybePush(b, m)

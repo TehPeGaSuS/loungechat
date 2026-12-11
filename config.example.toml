@@ -185,6 +185,13 @@ fallback = true              # when a third-party host fails, store the file her
 #keep_lines = 200
 # (Uploaded files expire with [uploads] ttl.)
 
+[logs]
+# Also write every account's chat to plain-text files, one per channel/query
+# per day: <dir>/<account>/<network>/<channel>/YYYY-MM-DD.log. Write-only;
+# history and search still come from the database. Guests are never logged.
+#text = false
+#dir = "logs"
+
 [previews]
 # Server-side link previews and media proxy: browsers never contact the
 # linked sites. Avatars always use their own image-only proxy.

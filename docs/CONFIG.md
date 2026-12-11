@@ -272,6 +272,29 @@ avatar files no user uses any more. Files uploaded to this server expire with
 file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat
 stopped) after a big first cleanup if you want the space back.
 
+## `[logs]`
+
+Plain-text copies of every account's chat on the server's disk, like
+TheLounge's `text` message storage. Off by default.
+
+| Key | Default | |
+|---|---|---|
+| `text` | `false` | Also write channels, queries and server buffers to text files. |
+| `dir` | `"logs"` | Where (relative to LoungeChat's working directory). |
+
+Files are `<dir>/<account>/<network>/<channel or nick>/YYYY-MM-DD.log`, one
+per day in the server's time zone; names are lower case, and server buffers
+go in `-server`. Lines look like `[2026-12-11 22:57:25] <nick> text`,
+`* nick action`, `-nick- notice` and `*** nick (user@host) joined`, with
+IRC formatting removed. Guests (`/public`) and ignored lines are never
+written. Lines fetched later through `CHATHISTORY` (missed while
+disconnected) go into the file of their own day, after what's already there.
+
+The logs are write-only: scrollback and search still come from the database,
+and `[retention]` doesn't touch them. They're readable only by LoungeChat's
+OS user (`0700` directories, `0600` files); rotate or prune them with your
+own tools if you need to.
+
 ## `[previews]`
 
 | Key | Default | |

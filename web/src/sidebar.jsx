@@ -1,6 +1,6 @@
 import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode } from "./state.js";
+import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode, moveNetwork } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
@@ -113,7 +113,14 @@ function JumpTo({ onPick }) {
 	);
 }
 
+// Networks are reordered by dragging their row (the network's name); the
+// order is saved for the account. "Move up/down" in the menu does the same.
+let dragNet = null;
+const dropSide = (e) => { const r = e.currentTarget.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+
 export function Sidebar({ onPick, onConnect, onSettings }) {
+	const [drop, setDrop] = useState(null); // {id, after}
+	const canDrag = !guestMode && state.networks.length > 1;
 	return (
 		<aside id="sidebar">
 			<div class="scrollable-area">
@@ -128,8 +135,21 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 								const lobby = net.buffers.find((b) => b.kind === "server");
 								const isCollapsed = collapsed.has(net.id);
 								return (
-									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"}`}>
-										{lobby && <Item net={net} buf={lobby} active={lobby.id === activeId.value} onPick={onPick} />}
+									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"} ${drop?.id === net.id ? (drop.after ? "drop-after" : "drop-before") : ""}`}
+										onDragOver={(e) => {
+											if (dragNet == null || dragNet === net.id) return;
+											e.preventDefault();
+											e.dataTransfer.dropEffect = "move";
+											const after = dropSide(e);
+											if (drop?.id !== net.id || drop.after !== after) setDrop({ id: net.id, after });
+										}}
+										onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
+										onDrop={(e) => { e.preventDefault(); if (dragNet != null) moveNetwork(dragNet, net.id, dropSide(e)); dragNet = null; setDrop(null); }}>
+										{lobby && <div draggable={canDrag} title={canDrag ? t("Drag to reorder networks") : undefined}
+											onDragStart={(e) => { dragNet = net.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", net.name); }}
+											onDragEnd={() => { dragNet = null; setDrop(null); }}>
+											<Item net={net} buf={lobby} active={lobby.id === activeId.value} onPick={onPick} />
+										</div>}
 										{ui.value.joinFor === net.id && <JoinChannel net={net} />}
 										<div class="channels">
 											{net.buffers.filter((b) => b.kind !== "server")

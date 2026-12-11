@@ -22,6 +22,7 @@ import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
+import { RawWindow } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
@@ -1141,6 +1142,7 @@ function App() {
 			<SelectText />
 			<PMWindow />
 			<IgnoreWindow />
+			<RawWindow />
 			<PasteDialog />
 		</div>
 	);

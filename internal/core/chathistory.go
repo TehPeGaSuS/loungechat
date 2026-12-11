@@ -194,6 +194,7 @@ func (n *NetConn) handleHistoryLine(m *irc.Message, bi *batchInfo) {
 		log.Printf("store history: %v", err)
 		return
 	}
+	n.textLogLine(b, msg)
 	bi.touched[b]++
 }
 

@@ -5,9 +5,11 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/netip"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"loungechat/internal/config"
+	"loungechat/internal/i18n"
 	"loungechat/internal/store"
 )
 
@@ -63,6 +66,9 @@ type Event struct {
 	Plugins   []PluginInfo          `json:"plugins,omitempty"`
 	// third-party uploads (Settings → General → Uploads)
 	RemoteUploads []store.RemoteUpload `json:"remoteUploads,omitempty"`
+	Order         []int64              `json:"order,omitempty"` // network_order: network ids, first to last
+	Out           bool                 `json:"out,omitempty"`   // raw: a line we sent (else received)
+	Line          string               `json:"line,omitempty"`  // raw: the IRC line
 }
 
 type BufferInfo struct {
@@ -174,11 +180,12 @@ type UserState struct {
 	networks map[int64]*NetConn
 	lastIP   string // address of the most recently attached browser
 	rules    highlightRules
-	ircN     int                   // IRC clients attached through the listener (count as "here")
-	avatar   *string               // own avatar URL, cached (nil = not loaded)
-	awayMu   sync.Mutex            // serialises auto-away decisions + sends (never held with n.mu)
-	focused  map[*Client]time.Time // windows that reported focus, and when
-	pushQ    chan pushPayload      // push worker queue
+	ircN     int                        // IRC clients attached through the listener (count as "here")
+	avatar   *string                    // own avatar URL, cached (nil = not loaded)
+	awayMu   sync.Mutex                 // serialises auto-away decisions + sends (never held with n.mu)
+	focused  map[*Client]time.Time      // windows that reported focus, and when
+	rawSubs  map[*Client]map[int64]bool // raw log windows open, by network
+	pushQ    chan pushPayload           // push worker queue
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
@@ -200,6 +207,7 @@ func (u *UserState) broadcast(ev Event) {
 			c.close()
 			delete(u.clients, c)
 			delete(u.focused, c)
+			u.dropRaw(c)
 		}
 	}
 }
@@ -222,6 +230,7 @@ func (u *UserState) Detach(c *Client) {
 	_, was := u.clients[c]
 	delete(u.clients, c)
 	delete(u.focused, c)
+	u.dropRaw(c)
 	last := was && len(u.clients)+u.ircN == 0
 	u.mu.Unlock()
 	c.close()
@@ -237,7 +246,12 @@ func (u *UserState) netList() []*NetConn {
 	for _, n := range u.networks {
 		out = append(out, n)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].cfg.ID < out[j].cfg.ID })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].pos != out[j].pos {
+			return out[i].pos < out[j].pos
+		}
+		return out[i].cfg.ID < out[j].cfg.ID
+	})
 	return out
 }
 
@@ -516,6 +530,36 @@ func fillNetworkDefaults(cfg *store.Network, username string) {
 	}
 }
 
+// SetNetworkOrder puts the user's networks in the order of ids (all of
+// them, each once) and tells every open window.
+func (u *UserState) SetNetworkOrder(ids []int64) error {
+	u.mu.Lock()
+	ok := len(ids) == len(u.networks)
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if u.networks[id] == nil || seen[id] {
+			ok = false
+		}
+		seen[id] = true
+	}
+	u.mu.Unlock()
+	if !ok {
+		return errors.New(i18n.T("the network list changed; reload and try again"))
+	}
+	if err := u.m.store.SetNetworkOrder(context.Background(), u.User.ID, ids); err != nil {
+		return err
+	}
+	u.mu.Lock()
+	for i, id := range ids {
+		if n := u.networks[id]; n != nil {
+			n.pos = i + 1
+		}
+	}
+	u.mu.Unlock()
+	u.broadcast(Event{Type: "network_order", Order: ids})
+	return nil
+}
+
 func (u *UserState) RemoveNetwork(id int64) error {
 	n := u.net(id)
 	if n == nil {
@@ -544,6 +588,7 @@ type Manager struct {
 	ident               *identTable
 	guestTry            atomic.Uint32 // rotates server addresses for GuestRelay
 	guestSecret         []byte        // see guestKey
+	textlog             *textLog      // [logs] text (nil = off)
 
 	plugins map[string]*pluginProc
 }
@@ -553,7 +598,15 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey][]identEntry{}}}, nil
+	m := &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey][]identEntry{}}}
+	if cfg.Logs.Text {
+		dir, err := filepath.Abs(cfg.Logs.Dir)
+		if err != nil {
+			return nil, err
+		}
+		m.textlog = newTextLog(dir)
+	}
+	return m, nil
 }
 
 // Start loads every user and connects their enabled networks.

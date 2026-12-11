@@ -978,3 +978,18 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .modal .select-text-body { color: var(--text); white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; max-height: 60vh; overflow: auto; }
 .md-code { font-family: ui-monospace, monospace; font-size: .92em; padding: 1px 4px; border-radius: 4px; background: var(--subtle); border: 1px solid var(--border); }
 .md-block { display: block; margin: 4px 0; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: .92em; white-space: pre; overflow-x: auto; max-width: 100%; border-radius: 6px; background: var(--subtle); border: 1px solid var(--border); }
+
+/* raw log window */
+.modal > .pm-dialog.raw-dialog { width: min(1000px, 100%); display: flex; flex-direction: column; overflow: hidden; height: min(80vh, 760px); }
+.raw-lines { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; line-height: 1.45; }
+.raw-lines > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.raw-time { color: var(--muted); }
+.raw-out .raw-dir { color: var(--accent, #4a8); }
+.raw-in .raw-dir { color: var(--muted); }
+.modal form.raw-send { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; background: none; border-radius: 0; padding: 0; width: auto; box-shadow: none; }
+.raw-send .input { flex: 1; min-width: 200px; }
+
+/* dragging networks in the sidebar */
+.network.drop-before { box-shadow: inset 0 2px 0 var(--accent, #4a8); }
+.network.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #4a8); }
+.network.dragging-net { opacity: .5; }

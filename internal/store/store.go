@@ -282,6 +282,8 @@ var migrations = []string{
 	// LoungeChat's own lines (status, errors) as a translation key plus its
 	// values: JSON ["Connecting to {host}…", {"host": "…"}]; text keeps English
 	`ALTER TABLE messages ADD COLUMN i18n TEXT NOT NULL DEFAULT ''`,
+	// the user's order of networks in the sidebar (ties: oldest first)
+	`ALTER TABLE networks ADD COLUMN position INTEGER NOT NULL DEFAULT 0`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -507,20 +509,22 @@ type Network struct {
 	// IRCCloudAvatars: unused since 0.2.1 development (now a user setting);
 	// the column stays so existing databases keep working.
 	IRCCloudAvatars bool `json:"-"`
+	// Position orders the user's networks (SetNetworkOrder); 0 = unset.
+	Position int `json:"-"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars, position`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure, &n.IRCCloudAvatars)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure, &n.IRCCloudAvatars, &n.Position)
 	return n, err
 }
 
 func (s *Store) CreateNetwork(ctx context.Context, n *Network) error {
-	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure, n.IRCCloudAvatars).Scan(&n.ID)
+	return s.queryRow(ctx, `INSERT INTO networks (user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, perform, services_pass, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars, position)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM networks WHERE user_id = ?)) RETURNING id, position`,
+		n.UserID, n.Name, n.Host, n.Port, n.TLS, n.Nick, n.Username, n.Realname, n.ServerPass, n.SASLUser, n.SASLPass, n.Enabled, n.ClientIP, n.ClientHost, n.Perform, n.ServicesPass, n.AutoRejoin, n.JoinDelay, n.PMBlock, n.PMAllow, n.PMReply, n.PMReplyOff, n.TLSInsecure, n.IRCCloudAvatars, n.UserID).Scan(&n.ID, &n.Position)
 }
 
 func (s *Store) UpdateNetwork(ctx context.Context, n *Network) error {
@@ -534,8 +538,19 @@ func (s *Store) DeleteNetwork(ctx context.Context, userID, id int64) error {
 	return err
 }
 
+// SetNetworkOrder stores the order of a user's networks: ids[0] first.
+// Networks missing from ids keep their position.
+func (s *Store) SetNetworkOrder(ctx context.Context, userID int64, ids []int64) error {
+	for i, id := range ids {
+		if _, err := s.exec(ctx, `UPDATE networks SET position = ? WHERE id = ? AND user_id = ?`, i+1, id, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) Networks(ctx context.Context, userID int64) ([]*Network, error) {
-	rows, err := s.query(ctx, `SELECT `+networkCols+` FROM networks WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.query(ctx, `SELECT `+networkCols+` FROM networks WHERE user_id = ? ORDER BY position, id`, userID)
 	if err != nil {
 		return nil, err
 	}

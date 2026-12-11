@@ -38,6 +38,9 @@ const P = {
 	palette: "M12 21a9 9 0 1 1 9-9c0 2-1.5 3-3 3h-2a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 21zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11.5h.01",
 	more: "M12 5h.01M12 12h.01M12 19h.01",
 	send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+	up: "M12 19V5M5 12l7-7 7 7",
+	down: "M12 5v14M19 12l-7 7-7-7",
+	terminal: "M4 17l6-6-6-6M12 19h8",
 };
 
 export function Icon({ name, size = 16, class: cls = "" }) {
