@@ -114,7 +114,7 @@ function Line({ m, cont }) {
 			body = <><span class="from status-mark">--</span><span class="text">{tx("{nick} {host} changed host to {newhost}", { nick, host: <span class="host">({old})</span>, newhost: <span class="host">{uh}</span> })}</span></>;
 			break;
 		}
-		case "account": body = <><span class="from status-mark">--</span><span class="text">{m.text ? tx("{nick} is now logged in as {account}", { nick, account: m.text }) : tx("{nick} logged out", { nick })}</span></>; break;
+		case "account": body = <><span class="from status-mark">--</span><span class="text">{m.text ? tx("{nick} is now logged in as {account}", { nick, account: m.text }) : tx("{nick} logged out of their account", { nick })}</span></>; break;
 		case "blocked": {
 			const act = m.text.startsWith("\x01ACTION ");
 			const txt = act ? m.text.slice(8) : m.text;

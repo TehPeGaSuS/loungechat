@@ -63,7 +63,7 @@
 	"{nick} is now logged in as {account}": "{nick} is now logged in as {account}",
 	"{nick} is using a secure connection": "{nick} is using a secure connection",
 	"{nick} kicked {victim}": "{nick} kicked {victim}",
-	"{nick} logged out": "{nick} logged out",
+	"{nick} logged out of their account": "{nick} logged out of their account",
 	"{nick} sets mode {modes}": "{nick} sets mode {modes}",
 	"{nick} tried to start a query with you: {message}": "{nick} tried to start a query with you: {message}",
 	"@ button": "@ button",

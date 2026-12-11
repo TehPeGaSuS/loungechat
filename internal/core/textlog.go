@@ -153,7 +153,7 @@ func textLogBody(m *store.Message) string {
 		return "*** " + nick + paren(old) + " changed host to " + uh
 	case "account":
 		if text == "" {
-			return "*** " + nick + " logged out"
+			return "*** " + nick + " logged out of their account"
 		}
 		return "*** " + nick + " is now logged in as " + text
 	case "ctcp":
