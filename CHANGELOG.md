@@ -157,8 +157,9 @@ LoungeChat 0.2.1 (unreleased)
 
 * **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 ### Fixes:
-* `config.example.toml` shows `tls_insecure` for locked networks, and says that
-  `/public` networks need a valid certificate.
+* CONFIG.md and `config.example.toml` explain who connects to the IRC network
+  in each mode (the server for `/private`, the browser for `/public`), and what
+  that means for self-signed certificates (`tls_insecure`), IPs and WEBIRC.
 * A read marker can only point at a line of its own buffer (a crafted id of
   another user's message could reveal when it was sent).
 * Ignored users could still highlight you (and send a push) with INVITE.

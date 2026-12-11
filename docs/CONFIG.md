@@ -30,6 +30,33 @@ Changes need a restart, except for what admins change in the web interface
 
 The schema is created and migrated automatically on start.
 
+## Who connects to the IRC network
+
+Two things are easy to mix up: the **mode** (accounts or guests) and the
+**protocol** (normal IRC or WebSocket). Certificates, IP addresses and WEBIRC
+depend on the mode, because it decides *who* opens the connection:
+
+```
+/private (accounts)   browser ──► LoungeChat server ──► IRC network
+/public  (guests)     browser ────────────────────────► IRC network
+```
+
+| | `/private` (accounts) | `/public` (guests) |
+|---|---|---|
+| Who connects to the network | LoungeChat's server | the guest's browser |
+| Network addresses | normal IRC (`irc.example.org`) **or** WebSocket (`wss://irc.example.org`) | WebSocket only (`wss://…`; `ws://…` only if the page itself isn't on HTTPS) |
+| Where they're set | the network form, `[default_network]`, `[[networks.allowed]]` | `[[public.networks]]` |
+| Self-signed certificate | possible, for normal IRC and `wss://`: the checkbox in the network form, or `tls_insecure = true` when networks are locked | **not possible**: browsers always check the certificate |
+| IP the network sees | LoungeChat's, or the user's with [`[[webirc]]`](#webirc) | the guest's own |
+| `[[webirc]]` | used, for normal IRC and WebSocket | not used, not needed |
+| Allowed sites on the ircd (UnrealIRCd: `set::websocket::allowed-origins`) | doesn't matter | must include the host name in the guest's address bar, e.g. `chat.example.org` |
+
+So a `wss://` address doesn't make a network "public": a `/private` network can
+use one too, and LoungeChat's server still makes the connection.
+
+If a guest only gets "Disconnected from the network", check the certificate and
+the allowed sites first.
+
 ## `[default_network]`
 
 Pre-fills the "Connect to a network" form.
@@ -54,7 +81,7 @@ name = "PTirc"
 host = "irc.ptirc.org"     # or a ws:// / wss:// URL
 port = 6697                # default 6697 with TLS, 6667 without
 tls = true
-# tls_insecure = true      # skip certificate verification (self-signed)
+# tls_insecure = true      # accept a self-signed certificate (also for wss:// hosts)
 ```
 
 With `lock` on, the network form offers these networks in a dropdown; the
@@ -102,13 +129,16 @@ port = 443
 channels = ["#unreal-support"]      # pre-filled, the guest can change them
 ```
 
-The network must accept WebSocket connections (UnrealIRCd: a `listen` block
-with `websocket { type text; }`), and with `wss://` its certificate must be
-valid for that host name (Let's Encrypt is fine). Self-signed certificates
-don't work here: the guest's browser makes the connection and always checks
-the certificate, so `tls_insecure` has no effect on `[[public.networks]]`.
-A link like `/public?channel=%23help&nick=Bob` pre-fills
-the form.
+The network must:
+
+- accept WebSocket connections (UnrealIRCd: a `listen` block with
+  `websocket { type text; }`);
+- with `wss://`, have a certificate that is valid for that host name (Let's
+  Encrypt is fine). `tls_insecure` doesn't exist here;
+- allow your site (UnrealIRCd: `set::websocket::allowed-origins`).
+
+See [Who connects to the IRC network](#who-connects-to-the-irc-network) for
+why. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.
 
 Guests get the same interface (themes, layouts, replies, reactions,
 previews, colours), with settings kept in their browser only. Without a

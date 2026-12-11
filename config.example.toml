@@ -22,7 +22,13 @@ driver = "sqlite"            # or "postgres"
 dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/loungechat?sslmode=disable"
 
 
-# Pre-filled in the "Connect to a network" form.
+# Who connects to the IRC network?
+#   /private (accounts): LoungeChat's server, over normal IRC or WebSocket.
+#   /public  (guests):   the guest's own browser, over WebSocket only.
+# Certificates, IP addresses and WEBIRC depend on that. See "Who connects to
+# the IRC network" in docs/CONFIG.md.
+
+# /private: pre-filled in the "Connect to a network" form.
 [default_network]
 name = "Libera.Chat"
 host = "irc.libera.chat"     # or a ws:// / wss:// URL for IRC over WebSocket
@@ -30,7 +36,7 @@ port = 6697
 tls = true
 
 
-# Uncomment to limit users to these networks (picked from a dropdown; server,
+# /private: uncomment to limit users to these networks (picked from a dropdown; server,
 # port and TLS can't be changed by users). See docs/CONFIG.md.
 #[networks]
 #lock = true
@@ -40,7 +46,7 @@ tls = true
 #host = "irc.libera.chat"
 #port = 6697
 #tls = true
-#tls_insecure = true        # accept a self-signed or invalid certificate (default: false)
+#tls_insecure = true        # accept a self-signed certificate, also for wss:// hosts (default: false)
 
 
 # Guest webchat at /public: no account, the browser connects straight to the
@@ -53,9 +59,11 @@ tls = true
 #upload_max_mb = 10
 #upload_quota_mb = 50
 #
-# The network needs a VALID certificate for this host name (Let's Encrypt is
-# fine). Self-signed ones don't work here: the guest's browser makes the
-# connection and always checks the certificate, so tls_insecure has no effect.
+# ws:// or wss:// only. The guest's browser makes this connection, so:
+#  - the certificate must be VALID for the host name (Let's Encrypt is fine);
+#    self-signed ones never work here and there is no tls_insecure.
+#  - the network must allow your site (UnrealIRCd:
+#    set::websocket::allowed-origins).
 #[[public.networks]]
 #name = "UnrealIRCd"
 #host = "wss://irc.unrealircd.org"
@@ -188,7 +196,8 @@ tls_cert = ""                # re-read when it changes (certbot renewals just wo
 tls_key = ""
 
 
-# WEBIRC: pass each browser user's real IP/hostname to the ircd. The ircd
+# WEBIRC (/private only; guests on /public already connect from their own
+# IP): pass each user's real IP/hostname to the ircd. The ircd
 # needs a matching webirc/proxy block for LoungeChat's IP. One block per host.
 # [[webirc]]
 # host = "irc.example.org"     # network host, or the host of a wss:// URL
