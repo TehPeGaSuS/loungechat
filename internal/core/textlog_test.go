@@ -84,3 +84,11 @@ func TestTextLogWrites(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestShortDuration(t *testing.T) {
+	for d, want := range map[time.Duration]string{180 * 24 * time.Hour: "180d", 12 * time.Hour: "12h", 90 * time.Minute: "90m", 36 * time.Hour: "36h", 1500 * time.Millisecond: "1.5s"} {
+		if got := shortDuration(d); got != want {
+			t.Errorf("shortDuration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
