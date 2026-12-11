@@ -92,3 +92,25 @@ func TestShortDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestTextLogCloseFlushes(t *testing.T) {
+	dir := t.TempDir()
+	tl := newTextLog(dir)
+	m := &Manager{textlog: tl}
+	n := &NetConn{u: &UserState{m: m, User: store.User{Username: "a"}}, cfg: &store.Network{Name: "n"}}
+	b := &bufState{Buffer: &store.Buffer{Name: "#c", Kind: "channel"}}
+	when := time.Date(2026, 12, 12, 1, 0, 0, 0, time.Local)
+	for i := range 500 {
+		n.textLogLine(b, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "x", Text: strings.Repeat("y", i%50)})
+	}
+	tl.close(5 * time.Second)
+	data, err := os.ReadFile(filepath.Join(dir, "a", "n", "#c", "2026-12-12.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(data), "\n"); got != 500 {
+		t.Fatalf("%d lines written before close returned, want 500", got)
+	}
+	n.textLogLine(b, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "x", Text: "late"}) // must not panic
+	tl.close(time.Second)                                                                              // twice is fine
+}

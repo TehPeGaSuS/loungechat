@@ -188,7 +188,8 @@ LoungeChat 0.2.1 (unreleased)
   guests.
 * **Plain-text logs** (`[logs] text = true`): every account's chat is also
   written to `logs/<account>/<network>/<channel>/YYYY-MM-DD.log`, like
-  TheLounge's text storage. Off by default; see CONFIG.md.
+  TheLounge's text storage. Off by default; see CONFIG.md. Lines still queued
+  when LoungeChat stops are written before it exits.
 
 ### Fixes:
 * Menus opened near the right edge aren't cut off, and Escape and the arrow

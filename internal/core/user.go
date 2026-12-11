@@ -672,9 +672,13 @@ func (m *Manager) Shutdown() {
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(time.Until(deadline)):
+	}
+	if m.textlog != nil { // the "Disconnected" lines just written, too
+		m.textlog.close(max(time.Until(deadline), time.Second))
 	}
 }
 

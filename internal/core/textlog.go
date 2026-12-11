@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -29,15 +30,35 @@ type textLog struct {
 	dir     string
 	q       chan textEntry
 	dropped atomic.Int64
+	done    chan struct{} // closed when run has written everything queued
+	mu      sync.RWMutex  // senders hold it shared; close takes it alone
+	closed  bool
 }
 
 func newTextLog(dir string) *textLog {
-	t := &textLog{dir: dir, q: make(chan textEntry, 4096)}
+	t := &textLog{dir: dir, q: make(chan textEntry, 4096), done: make(chan struct{})}
 	go t.run()
 	return t
 }
 
+// close writes out what is still queued, waiting at most until timeout.
+// Call it after every network has stopped (nothing writes any more).
+func (t *textLog) close(timeout time.Duration) {
+	t.mu.Lock()
+	if !t.closed {
+		t.closed = true
+		close(t.q)
+	}
+	t.mu.Unlock()
+	select {
+	case <-t.done:
+	case <-time.After(timeout):
+		log.Printf("text log: shutting down before every line was written")
+	}
+}
+
 func (t *textLog) run() {
+	defer close(t.done)
 	lastErr := ""
 	for e := range t.q {
 		err := appendLine(e.path, e.line)
@@ -89,6 +110,11 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 	path := filepath.Join(t.dir, pathPart(n.u.User.Username), pathPart(n.cfg.Name), pathPart(name), when.Format("2006-01-02")+".log")
 	stamp := when.Format("[2006-01-02 15:04:05] ")
 	line := stamp + strings.ReplaceAll(body, "\n", "\n"+stamp+"| ") + "\n"
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if t.closed { // shutting down; a network that outlived the wait
+		return
+	}
 	select {
 	case t.q <- textEntry{path, line}:
 	default:
