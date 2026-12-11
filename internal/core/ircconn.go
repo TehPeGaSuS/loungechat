@@ -489,8 +489,21 @@ func (n *NetConn) splitPrefix(s string) (prefix, nick string) {
 	return s[:i], s[i:]
 }
 
-func (n *NetConn) isHighlight(text string) bool {
+// isHighlight reports whether a channel message from nick mentions the user.
+// Caller holds n.mu.
+func (n *NetConn) isHighlight(nick, text string) bool {
 	r := n.u.highlightRules()
+	if len(r.nicks) > 0 {
+		uh := n.hosts[fold(nick)]
+		if uh == "" {
+			uh = "*@*"
+		}
+		for _, m := range r.nicks {
+			if maskMatch(m, nick+"!"+uh) {
+				return false
+			}
+		}
+	}
 	plain := stripFormatting(text)
 	hit := wordsRegexp(n.nick).MatchString(plain) || (r.extra != nil && r.extra.MatchString(plain))
 	return hit && (r.except == nil || !r.except.MatchString(plain))
@@ -1017,7 +1030,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.markBot(from)
 		}
 		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt, ReplyTo: replyTag(m.Tags),
-			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(text))})
+			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(from, text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
 			b.Topic = m.Trailing()

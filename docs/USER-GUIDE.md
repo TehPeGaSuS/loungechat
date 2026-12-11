@@ -78,7 +78,8 @@ stops trying until the next reconnect, so it doesn't fight a ghost.
 
 Right-click (or click) a channel, query or nick for their menus: topic,
 ban list, clear history, mute, leave; user information, direct message,
-op/voice/kick for the modes you're allowed to set, ignore. A nick's menu
+slap, never highlight, op/voice/kick for the modes you're allowed to set,
+ignore. A nick's menu
 starts with a card (their picture when they have one, real name,
 user@host, account) and ends with **Send a message**. **Shift+right-click**
 gives the browser's own menu.
@@ -281,6 +282,12 @@ queries you're not looking at, even with the tab focused), how long they
 stay on screen, sound (LoungeChat's beep or IRCCloud's) and its volume, notify for all messages. Extra **highlight words** and **exceptions** are applied by the
 server, so they count even while you're away. Muted channels and networks
 never notify.
+
+**Never highlight from** stops chosen nicks from highlighting you in channels,
+handy for bots that repeat your nick. It takes nicks or masks (`Duckie`,
+`*bot`, `*!*@bots.example.org`), or use **Never highlight from them** in a
+nick's menu. Their messages still show and count as unread, and private
+messages still notify. To hide someone, use **Ignore user** instead.
 
 **Push notifications on this device** reach you even when LoungeChat is
 closed (needs HTTPS). In **Brave**, first enable *Use Google services for

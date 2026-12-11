@@ -26,6 +26,9 @@ LoungeChat 0.2.1 (unreleased)
 * **`/slap <nick>`** sends a random phrase as an action, for accounts and
   guests. Admins can use their own phrases and word lists from a TOML file
   (`[slap] file`, re-read when it changes; start from `examples/slaps.toml`).
+  Also in a nick's menu as **Slap**.
+* **Never highlight from:** nicks or masks whose channel messages never
+  highlight you (Settings → Notifications, or a nick's menu).
 * **Network locking:** with `[networks] lock = true`, users can only connect
   to the networks listed under `[[networks.allowed]]`. The form shows a
   dropdown of those networks; server, port and TLS come from the admin's
@@ -170,6 +173,10 @@ LoungeChat 0.2.1 (unreleased)
 
 * **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 ### Fixes:
+* Menus opened near the right edge aren't cut off, and Escape and the arrow
+  keys work in them right away.
+* The **New messages** marker is centred, like the date line.
+* Guest chat follows the custom highlight words and exceptions in Settings.
 * Guest chat shows IRCCloud avatars too (the setting was there, but did
   nothing), and those of LoungeChat accounts with an `lc<id>` ident.
 * CONFIG.md and `config.example.toml` explain who connects to the IRC network

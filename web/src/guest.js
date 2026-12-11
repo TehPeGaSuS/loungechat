@@ -200,9 +200,21 @@ class Guest {
 	}
 	sendUsers(b) { deliver({ type: "users", networkId: NET, bufferId: b.id, users: this.userList(b.id) || [] }); }
 
-	highlight(text) {
-		const re = new RegExp(`(^|[^\\w\\[\\]\\\\\`_^{|}-])${this.nick.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w\\[\\]\\\\\`_^{|}-])`, "i");
-		return re.test(strip(text));
+	// same rules as the bouncer (isHighlight in internal/core/ircconn.go)
+	highlight(nick, text) {
+		const s = settings.value, plain = strip(text);
+		const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const has = (list) => {
+			const words = (list || "").split(",").map((w) => w.trim()).filter(Boolean).map(esc);
+			return words.length > 0 && new RegExp(`(?:^|[^\\p{L}\\p{N}_])(?:${words.join("|")})(?:$|[^\\p{L}\\p{N}_])`, "iu").test(plain);
+		};
+		const full = nick + "!" + (this.hosts.get(fold(nick)) || "*@*");
+		for (let m of (s.highlightIgnoreNicks || "").split(/[\s,]+/).filter(Boolean)) {
+			if (!m.includes("!")) m = m.includes("@") ? "*!" + m : m + "!*@*";
+			else if (!m.includes("@")) m += "@*";
+			if (new RegExp("^" + esc(m).replace(/\\\*/g, ".*").replace(/\\\?/g, ".") + "$", "i").test(full)) return false;
+		}
+		return (has(this.nick) || has(s.highlights)) && !has(s.highlightExceptions);
 	}
 
 	handle(m) {
@@ -367,7 +379,7 @@ class Guest {
 				if (!self && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
 				this.add(b, { time: ts, type, nick: from, text, self, msgid: m.tags.msgid, replyTo: m.tags["+draft/reply"] || m.tags["+reply"],
 					target: type === "notice" && b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined,
-					highlight: !self && (b.kind === "query" || this.highlight(text)) });
+					highlight: !self && (b.kind === "query" || this.highlight(from, text)) });
 				return;
 			}
 			case "TOPIC": {

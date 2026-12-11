@@ -47,6 +47,7 @@ export const DEFAULTS = {
 	notificationTimeout: 10, // seconds; 0 = until dismissed
 	highlights: "",
 	highlightExceptions: "",
+	highlightIgnoreNicks: "", // nicks or masks that never highlight in channels
 	// general
 	autoAway: false,
 	collapseThreads: false,
@@ -57,7 +58,7 @@ export const DEFAULTS = {
 	uploadOptions: {},
 };
 // keys the server acts on; always sent even when sync is off
-const SERVER_KEYS = ["highlights", "highlightExceptions", "autoAway", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
+const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -299,6 +300,7 @@ function Notifications() {
 			<h2>{t("Highlights")}</h2>
 			<Text k="highlights" label={t("Custom highlights")} desc={t("Comma-separated words that highlight you, in addition to your nick")} placeholder={t("word, another phrase")} />
 			<Text k="highlightExceptions" label={t("Highlight exceptions")} desc={t("Comma-separated words that prevent a message from highlighting you")} placeholder={t("word, another phrase")} />
+			<Text k="highlightIgnoreNicks" label={t("Never highlight from")} desc={t("Nicks or masks whose channel messages never highlight you, such as bots. * matches anything. Private messages still notify. You can also add someone from their nick menu.")} placeholder="Duckie, *bot, *!*@bots.example.org" />
 		</>
 	);
 }

@@ -10,6 +10,8 @@ import { ignoreWindow } from "./ignores.jsx";
 import { avatarURL } from "./avatars.jsx";
 import { formatIRC } from "./format.jsx";
 import { t, tx } from "./i18n.js";
+import { settings, setSetting } from "./settings.jsx";
+import { slapOn, trySlap } from "./slap.js";
 
 export const menu = signal(null); // {x, y, items}
 
@@ -79,8 +81,9 @@ export function ContextMenu() {
 		const x = Math.min(m.x, window.innerWidth - r.width - 4);
 		const y = m.y + r.height > window.innerHeight ? Math.max(4, m.y - r.height) : m.y;
 		setPos({ x: Math.max(4, x), y });
-		ref.current.focus();
 	}, [m]);
+	// only once it's visible: a hidden element can't take the focus
+	useLayoutEffect(() => { if (pos) ref.current?.focus(); }, [pos]);
 	useEffect(() => {
 		if (!m) return;
 		const onResize = () => close();
@@ -105,7 +108,7 @@ export function ContextMenu() {
 	return (
 		<div id="context-menu-container" onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }}>
 			<ul id="context-menu" ref={ref} role="menu" tabIndex="-1" onKeyDown={onKey} onClick={(e) => e.stopPropagation()}
-				style={{ left: (pos?.x ?? m.x) + "px", top: (pos?.y ?? m.y) + "px", visibility: pos ? "visible" : "hidden" }}>
+				style={{ left: (pos?.x ?? 0) + "px", top: (pos?.y ?? 0) + "px", /* measured at 0,0: at the right edge it would shrink */ visibility: pos ? "visible" : "hidden" }}>
 				{m.items.map((it, i) => it.type === "divider"
 					? <li key={i} class="context-menu-divider" />
 					: it.type === "card" ? <UserCard key={i} net={it.net} nick={it.nick} />
@@ -236,6 +239,12 @@ export function userMenu(buf, net, nick) {
 		} },
 	];
 	if (nick.toLowerCase() !== (net.currentNick || "").toLowerCase()) {
+		if (slapOn() && buf.kind !== "server") items.push({ label: t("Slap"), icon: "slap", action: () => trySlap(buf.id, "/slap " + nick) });
+		const quiet = (settings.value.highlightIgnoreNicks || "").split(/[\s,]+/).filter(Boolean);
+		const others = quiet.filter((x) => x.toLowerCase() !== nick.toLowerCase());
+		items.push(others.length < quiet.length
+			? { label: t("Let them highlight me"), icon: "at", action: () => setSetting("highlightIgnoreNicks", others.join(", ")) }
+			: { label: t("Never highlight from them"), icon: "mute", action: () => setSetting("highlightIgnoreNicks", [...quiet, nick].join(", ")) });
 		if (!guestMode) items.push({ label: t("Ignore user"), icon: "ignore", action: () => send({ type: "ignore_add", networkId: net.id, mask: nick }) });
 	}
 	if (net.pmBlock) {

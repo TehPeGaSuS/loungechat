@@ -11,11 +11,12 @@ import (
 // ServerSettings are the per-user settings the server itself acts on. The
 // full settings blob (appearance etc.) is stored opaquely for sync.
 type ServerSettings struct {
-	Highlights          string `json:"highlights"`          // comma-separated extra words
-	HighlightExceptions string `json:"highlightExceptions"` // words that suppress a highlight
-	AutoAway            *bool  `json:"autoAway"`            // set /away when no client is attached (default off)
-	AwayMessage         string `json:"awayMessage"`         // the away reason
-	WhoisOutput         string `json:"whoisOutput"`         // popup (default), query or server
+	Highlights          string `json:"highlights"`           // comma-separated extra words
+	HighlightExceptions string `json:"highlightExceptions"`  // words that suppress a highlight
+	HighlightNicks      string `json:"highlightIgnoreNicks"` // nicks or masks that never highlight in channels
+	AutoAway            *bool  `json:"autoAway"`             // set /away when no client is attached (default off)
+	AwayMessage         string `json:"awayMessage"`          // the away reason
+	WhoisOutput         string `json:"whoisOutput"`          // popup (default), query or server
 	// third-party upload host chosen in Settings ("" = built-in)
 	UploadProvider string            `json:"uploadProvider"`
 	UploadExpiry   string            `json:"uploadExpiry"`
@@ -44,8 +45,18 @@ func wordsRegexp(list string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)(?:^|[^\pL\pN_])(?:` + strings.Join(parts, "|") + `)(?:$|[^\pL\pN_])`)
 }
 
+// nickMasks turns a list of nicks or masks (commas or spaces) into masks.
+func nickMasks(list string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' }) {
+		out = append(out, normMask(w))
+	}
+	return out
+}
+
 type highlightRules struct {
 	extra, except *regexp.Regexp
+	nicks         []string // masks whose channel messages never highlight
 	away          string
 	whois         string // popup, query or server
 }
@@ -94,7 +105,7 @@ func (u *UserState) applySettings(ss ServerSettings) {
 	}
 	u.mu.Lock()
 	old := u.rules.away
-	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), away: away, whois: ss.WhoisOutput}
+	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), nicks: nickMasks(ss.HighlightNicks), away: away, whois: ss.WhoisOutput}
 	u.mu.Unlock()
 	switch {
 	case old != "" && away == "":
