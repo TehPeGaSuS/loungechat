@@ -104,7 +104,10 @@ channels = ["#unreal-support"]      # pre-filled, the guest can change them
 
 The network must accept WebSocket connections (UnrealIRCd: a `listen` block
 with `websocket { type text; }`), and with `wss://` its certificate must be
-valid for browsers. A link like `/public?channel=%23help&nick=Bob` pre-fills
+valid for that host name (Let's Encrypt is fine). Self-signed certificates
+don't work here: the guest's browser makes the connection and always checks
+the certificate, so `tls_insecure` has no effect on `[[public.networks]]`.
+A link like `/public?channel=%23help&nick=Bob` pre-fills
 the form.
 
 Guests get the same interface (themes, layouts, replies, reactions,
