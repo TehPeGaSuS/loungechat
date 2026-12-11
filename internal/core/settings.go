@@ -17,6 +17,7 @@ type ServerSettings struct {
 	AutoAway            *bool  `json:"autoAway"`             // set /away when no client is attached (default off)
 	AwayMessage         string `json:"awayMessage"`          // the away reason
 	WhoisOutput         string `json:"whoisOutput"`          // popup (default), query or server
+	PartMessage         string `json:"partMessage"`          // reason for /part and Leave without one
 	// third-party upload host chosen in Settings ("" = built-in)
 	UploadProvider string            `json:"uploadProvider"`
 	UploadExpiry   string            `json:"uploadExpiry"`
@@ -28,6 +29,29 @@ func (u *UserState) UploadPrefs() (provider, expiry string, opts map[string]stri
 	var ss ServerSettings
 	json.Unmarshal(u.SettingsJSON(), &ss)
 	return ss.UploadProvider, ss.UploadExpiry, ss.UploadOptions
+}
+
+// oneLine trims a user-set reason and keeps it on one IRC line.
+func oneLine(s string) string {
+	s = strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ", "\x00", "").Replace(s))
+	if len(s) > 300 {
+		s = strings.ToValidUTF8(s[:300], "")
+	}
+	return s
+}
+
+// partCmd is "PART #chan", with the reason given or else the user's part
+// message.
+func (u *UserState) partCmd(channel, reason string) string {
+	if reason == "" {
+		u.mu.Lock()
+		reason = u.rules.partMsg
+		u.mu.Unlock()
+	}
+	if reason == "" {
+		return "PART " + channel
+	}
+	return "PART " + channel + " :" + reason
 }
 
 // wordsRegexp builds a case-insensitive whole-word matcher for a
@@ -59,6 +83,7 @@ type highlightRules struct {
 	nicks         []string // masks whose channel messages never highlight
 	away          string
 	whois         string // popup, query or server
+	partMsg       string // PartMessage
 }
 
 // SettingsJSON returns the stored settings blob ("{}" if none).
@@ -105,7 +130,7 @@ func (u *UserState) applySettings(ss ServerSettings) {
 	}
 	u.mu.Lock()
 	old := u.rules.away
-	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), nicks: nickMasks(ss.HighlightNicks), away: away, whois: ss.WhoisOutput}
+	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), nicks: nickMasks(ss.HighlightNicks), away: away, whois: ss.WhoisOutput, partMsg: oneLine(ss.PartMessage)}
 	u.mu.Unlock()
 	switch {
 	case old != "" && away == "":

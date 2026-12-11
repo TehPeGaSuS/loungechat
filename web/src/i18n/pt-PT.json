@@ -735,5 +735,9 @@
 	"{nick} is now logged in as {account}": "{nick} tem agora sessão iniciada como {account}",
 	"{n} login change": "{n} mudança de sessão",
 	"{n} login changes": "{n} mudanças de sessão",
-	"{nick} logged out of their account": "{nick} terminou a sessão na sua conta"
+	"{nick} logged out of their account": "{nick} terminou a sessão na sua conta",
+	"Leaving": "Ao sair",
+	"Part message": "Mensagem de saída de canal",
+	"Reason shown when you leave a channel without giving one (empty = none)": "Motivo mostrado quando sai de um canal sem indicar nenhum (vazio = nenhum)",
+	"No reason": "Sem motivo"
 }

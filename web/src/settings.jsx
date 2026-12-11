@@ -53,12 +53,13 @@ export const DEFAULTS = {
 	collapseThreads: false,
 	whoisOutput: "popup",
 	awayMessage: "",
+	partMessage: "",
 	uploadProvider: "", // "" = built-in
 	uploadExpiry: "",
 	uploadOptions: {},
 };
 // keys the server acts on; always sent even when sync is off
-const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
+const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "partMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -117,7 +118,7 @@ export function setSetting(key, value) {
 	settings.value = next;
 	applyLocal(next);
 	clearTimeout(pushTimer);
-	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "uploadOptions" ? 600 : 0);
+	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "partMessage" || key === "uploadOptions" ? 600 : 0);
 }
 
 // ---- helpers used by the message view ----
@@ -347,6 +348,8 @@ function General() {
 			<h2>{t("Away")}</h2>
 			<Toggle k="autoAway" label={t("Set me away when I'm not connected")} desc={t("Marks you away on every network while no browser or IRC client is attached, and back when one connects.")} />
 			<Text k="awayMessage" label={t("Away message")} desc={t("Used while you're away (empty = “Away”)")} placeholder={t("Away")} disabled={!settings.value.autoAway} />
+			<h2>{t("Leaving")}</h2>
+			<Text k="partMessage" label={t("Part message")} desc={t("Reason shown when you leave a channel without giving one (empty = none)")} placeholder={t("No reason")} />
 			<UploadSettings />
 		</>
 	);

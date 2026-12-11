@@ -255,6 +255,12 @@ always shows them greyed out (handy for channel operators).
 default) marks you away on every network while no browser or IRC client is
 attached, with your own message, and back when one connects.
 
+## Leaving
+
+**Settings → General → Leaving → Part message** is the reason others see
+when you leave a channel (`/part` without a reason, or **Leave** in the
+channel's menu). Empty = no reason. A reason typed after `/part` wins.
+
 ## User list
 
 The user list is grouped by rank (owners, admins, ops, halfops, voiced,

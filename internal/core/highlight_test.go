@@ -23,3 +23,17 @@ func TestHighlightIgnoreNicks(t *testing.T) {
 		}
 	}
 }
+
+func TestPartCmd(t *testing.T) {
+	u := &UserState{}
+	if got := u.partCmd("#c", ""); got != "PART #c" {
+		t.Errorf("no message: %q", got)
+	}
+	u.applySettings(ServerSettings{PartMessage: "  bye\nall  "})
+	if got := u.partCmd("#c", ""); got != "PART #c :bye all" {
+		t.Errorf("part message: %q", got)
+	}
+	if got := u.partCmd("#c", "typed"); got != "PART #c :typed" {
+		t.Errorf("typed reason: %q", got)
+	}
+}

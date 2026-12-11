@@ -396,7 +396,7 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 		return fmt.Errorf("can't close the server buffer; remove the network instead")
 	}
 	if b.Kind == "channel" && b.Joined {
-		n.send("PART " + b.Name)
+		n.send(u.partCmd(b.Name, ""))
 	}
 	n.mu.Lock()
 	delete(n.buffers, fold(b.Name))

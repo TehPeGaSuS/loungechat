@@ -589,7 +589,7 @@ class Guest {
 
 	close(b) {
 		if (b.kind === "server") return;
-		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name);
+		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name + (settings.value.partMessage?.trim() ? " :" + settings.value.partMessage.trim() : ""));
 		this.buffers.delete(fold(b.name));
 		this.msgs.delete(b.id);
 		this.users.delete(b.id);
@@ -643,7 +643,7 @@ class Guest {
 				this.raw("JOIN " + args);
 				return;
 			case "part": case "leave":
-				if (here && b.kind === "channel") this.raw(`PART ${here}${args ? " :" + args : ""}`);
+				if (here && b.kind === "channel") { const why = args || settings.value.partMessage?.trim(); this.raw(`PART ${here}${why ? " :" + why : ""}`); }
 				return;
 			case "close": this.close(b); return;
 			case "topic":

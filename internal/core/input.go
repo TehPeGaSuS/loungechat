@@ -192,10 +192,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if !n.isChannel(target) {
 			return fmt.Errorf("not a channel")
 		}
-		if msg != "" {
-			return n.send("PART " + target + " :" + msg)
-		}
-		return n.send("PART " + target)
+		return n.send(n.u.partCmd(target, msg))
 	case "close":
 		return n.u.CloseBuffer(b.ID)
 	case "topic":
