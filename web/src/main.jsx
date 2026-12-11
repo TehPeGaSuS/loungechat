@@ -94,7 +94,7 @@ function Line({ m, cont }) {
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
 			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}{m.target && <span class="notice-target">:{m.target}</span>}-</span></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
-		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{nick} {tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
+		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
 			body = <><span class="from leave-mark">&lt;--</span><span class="text">{tx(m.type === "part" ? "{nick} {host} left" : "{nick} {host} quit", { nick, host: host ? <span class="host">({host})</span> : "" })}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
