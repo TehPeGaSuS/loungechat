@@ -175,9 +175,11 @@ LoungeChat 0.2.1 (unreleased)
 * **Languages:** the interface can now be translated, starting with English (US) and Portuguese (Portugal). Pick it in Settings → General → Language (per device; the browser's language by default). LoungeChat's own lines ("Connecting to…", ignore and PM blocker messages, errors) are shown in each user's language; anything from the IRC server stays as sent. New guide: docs/TRANSLATING.md.
 * **Network order:** drag networks in the sidebar, or Move up / Move down
   in a network's menu. The order is saved with the account.
-* **Raw log:** a network's menu has **Raw log…**, a window with the IRC lines
-  sent and received while it's open (passwords hidden, nothing saved), and a
-  box to send raw lines. For any account, to help with debugging.
+* **Raw buffer:** like WeeChat's `/server raw`: **Raw buffer** in a
+  network's menu (or `/server raw`) adds a buffer below the network with the
+  IRC lines sent and received while it's open (passwords hidden, nothing
+  saved), and an input line for raw lines. For any account, to help with
+  debugging.
 * **Plain-text logs** (`[logs] text = true`): every account's chat is also
   written to `logs/<account>/<network>/<channel>/YYYY-MM-DD.log`, like
   TheLounge's text storage. Off by default; see CONFIG.md.

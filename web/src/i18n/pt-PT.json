@@ -719,15 +719,16 @@
 	"your nick": "o seu nick",
 	"Move up": "Mover para cima",
 	"Move down": "Mover para baixo",
-	"Raw log…": "Registo em bruto…",
-	"Raw log": "Registo em bruto",
-	"Raw log of {network}": "Registo em bruto de {network}",
-	"Lines sent (>>) and received (<<) while this window is open; nothing is saved. Passwords are hidden.": "Linhas enviadas (>>) e recebidas (<<) enquanto esta janela estiver aberta; nada é guardado. As palavras-passe ficam ocultas.",
 	"Waiting for traffic…": "À espera de tráfego…",
 	"Not connected.": "Sem ligação.",
 	"Resume": "Retomar",
 	"Pause": "Pausar",
 	"Copy": "Copiar",
 	"Drag to reorder networks": "Arraste para reordenar as redes",
-	"the network list changed; reload and try again": "a lista de redes mudou; recarregue a página e tente novamente"
+	"the network list changed; reload and try again": "a lista de redes mudou; recarregue a página e tente novamente",
+	"Open this network's raw buffer": "Abrir a janela em bruto desta rede",
+	"Raw buffer": "Janela em bruto",
+	"{network} raw": "{network} (em bruto)",
+	"raw": "em bruto",
+	"Lines sent (>>) and received (<<) while this buffer is open; nothing is saved. Passwords are hidden.": "Linhas enviadas (>>) e recebidas (<<) enquanto esta janela estiver aberta; nada é guardado. As palavras-passe ficam ocultas."
 }

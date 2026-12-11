@@ -37,6 +37,7 @@ export const COMMANDS = [
 	["allow", "[nick]", N_("PM blocker: allow (alone: list)")],
 	["unallow", "<nick>", N_("PM blocker: revoke")],
 	["quote", "<raw line>", N_("Send a raw IRC line")],
+	["server", "raw", N_("Open this network's raw buffer")],
 	["connect", "", N_("Connect this network")],
 	["disconnect", "", N_("Disconnect this network")],
 ];

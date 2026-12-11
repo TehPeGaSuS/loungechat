@@ -7,7 +7,7 @@ import { send, setActive, userInfo, state, guestMode, moveNetwork } from "./stat
 import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
-import { rawWindow } from "./rawlog.jsx";
+import { openRaw } from "./rawlog.jsx";
 import { avatarURL } from "./avatars.jsx";
 import { formatIRC } from "./format.jsx";
 import { t, tx } from "./i18n.js";
@@ -149,7 +149,7 @@ const input = (bufferId, text) => {
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
 export function channelMenu(buf, net) {
-	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw log…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
+	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
 		t("Connect"), t("Cancel connecting"), t("Disconnect"), t("Remove"), t("Pin to top"), t("Unpin")]);
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
@@ -166,7 +166,7 @@ export function channelMenu(buf, net) {
 				: { label: t("Block private messages"), icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },
 			{ label: t("Blocked users…"), icon: "list", action: () => (pmWindow.value = net.id) },
 			{ label: t("Ignored users…"), icon: "ignore", action: () => (ignoreWindow.value = net.id) },
-			{ label: t("Raw log…"), icon: "terminal", action: () => (rawWindow.value = net.id) },
+			{ label: t("Raw buffer"), icon: "terminal", action: () => openRaw(net.id) },
 			net.connected
 				? { label: t("Disconnect"), icon: "disconnect", action: () => input(buf.id, "/disconnect") }
 				: net.active

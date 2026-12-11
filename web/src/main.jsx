@@ -22,7 +22,7 @@ import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
-import { RawWindow } from "./rawlog.jsx";
+import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
@@ -715,6 +715,10 @@ function Input({ bufferId, nicks, nick, channels }) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) expectJoin(net, jm[1]);
 		}
+		if (/^\/server\s+raw\s*$/i.test(text) && !guestMode) { // WeeChat's /server raw
+			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
+			if (net) { openRaw(net.id); clear(); return; }
+		}
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
 		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);
@@ -1077,6 +1081,8 @@ function App() {
 		main = <SettingsWindow onClose={() => (ui.value = { ...ui.value, settings: false })} />;
 	} else if (ui.value.connect || editNet) {
 		main = <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
+	} else if (activeId.value < 0 && state.networks.some((n) => n.id === -activeId.value)) {
+		main = <RawView net={state.networks.find((n) => n.id === -activeId.value)} />;
 	} else if (buf) {
 		const title = buf.kind === "server" ? net.name : buf.name;
 		main = (
@@ -1142,7 +1148,7 @@ function App() {
 			<SelectText />
 			<PMWindow />
 			<IgnoreWindow />
-			<RawWindow />
+			<RawSubs />
 			<PasteDialog />
 		</div>
 	);

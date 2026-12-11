@@ -5,7 +5,7 @@ import { fromServer, settings, playSound, sessions, accountMsg } from "./setting
 import { adminInfo } from "./admin.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
-import { addRaw } from "./rawlog.jsx";
+import { addRaw, isRawId } from "./rawlog.jsx";
 import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
@@ -173,7 +173,7 @@ function handle(ev) {
 					delete b.more;
 				}
 			}
-			if (!findBuffer(activeId.value).buf) {
+			if (!findBuffer(activeId.value).buf && !isRawId(activeId.value)) {
 				activeId.value = state.networks[0]?.buffers[0]?.id || 0;
 			}
 			if (activeId.value) queueMicrotask(() => setActive(activeId.value));
@@ -484,6 +484,7 @@ export function noteMarker(id, keep) {
 
 export function setActive(id) {
 	activeId.value = id;
+	if (id < 0) { bump(); return; } // a raw buffer (rawlog.jsx): nothing stored, not remembered
 	localStorage.setItem("lc.active", String(id));
 	noteMarker(id, false);
 	const h = hist(id);

@@ -4,6 +4,7 @@ import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, g
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
+import { rawOpen, RawItem } from "./rawlog.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -150,6 +151,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 											onDragEnd={() => { dragNet = null; setDrop(null); }}>
 											<Item net={net} buf={lobby} active={lobby.id === activeId.value} onPick={onPick} />
 										</div>}
+										{rawOpen.value.includes(net.id) && <RawItem net={net} onPick={onPick} />}
 										{ui.value.joinFor === net.id && <JoinChannel net={net} />}
 										<div class="channels">
 											{net.buffers.filter((b) => b.kind !== "server")
