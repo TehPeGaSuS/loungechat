@@ -672,7 +672,7 @@ class Guest {
 			case "quote": case "raw": this.raw(args); return;
 			case "banlist": if (here) this.raw(`MODE ${here} +b`); return;
 			case "list": this.raw("LIST " + args); return;
-			case "quit": case "disconnect": this.raw("QUIT :" + (args || "Leaving")); return;
+			case "quit": case "disconnect": this.raw("QUIT :" + (args || settings.value.quitMessage?.trim() || "Leaving")); return;
 			default:
 				this.raw(cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
 		}
@@ -686,7 +686,7 @@ export function startGuest(opts) {
 	setTransport(g);
 	auth.value = "loggedIn";
 	g.start();
-	window.addEventListener("beforeunload", () => g?.raw("QUIT :Leaving"));
+	window.addEventListener("beforeunload", () => g?.raw("QUIT :" + (settings.value.quitMessage?.trim() || "Leaving")));
 }
 export const guestActive = () => !!g;
 export { getHistory, activeId };

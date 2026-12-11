@@ -37,3 +37,14 @@ func TestPartCmd(t *testing.T) {
 		t.Errorf("typed reason: %q", got)
 	}
 }
+
+func TestQuitReason(t *testing.T) {
+	u := &UserState{}
+	if got := u.quitReason("LoungeChat"); got != "LoungeChat" {
+		t.Errorf("default: %q", got)
+	}
+	u.applySettings(ServerSettings{QuitMessage: "see you"})
+	if got := u.quitReason("LoungeChat shutting down"); got != "see you" {
+		t.Errorf("own: %q", got)
+	}
+}

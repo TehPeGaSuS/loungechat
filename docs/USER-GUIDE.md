@@ -260,6 +260,10 @@ attached, with your own message, and back when one connects.
 **Settings → General → Leaving → Part message** is the reason others see
 when you leave a channel (`/part` without a reason, or **Leave** in the
 channel's menu). Empty = no reason. A reason typed after `/part` wins.
+**Quit message** is the one for leaving a network: `/quit` or `/disconnect`
+without a reason, removing the network, and when the server running
+LoungeChat restarts. Empty = "LoungeChat" ("LoungeChat shutting down" on a
+restart).
 
 ## User list
 

@@ -565,7 +565,7 @@ func (u *UserState) RemoveNetwork(id int64) error {
 	if n == nil {
 		return fmt.Errorf("no such network")
 	}
-	n.stop("Network removed")
+	n.stop(u.quitReason("Network removed"))
 	u.mu.Lock()
 	delete(u.networks, id)
 	u.mu.Unlock()
@@ -667,7 +667,7 @@ func (m *Manager) Shutdown() {
 	for _, u := range users {
 		for _, n := range u.netList() {
 			wg.Add(1)
-			go func() { defer wg.Done(); n.stop("LoungeChat shutting down") }()
+			go func() { defer wg.Done(); n.stop(u.quitReason("LoungeChat shutting down")) }()
 		}
 	}
 	done := make(chan struct{})

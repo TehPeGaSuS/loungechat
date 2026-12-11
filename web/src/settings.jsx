@@ -54,12 +54,13 @@ export const DEFAULTS = {
 	whoisOutput: "popup",
 	awayMessage: "",
 	partMessage: "",
+	quitMessage: "",
 	uploadProvider: "", // "" = built-in
 	uploadExpiry: "",
 	uploadOptions: {},
 };
 // keys the server acts on; always sent even when sync is off
-const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "partMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
+const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "partMessage", "quitMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -118,7 +119,7 @@ export function setSetting(key, value) {
 	settings.value = next;
 	applyLocal(next);
 	clearTimeout(pushTimer);
-	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "partMessage" || key === "uploadOptions" ? 600 : 0);
+	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "partMessage" || key === "quitMessage" || key === "uploadOptions" ? 600 : 0);
 }
 
 // ---- helpers used by the message view ----
@@ -350,6 +351,7 @@ function General() {
 			<Text k="awayMessage" label={t("Away message")} desc={t("Used while you're away (empty = “Away”)")} placeholder={t("Away")} disabled={!settings.value.autoAway} />
 			<h2>{t("Leaving")}</h2>
 			<Text k="partMessage" label={t("Part message")} desc={t("Reason shown when you leave a channel without giving one (empty = none)")} placeholder={t("No reason")} />
+			<Text k="quitMessage" label={t("Quit message")} desc={t("Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = “LoungeChat”)")} placeholder="LoungeChat" />
 			<UploadSettings />
 		</>
 	);

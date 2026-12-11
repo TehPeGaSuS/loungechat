@@ -18,6 +18,7 @@ type ServerSettings struct {
 	AwayMessage         string `json:"awayMessage"`          // the away reason
 	WhoisOutput         string `json:"whoisOutput"`          // popup (default), query or server
 	PartMessage         string `json:"partMessage"`          // reason for /part and Leave without one
+	QuitMessage         string `json:"quitMessage"`          // reason for /quit, removing a network, shutdown
 	// third-party upload host chosen in Settings ("" = built-in)
 	UploadProvider string            `json:"uploadProvider"`
 	UploadExpiry   string            `json:"uploadExpiry"`
@@ -54,6 +55,16 @@ func (u *UserState) partCmd(channel, reason string) string {
 	return "PART " + channel + " :" + reason
 }
 
+// quitReason is the user's quit message, or else def.
+func (u *UserState) quitReason(def string) string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.rules.quitMsg != "" {
+		return u.rules.quitMsg
+	}
+	return def
+}
+
 // wordsRegexp builds a case-insensitive whole-word matcher for a
 // comma-separated list, or nil when empty.
 func wordsRegexp(list string) *regexp.Regexp {
@@ -84,6 +95,7 @@ type highlightRules struct {
 	away          string
 	whois         string // popup, query or server
 	partMsg       string // PartMessage
+	quitMsg       string // QuitMessage
 }
 
 // SettingsJSON returns the stored settings blob ("{}" if none).
@@ -130,7 +142,7 @@ func (u *UserState) applySettings(ss ServerSettings) {
 	}
 	u.mu.Lock()
 	old := u.rules.away
-	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), nicks: nickMasks(ss.HighlightNicks), away: away, whois: ss.WhoisOutput, partMsg: oneLine(ss.PartMessage)}
+	u.rules = highlightRules{extra: wordsRegexp(ss.Highlights), except: wordsRegexp(ss.HighlightExceptions), nicks: nickMasks(ss.HighlightNicks), away: away, whois: ss.WhoisOutput, partMsg: oneLine(ss.PartMessage), quitMsg: oneLine(ss.QuitMessage)}
 	u.mu.Unlock()
 	switch {
 	case old != "" && away == "":

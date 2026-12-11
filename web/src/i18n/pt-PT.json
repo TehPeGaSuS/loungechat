@@ -739,5 +739,7 @@
 	"Leaving": "Ao sair",
 	"Part message": "Mensagem de saída de canal",
 	"Reason shown when you leave a channel without giving one (empty = none)": "Motivo mostrado quando sai de um canal sem indicar nenhum (vazio = nenhum)",
-	"No reason": "Sem motivo"
+	"No reason": "Sem motivo",
+	"Quit message": "Mensagem de saída da rede",
+	"Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = “LoungeChat”)": "Motivo mostrado quando sai de uma rede: /quit, /disconnect, ao removê-la ou quando este servidor reinicia (vazio = “LoungeChat”)"
 }
