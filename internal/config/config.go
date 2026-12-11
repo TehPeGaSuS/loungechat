@@ -135,6 +135,12 @@ type Config struct {
 	Previews struct {
 		Enabled bool `toml:"enabled"`
 	} `toml:"previews"`
+	// Slap is the /slap command.
+	Slap struct {
+		Enabled bool `toml:"enabled"`
+		// File replaces the built-in phrases (see examples/slaps.toml).
+		File string `toml:"file"`
+	} `toml:"slap"`
 	// TrustProxy takes the client IP from X-Forwarded-For (set when behind a reverse proxy).
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
@@ -278,6 +284,7 @@ func Load(path string) (*Config, error) {
 	c := &Config{Listen: "127.0.0.1:9000"}
 	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Previews.Enabled = true
+	c.Slap.Enabled = true
 	c.Identd.Listen = "127.0.0.1:1133"
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}

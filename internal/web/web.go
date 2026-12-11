@@ -34,6 +34,7 @@ import (
 	"loungechat/internal/config"
 	"loungechat/internal/core"
 	"loungechat/internal/preview"
+	"loungechat/internal/slap"
 	"loungechat/internal/store"
 	"loungechat/internal/uploads"
 )
@@ -136,6 +137,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
+	if s.cfg.Slap.Enabled {
+		slaps := slap.New(s.cfg.Slap.File)
+		mux.HandleFunc("GET /api/slaps", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, slaps.Get()) })
+	}
 	mux.HandleFunc("GET /branding/logo", s.brandLogo.serve)
 	mux.HandleFunc("GET /branding/icon", s.brandIcon.serve)
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
@@ -474,6 +479,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		}(),
 		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
 		"previews":       s.pv != nil,
+		"slap":           s.cfg.Slap.Enabled,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
 		"brand":          s.brandConfig(),
 		"version":        core.Version,

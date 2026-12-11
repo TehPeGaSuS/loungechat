@@ -2,6 +2,7 @@
 
 const REPO = "https://github.com/TehPeGaSuS/loungechat";
 import { COMMANDS } from "./complete.jsx";
+import { slapOn } from "./slap.js";
 import { serverCfg } from "./upload.jsx";
 import { brand } from "./brand.jsx";
 import { Icon } from "./icons.jsx";
@@ -52,7 +53,7 @@ export function HelpWindow({ onClose }) {
 				</tbody></table>
 				<h2>{t("Commands")}</h2>
 				<table class="help-table"><tbody>
-					{COMMANDS.map(([c, usage, d]) => <tr key={c}><td><code>/{c}{usage ? " " + usage : ""}</code></td><td>{t(d)}</td></tr>)}
+					{COMMANDS.filter(([c]) => c !== "slap" || slapOn()).map(([c, usage, d]) => <tr key={c}><td><code>/{c}{usage ? " " + usage : ""}</code></td><td>{t(d)}</td></tr>)}
 				</tbody></table>
 				<h2>{t("Tips")}</h2>
 				<table class="help-table"><tbody>

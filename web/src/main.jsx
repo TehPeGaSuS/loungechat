@@ -8,6 +8,7 @@ import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
+import { trySlap } from "./slap.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
@@ -714,7 +715,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			if (net) expectJoin(net, jm[1]);
 		}
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
-		send({ type: "input", bufferId, text: applySticky(text) });
+		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);
 		setEmojiOpen(false);
 		setSug(null);

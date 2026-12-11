@@ -276,6 +276,32 @@ stopped) after a big first cleanup if you want the space back.
 
 Avatars use their own image-only proxy, independent of this setting.
 
+## `[slap]`
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `true` | The `/slap <nick>` command, for accounts and guests. |
+| `file` | `""` | TOML file with your own phrases; empty = the built-in ones. Re-read when it changes. With a mistake in it, the log says what's wrong and the previous phrases stay. |
+
+Start from [`examples/slaps.toml`](../examples/slaps.toml), the built-in list
+(`slaps.example.toml` in release archives):
+
+```toml
+slaps = [
+  "slaps {nick} around a bit with {fish}",
+  "chases {nick} around {channel} waving {object}",
+]
+
+[words]                    # each list gives a {name} to use in phrases
+fish = ["a large trout", "a wet mackerel"]
+object = ["a rubber chicken", "a keyboard"]
+```
+
+Also available: `{me}` (your nick), `{network}` and `{randnick}` (someone else
+in the channel). Phrases that can't be filled in are skipped, like `{channel}`
+in a private conversation. The phrases are sent as written, so write them in
+your community's language.
+
 ## `[upstream]`
 
 Outgoing connections to IRC servers.

@@ -191,6 +191,14 @@ fallback = true              # when a third-party host fails, store the file her
 enabled = true
 
 
+# /slap <nick>: sends a random phrase as an action.
+[slap]
+enabled = true
+file = ""                    # your own phrases, e.g. "slaps.toml"; empty = built-in.
+                             # Copy examples/slaps.toml (slaps.example.toml in
+                             # release archives); it explains {nick}, {channel}…
+
+
 # Outgoing connections to IRC servers.
 [upstream]
 # Per-user source addresses: each user connects from base + user ID in the

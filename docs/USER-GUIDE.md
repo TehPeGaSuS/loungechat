@@ -115,6 +115,7 @@ shortcuts, every command and the version.
 | Command | |
 |---|---|
 | `/me <action>` | Action. |
+| `/slap <nick>` | Slap someone with a random phrase, sent as an action (in a private conversation, the nick is optional). |
 | `/msg <nick> <text>`, `/query <nick>` (`/q`) | Private message; open a query. |
 | `/notice <target> <text>` | Notice. |
 | `/join <#chan> [key]` (`/j`), `/part [reason]` (`/leave`), `/close` | Channels. |

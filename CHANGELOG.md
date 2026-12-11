@@ -23,6 +23,9 @@ LoungeChat 0.2.1 (unreleased)
 * **Guest chat says why it can't connect:** an expired, self-signed or
   mismatched certificate (with a link to accept it), a site the network
   doesn't allow, or no answer.
+* **`/slap <nick>`** sends a random phrase as an action, for accounts and
+  guests. Admins can use their own phrases and word lists from a TOML file
+  (`[slap] file`, re-read when it changes; start from `examples/slaps.toml`).
 * **Network locking:** with `[networks] lock = true`, users can only connect
   to the networks listed under `[[networks.allowed]]`. The form shows a
   dropdown of those networks; server, port and TLS come from the admin's

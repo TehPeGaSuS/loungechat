@@ -2,6 +2,7 @@
 // get a speech-bubble mark; clicking it opens the thread in a side panel
 // with its own input. With "Collapse threads" on, replies leave the channel
 // and the original shows "N replies: nicks" instead.
+import { trySlap } from "./slap.js";
 import { useEffect, useRef, useLayoutEffect } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { send, findBuffer, getHistory, tick } from "./state.js";
@@ -73,7 +74,7 @@ export function ThreadPanel({ bufferId, root, net, onClose }) {
 	const sendReply = () => {
 		const text = input.current.value.trim();
 		if (!text) return;
-		send({ type: "input", bufferId, text, replyTo: root });
+		if (!trySlap(bufferId, text, root)) send({ type: "input", bufferId, text, replyTo: root });
 		input.current.value = "";
 	};
 	const collapsed = !!settings.value.collapseThreads;

@@ -1,5 +1,6 @@
 import { settings } from "./settings.jsx";
 import { t } from "./i18n.js";
+import { slapOn } from "./slap.js";
 // Autocomplete popup for the input: /commands at the start of the line,
 // @nicks and #channels anywhere. (Tab still completes nicks inline.)
 
@@ -8,6 +9,7 @@ const N_ = (s) => s;
 
 export const COMMANDS = [
 	["me", "<action>", N_("Send an action")],
+	["slap", "<nick>", N_("Slap someone, with a random phrase")],
 	["msg", "<nick> <text>", N_("Private message")],
 	["query", "<nick>", N_("Open a conversation")],
 	["notice", "<target> <text>", N_("Send a notice")],
@@ -53,7 +55,7 @@ export function suggest(value, caret, { nicks = [], channels = [], plugins = [] 
 		const w = lw.slice(1);
 		const seen = new Set();
 		items = [...COMMANDS, ...plugins.map((c) => [c, "", N_("Plugin command")])]
-			.filter(([c]) => c.startsWith(w) && !seen.has(c) && seen.add(c))
+			.filter(([c]) => c.startsWith(w) && (c !== "slap" || slapOn()) && !seen.has(c) && seen.add(c))
 			.map(([c, usage, desc]) => ({ label: "/" + c, insert: "/" + c + " ", hint: `${usage}${usage ? " — " : ""}${t(desc)}` }));
 		if (items.length === 1 && items[0].label === word) return null; // already typed in full
 	} else if (word.startsWith("@") && word.length >= 1) {
