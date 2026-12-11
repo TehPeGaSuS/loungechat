@@ -34,7 +34,7 @@ export function GuestStart() {
 		if (!nick) return;
 		localStorage.setItem("lc.guestNick", nick);
 		startGuest({
-			network: { ...net, index: nets.indexOf(net) }, nick, realname: String(f.get("realname") || "").trim(),
+			network: { ...net, index: nets.indexOf(net) }, ident: pc.ident, nick, realname: String(f.get("realname") || "").trim(),
 			channels: String(f.get("channels") || "").split(/[\s,]+/).filter(Boolean).map((c) => /^[#&]/.test(c) ? c : "#" + c),
 			sasl: account ? { user: String(f.get("saslUser") || "").trim() || nick, pass: String(f.get("saslPass")) } : null,
 		});

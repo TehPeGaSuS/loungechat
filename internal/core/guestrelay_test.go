@@ -3,6 +3,7 @@ package core
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -39,25 +40,32 @@ func TestGuestLine(t *testing.T) {
 	}
 }
 
+func guestManager(t *testing.T, dsn string, cfg *config.Config) *Manager {
+	st, err := store.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	m, err := NewManager(cfg, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
 func TestGuestIdent(t *testing.T) {
 	dsn := filepath.Join(t.TempDir(), "t.db")
-	open := func() *Manager {
-		st, err := store.Open("sqlite", dsn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { st.Close() })
-		m, err := NewManager(&config.Config{}, st)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return m
-	}
+	open := func() *Manager { return guestManager(t, dsn, &config.Config{}) }
 	m := open()
-	id := func(ip string) string { return m.guestIdent(false, ip) }
+	id := func(ip string) string { return m.GuestIdent(ip) }
 	a := id("203.0.113.7")
 	if !regexp.MustCompile(`^g[a-z2-7]{8}$`).MatchString(a) {
 		t.Errorf("ident %q", a)
+	}
+	for i := range 1000 { // never mistaken for an account's lc<id> or IRCCloud's uid<n>
+		if g := id(fmt.Sprintf("198.51.%d.%d", i/250, i%250)); loungeAvatar(g) != "" || irccloudAvatar(g) != "" || g[0] != 'g' {
+			t.Fatalf("guest ident %q looks like an account's", g)
+		}
 	}
 	if a == id("203.0.113.8") || id("2001:db8:0:1::1") == id("2001:db8:0:2::1") {
 		t.Error("different addresses share an ident")
@@ -65,11 +73,8 @@ func TestGuestIdent(t *testing.T) {
 	if a != id("::ffff:203.0.113.7") || id("2001:db8:0:1::1") != id("2001:db8:0:1:aaaa::9") {
 		t.Error("the same client got different idents")
 	}
-	if b := open().guestIdent(false, "203.0.113.7"); b != a {
+	if b := open().GuestIdent("203.0.113.7"); b != a {
 		t.Errorf("changed after a restart: %q, %q", a, b)
-	}
-	if got := m.guestIdent(true, "203.0.113.7"); got != "guest" {
-		t.Errorf("with WEBIRC: %q", got)
 	}
 }
 
@@ -93,10 +98,7 @@ func TestGuestRelay(t *testing.T) {
 	}()
 	f := false
 	n := &config.PublicNetwork{Name: "t", Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, TLS: &f}
-	m, err := NewManager(&config.Config{WebIRC: []config.WebIRC{{Host: "127.0.0.1", Password: "pw"}}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{WebIRC: []config.WebIRC{{Host: "127.0.0.1", Password: "pw"}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := websocket.Accept(w, r, nil); err == nil {
 			m.GuestRelay(r.Context(), c, n, "::1")
@@ -124,7 +126,7 @@ func TestGuestRelay(t *testing.T) {
 	if s := next(); !strings.HasPrefix(s, "WEBIRC pw loungechat ") || !strings.HasSuffix(s, " 0::1") {
 		t.Errorf("first line: %q", s)
 	}
-	for _, want := range []string{"NICK bob", "USER guest 0 * :Bob"} {
+	for _, want := range []string{"NICK bob", "USER " + m.GuestIdent("::1") + " 0 * :Bob"} {
 		if s := next(); s != want {
 			t.Errorf("got %q, want %q", s, want)
 		}

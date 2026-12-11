@@ -460,7 +460,12 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 			if !pc.Enabled {
 				return nil
 			}
-			return map[string]any{"nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
+			// the ident for direct connections; relayed ones get it from the server
+			ident := "guest"
+			if s.cfg.TrustProxy || r.Header.Get("X-Forwarded-For") == "" { // else it's the proxy's IP
+				ident = s.mgr.GuestIdent(s.clientIP(r))
+			}
+			return map[string]any{"ident": ident, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
 				"uploadMaxMB": pc.UploadMaxMB, "uploadHours": int(pc.UploadTTL.Hours())}
 		}(),
 		"lockedNetworks": func() any {

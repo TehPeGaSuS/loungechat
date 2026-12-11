@@ -154,7 +154,7 @@ matching block on the ircd (see [`[[webirc]]`](#webirc)). Without it LoungeChat
 refuses to start, unless you set `shared_ip = true` on the network (see below).
 Behind a reverse proxy, `trust_proxy = true` is required too, or LoungeChat
 only knows the proxy's IP and refuses the guests. Guests can only reach the
-networks you list, can't choose their ident (`guest`), and the server may connect
+networks you list, can't choose their ident, and the server may connect
 to a private address you list here whatever `[upstream] allow_private` says.
 `[upstream] user_ip` pools are per account and don't apply to guests.
 
@@ -165,18 +165,22 @@ WEBIRC block. It works, at a price: every guest has the server's IP, so
 - the network's limit of connections per IP counts them together, so its admin
   has to raise it for your server.
 
-To let ops ban one guest, the ident is then `g` and 8 characters made from the
-guest's IP instead of `guest`: `/mode #chan +b *!*g3k7x2ab9@*`. It's the same
-each time that person connects, for IPv6 it covers their whole `/64`, and it
-doesn't reveal the IP (it's hashed with a secret kept in the database). People
-behind one IPv4 address, like a school, share an ident. A `[[webirc]]` block is
-always better when you can get one.
+Ops can still ban one guest by ident, see below. A `[[webirc]]` block is always
+better when you can get one.
 
 **Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
 block with `websocket { type text; }`), allow your site
 (`set::websocket::allowed-origins`) and, with `wss://`, have a certificate that
 is valid for the host name (Let's Encrypt is fine). `tls`, `tls_insecure` and
 `shared_ip` are ignored here.
+
+**Idents:** every guest's ident is `g` and 8 characters made from their IP, like
+`g3k7x2ab9`, the same each time they connect, so ops can recognise or ban one
+guest: `/mode #chan +b *!*g3k7x2ab9@*`. For IPv6 it covers their whole `/64`.
+It doesn't reveal the IP (it's hashed with a secret kept in the database).
+People behind one IPv4 address, like a school, share an ident. Relayed guests
+can't change it. On direct networks the guest's browser sends it, so someone
+determined could fake it: ban by host there.
 
 [Who connects to the IRC network](#who-connects-to-the-irc-network) compares
 the two. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.

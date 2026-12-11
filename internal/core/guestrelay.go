@@ -29,17 +29,13 @@ const (
 	RelayTooMany     websocket.StatusCode = 4002 // too many connections from this IP
 )
 
-// guestIdent is what a relayed guest connects as. It's set here, not in the
-// browser, so a guest can't pose as an account's lc<id>. With WEBIRC it's
-// just "guest": the network sees the guest's IP. Without, guests share the
-// server's IP, so the ident tells them apart: "g" and 8 characters hashed
+// GuestIdent is what a /public guest connects as: "g" and 8 characters hashed
 // from the IP (an IPv6 /64, since one home has all of it), the same each time
-// they connect, to have something to ban. The hash is keyed because all IPv4
-// addresses can be tried in seconds.
-func (m *Manager) guestIdent(webirc bool, ip string) string {
-	if webirc {
-		return "guest"
-	}
+// they connect, so ops can tell guests apart and ban them even when they share
+// the server's IP. The hash is keyed because all IPv4 addresses can be tried
+// in seconds. Relayed guests can't change it (see guestLine), so they can't
+// pose as an account's lc<id>; on direct connections the browser sends it.
+func (m *Manager) GuestIdent(ip string) string {
 	if a, err := netip.ParseAddr(ip); err == nil {
 		a = a.Unmap().WithZone("")
 		ip = a.String()
@@ -55,7 +51,7 @@ func (m *Manager) guestIdent(webirc bool, ip string) string {
 
 var guestKeyMu sync.Mutex
 
-// guestKey is the secret for guestIdent, created once and kept in the
+// guestKey is the secret for GuestIdent, created once and kept in the
 // database so bans outlive a restart.
 func (m *Manager) guestKey() []byte {
 	guestKeyMu.Lock()
@@ -88,7 +84,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	defer cancel()
 	ws.SetReadLimit(64 * 1024)
 	w := m.cfg.WebIRCFor(n.Host)
-	ident := m.guestIdent(w != nil, ip)
+	ident := m.GuestIdent(ip)
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)

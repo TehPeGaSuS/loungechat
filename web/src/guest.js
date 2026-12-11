@@ -50,7 +50,8 @@ const tagVal = (v) => v.replace(/[\\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:
 let g = null; // the live session
 
 class Guest {
-	constructor({ network, nick, realname, channels, sasl }) {
+	constructor({ network, nick, realname, channels, sasl, ident }) {
+		this.ident = ident || "guest";
 		this.netCfg = network;
 		this.wantNick = nick;
 		this.nick = nick;
@@ -99,7 +100,7 @@ class Guest {
 			if (!this.netCfg.relay) this.status(t("Connected to {url}", { url: this.netCfg.address }));
 			this.raw("CAP LS 302");
 			this.raw("NICK " + this.nick);
-			this.raw(`USER guest 0 * :${this.realname}`);
+			this.raw(`USER ${this.ident} 0 * :${this.realname}`);
 		};
 		let heard = !this.netCfg.relay; // relayed: the network is only there once it says something
 		ws.onmessage = async (e) => {
