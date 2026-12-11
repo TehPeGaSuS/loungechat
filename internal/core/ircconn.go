@@ -56,6 +56,7 @@ type NetConn struct {
 	conn         *irc.Conn
 	raw          transport
 	connected    bool
+	quitting     bool // stop() sent QUIT: don't reconnect when the server closes
 	nick         string
 	caps         map[string]bool
 	prefixes     string // mode chars, e.g. "ov"
@@ -180,7 +181,7 @@ func (n *NetConn) start() {
 	n.cancel = cancel
 	n.done = make(chan struct{})
 	n.mu.Lock()
-	n.active = true
+	n.active, n.quitting = true, false
 	n.mu.Unlock()
 	n.statusEvent()
 	go n.loop(ctx)
@@ -199,15 +200,26 @@ func (n *NetConn) stop(quitMsg string) {
 	if n.cancel == nil {
 		return
 	}
-	n.cancel()
+	// Send QUIT and let the server close the connection, so it reads the
+	// reason: closing our end right away (or cancelling, which closes it)
+	// can reset the connection first, and others then see "Connection
+	// closed". The loop sees quitting and won't reconnect.
 	n.mu.Lock()
+	n.quitting = true
+	sent := false
 	if n.conn != nil {
 		n.selfQuitLines(quitMsg)
-		n.conn.Writef("QUIT :%s", quitMsg)
+		sent = n.conn.Writef("QUIT :%s", quitMsg) == nil
 		n.raw.SetDeadline(time.Now().Add(2 * time.Second))
-		n.raw.Close()
 	}
 	n.mu.Unlock()
+	if sent {
+		select {
+		case <-n.done:
+		case <-time.After(2 * time.Second):
+		}
+	}
+	n.cancel()
 	<-n.done
 	n.cancel = nil
 	n.mu.Lock()
@@ -222,8 +234,14 @@ func (n *NetConn) loop(ctx context.Context) {
 	for {
 		started := time.Now()
 		err := n.session(ctx)
+		n.mu.Lock()
+		quitting := n.quitting
+		n.mu.Unlock()
+		if quitting && err != nil {
+			err = nil // the server closing after our QUIT: a plain "Disconnected"
+		}
 		n.setDisconnected(err)
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || quitting {
 			return
 		}
 		if time.Since(started) > 2*time.Minute {

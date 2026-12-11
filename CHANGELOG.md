@@ -197,6 +197,9 @@ LoungeChat 0.2.1 (unreleased)
   when LoungeChat stops are written before it exits.
 
 ### Fixes:
+* Quit reasons reach the network: LoungeChat closed the connection right
+  after sending `QUIT`, so others often saw "Connection closed" instead of
+  the reason. It now lets the server close it (2 seconds at most).
 * Menus opened near the right edge aren't cut off, and Escape and the arrow
   keys work in them right away.
 * The **New messages** marker is centred, like the date line.
