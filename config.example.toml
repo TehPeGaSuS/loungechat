@@ -1,9 +1,21 @@
 # LoungeChat configuration. Copy to config.toml and adjust.
-# Every option is optional; the values shown are the defaults unless noted.
 # Full reference: docs/CONFIG.md
 #
-# TOML note: top-level keys must come before the first [section]. A key
-# written after a [section] header belongs to that section.
+# How to read this file
+#  - A line starting with # is a comment: LoungeChat ignores it. To use an
+#    option, remove the # in front of it.
+#  - Every option is optional. One that is missing or commented out keeps
+#    its default, written in its comment as (default: …). Values marked
+#    "e.g." are examples, not defaults.
+#  - Text goes in "quotes"; numbers and true/false don't. Lists use
+#    brackets: ["#help", "#chat"].
+#  - Durations are text: "30m", "12h", "7d"; "0" = never / keep forever.
+#  - A [section] line starts a group: every key below it belongs to it,
+#    until the next [section]. So top-level keys (listen, secure_cookies,
+#    trust_proxy) must come before the first [section].
+#  - Restart LoungeChat after editing. At startup it logs
+#    'unknown key "…" ignored' for anything it doesn't know: check its log
+#    for typos.
 
 # Address of the web interface. Keep it on 127.0.0.1 behind a reverse proxy.
 listen = "127.0.0.1:9000"
@@ -44,6 +56,7 @@ enabled = true               # false = guest chat only, nobody can log in
 
 # /private: what the "Connect to a network" form is pre-filled with. Users
 # can still change it and add any other network, unless you lock them below.
+# (default: none, the form starts empty; the values below are an example)
 [default_network]
 name = "Libera.Chat"
 host = "irc.libera.chat"     # or a ws:// / wss:// URL for IRC over WebSocket
@@ -170,7 +183,8 @@ fallback = true              # when a third-party host fails, store the file her
 
 
 [branding]
-# Your own name and pictures instead of LoungeChat's.
+# Your own name and pictures instead of LoungeChat's (default: LoungeChat's).
+# The values below are examples.
 #name = "ACME Chat"            # page title, login, sidebar, installed app
 #logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
 #icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon
@@ -178,10 +192,11 @@ fallback = true              # when a third-party host fails, store the file her
 #theme_color = "#2b3a46"
 
 [retention]
-# Chat history older than this is deleted, hourly ("0" = keep forever).
-#messages = "180d"
+# Chat history older than this is deleted, hourly
+# (default: "0" = keep forever).
+#messages = "180d"           # e.g. about six months
 # ...except the newest lines of every channel/query, whatever their age,
-# so quiet channels keep some context.
+# so quiet channels keep some context (default: 200; 0 = no exception).
 #keep_lines = 200
 # (Uploaded files expire with [uploads] ttl.)
 
@@ -189,8 +204,8 @@ fallback = true              # when a third-party host fails, store the file her
 # Also write every account's chat to plain-text files, one per channel/query
 # per day: <dir>/<account>/<network>/<channel>/YYYY-MM-DD.log. Write-only;
 # history and search still come from the database. Guests are never logged.
-#text = false
-#dir = "logs"
+#text = true                 # (default: false)
+#dir = "logs"                # (default: "logs", next to where LoungeChat runs)
 
 [previews]
 # Server-side link previews and media proxy: browsers never contact the
