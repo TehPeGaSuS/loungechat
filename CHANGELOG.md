@@ -186,6 +186,9 @@ LoungeChat 0.2.1 (unreleased)
   Alice", "alice logged out of their account". They follow the join/part
   setting (condensed: "2 host changes", "1 login change"). For accounts and
   guests.
+* **Your own quit in the channels:** when LoungeChat quits a network
+  (shutting down, `/disconnect`, a reconnect), each channel you were in shows
+  "you quit (reason)" like everyone else saw, not only the server buffer.
 * **Plain-text logs** (`[logs] text = true`): every account's chat is also
   written to `logs/<account>/<network>/<channel>/YYYY-MM-DD.log`, like
   TheLounge's text storage. Off by default; see CONFIG.md. Lines still queued

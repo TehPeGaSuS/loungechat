@@ -202,6 +202,7 @@ func (n *NetConn) stop(quitMsg string) {
 	n.cancel()
 	n.mu.Lock()
 	if n.conn != nil {
+		n.selfQuitLines(quitMsg)
 		n.conn.Writef("QUIT :%s", quitMsg)
 		n.raw.SetDeadline(time.Now().Add(2 * time.Second))
 		n.raw.Close()
@@ -1623,6 +1624,25 @@ func dropEchoedCounts(params []string) []string {
 
 // withHost puts user@host before a part/quit reason, split by \x1f (never
 // sent on IRC), so the client can show "nick (user@host) quit (reason)".
+// selfQuitLines shows our own QUIT in every channel we're in: the server
+// tells everyone else, but not us (the connection is gone by then).
+// Channels stay marked joined, so they're rejoined on the next connect.
+// Caller holds n.mu.
+func (n *NetConn) selfQuitLines(reason string) {
+	if !n.connected {
+		return
+	}
+	text := "Quit: " + reason // as ircds show a client's quit reason
+	if uh := n.hosts[fold(n.nick)]; uh != "" {
+		text = uh + "\x1f" + text
+	}
+	for _, b := range n.buffers {
+		if b.Kind == "channel" && b.Joined && b.Users[fold(n.nick)] != nil {
+			n.addMsg(b, &store.Message{Type: "quit", Nick: n.nick, Text: text, Self: true})
+		}
+	}
+}
+
 func withHost(p *irc.Prefix, reason string) string {
 	if p == nil || p.User == "" || p.Host == "" {
 		return reason

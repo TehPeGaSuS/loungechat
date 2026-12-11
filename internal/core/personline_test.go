@@ -78,3 +78,40 @@ func TestHostAndAccountLines(t *testing.T) {
 		t.Fatalf("alice's host = %q", n.hosts[fold("alice")])
 	}
 }
+
+func TestSelfQuitLines(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	m.store.CreateNetwork(ctx, cfg)
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, _ := m.User(usr)
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick, n.connected = "me", true
+	n.hosts = map[string]string{fold("me"): "~m@my.cloak"}
+	in := n.getBuffer("#in", "channel")
+	in.Joined = true
+	in.Users[fold("me")] = &chanUser{Nick: "me"}
+	parted := n.getBuffer("#parted", "channel")
+	n.selfQuitLines("LoungeChat shutting down")
+	n.mu.Unlock()
+	last := func(b *bufState) string {
+		msgs, _ := m.store.History(ctx, b.ID, 0, 5)
+		if len(msgs) == 0 {
+			return ""
+		}
+		x := msgs[len(msgs)-1]
+		return x.Type + ":" + x.Nick + ":" + x.Text
+	}
+	if got := last(in); got != "quit:me:~m@my.cloak\x1fQuit: LoungeChat shutting down" {
+		t.Fatalf("#in: %q", got)
+	}
+	if got := last(parted); got != "" {
+		t.Fatalf("#parted got %q", got)
+	}
+	if !in.Joined {
+		t.Fatal("#in must stay joined for the next connect")
+	}
+}
