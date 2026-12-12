@@ -219,6 +219,8 @@ No `DocumentRoot` is needed: every request goes to LoungeChat. Renewals
 ### nginx
 
 ```nginx
+# Once per nginx, outside any server { } block (top of this file or
+# inside http { } in nginx.conf). Without it: unknown "connection_upgrade" variable.
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
