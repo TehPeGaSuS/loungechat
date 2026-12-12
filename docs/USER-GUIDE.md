@@ -339,7 +339,8 @@ message layout (**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
 that person's messages underneath, grouped while they keep talking; joins and
 quits in between don't break the group, and the avatar stays in view while
-you scroll through a long group), font
+you scroll through a long group; **Show real names** adds the sender's real
+name beside the nick, once the network has told LoungeChat), font
 (**Default** or **Monospace** for messages, user list and input), font
 size (12–20 px),
 timestamps (left or right), link previews, status messages (show, condense, hide), coloured

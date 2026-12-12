@@ -343,6 +343,11 @@ function handle(ev) {
 			if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];
 			break;
 		}
+		case "realname": {
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) net.realnames = { ...net.realnames, [ev.nick.toLowerCase()]: ev.realname };
+			break;
+		}
 		case "avatar":
 		case "my_avatar":
 			applyAvatarEvent(ev);

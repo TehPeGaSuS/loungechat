@@ -293,7 +293,7 @@ class Guest {
 				this.personLine(from, { time: ts, type: "account", nick: from, text: acct });
 				return;
 			}
-			case "SETNAME": this.person(from).realname = p(0); return;
+			case "SETNAME": this.setRealname(from, p(0)); return;
 			case "CHGHOST":
 				if (m.prefix?.user && p(1)) this.personLine(from, { time: ts, type: "chghost", nick: from, text: m.prefix.user + "@" + m.prefix.host + " " + p(0) + "@" + p(1) });
 				this.setHost(from, p(0) + "@" + p(1));
@@ -309,6 +309,7 @@ class Guest {
 				const ok = fold(from), nk = fold(nn);
 				if (this.hosts.has(ok)) this.setHost(p(0), this.hosts.get(ok));
 				if (this.away.delete(ok)) this.away.add(nk);
+				if (ok !== nk && this.people.has(ok)) { this.people.set(nk, this.people.get(ok)); this.people.delete(ok); if (this.people.get(nk).realname) deliver({ type: "realname", networkId: NET, nick: nn, realname: this.people.get(nk).realname }); }
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
 					const cu = u?.get(ok);
@@ -324,7 +325,7 @@ class Guest {
 			}
 			case "JOIN": {
 				const b = this.buffer(p(0), "channel");
-				if (m.params.length >= 3) Object.assign(this.person(from), { account: p(1) === "*" ? "" : p(1), realname: p(2) });
+				if (m.params.length >= 3) { this.person(from).account = p(1) === "*" ? "" : p(1); this.setRealname(from, p(2)); }
 				if (self) {
 					this.users.set(b.id, new Map());
 					b.joined = true;
@@ -459,7 +460,7 @@ class Guest {
 			case "FAIL": case "WARN": case "NOTE": this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276":
-				if (m.command === "311") this.person(p(1)).realname = last;
+				if (m.command === "311") this.setRealname(p(1), last);
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
 				if (m.command === "301" && !this.whoisTo) { // away reply to a message
@@ -503,6 +504,13 @@ class Guest {
 		let x = this.people.get(fold(nick));
 		if (!x) this.people.set(fold(nick), (x = { realname: "", account: "" }));
 		return x;
+	}
+	// setRealname records a real name and tells the page (Extended layout)
+	setRealname(nick, realname) {
+		const x = this.person(nick);
+		if (!realname || x.realname === realname) return;
+		x.realname = realname;
+		deliver({ type: "realname", networkId: NET, nick, realname });
 	}
 	bot(nick) {
 		if (this.bots?.has(fold(nick))) return;

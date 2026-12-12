@@ -115,3 +115,47 @@ func TestSelfQuitLines(t *testing.T) {
 		t.Fatal("#in must stay joined for the next connect")
 	}
 }
+
+// Real names learnt from extended-join and SETNAME reach the network info
+// browsers load, and follow a nick change.
+func TestRealnamesInNetworkInfo(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, err := m.store.CreateUser(ctx, "tester", "x", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, err := m.User(usr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick = "me"
+	n.caps, n.batches, n.hosts, n.whoisTo, n.pmReplied = map[string]bool{}, map[string]*batchInfo{}, map[string]string{}, map[string]whoisReq{}, map[string]bool{}
+	n.gapAsked, n.remoteDone, n.olderPending = map[*bufState]bool{}, map[*bufState]bool{}, map[string]bool{}
+	n.getBuffer("*", "server")
+	n.getBuffer("#c", "channel")
+	n.mu.Unlock()
+	for _, l := range []string{
+		":alice!~a@h JOIN #c Alice :Alice Liddell",
+		":bob!~b@h JOIN #c * :Bob",
+		":bob!~b@h SETNAME :Robert",
+		":alice!~a@h NICK :alicia",
+	} {
+		msg, err := irc.ParseMessage(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handle(msg)
+	}
+	got := n.info().Realnames
+	if got["alicia"] != "Alice Liddell" || got["bob"] != "Robert" || got["alice"] != "" {
+		t.Fatalf("realnames = %q", got)
+	}
+}

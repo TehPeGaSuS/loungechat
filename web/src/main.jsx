@@ -178,6 +178,15 @@ function copyLines(e, msgs) {
 
 // ExtLine: Extended layout. A header (time, avatar, nick) starts each run of
 // lines from one person; the lines themselves sit underneath.
+// Realname: the sender's real name beside the nick (Extended layout only,
+// as IRCCloud does), plain text, skipped when it only repeats the nick.
+function Realname({ nick }) {
+	if (settings.value.realnames === false) return null;
+	const r = stripIRC(lineNet?.realnames?.[nick.toLowerCase()] || "").trim();
+	if (!r || r.toLowerCase() === nick.toLowerCase()) return null;
+	return <span class="realname" title={r}>{r}</span>;
+}
+
 function ExtLine({ m, cont }) {
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
@@ -190,7 +199,7 @@ function ExtLine({ m, cont }) {
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
-				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
+				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />

@@ -26,6 +26,7 @@ export const DEFAULTS = {
 	coloredNicks: true,
 	avatars: true,
 	layout: "compact", // "compact" | "extended" message layout
+	realnames: true, // Extended layout: real name beside the nick, IRCCloud style
 	chatFont: "default", // "default" | "mono": messages, user list and input
 	fontSize: 14, // px: messages, user list and input
 	avatarShape: "round", // "round" | "square"
@@ -199,6 +200,7 @@ function Appearance() {
 				))}
 			</div>
 			<p class="setting-desc">{t("Compact: time, nick and message on one line. Extended: avatar and name, then that person's messages underneath.")}</p>
+			{s.layout === "extended" && <Toggle k="realnames" label={t("Show real names")} desc={t("Beside the nick, when the network has told LoungeChat that person's real name.")} />}
 			<h2>{t("Timestamps")}</h2>
 			<div class="segmented">
 				{[["left", t("Left")], ["right", t("Right")]].map(([v, l]) => (

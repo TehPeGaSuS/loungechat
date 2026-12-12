@@ -749,5 +749,7 @@
 	"{names} was kicked": "{names} foi expulso",
 	"{names} were kicked": "{names} foram expulsos",
 	"Encrypted connection (TLS)": "Ligação cifrada (TLS)",
-	"Unencrypted connection: others on the path can read it": "Ligação não cifrada: quem estiver no caminho pode lê-la"
+	"Unencrypted connection: others on the path can read it": "Ligação não cifrada: quem estiver no caminho pode lê-la",
+	"Show real names": "Mostrar nomes reais",
+	"Beside the nick, when the network has told LoungeChat that person's real name.": "Ao lado do nick, quando a rede já indicou ao LoungeChat o nome real dessa pessoa."
 }

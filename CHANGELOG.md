@@ -200,6 +200,10 @@ LoungeChat 0.2.1 (unreleased)
 * **TLS at a glance**: each network in the sidebar shows a lock after its
   name: green with a closed lock for TLS, yellow with an open lock for
   plaintext (suggested by Koragg).
+* **Real names in the Extended layout**: the sender's real name is shown
+  dimmed beside the nick, IRCCloud style, once the network has told
+  LoungeChat (on join with extended-join, WHO, WHOIS or SETNAME). Settings →
+  Appearance → Show real names turns it off (suggested by Koragg).
 
 ### Fixes:
 * `lc<id>` idents (`[identd] ident = "id"`) no longer give anyone this

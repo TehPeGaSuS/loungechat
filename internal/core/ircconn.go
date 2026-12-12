@@ -832,6 +832,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		if p := n.people[fold(from)]; p != nil && fold(from) != fold(newNick) {
 			delete(n.people, fold(from))
 			n.people[fold(newNick)] = p
+			if p.Realname != "" {
+				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: newNick, Realname: p.Realname})
+			}
 		}
 		if n.away[fold(from)] && fold(from) != fold(newNick) {
 			delete(n.away, fold(from))
@@ -1209,8 +1212,10 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 		p = &person{}
 		n.people[fold(nick)] = p
 	}
-	if realname != "" {
+	if realname != "" && p.Realname != realname {
 		p.Realname = realname
+		// the Extended layout shows it beside the nick
+		n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: nick, Realname: realname})
 	}
 	if setAccount {
 		if account == "*" || account == "0" {
