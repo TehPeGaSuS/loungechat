@@ -211,6 +211,8 @@ LoungeChat 0.2.1 (unreleased)
   `draft/ICON`, e.g. UnrealIRCd's `set::network-icon`) shows it, text-sized,
   before its name in the sidebar. Loaded through the image proxy; SVG icons
   aren't shown (suggested by Koragg).
+* The LoungeChat logo now has its icon before the name, in the sidebar and
+  on the sign-in pages; with custom branding, the admin's icon is used.
 
 ### Fixes:
 

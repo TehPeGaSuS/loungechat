@@ -169,6 +169,7 @@ body.menu-open #sidebar { display: flex; }
 #sidebar .scrollable-area { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .logo-container { padding: 14px 16px 10px; }
 .logo { font-size: 18px; font-weight: 700; color: var(--sidebar-strong); letter-spacing: -.01em; }
+.logo-icon { height: 1.25em; width: auto; vertical-align: -.25em; margin-right: .35em; }
 #sidebar .empty { padding: 40px 20px; text-align: center; line-height: 1.6; }
 
 .jump-to-input { position: relative; margin: 2px 10px 12px; color: var(--sidebar-fg); }

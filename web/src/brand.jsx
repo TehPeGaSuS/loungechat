@@ -7,8 +7,9 @@ export const brand = () => serverCfg.value.brand || { name: "LoungeChat" };
 export function Logo({ tag: Tag = "span", class: cls = "logo" }) {
 	const b = brand();
 	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.name} /></Tag>;
-	if (b.custom) return <Tag class={cls}>{b.name}</Tag>;
-	return <Tag class={cls}>Lounge<b>Chat</b></Tag>;
+	// [icon] Name, as TheLounge does: the admin's icon with their name, ours with ours
+	if (b.custom) return <Tag class={cls}>{b.icon && <img class="logo-icon" src={b.icon} alt="" />}{b.name}</Tag>;
+	return <Tag class={cls}><img class="logo-icon" src="/favicon.svg" alt="" />Lounge<b>Chat</b></Tag>;
 }
 
 // applyBrand updates favicon, theme colour and the iOS app title.
