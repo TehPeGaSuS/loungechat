@@ -218,6 +218,7 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => setReveal(false), [bufferId]);
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
+	const inner = useRef();
 	const [away, setAway] = useState(false); // scrolled up from the bottom
 	useEffect(() => setAway(false), [bufferId]);
 	const pinLine = useRef(null); // {el, until}: keep a jumped-to line in view while content loads
@@ -250,8 +251,11 @@ function Messages({ bufferId, net, buf }) {
 		el.addEventListener("load", pin, true); // img load events don't bubble: capture
 		el.addEventListener("error", pin, true);
 		document.fonts?.ready.then(() => alive && pin());
+		// the list's own size (window, keyboard) and its content's: history
+		// re-synced on reconnect, previews and avatars growing above the bottom
 		const ro = new ResizeObserver(pin);
 		ro.observe(el);
+		if (inner.current) ro.observe(inner.current);
 		return () => {
 			alive = false;
 			el.removeEventListener("load", pin, true); el.removeEventListener("error", pin, true); ro.disconnect();
@@ -352,6 +356,7 @@ function Messages({ bufferId, net, buf }) {
 	let lastDay = "";
 	return (
 		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf, h.msgs)}>
+			<div class="messages-inner" ref={inner}>
 			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>{t("Load older messages")}</button>}
 			{h.waiting && <p class="loading">{t("Fetching older messages from the server…")}</p>}
 			{!h.loaded && <p class="loading">{t("Loading…")}</p>}
@@ -410,6 +415,7 @@ function Messages({ bufferId, net, buf }) {
 				closeRun();
 				return items;
 			})()}
+			</div>
 			{h.detached
 				? <button class="jump-latest" onClick={() => { stick.current = true; pinLine.current = null; jumpLatest(bufferId); }}>{t("Jump to latest messages ↓")}</button>
 				: away && <button class="jump-latest" title={t("Jump to the bottom")} onClick={() => {
