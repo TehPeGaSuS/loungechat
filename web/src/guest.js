@@ -424,7 +424,7 @@ class Guest {
 				else b = this.buffer(self ? target : from, "query");
 				if (!self && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
 				this.add(b, { time: ts, type, nick: from, text, self, msgid: m.tags.msgid, replyTo: m.tags["+draft/reply"] || m.tags["+reply"],
-					target: type === "notice" && b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined,
+					target: b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined, // @#chan: STATUSMSG
 					highlight: !self && (b.kind === "query" || this.highlight(from, text)) });
 				return;
 			}
@@ -650,8 +650,12 @@ class Guest {
 		const args = rest.join(" ");
 		const a = rest;
 		const here = b.kind === "server" ? "" : b.name;
+		// @#chan (STATUSMSG): its channel, marked
+		const statusChan = (target) => { const c = target.replace(new RegExp(`^[${this.prefixSym.replace(/[\]\\^-]/g, "\\$&")}]+`), ""); return c !== target && this.isChannel(c) ? c : ""; };
 		const echo = (target, type, line) => {
 			if (this.caps.has("echo-message")) return;
+			const sc = statusChan(target);
+			if (sc) { this.add(this.buffer(sc, "channel"), { type, nick: this.nick, text: line, self: true, target }); return; }
 			const tb = this.isChannel(target) || this.buffers.has(fold(target)) ? this.buffer(target, this.isChannel(target) ? "channel" : "query") : b;
 			this.add(tb, { type, nick: this.nick, text: line, self: true });
 		};
@@ -665,7 +669,7 @@ class Guest {
 				const target = a[0];
 				if (!target) return;
 				const msg = a.slice(1).join(" ");
-				const qb = this.isChannel(target) ? null : this.buffer(target, "query");
+				const qb = this.isChannel(target) || statusChan(target) ? null : this.buffer(target, "query");
 				if (qb && cmd !== "msg") setActive(qb.id);
 				if (msg) { this.raw(`PRIVMSG ${target} :${msg}`); echo(target, "message", msg); }
 				return;

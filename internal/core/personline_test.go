@@ -335,6 +335,7 @@ func TestChannelURLNumeric(t *testing.T) {
 	for _, l := range []string{
 		":irc.test 328 me #c :https://example.org/chan",
 		":irc.test 328 me #gone :https://example.org/gone", // not joined: server buffer
+		":bob!~b@h PRIVMSG @#c :ops only",                  // STATUSMSG
 	} {
 		msg, err := irc.ParseMessage(l)
 		if err != nil {
@@ -356,5 +357,15 @@ func TestChannelURLNumeric(t *testing.T) {
 	}
 	if !has(srv, "https://example.org/gone") {
 		t.Fatal("328 for an unknown channel must stay in the server buffer")
+	}
+	msgs, _ := m.store.History(ctx, ch.ID, 0, 50)
+	found := false
+	for _, x := range msgs {
+		if x.Text == "ops only" {
+			found = x.Target == "@#c"
+		}
+	}
+	if !found {
+		t.Fatal("PRIVMSG @#c must go to #c, marked with its @#c target")
 	}
 }

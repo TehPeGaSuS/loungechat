@@ -105,17 +105,19 @@ func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 		}
 		n.mu.Lock()
 		if !n.caps["echo-message"] {
-			kind := "query"
-			if n.isChannel(target) {
+			kind, name, tgt := "query", target, ""
+			if ch := strings.TrimLeft(target, n.prefixSym); ch != target && n.isChannel(ch) {
+				kind, name, tgt = "channel", ch, target // @#chan (STATUSMSG): its channel, marked
+			} else if n.isChannel(target) {
 				kind = "channel"
 			}
 			var b *bufState
-			if !n.isChannel(target) && strings.ContainsAny(target, ".*") { // e.g. a server mask; show in server buffer
+			if kind == "query" && strings.ContainsAny(target, ".*") { // e.g. a server mask; show in server buffer
 				b = n.buffers["*"]
 			} else {
-				b = n.getBuffer(target, kind)
+				b = n.getBuffer(name, kind)
 			}
-			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true, ReplyTo: replyTo})
+			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true, ReplyTo: replyTo, Target: tgt})
 		}
 		n.mu.Unlock()
 	}

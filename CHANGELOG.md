@@ -231,6 +231,10 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Messages and actions sent only to a channel's ops or voiced (`@#chan`,
+  `+#chan`: STATUSMSG) looked like ordinary channel messages; they're now
+  marked with their target, as notices were. `/msg @#chan …` on servers
+  without echo-message no longer opens a private window named "@#chan".
 * A cleared topic showed as "changed the topic to:" with nothing after it;
   it now reads "cleared the topic". `/topic -clear` clears it (as in
   WeeChat), and so does emptying the topic in the channel header.

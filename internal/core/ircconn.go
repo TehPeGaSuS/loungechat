@@ -1109,8 +1109,8 @@ func (n *NetConn) handle(m *irc.Message) {
 			b = n.getBuffer(from, "query")
 		}
 		tgt := "" // WeeChat-style -nick:target- when the target isn't the buffer
-		if typ == "notice" && b.Kind == "channel" && !strings.EqualFold(target, b.Name) {
-			tgt = target // @#channel (status notice)
+		if b.Kind == "channel" && !strings.EqualFold(target, b.Name) {
+			tgt = target // @#channel: STATUSMSG, only some of the channel sees it
 		}
 		if _, ok := m.Tags["bot"]; ok && !self {
 			n.markBot(from)

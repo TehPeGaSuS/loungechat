@@ -95,6 +95,13 @@ const FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", 
 // people: the network's opers/bots/realnames lists. Unused here, but lines read
 // signals, so @preact/signals redraws them only when their props change: a
 // badge or real name learned after a line was drawn must reach it this way.
+// STATUSMSG (@#chan, +#chan): a message or action only some of the channel
+// sees; marked so a reply in the open channel isn't a surprise.
+function StatusTo({ m }) {
+	if (!m.target) return null;
+	return <span class="statusmsg-target" title={tx("Only members with {prefix} or higher see this", { prefix: m.target.replace(/[#&!+].*$/, "") || m.target[0] })}>{m.target} </span>;
+}
+
 function Line({ m, cont, people }) {
 	const chat = CHAT.includes(m.type);
 	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} people={people} />;
@@ -102,12 +109,12 @@ function Line({ m, cont, people }) {
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span><span class="text">{fmt(m.text)}</span></>; break;
+		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span><span class="text"><StatusTo m={m} />{fmt(m.text)}</span></>; break;
 		case "notice":
 			// WeeChat 4.8+: -nick- / -nick:@#channel- in the prefix; server notices as "-- server: text"
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
 			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}{m.target && <span class="notice-target">:{m.target}</span>}-</span></span><span class="text">{fmt(m.text)}</span></>; break;
-		case "action": body = <><span class="from">*</span><span class="text">{nick} {fmt(m.text)}</span></>; break;
+		case "action": body = <><span class="from">*</span><span class="text"><StatusTo m={m} />{nick} {fmt(m.text)}</span></>; break;
 		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
@@ -220,7 +227,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
 				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
-				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
+				<span class="text"><StatusTo m={m} />{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />
 			</div>

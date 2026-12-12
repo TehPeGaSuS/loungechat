@@ -460,6 +460,7 @@
 	"On connect": "On connect",
 	"One-time download": "One-time download",
 	"Only in #channels (optional)": "Only in #channels (optional)",
+	"Only members with {prefix} or higher see this": "Only members with {prefix} or higher see this",
 	"Only the first message of each sender is kept (the rest are dropped, like query_blocker.pl) and shown in the server buffer and the buffer you're in. Writing to someone allows them; {allow}, {unallow} and {list} (list) work too. Also from the network's right-click menu.": "Only the first message of each sender is kept (the rest are dropped, like query_blocker.pl) and shown in the server buffer and the buffer you're in. Writing to someone allows them; {allow}, {unallow} and {list} (list) work too. Also from the network's right-click menu.",
 	"Open": "Open",
 	"Open {plugin}'s page ↗": "Open {plugin}'s page ↗",
