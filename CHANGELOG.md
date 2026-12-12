@@ -204,6 +204,9 @@ LoungeChat 0.2.1 (unreleased)
   dimmed beside the nick, IRCCloud style, once the network has told
   LoungeChat (on join with extended-join, WHO, WHOIS or SETNAME). Settings →
   Appearance → Show real names turns it off (suggested by Koragg).
+* **Unread counts setting**: show the numbers in the sidebar for all
+  channels, not for muted ones, or none; mentions always count (suggested
+  by Koragg).
 
 ### Fixes:
 

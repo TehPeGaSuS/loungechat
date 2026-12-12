@@ -5,8 +5,17 @@ import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 import { rawOpen, RawItem } from "./rawlog.jsx";
+import { settings } from "./settings.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
+
+// showCount: the unread number per Settings → Unread counts; mentions always
+// count (unless muted, where they never did).
+function showCount(buf) {
+	const m = settings.value.unreadCounts || "all";
+	if (buf.highlights > 0 && !buf.muted) return true;
+	return m === "all" || (m === "unmuted" && !buf.muted);
+}
 
 function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
@@ -31,7 +40,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
 			{lobby && !net.connected && <span title={t("Disconnected")}><Icon name="disconnect" class="state" /></span>}
 			{buf.kind === "channel" && !buf.joined && <span title={t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
-			{buf.unread > 0 && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
+			{buf.unread > 0 && showCount(buf) && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
 			{lobby && !filtering ? (
 				<button class={`add-channel ${ui.value.joinFor === net.id ? "opened" : ""}`} title={t("Join a channel…")}
 					onClick={(e) => { e.stopPropagation(); ui.value = { ...ui.value, joinFor: ui.value.joinFor === net.id ? null : net.id }; }}>

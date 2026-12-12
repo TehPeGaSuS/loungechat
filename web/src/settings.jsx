@@ -20,6 +20,7 @@ export const DEFAULTS = {
 	timeSide: "left", // "left" | "right" (IRCCloud)
 	use12hClock: false,
 	statusMessages: "condensed", // shown | condensed | hidden
+	unreadCounts: "all", // all | unmuted | none: unread numbers in the sidebar (highlights always count)
 	showIgnored: false, // show ignored users' lines (greyed) instead of a "N ignored messages" marker
 	media: true, // auto-expand image/video/audio previews
 	links: true, // auto-expand page and text-file previews
@@ -251,6 +252,13 @@ function Appearance() {
 				))}
 			</div>
 			<Toggle k="showIgnored" label={t("Show ignored messages")} desc={t("Show lines from ignored users greyed out instead of hiding them behind a marker (handy for channel operators)")} />
+			<h2>{t("Unread counts")}</h2>
+			<p class="setting-desc">{t("Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.")}</p>
+			<div class="segmented">
+				{[["all", t("Show all")], ["unmuted", t("Not for muted")], ["none", t("Hide")]].map(([v, l]) => (
+					<button key={v} class={(s.unreadCounts || "all") === v ? "selected" : ""} onClick={() => setSetting("unreadCounts", v)}>{l}</button>
+				))}
+			</div>
 			<h2>{t("Visual aids")}</h2>
 			<Toggle k="coloredNicks" label={t("Enable colored nicknames")} desc={t("Assign a unique color to each nickname in chat")} />
 			<Toggle k="autocomplete" label={t("Enable autocomplete")} desc={t("Complete nicknames with Tab")} />
