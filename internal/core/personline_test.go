@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/irc.v4"
 
@@ -368,4 +369,65 @@ func TestChannelURLNumeric(t *testing.T) {
 	if !found {
 		t.Fatal("PRIVMSG @#c must go to #c, marked with its @#c target")
 	}
+}
+
+func TestAutoAwayGrace(t *testing.T) {
+	old := awayGrace
+	awayGrace = 80 * time.Millisecond
+	defer func() { awayGrace = old }()
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, err := m.User(usr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := u.net(cfg.ID)
+	q := make(chan string, 20)
+	n.mu.Lock()
+	n.connected, n.outq = true, q
+	n.mu.Unlock()
+	on := true
+	c := u.Attach("1.2.3.4") // a browser is here before auto-away is switched on
+	u.applySettings(ServerSettings{AutoAway: &on})
+	sent := func(wait time.Duration) []string {
+		var out []string
+		deadline := time.After(wait)
+		for {
+			select {
+			case l := <-q:
+				out = append(out, l)
+			case <-deadline:
+				return out
+			}
+		}
+	}
+	if got := sent(50 * time.Millisecond); len(got) != 0 {
+		t.Fatalf("attached: sent %q, want nothing", got)
+	}
+	// a reload: the tab goes and comes back within the grace period
+	u.Detach(c)
+	c = u.Attach("1.2.3.4")
+	if got := sent(200 * time.Millisecond); len(got) != 0 {
+		t.Fatalf("reload: sent %q, want nothing (no away/back flicker)", got)
+	}
+	// really gone: away after the grace period, not before
+	u.Detach(c)
+	if got := sent(30 * time.Millisecond); len(got) != 0 {
+		t.Fatalf("within the grace period: sent %q", got)
+	}
+	if got := sent(200 * time.Millisecond); len(got) != 1 || got[0] != "AWAY :Away" {
+		t.Fatalf("after the grace period: sent %q, want [AWAY :Away]", got)
+	}
+	// back: unaway once
+	c = u.Attach("1.2.3.4")
+	if got := sent(50 * time.Millisecond); len(got) != 1 || got[0] != "AWAY" {
+		t.Fatalf("back: sent %q, want [AWAY]", got)
+	}
+	u.Detach(c)
 }

@@ -6,6 +6,7 @@ import (
 	"log"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ServerSettings are the per-user settings the server itself acts on. The
@@ -148,7 +149,12 @@ func (u *UserState) applySettings(ss ServerSettings) {
 	case old != "" && away == "":
 		go u.clearAway() // switched off: don't leave anyone marked away
 	case away != old:
-		go u.updateAway()
+		go func() { // a new message: send it again where we're away
+			u.awayMu.Lock()
+			u.awaySet = nil
+			u.awayMu.Unlock()
+			u.updateAway()
+		}()
 	}
 }
 
@@ -178,11 +184,40 @@ func (u *UserState) updateAway() {
 			continue
 		}
 		if attached {
-			n.send("AWAY")
-		} else {
+			if u.awaySet[n] { // only undo our own away, not one set with /away
+				n.send("AWAY")
+				delete(u.awaySet, n)
+			}
+		} else if !u.awaySet[n] {
 			n.send("AWAY :" + msg)
+			if u.awaySet == nil {
+				u.awaySet = map[*NetConn]bool{}
+			}
+			u.awaySet[n] = true
 		}
 	}
+}
+
+// awayGrace: how long nobody may be attached before auto-away. Covers a
+// LoungeChat restart (networks reconnect before the browsers do) and a tab
+// reloading, which used to show others "away" then "back" seconds apart.
+var awayGrace = 60 * time.Second
+
+// awaySoon sets auto-away after awayGrace if still nobody is attached.
+func (u *UserState) awaySoon() {
+	u.mu.Lock()
+	if u.awayT != nil {
+		u.awayT.Stop()
+	}
+	u.awayT = time.AfterFunc(awayGrace, u.updateAway)
+	u.mu.Unlock()
+}
+
+// awayForgetNet: a network reconnected, so the server no longer has us away.
+func (u *UserState) awayForgetNet(n *NetConn) {
+	u.awayMu.Lock()
+	delete(u.awaySet, n)
+	u.awayMu.Unlock()
 }
 
 func (u *UserState) hasClients() bool {
@@ -200,13 +235,18 @@ func (u *UserState) ircClient(delta int) {
 	after := len(u.clients)+u.ircN > 0
 	u.mu.Unlock()
 	if before != after {
-		go u.updateAway()
+		if after {
+			go u.updateAway()
+		} else {
+			u.awaySoon()
+		}
 	}
 }
 
 func (u *UserState) clearAway() {
 	u.awayMu.Lock()
 	defer u.awayMu.Unlock()
+	u.awaySet = nil
 	for _, n := range u.netList() {
 		n.mu.Lock()
 		connected := n.connected

@@ -199,6 +199,8 @@ type UserState struct {
 	ircN     int                        // IRC clients attached through the listener (count as "here")
 	avatar   *string                    // own avatar URL, cached (nil = not loaded)
 	awayMu   sync.Mutex                 // serialises auto-away decisions + sends (never held with n.mu)
+	awaySet  map[*NetConn]bool          // networks auto-away marked away (under awayMu)
+	awayT    *time.Timer                // pending auto-away after the grace period (under mu)
 	focused  map[*Client]time.Time      // windows that reported focus, and when
 	rawSubs  map[*Client]map[int64]bool // raw log windows open, by network
 	pushQ    chan pushPayload           // push worker queue
@@ -236,7 +238,7 @@ func (u *UserState) Attach(ip string) *Client {
 	u.clients[c] = struct{}{}
 	u.mu.Unlock()
 	if first {
-		u.updateAway()
+		u.updateAway() // back now; a pending away is dropped by its own check
 	}
 	return c
 }
@@ -251,7 +253,7 @@ func (u *UserState) Detach(c *Client) {
 	u.mu.Unlock()
 	c.close()
 	if last {
-		u.updateAway()
+		u.awaySoon()
 	}
 }
 

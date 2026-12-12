@@ -231,6 +231,10 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Auto-away set you away and back again seconds apart after a LoungeChat
+  restart (networks reconnect before the browsers do) or a tab reload. It
+  now waits a minute with nobody attached, and only undoes an away it set
+  itself (reported by Koragg).
 * Messages and actions sent only to a channel's ops or voiced (`@#chan`,
   `+#chan`: STATUSMSG) looked like ordinary channel messages; they're now
   marked IRCCloud-style with the rank they were sent to (`@Ops`,

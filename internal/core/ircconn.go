@@ -736,9 +736,14 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.servName = m.Prefix.Name
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
-		if r := n.u.highlightRules(); r.away != "" && !n.u.hasClients() {
-			n.conn.Writef("AWAY :%s", r.away)
-		}
+		// a new connection isn't away; with nobody attached, auto-away after
+		// the grace period (after a restart the browsers are still reconnecting)
+		go func(u *UserState) {
+			u.awayForgetNet(n)
+			if u.highlightRules().away != "" && !u.hasClients() {
+				u.awaySoon()
+			}
+		}(n.u)
 		n.avatars = map[string]string{}
 		n.metadataStart()
 		conn := true

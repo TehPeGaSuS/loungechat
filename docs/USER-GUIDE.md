@@ -265,7 +265,10 @@ always shows them greyed out (handy for channel operators).
 
 **Settings → General → Away:** *Set me away when I'm not connected* (off by
 default) marks you away on every network while no browser or IRC client is
-attached, with your own message, and back when one connects.
+attached, with your own message, and back when one connects. It waits a
+minute first, so reloading a tab or restarting LoungeChat doesn't show
+others "away" and "back" seconds apart; an `/away` you set yourself is left
+alone.
 
 ## Leaving
 
