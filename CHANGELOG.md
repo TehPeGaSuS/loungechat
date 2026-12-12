@@ -206,6 +206,9 @@ LoungeChat 0.2.1 (unreleased)
   Appearance → Show real names turns it off (suggested by Koragg).
 
 ### Fixes:
+
+* Changing a network's real name no longer reconnects on servers with IRCv3
+  setname; it is sent with SETNAME instead (reported by Koragg).
 * `lc<id>` idents (`[identd] ident = "id"`) no longer give anyone this
   instance's user's avatar: another LoungeChat's `lc1`, or anyone choosing
   that ident, showed user 1's picture. The ident is now believed only when

@@ -497,16 +497,31 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		return err
 	}
 	reconnect := cfg.Host != old.Host || cfg.Port != old.Port || cfg.TLS != old.TLS || cfg.TLSInsecure != old.TLSInsecure || cfg.Username != old.Username ||
-		cfg.Realname != old.Realname || cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
+		cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
 	n.mu.Lock()
 	*n.cfg = cfg
+	// a new real name goes out with SETNAME where the server has it (IRCv3
+	// setname); elsewhere only a reconnect changes it
+	setname := cfg.Realname != old.Realname && n.connected && n.caps["setname"]
+	if cfg.Realname != old.Realname && !setname {
+		reconnect = true
+	}
 	n.mu.Unlock()
 	if reconnect && n.running() {
 		n.stop("Reconnecting")
 		n.start()
-	} else if cfg.Nick != old.Nick {
+		return u.networkUpdated(n)
+	}
+	if setname {
+		n.send("SETNAME :" + cfg.Realname)
+	}
+	if cfg.Nick != old.Nick {
 		n.send("NICK " + cfg.Nick)
 	}
+	return u.networkUpdated(n)
+}
+
+func (u *UserState) networkUpdated(n *NetConn) error {
 	info := n.info()
 	u.broadcast(Event{Type: "network_update", Network: &info})
 	return nil
