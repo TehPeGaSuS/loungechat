@@ -222,6 +222,10 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* The emoji picker was empty on instances served over plain `http://`
+  (other than localhost): static files now carry an ETag, so the picker no
+  longer needs `crypto.subtle`, which browsers only offer over HTTPS
+  (reported by Koragg).
 * Changing a network's real name no longer reconnects on servers with IRCv3
   setname; it is sent with SETNAME instead (reported by Koragg).
 * `lc<id>` idents (`[identd] ident = "id"`) no longer give anyone this

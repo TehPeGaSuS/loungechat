@@ -321,6 +321,15 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			// the file name carries the content hash. The emoji picker needs
+			// an ETag: without one it hashes the data with crypto.subtle,
+			// which browsers only offer over HTTPS, and stays empty on http://
+			etag := `"` + path.Base(r.URL.Path) + `"`
+			w.Header().Set("ETag", etag)
+			if r.Header.Get("If-None-Match") == etag {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
