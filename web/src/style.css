@@ -204,8 +204,8 @@ body.menu-open #sidebar { display: flex; }
 
 .channel-list-item .name:has(+ .tls-state) { flex: 0 1 auto; mask-image: none; text-overflow: ellipsis; }
 .channel-list-item .net-icon { width: 16px; height: 16px; flex: none; object-fit: contain; border-radius: 3px; margin-right: 6px; }
-.channel-list-item .tls-state { display: inline-flex; flex: none; margin: 0 auto 0 4px; }
-.channel-list-item .tls-state .icon { width: 12px; height: 12px; }
+.channel-list-item .tls-state { display: inline-flex; flex: none; margin: 0 auto 0 6px; opacity: 1; }
+.channel-list-item .tls-state .icon { width: 16px; height: 16px; }
 .channel-list-item.is-muted { opacity: .5; }
 .channel-list-item .state { width: 14px; height: 14px; opacity: .85; }
 .collapse-network { width: 26px; height: 22px; display: grid; place-items: center; opacity: .55; transition: opacity .15s; }

@@ -51,7 +51,6 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{lobby && <TLSState net={net} />}
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
-			{lobby && !net.connected && <span title={t("Disconnected")}><Icon name="disconnect" class="state" /></span>}
 			{buf.kind === "channel" && !buf.joined && <span title={t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
 			{buf.unread > 0 && showCount(buf) && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
 			{lobby && !filtering ? (
