@@ -214,8 +214,9 @@ LoungeChat 0.2.1 (unreleased)
   user list and on their nick card, from LoungeChat's WHO on join (the `*`
   flag) and WHOIS (313).
 * **Unread counts setting**: show the numbers in the sidebar for all
-  channels, not for muted ones, or none; mentions always count (suggested
-  by Koragg).
+  channels, not for muted ones, as dots (a coloured dot for mentions, as
+  TheLounge's custom-CSS recipe does), or none; mentions always count
+  (suggested by Koragg).
 * **Network icons**: a network that advertises its icon (IRCv3
   `draft/ICON`, e.g. UnrealIRCd's `set::network-icon`) shows it, text-sized,
   before its name in the sidebar. Loaded through the image proxy; SVG icons

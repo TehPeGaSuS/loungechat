@@ -758,5 +758,6 @@
 	"Not connected": "Não está ligado",
 	"Encrypted, but the server certificate isn't checked: an impostor could be in the middle": "Encriptado, mas o certificado do servidor não está a ser verificado: pode haver um impostor a interceptar a ligação",
 	"Connecting…": "A ligar…",
-	"IRC operator": "Operador de IRC"
+	"IRC operator": "Operador de IRC",
+	"Dots": "Pontos"
 }

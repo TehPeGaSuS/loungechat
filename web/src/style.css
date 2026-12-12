@@ -216,6 +216,7 @@ body.menu-open #sidebar { display: flex; }
 .collapse-network .icon { transition: transform .2s; }
 .network.collapsed .collapse-network .icon { transform: rotate(-90deg); }
 .badge { flex: none; font-size: 11px; font-weight: 600; line-height: 1; padding: 4px 7px; border-radius: 99px; background: var(--badge-bg); color: var(--badge-fg); }
+.badge.dot { width: 10px; height: 10px; padding: 0; }
 .badge.highlight { background: var(--badge-hl-bg); color: var(--badge-hl-fg); }
 .channel-list-item .close, .channel-list-item .add-channel {
 	width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; opacity: .45; transition: opacity .15s, transform .2s;

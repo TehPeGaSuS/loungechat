@@ -15,7 +15,7 @@ const badge = (n) => (n > 999 ? "999+" : n);
 function showCount(buf) {
 	const m = settings.value.unreadCounts || "all";
 	if (buf.highlights > 0 && !buf.muted) return true;
-	return m === "all" || (m === "unmuted" && !buf.muted);
+	return m === "all" || m === "dots" || (m === "unmuted" && !buf.muted);
 }
 
 // TLSState: the icon after a network's name, one colour each. Shields mean
@@ -53,7 +53,10 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
 			{buf.kind === "channel" && !buf.joined && <span title={t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
-			{buf.unread > 0 && showCount(buf) && <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>}
+			{buf.unread > 0 && showCount(buf) && (settings.value.unreadCounts === "dots"
+				// TheLounge's custom-CSS trick as a setting: a dot, coloured for mentions
+				? <span class={`badge dot ${buf.highlights && !buf.muted ? "highlight" : ""}`} title={String(buf.highlights || buf.unread)} />
+				: <span class={`badge ${buf.highlights && !buf.muted ? "highlight" : ""}`}>{badge(buf.highlights || buf.unread)}</span>)}
 			{lobby && !filtering ? (
 				<button class={`add-channel ${ui.value.joinFor === net.id ? "opened" : ""}`} title={t("Join a channel…")}
 					onClick={(e) => { e.stopPropagation(); ui.value = { ...ui.value, joinFor: ui.value.joinFor === net.id ? null : net.id }; }}>
