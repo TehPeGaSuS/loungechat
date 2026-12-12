@@ -175,6 +175,9 @@ func textLogBody(m *store.Message, rank string) string {
 	case "nick":
 		return "*** " + nick + " is now known as " + text
 	case "topic":
+		if text == "" {
+			return "*** " + nick + " cleared the topic"
+		}
 		return "*** " + nick + " changed the topic to: " + text
 	case "mode":
 		return "*** " + nick + " sets mode " + text

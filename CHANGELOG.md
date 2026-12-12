@@ -231,6 +231,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* A cleared topic showed as "changed the topic to:" with nothing after it;
+  it now reads "cleared the topic". `/topic -clear` clears it (as in
+  WeeChat), and so does emptying the topic in the channel header.
 * A channel's URL (numeric 328, sent on join by DALnet and others) went to
   the server buffer; it's now shown in the channel (reported by Koragg).
 * Ignoring someone no longer hides their joins, parts, quits, nick changes,

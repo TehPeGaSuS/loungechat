@@ -142,7 +142,7 @@ shortcuts, every command and the version.
 | `/msg <nick> <text>`, `/query <nick>` (`/q`) | Private message; open a query. |
 | `/notice <target> <text>` | Notice. |
 | `/join <#chan> [key]` (`/j`), `/part [reason]` (`/leave`), `/close` | Channels. |
-| `/topic [text]`, `/mode …`, `/invite <nick>`, `/kick <nick> [reason]` | |
+| `/topic [text \| -clear]`, `/mode …`, `/invite <nick>`, `/kick <nick> [reason]` | |
 | `/op`, `/deop`, `/voice`, `/devoice <nick…>` | |
 | `/banlist`, `/list` | |
 | `/whois <nick>` (`/wi`), `/wii <nick>` | User information; `/wii` asks their server too, for idle and sign-on time. In a query the nick can be left out. Where the reply goes is set in **Settings → General → WHOIS replies**: a popup only (default, like IRCCloud), a query with them, or the popup plus the lines in the server buffer. |

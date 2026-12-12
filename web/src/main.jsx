@@ -119,7 +119,7 @@ function Line({ m, cont, people }) {
 			break;
 		}
 		case "nick": body = <><span class="from">•</span><span class="text">{tx("{nick} is now known as {newnick}", { nick, newnick: <span class="nick" data-nick={m.text} style={colour(m.text)}>{m.text}</span> })}</span></>; break;
-		case "topic": body = <><span class="from">•</span><span class="text">{tx("{nick} changed the topic to: {topic}", { nick, topic: formatIRC(m.text) })}</span></>; break;
+		case "topic": body = <><span class="from">•</span><span class="text">{m.text ? tx("{nick} changed the topic to: {topic}", { nick, topic: formatIRC(m.text) }) : tx("{nick} cleared the topic", { nick })}</span></>; break;
 		case "whois": body = <><span class="from status-mark">--</span><span class="text">[<span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>] {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
 		case "mode": body = <><span class="from">•</span><span class="text">{tx("{nick} sets mode {modes}", { nick, modes: m.text })}</span></>; break;
@@ -1040,7 +1040,7 @@ function Topic({ buf }) {
 			<input class="topic-input" defaultValue={buf.topic || ""} placeholder={t("Set channel topic")} autofocus
 				ref={(el) => el && setTimeout(() => el.focus())}
 				onKeyDown={(e) => {
-					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: "/topic " + e.target.value }); stop(); }
+					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: e.target.value.trim() ? "/topic " + e.target.value : "/topic -clear" }); stop(); }
 					else if (e.key === "Escape") stop();
 				}} onBlur={stop} />
 		);

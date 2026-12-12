@@ -582,7 +582,6 @@
 	"Show IRCCloud avatars": "Mostrar avatares do IRCCloud",
 	"Show lines from ignored users greyed out instead of hiding them behind a marker (handy for channel operators)": "Mostrar as linhas de utilizadores ignorados a cinzento em vez de as ocultar atrás de um marcador (útil para operadores de canal)",
 	"Show MOTD": "Mostrar MOTD",
-	"Show or set the topic": "Mostrar ou definir o tópico",
 	"Show preview": "Mostrar pré-visualização",
 	"Show seconds alongside hours and minutes in message timestamps": "Mostrar os segundos junto das horas e minutos nas horas das mensagens",
 	"Show seconds in timestamp": "Mostrar segundos nas horas",
@@ -760,5 +759,7 @@
 	"Connecting…": "A ligar…",
 	"IRC operator": "Operador de IRC",
 	"Dots": "Pontos",
-	"Channel URL: {url}": "URL do canal: {url}"
+	"Channel URL: {url}": "URL do canal: {url}",
+	"Show, set or clear the topic": "Mostrar, definir ou apagar o tópico",
+	"{nick} cleared the topic": "{nick} apagou o tópico"
 }

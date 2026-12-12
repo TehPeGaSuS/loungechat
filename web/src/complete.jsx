@@ -16,7 +16,7 @@ export const COMMANDS = [
 	["join", "<#channel> [key]", N_("Join a channel")],
 	["part", "[reason]", N_("Leave this channel")],
 	["close", "", N_("Close this buffer")],
-	["topic", "[text]", N_("Show or set the topic")],
+	["topic", "[text | -clear]", N_("Show, set or clear the topic")],
 	["nick", "<new nick>", N_("Change your nick")],
 	["whois", "<nick>", N_("User information")],
 	["wi", "<nick>", N_("Alias of /whois")],

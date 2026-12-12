@@ -205,6 +205,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			n.mu.Unlock()
 			return n.send("TOPIC " + b.Name)
 		}
+		if args == "-clear" { // WeeChat's /topic -clear
+			args = ""
+		}
 		return n.send("TOPIC " + b.Name + " :" + args)
 	case "nick":
 		if err := needArgs("<newnick>"); err != nil {

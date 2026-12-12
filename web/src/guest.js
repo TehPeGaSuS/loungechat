@@ -682,7 +682,7 @@ class Guest {
 			case "close": this.close(b); return;
 			case "topic":
 				if (!here) return;
-				this.raw(args ? `TOPIC ${here} :${args}` : `TOPIC ${here}`);
+				this.raw(args === "-clear" ? `TOPIC ${here} :` : args ? `TOPIC ${here} :${args}` : `TOPIC ${here}`); // -clear: WeeChat's
 				return;
 			case "op": case "deop": case "voice": case "devoice": {
 				if (!here || !a.length) return;
