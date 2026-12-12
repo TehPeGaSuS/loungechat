@@ -20,7 +20,7 @@ export const menu = signal(null); // {x, y, items}
 // they have one), nick, (user@host), real name and account.
 // Oper: an IRC operator's badge (user list, nick card).
 export function Oper({ nick, net }) {
-	return net?.opers?.includes(nick?.toLowerCase()) ? <span class="oper-badge" title={t("IRC operator")}><Icon name="userShield" size={13} /></span> : null;
+	return net?.opers?.includes(nick?.toLowerCase()) ? <span class="oper-badge" title={t("IRC operator")}><Icon name="userShield" size={16} /></span> : null;
 }
 
 function UserCard({ net, nick }) {
