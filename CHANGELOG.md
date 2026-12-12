@@ -213,7 +213,9 @@ LoungeChat 0.2.1 (unreleased)
 * **IRC operator badge**: a small shield after an IRC operator's nick in the
   user list and on their nick card, from LoungeChat's WHO on join (the `*`
   flag), WHOIS (313) and the IRCv3 `draft/oper` message tag (oper-tag, e.g.
-  the third/oper-tag module for UnrealIRCd).
+  the third/oper-tag module for UnrealIRCd). Networks with an oper prefix
+  (`!`, e.g. InspIRCd's operprefix) list them in their own
+  "Opers" group, at the top, in magenta (suggested by Koragg).
 * **Unread counts setting**: show the numbers in the sidebar for all
   channels, not for muted ones, as dots (a coloured dot for mentions, as
   TheLounge's custom-CSS recipe does), or none, which looks like IRCCloud:

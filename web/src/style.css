@@ -808,12 +808,14 @@ img.viewer-media { cursor: zoom-out; }
  * res/values/colors.xml + themes, Apache-2.0), light and dark sets. */
 .userlist .names.grouped { padding: 0 0 6px; }
 .userlist .user-group { --strip: #D9E7FF; --strip-text: #666666; }
+.userlist .user-group[data-rank="ircop"] { --strip: #FBE3F1; --strip-text: #A8166E; } /* "!" (e.g. InspIRCd operprefix): magenta, between halfop orange and admin violet */
 .userlist .user-group[data-rank="owner"] { --strip: #FFFFD1; --strip-text: #E7AA00; }
 .userlist .user-group[data-rank="admin"] { --strip: #EDCCFF; --strip-text: #6500A5; }
 .userlist .user-group[data-rank="operator"] { --strip: #FEF2F2; --strip-text: #BA1719; }
 .userlist .user-group[data-rank="halfop"] { --strip: #FFFAF2; --strip-text: #B55900; }
 .userlist .user-group[data-rank="voice"] { --strip: #F4FFED; --strip-text: #25B100; }
 html[data-scheme="dark"] .userlist .user-group { --strip: #2b3854; --strip-text: #88b2dd; }
+html[data-scheme="dark"] .userlist .user-group[data-rank="ircop"] { --strip: #6b2a52; --strip-text: #ff9ed6; }
 html[data-scheme="dark"] .userlist .user-group[data-rank="owner"] { --strip: #6b5814; --strip-text: #ffebb4; }
 html[data-scheme="dark"] .userlist .user-group[data-rank="admin"] { --strip: #553384; --strip-text: #c872ff; }
 html[data-scheme="dark"] .userlist .user-group[data-rank="operator"] { --strip: #843e3e; --strip-text: #f4a9aa; }
@@ -831,11 +833,13 @@ html[data-scheme="dark"] .userlist .user-group[data-rank="voice"] { --strip: #33
 /* IRCCloud style ------------------------------------------------------ */
 /* Rank symbol before nicks in messages, in IRCCloud's rank colours. */
 :is(.line, .input-nick, .userlist) .rank { font-weight: 700; margin-right: 1px; color: var(--rank, var(--muted)); }
+:is(.line, .input-nick, .userlist) .rank[data-rank="ircop"] { --rank: #A8166E; }
 :is(.line, .input-nick, .userlist) .rank[data-rank="owner"] { --rank: #E7AA00; }
 :is(.line, .input-nick, .userlist) .rank[data-rank="admin"] { --rank: #6500A5; }
 :is(.line, .input-nick, .userlist) .rank[data-rank="operator"] { --rank: #BA1719; }
 :is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #B55900; }
 :is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #25B100; }
+html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="ircop"] { --rank: #ff9ed6; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="owner"] { --rank: #ffd75e; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="admin"] { --rank: #c872ff; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="operator"] { --rank: #f4a9aa; }

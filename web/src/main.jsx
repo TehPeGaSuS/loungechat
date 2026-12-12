@@ -77,7 +77,7 @@ function peopleKey(net) {
 	return nk;
 }
 let lineRanks = new Map(); // folded nick → highest prefix symbol in the buffer being rendered
-const RANK_OF = { "~": "owner", "&": "admin", "@": "operator", "%": "halfop", "+": "voice" };
+const RANK_OF = { "!": "ircop", "~": "owner", "&": "admin", "@": "operator", "%": "halfop", "+": "voice" };
 // Rank: the nick's channel prefix (~ & @ % +) in its rank colour, as IRCCloud shows it.
 function Rank({ nick }) {
 	const p = lineRanks.get(nick?.toLowerCase());
@@ -658,7 +658,7 @@ function UserList({ buf, net }) {
 // Rank groups for the user list (IRCCloud style, as in ptirc-webchat):
 // one per prefix the network has (ISUPPORT PREFIX), highest first, then
 // everyone else. Empty groups are left out.
-const RANK_NAMES = { "~": ["owner", t("Owners")], "&": ["admin", t("Admins")], "@": ["operator", t("Ops")], "%": ["halfop", t("Halfops")], "+": ["voice", t("Voiced")] };
+const RANK_NAMES = { "!": ["ircop", "Opers"], "~": ["owner", t("Owners")], "&": ["admin", t("Admins")], "@": ["operator", t("Ops")], "%": ["halfop", t("Halfops")], "+": ["voice", t("Voiced")] };
 function rankGroups(users, net) {
 	const syms = net?.prefixSyms || "~&@%+";
 	const groups = [...syms].map((sym) => ({ sym, rank: RANK_NAMES[sym]?.[0] || "other", label: RANK_NAMES[sym]?.[1] || sym, users: [] }));
