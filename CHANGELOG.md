@@ -212,7 +212,8 @@ LoungeChat 0.2.1 (unreleased)
   Appearance → Show real names turns it off (suggested by Koragg).
 * **IRC operator badge**: a small shield after an IRC operator's nick in the
   user list and on their nick card, from LoungeChat's WHO on join (the `*`
-  flag) and WHOIS (313).
+  flag), WHOIS (313) and the IRCv3 `draft/oper` message tag (oper-tag, e.g.
+  the third/oper-tag module for UnrealIRCd).
 * **Unread counts setting**: show the numbers in the sidebar for all
   channels, not for muted ones, as dots (a coloured dot for mentions, as
   TheLounge's custom-CSS recipe does), or none, which looks like IRCCloud:

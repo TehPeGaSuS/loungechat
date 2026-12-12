@@ -8,7 +8,7 @@ import { t, getLanguage } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag"];
 const fold = (s) => (s || "").toLowerCase();
 const strip = (s) => s.replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-fA-F]{6}(,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/g, "");
 
@@ -240,6 +240,11 @@ class Guest {
 		const self = fold(from) === fold(this.nick);
 		const ts = m.tags.time ? Date.parse(m.tags.time) || Date.now() : Date.now();
 		const srv = this.buffers.get("*");
+		// IRCv3 oper-tag: messages from IRC operators carry draft/oper
+		if (from && ("draft/oper" in m.tags || "oper" in m.tags) && !(this.opers ||= new Set()).has(fold(from))) {
+			this.opers.add(fold(from));
+			deliver({ type: "oper", networkId: NET, nick: from, connected: true });
+		}
 		const p = (i) => m.params[i] ?? "";
 		const last = m.params[m.params.length - 1] ?? "";
 		if (m.prefix?.user) this.setHost(from, m.prefix.user + "@" + m.prefix.host);

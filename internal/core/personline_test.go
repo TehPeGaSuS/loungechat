@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"path/filepath"
+	"sort"
 	"testing"
 
 	"gopkg.in/irc.v4"
@@ -294,6 +295,7 @@ func TestOpers(t *testing.T) {
 		":alice!~a@h NICK :alicia",
 		":srv 354 me 152 ~c h carol G* * :Carol",
 		":carol!~c@h QUIT :bye",
+		"@draft/oper :dave!~d@h PRIVMSG #c :hi", // IRCv3 oper-tag
 	} {
 		msg, err := irc.ParseMessage(l)
 		if err != nil {
@@ -302,7 +304,8 @@ func TestOpers(t *testing.T) {
 		n.handle(msg)
 	}
 	got := n.info().Opers
-	if len(got) != 1 || got[0] != "alicia" {
-		t.Fatalf("opers = %q, want [alicia]", got)
+	sort.Strings(got)
+	if len(got) != 2 || got[0] != "alicia" || got[1] != "dave" {
+		t.Fatalf("opers = %q, want [alicia dave]", got)
 	}
 }

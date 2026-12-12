@@ -24,7 +24,7 @@ import (
 
 var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathistory", "away-notify", "chghost", "multi-prefix",
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
-	"draft/metadata", "draft/metadata-notify-2",
+	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
 	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor"}
 
@@ -576,6 +576,11 @@ func (n *NetConn) handle(m *irc.Message) {
 	t := msgTime(m)
 	srv := n.buffers["*"]
 	n.noteHost(m.Prefix)
+	if _, ok := m.Tags["draft/oper"]; ok && from != "" { // IRCv3 oper-tag
+		n.setOper(from, true)
+	} else if _, ok := m.Tags["oper"]; ok && from != "" {
+		n.setOper(from, true)
+	}
 	n.curIgn, n.curFrom = "", from
 	if !self && m.Prefix != nil && m.Prefix.User != "" {
 		// an ignore hides what someone says, not where they are: joins,
