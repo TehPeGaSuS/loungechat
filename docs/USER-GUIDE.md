@@ -292,8 +292,12 @@ IRCCloud picture.
 
 LoungeChat users work the same way when the admin sets `[identd] ident = "id"`:
 they connect as `lc<id>`, and their profile picture shows up for other
-LoungeChat users on the same instance automatically, with no setting. Other
-webchats can show it from `/avatar-redirect/<id>` on the instance.
+LoungeChat users on the same instance automatically, with no setting. Since
+anyone can pick that ident (and another instance's user 1 is `lc1` too),
+LoungeChat only believes it when the nick on that server really is that
+user of this instance right now; everyone else's avatars come from IRCv3
+metadata, which LoungeChat always publishes where the network supports it.
+Other webchats can show it from `/avatar-redirect/<id>` on the instance.
 
 ## Notifications and highlights
 

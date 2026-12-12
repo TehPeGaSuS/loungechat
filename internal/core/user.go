@@ -589,6 +589,7 @@ type Manager struct {
 	guestTry            atomic.Uint32 // rotates server addresses for GuestRelay
 	guestSecret         []byte        // see guestKey
 	textlog             *textLog      // [logs] text (nil = off)
+	live                sync.Map      // "server\x00folded nick" → user id, for every connected network
 
 	plugins map[string]*pluginProc
 }

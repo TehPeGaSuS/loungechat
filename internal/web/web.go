@@ -184,6 +184,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /avatar-redirect/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 		url := ""
+		q := r.URL.Query()
+		verify := q.Has("nick")
+		if verify { // ?network=<public network>&nick=: only if that nick there is this user right now
+			host := ""
+			for _, pn := range s.cfg.Public.Networks {
+				if pn.Name == q.Get("network") {
+					host = pn.Host
+				}
+			}
+			if live, ok := s.mgr.LiveUser(host, q.Get("nick")); host == "" || !ok || live != id {
+				err = errors.New("not this instance's user")
+			}
+		}
 		if err == nil {
 			url = s.st.Avatar(r.Context(), id)
 		}
@@ -191,7 +204,11 @@ func (s *Server) Handler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if verify {
+			w.Header().Set("Cache-Control", "no-store") // nicks change hands
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		http.Redirect(w, r, url, http.StatusFound)
 	})

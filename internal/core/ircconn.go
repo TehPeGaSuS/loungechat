@@ -56,6 +56,7 @@ type NetConn struct {
 	conn         *irc.Conn
 	raw          transport
 	connected    bool
+	liveKey      string // our entry in Manager.live ("" = none)
 	quitting     bool // stop() sent QUIT: don't reconnect when the server closes
 	nick         string
 	caps         map[string]bool
@@ -270,6 +271,7 @@ func (n *NetConn) setDisconnected(err error) {
 	}
 	n.connected = false
 	n.conn = nil
+	n.setLive(false)
 	for _, b := range n.buffers {
 		if b.Kind == "channel" {
 			clear(b.Users)
@@ -691,6 +693,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.nick = m.Param(0)
 		n.connected = true
 		n.welcomed = true
+		n.setLive(true)
 		if n.connIP != "" && n.connIP != n.lastIP {
 			n.lastIP = n.connIP
 			id, ip := n.cfg.ID, n.connIP
@@ -845,6 +848,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.keepnick(from, newNick, self)
 		if self {
 			n.nick = newNick
+			n.setLive(true)
 			if n.wantNick != "" && fold(newNick) == fold(n.wantNick) {
 				n.wantNick = ""
 				if n.cfg.Nick != newNick {

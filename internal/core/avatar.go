@@ -157,8 +157,46 @@ func irccloudAvatar(ident string) string {
 }
 
 // LoungeChat users connect with lc<user id> when [identd] ident = "id"; this
-// instance serves their avatar at /avatar-redirect/<id>.
+// instance serves their avatar at /avatar-redirect/<id>. Anyone can use that
+// ident (another LoungeChat's user 1 is lc1 too), so it's believed only when
+// the nick is that user's live nick on the same server (Manager.live).
 var loungeIdent = regexp.MustCompile(`^~?lc(\d+)$`)
+
+// setLive records (on) or forgets our current nick on this server, so
+// other users' connections can tell our lc<id> ident is really us. Caller
+// holds n.mu.
+func (n *NetConn) setLive(on bool) {
+	m := n.u.m
+	if n.liveKey != "" {
+		m.live.CompareAndDelete(n.liveKey, n.u.User.ID)
+		n.liveKey = ""
+	}
+	if on && n.nick != "" {
+		n.liveKey = strings.ToLower(serverHost(n.cfg.Host)) + "\x00" + fold(n.nick)
+		m.live.Store(n.liveKey, n.u.User.ID)
+	}
+}
+
+// LiveUser is the user of this instance who is nick on server right now
+// (server: a host name, or a ws:// / wss:// URL).
+func (m *Manager) LiveUser(server, nick string) (int64, bool) {
+	v, ok := m.live.Load(strings.ToLower(serverHost(server)) + "\x00" + fold(nick))
+	if !ok {
+		return 0, false
+	}
+	return v.(int64), true
+}
+
+// ownLoungeUser reports whether nick, seen with ident on this connection's
+// server, is user id of this instance.
+func (n *NetConn) ownLoungeUser(nick, ident string) bool {
+	m := loungeIdent.FindStringSubmatch(ident)
+	if m == nil {
+		return false
+	}
+	id, ok := n.u.m.LiveUser(n.cfg.Host, nick)
+	return ok && fmt.Sprint(id) == m[1]
+}
 
 func loungeAvatar(ident string) string {
 	if m := loungeIdent.FindStringSubmatch(ident); m != nil {
@@ -179,8 +217,8 @@ func IdentFor(cfg *config.Config, id int64, username string) string {
 // the user turned IRCCloud avatars on. A metadata avatar wins. Caller holds
 // n.mu.
 func (n *NetConn) cloudSeen(nick, ident string) {
-	if url := loungeAvatar(ident); url != "" { // trusted like any ident; metadata wins
-		if _, has := n.avatars[fold(nick)]; !has {
+	if url := loungeAvatar(ident); url != "" { // metadata wins
+		if _, has := n.avatars[fold(nick)]; !has && n.ownLoungeUser(nick, ident) {
 			n.avatarSet(nick, url)
 		}
 		return

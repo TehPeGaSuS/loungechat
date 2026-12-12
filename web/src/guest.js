@@ -147,9 +147,6 @@ class Guest {
 		if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(line.replace(/[\r\n]/g, " "));
 	}
 
-	// setHost remembers a nick's user@host and, like the bouncer
-	// (internal/core/avatar.go), finds the avatar behind the ident: uid/sid<n>
-	// is IRCCloud's, lc<n> a LoungeChat account's.
 	// personLine: a host or account change, in every channel shared with
 	// nick and their query; our own with nowhere else to go, in the server buffer
 	personLine(nick, msg) {
@@ -166,12 +163,16 @@ class Guest {
 		}
 	}
 
+	// setHost remembers a nick's user@host and, like the bouncer
+	// (internal/core/avatar.go), finds the avatar behind the ident: uid/sid<n>
+	// is IRCCloud's, lc<n> a LoungeChat account's (the server checks that the
+	// nick on this network really is that account, or answers 404).
 	setHost(nick, uh) {
 		const k = fold(nick);
 		if (this.hosts.get(k) === uh) return;
 		this.hosts.set(k, uh);
 		const m = /^~?(uid|sid|lc)(\d+)@/.exec(uh);
-		const url = !m ? "" : m[1] === "lc" ? "/avatar-redirect/" + m[2] : "https://static.irccloud-cdn.com/avatar-redirect/" + m[2];
+		const url = !m ? "" : m[1] === "lc" ? `/avatar-redirect/${m[2]}?network=${encodeURIComponent(this.netCfg.name)}&nick=${encodeURIComponent(nick)}` : "https://static.irccloud-cdn.com/avatar-redirect/" + m[2];
 		if (!url && !this.pics.has(k)) return;
 		if (url) this.pics.add(k); else this.pics.delete(k); // someone else has the nick now
 		deliver({ type: "avatar", networkId: NET, nick, avatar: url, fallback: m && m[1] !== "lc" ? url : "" });

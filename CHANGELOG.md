@@ -198,6 +198,10 @@ LoungeChat 0.2.1 (unreleased)
   when LoungeChat stops are written before it exits.
 
 ### Fixes:
+* `lc<id>` idents (`[identd] ident = "id"`) no longer give anyone this
+  instance's user's avatar: another LoungeChat's `lc1`, or anyone choosing
+  that ident, showed user 1's picture. The ident is now believed only when
+  the nick is that user's live nick on the same server (guests too).
 * Uploaded avatars with a transparent background keep it (saved as PNG)
   instead of getting a white one; other pictures are still saved as JPEG.
 * Quit reasons reach the network: LoungeChat closed the connection right
