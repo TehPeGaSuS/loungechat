@@ -655,9 +655,12 @@ function NickButton({ nick, bufferId, onDone }) {
 function Typing({ bufferId }) {
 	tick.value; // re-render on typing changes
 	const who = typingIn(bufferId);
-	if (!who.length) return null;
-	const names = who.length > 3 ? `${who.slice(0, 3).join(", ")} and ${who.length - 3} more` : who.length === 1 ? who[0] : `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
-	return <div class="typing">{names} {who.length === 1 ? "is" : "are"} typing…</div>;
+	// always there (empty when nobody types), under the input bar like
+	// IRCCloud, so it never covers the last message or makes the layout jump
+	if (!who.length) return <div class="typing" aria-live="polite" />;
+	const names = who.length > 3 ? t("{names} and {n} more", { names: who.slice(0, 3).join(", "), n: who.length - 3 })
+		: who.length === 1 ? who[0] : who.slice(0, -1).join(", ") + t(" and ") + who[who.length - 1];
+	return <div class="typing" aria-live="polite">{who.length === 1 ? t("{names} is typing…", { names }) : t("{names} are typing…", { names })}</div>;
 }
 
 function Input({ bufferId, nicks, nick, channels }) {
@@ -805,8 +808,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 		}
 	};
 	return (
+		<>
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-			<Typing bufferId={bufferId} />
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
 			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" style={inputStyle()}
@@ -829,6 +832,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 			{emojiOpen && <EmojiPopup onPick={pickEmoji} onClose={() => setEmojiOpen(false)} onFocusInput={() => ref.current?.focus()} />}
 			<button type="submit" class="send" aria-label={t("Send")}><Icon name="send" size={16} /></button>
 		</form>
+		<Typing bufferId={bufferId} />
+		</>
 	);
 }
 
