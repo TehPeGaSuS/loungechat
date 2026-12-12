@@ -218,8 +218,11 @@ func IdentFor(cfg *config.Config, id int64, username string) string {
 // n.mu.
 func (n *NetConn) cloudSeen(nick, ident string) {
 	if url := loungeAvatar(ident); url != "" { // metadata wins
-		if _, has := n.avatars[fold(nick)]; !has && n.ownLoungeUser(nick, ident) {
+		cur, has := n.avatars[fold(nick)]
+		if own := n.ownLoungeUser(nick, ident); !has && own {
 			n.avatarSet(nick, url)
+		} else if has && !own && strings.HasPrefix(cur, "/avatar-redirect/") {
+			n.avatarSet(nick, "") // the user it vouched for has gone; this is someone else
 		}
 		return
 	}
