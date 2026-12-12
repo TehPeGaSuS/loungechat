@@ -839,7 +839,10 @@ function Input({ bufferId, nicks, nick, channels }) {
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
 			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
-					const files = [...(e.clipboardData?.files || [])];
+					// screenshots (Windows Print Screen / Snipping Tool, macOS, Linux) arrive as
+					// clipboard files; some browsers only list them under items
+					let files = [...(e.clipboardData?.files || [])];
+					if (!files.length) files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter(Boolean);
 					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
 				}} />
 			{serverCfg.value.uploads && (

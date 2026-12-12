@@ -211,7 +211,8 @@ bottom.
 ## Uploads
 
 Upload with the paperclip button, by dragging files onto the window, or by
-pasting an image. The link is inserted into the input.
+pasting: take a screenshot (Print Screen, or Win+Shift+S on Windows) and
+press Ctrl+V in the message box. The link is inserted into the input.
 
 By default files are stored on this server. If your admin set up other hosts
 (Litterbox, Catbox, Jirafeau, their own filehost…), choose one in **Settings →
