@@ -36,11 +36,11 @@ export function avatarURL(net, nick) {
 export function avatarSrc(url) {
 	if (!url) return "";
 	url = url.replaceAll("{size}", "128"); // IRCv3 metadata avatar size template (IRCCloud uses it)
-	if (/^\/avatar(\/[\w-]+\.jpg|-redirect\/\d+)$/.test(url)) return url; // this server's own (lc<id> idents)
+	if (/^\/avatar(\/[\w-]+\.(?:jpg|png)|-redirect\/\d+)$/.test(url)) return url; // this server's own (lc<id> idents)
 	try {
 		const u = new URL(url);
 		if (u.origin === location.origin || url === myAvatar.value) {
-			if (/^\/avatar\/[\w-]+\.jpg$/.test(u.pathname)) return u.pathname;
+			if (/^\/avatar\/[\w-]+\.(?:jpg|png)$/.test(u.pathname)) return u.pathname;
 		}
 	} catch { return ""; }
 	return "/api/avatar-img?url=" + encodeURIComponent(url);

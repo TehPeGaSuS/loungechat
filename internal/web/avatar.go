@@ -11,7 +11,7 @@ import (
 	"image"
 	_ "image/gif"
 	"image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -28,8 +28,9 @@ import (
 )
 
 // Own avatars: uploaded in Settings → Account, cropped to a square,
-// scaled to 256 px and re-encoded as JPEG (which drops EXIF/GPS and
-// anything hidden in the file), served publicly at /avatar/<name>.jpg and
+// scaled to 256 px and re-encoded (which drops EXIF/GPS and anything hidden
+// in the file): PNG when the picture has transparent pixels, else JPEG
+// (smaller for photos). Served publicly at /avatar/<name>.jpg|.png and
 // published with METADATA on networks that support it.
 
 const (
@@ -40,7 +41,7 @@ const (
 
 var avatarMu sync.Mutex
 
-var avatarNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,40}\.jpg$`)
+var avatarNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,40}\.(jpg|png)$`)
 
 func (s *Server) avatarDir() string {
 	return filepath.Join(s.cfg.Uploads.Dir, "avatars")
@@ -133,7 +134,7 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 		return
 	}
 	defer f.Close()
-	img, err := decodeAvatar(f)
+	img, alpha, err := decodeAvatar(f)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -144,14 +145,22 @@ func (s *Server) avatarChange(w http.ResponseWriter, r *http.Request, us *core.U
 	}
 	tok := make([]byte, 15)
 	rand.Read(tok)
-	name := base64.RawURLEncoding.EncodeToString(tok) + ".jpg"
+	ext := ".jpg"
+	if alpha {
+		ext = ".png"
+	}
+	name := base64.RawURLEncoding.EncodeToString(tok) + ext
 	tmp, err := os.CreateTemp(s.avatarDir(), ".new-*")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": i18n.T("storage error")})
 		return
 	}
 	defer os.Remove(tmp.Name())
-	err = jpeg.Encode(tmp, img, &jpeg.Options{Quality: 88})
+	if alpha {
+		err = (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(tmp, img)
+	} else {
+		err = jpeg.Encode(tmp, img, &jpeg.Options{Quality: 88})
+	}
 	tmp.Close()
 	if err == nil {
 		err = os.Rename(tmp.Name(), filepath.Join(s.avatarDir(), name))
@@ -179,32 +188,35 @@ func (s *Server) removeAvatarFile(url string) {
 	}
 }
 
-func decodeAvatar(f io.ReadSeeker) (image.Image, error) {
+// decodeAvatar crops and scales an upload; alpha reports whether the
+// result has transparent pixels (then it's kept as PNG).
+func decodeAvatar(f io.ReadSeeker) (img image.Image, alpha bool, err error) {
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
-		return nil, errors.New(i18n.T("That isn't a JPEG, PNG, GIF or WebP image."))
+		return nil, false, errors.New(i18n.T("That isn't a JPEG, PNG, GIF or WebP image."))
 	}
 	if cfg.Width*cfg.Height > avatarMaxPixels || cfg.Width < 1 || cfg.Height < 1 {
-		return nil, fmt.Errorf("The image is too large (%d×%d).", cfg.Width, cfg.Height)
+		return nil, false, fmt.Errorf("The image is too large (%d×%d).", cfg.Width, cfg.Height)
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	src, _, err := image.Decode(f)
 	if err != nil {
-		return nil, errors.New(i18n.T("The image couldn't be read."))
+		return nil, false, errors.New(i18n.T("The image couldn't be read."))
 	}
 	b := src.Bounds()
 	side := min(b.Dx(), b.Dy())
 	x, y := b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2 // centre square
 	crop := image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+side, y+side)}
-	out := image.NewRGBA(image.Rect(0, 0, avatarSize, avatarSize))
-	// white under transparent pixels (JPEG has no alpha)
-	for i := range out.Pix {
-		out.Pix[i] = 0xff
+	out := image.NewNRGBA(image.Rect(0, 0, avatarSize, avatarSize))
+	xdraw.CatmullRom.Scale(out, out.Bounds(), src, crop, xdraw.Src, nil)
+	for i := 3; i < len(out.Pix); i += 4 {
+		if out.Pix[i] < 0xff {
+			return out, true, nil
+		}
 	}
-	xdraw.CatmullRom.Scale(out, out.Bounds(), src, crop, xdraw.Over, nil)
-	return out, nil
+	return out, false, nil
 }
 
 func (s *Server) avatarServe(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +226,11 @@ func (s *Server) avatarServe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Type", "image/jpeg")
+	if strings.HasSuffix(name, ".png") {
+		h.Set("Content-Type", "image/png")
+	} else {
+		h.Set("Content-Type", "image/jpeg")
+	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	h.Set("Cache-Control", "public, max-age=604800, immutable") // a new avatar gets a new name

@@ -198,6 +198,8 @@ LoungeChat 0.2.1 (unreleased)
   when LoungeChat stops are written before it exits.
 
 ### Fixes:
+* Uploaded avatars with a transparent background keep it (saved as PNG)
+  instead of getting a white one; other pictures are still saved as JPEG.
 * Quit reasons reach the network: LoungeChat closed the connection right
   after sending `QUIT`, so others often saw "Connection closed" instead of
   the reason. It now lets the server close it (2 seconds at most).

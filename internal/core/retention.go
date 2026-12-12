@@ -82,7 +82,7 @@ func (m *Manager) pruneAvatars(ctx context.Context, dir string) {
 	}
 	n := 0
 	for _, e := range ents {
-		if e.IsDir() || used[e.Name()] || !strings.HasSuffix(e.Name(), ".jpg") {
+		if e.IsDir() || used[e.Name()] || !(strings.HasSuffix(e.Name(), ".jpg") || strings.HasSuffix(e.Name(), ".png")) {
 			continue
 		}
 		if info, err := e.Info(); err != nil || time.Since(info.ModTime()) < time.Hour {
