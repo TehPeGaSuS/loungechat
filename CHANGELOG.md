@@ -212,7 +212,8 @@ LoungeChat 0.2.1 (unreleased)
   before its name in the sidebar. Loaded through the image proxy; SVG icons
   aren't shown (suggested by Koragg).
 * The LoungeChat logo now has its icon before the name, in the sidebar and
-  on the sign-in pages; with custom branding, the admin's icon is used.
+  on the sign-in pages; with custom branding, the admin's icon is used, or
+  LoungeChat's when none is set (`[icon] Network Webchat`).
 
 ### Fixes:
 

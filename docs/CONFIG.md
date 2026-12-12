@@ -250,7 +250,7 @@ file is sent, 10 min overall.
 |---|---|---|
 | `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
 | `logo` | `""` | Image file shown instead of the name on the login page and in the sidebar. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
-| `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications. |
+| `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
 | `login_text` | `""` | Short text under the login form (line breaks kept). |
 | `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
 
