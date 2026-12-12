@@ -233,7 +233,8 @@ LoungeChat 0.2.1 (unreleased)
 
 * Messages and actions sent only to a channel's ops or voiced (`@#chan`,
   `+#chan`: STATUSMSG) looked like ordinary channel messages; they're now
-  marked with their target, as notices were. `/msg @#chan …` on servers
+  marked IRCCloud-style with the rank they were sent to (`@Ops`,
+  `+Voiced`, in its colour), and so are such notices. `/msg @#chan …` on servers
   without echo-message no longer opens a private window named "@#chan".
 * A cleared topic showed as "changed the topic to:" with nothing after it;
   it now reads "cleared the topic". `/topic -clear` clears it (as in

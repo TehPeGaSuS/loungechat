@@ -776,8 +776,7 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 @media (max-width: 768px) { .help-table td:first-child { white-space: normal; } }
 
 .notice-from .nick-wrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notice-target { color: var(--muted); }
-.statusmsg-target { color: var(--muted); font-size: .9em; }
+.statusmsg-target.rank { font-weight: 600; margin-right: 0; }
 
 .chat-input { position: relative; }
 /* typing indicator: a reserved line under the input bar (IRCCloud) */
