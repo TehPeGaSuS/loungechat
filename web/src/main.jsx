@@ -155,9 +155,13 @@ function copyLines(e, msgs) {
 	const lines = [...box.querySelectorAll(".line[data-id], .line[data-group]")].filter((l) => sel.containsNode(l, true));
 	if (!lines.length) return;
 	if (lines.length === 1) {
+		// part of one line's text (a word, a link): copy just that. The
+		// whole text (what selecting a line gives in the Extended layout,
+		// where nick and time sit in a header) copies as a full line.
 		const t = lines[0].querySelector(".text");
 		const r = sel.getRangeAt(0);
-		if (t && t.contains(r.startContainer) && t.contains(r.endContainer)) return;
+		const whole = sel.toString().replace(/\s+/g, " ").trim() === (t?.textContent || "").replace(/\s+/g, " ").trim();
+		if (t && t.contains(r.startContainer) && t.contains(r.endContainer) && !whole) return;
 	}
 	const byId = new Map(msgs.map((m) => [String(m.id), m]));
 	const out = lines.map((l) => {
