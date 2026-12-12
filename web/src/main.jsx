@@ -535,12 +535,25 @@ function condensedText(msgs) {
 function Condensed({ msgs, people }) {
 	const [open, setOpen] = useState(false);
 	const box = useRef();
+	const atBottom = useRef(false);
 	// show what was expanded: near the bottom (or with the phone keyboard
-	// up) the new lines would otherwise stay out of sight
-	useLayoutEffect(() => { if (open) box.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+	// up) the new lines would otherwise stay out of sight. At the bottom, stay
+	// there: "nearest" would only show the group and push any later lines
+	// under the input.
+	useLayoutEffect(() => {
+		if (!open) return;
+		const list = box.current?.closest(".messages");
+		if (atBottom.current && list) list.scrollTop = list.scrollHeight;
+		else box.current?.scrollIntoView({ block: "nearest" });
+	}, [open]);
+	const toggle = () => {
+		const list = box.current?.closest(".messages");
+		atBottom.current = !!list && list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+		setOpen(!open);
+	};
 	return (
 		<div ref={box} class={`condensed ${open ? "open" : ""}`}>
-			<div class="line t-condensed" data-group={open ? undefined : "1"} data-time={msgs[0].time} onClick={() => setOpen(!open)}>
+			<div class="line t-condensed" data-group={open ? undefined : "1"} data-time={msgs[0].time} onClick={toggle}>
 				<time>{time(msgs[0].time)}</time>
 				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
 				<span class="text">{condensedText(msgs)}</span>
