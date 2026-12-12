@@ -284,7 +284,8 @@ TheLounge's `text` message storage. Off by default.
 
 Files are `<dir>/<account>/<network>/<channel or nick>/YYYY-MM-DD.log`, one
 per day in the server's time zone; names are lower case, and server buffers
-go in `-server`. Lines look like `[2026-12-11 22:57:25] <nick> text`,
+go in `-server`. Lines look like `22:57:25 <@nick> text` (the date is the
+file's name; `@`, `+`… is the nick's channel prefix, as IRCCloud copies lines),
 `* nick action`, `-nick- notice` and `*** nick (user@host) joined`, with
 IRC formatting removed. Guests (`/public`) and ignored lines are never
 written. Lines fetched later through `CHATHISTORY` (missed while

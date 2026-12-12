@@ -194,8 +194,12 @@ LoungeChat 0.2.1 (unreleased)
   message is also used when a network is removed or LoungeChat restarts.
 * **Plain-text logs** (`[logs] text = true`): every account's chat is also
   written to `logs/<account>/<network>/<channel>/YYYY-MM-DD.log`, like
-  TheLounge's text storage. Off by default; see CONFIG.md. Lines still queued
-  when LoungeChat stops are written before it exits.
+  TheLounge's text storage, with IRCCloud-style lines
+  (`16:59:53 <@nick> message`). Off by default; see CONFIG.md. Lines still
+  queued when LoungeChat stops are written before it exits.
+* **Copying lines** gives the same format, `16:59:53 <@nick> message`, in
+  both layouts: in Extended, selecting a whole message copies the full line;
+  part of one message still copies just that part.
 
 * **TLS at a glance**: a shield after each network's name, and its colour:
   green with a check for TLS, yellow with an exclamation mark for TLS with

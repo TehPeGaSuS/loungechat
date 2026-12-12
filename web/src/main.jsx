@@ -166,10 +166,12 @@ function copyLines(e, msgs) {
 	const byId = new Map(msgs.map((m) => [String(m.id), m]));
 	const out = lines.map((l) => {
 		const m = l.dataset.id && byId.get(l.dataset.id);
-		const ts = l.querySelector("time")?.textContent || "";
+		// IRCCloud style, as in the text logs: "16:59:53 <@nick> message"
+		const when = m ? m.time : Number(l.dataset.time);
+		const ts = when ? new Date(when).toLocaleTimeString("en-GB", { hour12: false }) : "";
 		const plain = (s) => stripIRC(s || "").replace(/\s*\n\s*/g, " ");
 		let body;
-		if (m && (m.type === "message" || m.type === "self")) body = `<${m.nick}> ${plain(m.text)}`;
+		if (m && (m.type === "message" || m.type === "self")) body = `<${lineRanks.get(m.nick.toLowerCase()) || ""}${m.nick}> ${plain(m.text)}`;
 		else if (m && m.type === "action") body = `* ${m.nick} ${plain(m.text)}`;
 		else if (m && m.type === "notice") body = `-${m.nick}- ${plain(m.text)}`;
 		else if (l.dataset.group) body = "-- " + [...l.querySelectorAll(".cond-part")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(", ");
@@ -523,7 +525,7 @@ function Condensed({ msgs }) {
 	useLayoutEffect(() => { if (open) box.current?.scrollIntoView({ block: "nearest" }); }, [open]);
 	return (
 		<div ref={box} class={`condensed ${open ? "open" : ""}`}>
-			<div class="line t-condensed" data-group={open ? undefined : "1"} onClick={() => setOpen(!open)}>
+			<div class="line t-condensed" data-group={open ? undefined : "1"} data-time={msgs[0].time} onClick={() => setOpen(!open)}>
 				<time>{time(msgs[0].time)}</time>
 				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
 				<span class="text">{condensedText(msgs)}</span>

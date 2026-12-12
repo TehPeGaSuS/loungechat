@@ -98,7 +98,11 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 	if t == nil || m.Ignored != "" {
 		return
 	}
-	body := textLogBody(m)
+	rank := ""
+	if cu := b.Users[fold(m.Nick)]; cu != nil && cu.Prefix != "" {
+		rank = cu.Prefix[:1] // "<@nick>", as IRCCloud copies lines
+	}
+	body := textLogBody(m, rank)
 	if body == "" {
 		return
 	}
@@ -108,7 +112,7 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 	}
 	when := time.UnixMilli(m.Time)
 	path := filepath.Join(t.dir, pathPart(n.u.User.Username), pathPart(n.cfg.Name), pathPart(name), when.Format("2006-01-02")+".log")
-	stamp := when.Format("[2006-01-02 15:04:05] ")
+	stamp := when.Format("15:04:05 ") // IRCCloud style; the date is the file's name
 	line := stamp + strings.ReplaceAll(body, "\n", "\n"+stamp+"| ") + "\n"
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -124,7 +128,7 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 
 // textLogBody is a message in WeeChat/irssi-style plain text ("" = not
 // logged: lines only LoungeChat shows, like plugin output).
-func textLogBody(m *store.Message) string {
+func textLogBody(m *store.Message, rank string) string {
 	text := stripFormatting(strings.ReplaceAll(m.Text, "\r", ""))
 	nick := m.Nick
 	hostReason := func() (string, string) { // part/quit: "host\x1freason" (\x1f is also underline: cut first)
@@ -142,7 +146,7 @@ func textLogBody(m *store.Message) string {
 	}
 	switch m.Type {
 	case "message":
-		return "<" + nick + "> " + text
+		return "<" + rank + nick + "> " + text
 	case "action":
 		return "* " + nick + " " + text
 	case "notice":

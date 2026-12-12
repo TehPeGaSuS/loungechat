@@ -34,7 +34,7 @@ func TestTextLogBody(t *testing.T) {
 		{store.Message{Type: "plugin", Nick: "x", Text: "y"}, ""},
 		{store.Message{Type: "blocked", Nick: "x", Text: "y"}, ""},
 	} {
-		if got := textLogBody(&c.m); got != c.want {
+		if got := textLogBody(&c.m, ""); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.m.Type, got, c.want)
 		}
 	}
@@ -57,6 +57,8 @@ func TestTextLogWrites(t *testing.T) {
 	ch := &bufState{Buffer: &store.Buffer{Name: "#LoungeChat", Kind: "channel"}}
 	srv := &bufState{Buffer: &store.Buffer{Name: "Libera", Kind: "server"}}
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "bob", Text: "one\ntwo"})
+	ch.Users = map[string]*chanUser{"carol": {Nick: "Carol", Prefix: "@+"}}
+	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "Carol", Text: "op here"})
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "eve", Text: "hidden", Ignored: "eve!*@*"})
 	n.textLogLine(srv, &store.Message{Time: when.UnixMilli(), Type: "status", Text: "Connected"})
 	chFile := filepath.Join(dir, "alice", "libera", "#loungechat", "2026-12-11.log")
@@ -66,7 +68,7 @@ func TestTextLogWrites(t *testing.T) {
 		a, _ := os.ReadFile(chFile)
 		b, _ := os.ReadFile(srvFile)
 		if len(a) > 0 && len(b) > 0 {
-			want := "[2026-12-11 22:57:25] <bob> one\n[2026-12-11 22:57:25] | two\n"
+			want := "22:57:25 <bob> one\n22:57:25 | two\n22:57:25 <@Carol> op here\n"
 			if string(a) != want {
 				t.Fatalf("channel log = %q, want %q", a, want)
 			}
