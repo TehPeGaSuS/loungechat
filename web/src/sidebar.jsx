@@ -35,6 +35,8 @@ function TLSState({ net }) {
 function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
 	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
+		// Hide counts: IRCCloud's activity bar on the left instead of a number
+		buf.unread > 0 && !buf.muted && settings.value.unreadCounts === "none" && "activity-bar",
 		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
 		lobby && !net.connected && (net.active ? "connecting" : "not-connected"), lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;

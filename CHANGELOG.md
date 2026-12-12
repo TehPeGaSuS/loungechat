@@ -215,7 +215,8 @@ LoungeChat 0.2.1 (unreleased)
   flag) and WHOIS (313).
 * **Unread counts setting**: show the numbers in the sidebar for all
   channels, not for muted ones, as dots (a coloured dot for mentions, as
-  TheLounge's custom-CSS recipe does), or none; mentions always count
+  TheLounge's custom-CSS recipe does), or none, which looks like IRCCloud:
+  unread channels get a bar on the left, mentions keep their number
   (suggested by Koragg).
 * **Network icons**: a network that advertises its icon (IRCv3
   `draft/ICON`, e.g. UnrealIRCd's `set::network-icon`) shows it, text-sized,
