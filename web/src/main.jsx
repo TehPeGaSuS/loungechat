@@ -97,7 +97,7 @@ function Line({ m, cont }) {
 		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
-			body = <><span class="from leave-mark">&lt;--</span><span class="text">{tx(m.type === "part" ? "{nick} {host} left" : "{nick} {host} quit", { nick, host: host ? <span class="host">({host})</span> : "" })}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{(() => { const v = { nick, host: host ? <span class="host">({host})</span> : "" }; return m.type === "part" ? tx("{nick} {host} left", v) : tx("{nick} {host} quit", v); })()}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
 		}
 		case "kick": {
 			const [victim, ...reason] = m.text.split(" ");
@@ -488,7 +488,7 @@ function condensedText(msgs) {
 	part("leave-mark", "←", quit, t("quit"));
 	part("status-mark", "↔", popped, t("popped in"));
 	if (nicks.length) out.push(<span class="cond-part">{nicks.map(([a, b], i) => <>{i > 0 && ", "}{a} → <span class="nick" data-nick={b} style={colour(b)}>{b}</span></>)}</span>);
-	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {tx(kicks.length > 1 ? "{names} were kicked" : "{names} was kicked", { names: names(kicks) })}</span>);
+	if (kicks.length) out.push(<span class="cond-part"><span class="leave-mark">←</span> {kicks.length > 1 ? tx("{names} were kicked", { names: names(kicks) }) : tx("{names} was kicked", { names: names(kicks) })}</span>);
 	if (modes) out.push(<span class="cond-part">{tn(modes, "{n} mode set", "{n} modes set")}</span>);
 	if (hosts) out.push(<span class="cond-part">{tn(hosts, "{n} host change", "{n} host changes")}</span>);
 	if (accounts) out.push(<span class="cond-part">{tn(accounts, "{n} login change", "{n} login changes")}</span>);

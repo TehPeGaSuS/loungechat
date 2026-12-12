@@ -47,13 +47,23 @@ const grab = (files, res) => {
 	}
 };
 grab(walk(join(web, "src"), [".js", ".jsx"]), JS);
+
+// t(x ? "a" : "b") hides both texts from the extractor (they'd never be
+// translated, and nothing would notice): write t(...) in each branch.
+const hidden = [];
+for (const f of walk(join(web, "src"), [".js", ".jsx"])) {
+	readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+		if (/\b(?:t|tx)\(\s*[^"`'\s)][^()]*?\?\s*["`']/.test(line)) hidden.push(`${f.slice(root.length + 1)}:${i + 1}`);
+	});
+}
+for (const h of hidden) console.error(`  ${h}: t(cond ? "a" : "b") — use t("a") and t("b") instead`);
 grab(walk(join(root, "internal"), [".go"]), GO);
 
 const base = Object.fromEntries([...keys].sort((a, b) => a.localeCompare(b, "en")).map((k) => [k, k]));
 const baseText = JSON.stringify(base, null, "\t") + "\n";
 const basePath = join(dir, "en-US.json");
 const check = process.argv.includes("--check");
-let fail = false;
+let fail = hidden.length > 0;
 
 if (check) {
 	if (!existsSync(basePath) || readFileSync(basePath, "utf8") !== baseText) {

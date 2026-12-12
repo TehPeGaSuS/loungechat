@@ -744,5 +744,9 @@
 	"Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = “LoungeChat”)": "Motivo mostrado quando sai de uma rede: /quit, /disconnect, ao removê-la ou quando este servidor reinicia (vazio = “LoungeChat”)",
 	"{names} and {n} more": "{names} e mais {n}",
 	"{names} is typing…": "{names} está a escrever…",
-	"{names} are typing…": "{names} estão a escrever…"
+	"{names} are typing…": "{names} estão a escrever…",
+	"{nick} {host} left": "{nick} {host} saiu",
+	"{nick} {host} quit": "{nick} {host} desligou-se",
+	"{names} was kicked": "{names} foi expulso",
+	"{names} were kicked": "{names} foram expulsos"
 }
