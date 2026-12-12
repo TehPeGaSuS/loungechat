@@ -110,8 +110,9 @@ func checkIP(ip string) (string, error) {
 func (u *UserState) restartIf(keep func(*store.Network) bool) {
 	for _, n := range u.netList() {
 		n.mu.Lock()
-		hit := keep(n.cfg) && n.cancel != nil
+		hit := keep(n.cfg)
 		n.mu.Unlock()
+		hit = hit && n.running()
 		if hit {
 			n.stop("Reconnecting (new address)")
 			n.start()
@@ -164,9 +165,8 @@ func (m *Manager) SetNetworkBindIP(networkID int64, ip string) error {
 	target.mu.Lock()
 	changed := target.cfg.BindIP != ip
 	target.cfg.BindIP = ip
-	running := target.cancel != nil
 	target.mu.Unlock()
-	if changed && running {
+	if changed && target.running() {
 		target.stop("Reconnecting (new address)")
 		target.start()
 	}

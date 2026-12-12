@@ -298,7 +298,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		return n.send(args)
 	case "connect":
-		if n.cancel == nil {
+		if !n.running() {
 			if ip := n.u.LastIP(); ip != "" { // refresh the WEBIRC address
 				n.mu.Lock()
 				n.cfg.ClientIP, n.cfg.ClientHost = ip, ""

@@ -343,9 +343,17 @@ function handle(ev) {
 			if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];
 			break;
 		}
-		case "realname": {
+		case "realname": { // "" = that nick is gone (quit or renamed)
 			const net = state.networks.find((n) => n.id === ev.networkId);
-			if (net) net.realnames = { ...net.realnames, [ev.nick.toLowerCase()]: ev.realname };
+			if (!net) break;
+			net.realnames ??= {};
+			if (ev.realname) net.realnames[ev.nick.toLowerCase()] = ev.realname;
+			else delete net.realnames[ev.nick.toLowerCase()];
+			break;
+		}
+		case "realnames": { // a whole channel's, at the end of a WHO
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) Object.assign((net.realnames ??= {}), ev.realnames);
 			break;
 		}
 		case "avatar":

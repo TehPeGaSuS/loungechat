@@ -142,11 +142,18 @@ func TestRealnamesInNetworkInfo(t *testing.T) {
 	n.getBuffer("*", "server")
 	n.getBuffer("#c", "channel")
 	n.mu.Unlock()
+	n.whoQ = map[string]bool{"#c": true}
+	cl := u.Attach("")
 	for _, l := range []string{
 		":alice!~a@h JOIN #c Alice :Alice Liddell",
 		":bob!~b@h JOIN #c * :Bob",
 		":bob!~b@h SETNAME :Robert",
 		":alice!~a@h NICK :alicia",
+		":carol!~c@h JOIN #c * :Carol",
+		":carol!~c@h QUIT :bye",
+		":srv 354 me 152 ~d h dave H * :Dave One",
+		":srv 354 me 152 ~e h erin H * :Erin Two",
+		":srv 315 me #c :End of WHO",
 	} {
 		msg, err := irc.ParseMessage(l)
 		if err != nil {
@@ -154,8 +161,69 @@ func TestRealnamesInNetworkInfo(t *testing.T) {
 		}
 		n.handle(msg)
 	}
+	n.mu.Lock()
+	for _, k := range []string{"alicia", "bob", "dave", "erin"} {
+		n.buffers["#c"].Users[k] = &chanUser{Nick: k}
+	}
+	n.mu.Unlock()
 	got := n.info().Realnames
-	if got["alicia"] != "Alice Liddell" || got["bob"] != "Robert" || got["alice"] != "" {
+	if got["alicia"] != "Alice Liddell" || got["bob"] != "Robert" || got["alice"] != "" || got["carol"] != "" || got["dave"] != "Dave One" {
 		t.Fatalf("realnames = %q", got)
 	}
+	// events: alice's name dropped on NICK, carol's on QUIT, the WHO in one batch
+	var single, batches int
+	var dropped []string
+	for len(cl.C) > 0 {
+		ev := <-cl.C
+		switch {
+		case ev.Type == "realname" && ev.Realname == "":
+			dropped = append(dropped, ev.Nick)
+		case ev.Type == "realname":
+			single++
+		case ev.Type == "realnames":
+			batches++
+			if ev.Realnames["dave"] != "Dave One" || ev.Realnames["erin"] != "Erin Two" {
+				t.Fatalf("WHO batch = %q", ev.Realnames)
+			}
+		}
+	}
+	if batches != 1 || len(dropped) != 2 || dropped[0] != "alice" || dropped[1] != "carol" {
+		t.Fatalf("batches=%d dropped=%q single=%d", batches, dropped, single)
+	}
+}
+
+// Two stops at once (Disconnect, then Remove or shutdown within the QUIT
+// wait) must not panic, and a start afterwards runs again.
+func TestStopTwiceAtOnce(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, err := m.store.CreateUser(ctx, "tester", "x", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "127.0.0.1", Port: 1, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, err := m.User(usr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := u.net(cfg.ID)
+	n.start()
+	done := make(chan bool)
+	for i := 0; i < 2; i++ {
+		go func() { n.stop("bye"); done <- true }()
+	}
+	<-done
+	<-done
+	if n.running() {
+		t.Fatal("still running after stop")
+	}
+	n.start()
+	if !n.running() {
+		t.Fatal("start after stop didn't run")
+	}
+	n.stop("bye")
 }

@@ -309,7 +309,15 @@ class Guest {
 				const ok = fold(from), nk = fold(nn);
 				if (this.hosts.has(ok)) this.setHost(p(0), this.hosts.get(ok));
 				if (this.away.delete(ok)) this.away.add(nk);
-				if (ok !== nk && this.people.has(ok)) { this.people.set(nk, this.people.get(ok)); this.people.delete(ok); if (this.people.get(nk).realname) deliver({ type: "realname", networkId: NET, nick: nn, realname: this.people.get(nk).realname }); }
+				if (ok !== nk && this.people.has(ok)) {
+					const pp = this.people.get(ok);
+					this.people.delete(ok);
+					this.people.set(nk, pp);
+					if (pp.realname) { // the old nick is free for someone else now
+						deliver({ type: "realname", networkId: NET, nick: from, realname: "" });
+						deliver({ type: "realname", networkId: NET, nick: nn, realname: pp.realname });
+					}
+				}
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
 					const cu = u?.get(ok);
@@ -362,6 +370,8 @@ class Guest {
 			}
 			case "QUIT":
 				this.away.delete(fold(from));
+				if (this.people.get(fold(from))?.realname) deliver({ type: "realname", networkId: NET, nick: from, realname: "" });
+				this.people.delete(fold(from));
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
 					if (u?.delete(fold(from)) || (b.kind === "query" && fold(b.name) === fold(from))) {

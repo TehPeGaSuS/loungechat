@@ -46,6 +46,7 @@ type Event struct {
 	Locked    bool                  `json:"avatarLocked,omitempty"` // init/my_avatar: an admin locked it
 	Host      string                `json:"host,omitempty"`
 	Realname  string                `json:"realname,omitempty"`
+	Realnames map[string]string     `json:"realnames,omitempty"` // folded nick → real name (end of a WHO)
 	Account   string                `json:"account,omitempty"`
 	Fallback  string                `json:"fallback,omitempty"` // avatar: IRCCloud picture if the main one fails
 	Username  string                `json:"username,omitempty"`
@@ -146,8 +147,8 @@ func (n *NetConn) info() NetworkInfo {
 			ni.Avatars[k] = v
 		}
 	}
-	for k, p := range n.people {
-		if p.Realname != "" {
+	for k, p := range n.people { // only people in our channels and queries
+		if p.Realname != "" && n.shares(k) {
 			if ni.Realnames == nil {
 				ni.Realnames = map[string]string{}
 			}
@@ -500,7 +501,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	n.mu.Lock()
 	*n.cfg = cfg
 	n.mu.Unlock()
-	if reconnect && n.cancel != nil {
+	if reconnect && n.running() {
 		n.stop("Reconnecting")
 		n.start()
 	} else if cfg.Nick != old.Nick {

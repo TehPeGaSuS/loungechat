@@ -116,6 +116,8 @@ type NetConn struct {
 	isupport []string // upstream ISUPPORT tokens
 	dropDown bool     // the line being handled must not reach downstream clients
 
+	life   sync.Mutex        // one start/stop at a time; guards cancel and done
+	rnWho  map[string]string // real names from our WHO, sent in one event at its end
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -162,7 +164,20 @@ func (n *NetConn) getBuffer(name, kind string) *bufState {
 	return bs
 }
 
+// running says whether the connection loop is on. It waits for a stop
+// in progress, so a /connect right after /disconnect starts again.
+func (n *NetConn) running() bool {
+	n.life.Lock()
+	defer n.life.Unlock()
+	return n.cancel != nil
+}
+
 func (n *NetConn) start() {
+	n.life.Lock()
+	defer n.life.Unlock()
+	if n.cancel != nil {
+		return
+	}
 	n.mu.Lock()
 	cfg := *n.cfg
 	err := n.u.m.applyLock(&cfg)
@@ -198,6 +213,8 @@ func (n *NetConn) statusEvent() {
 }
 
 func (n *NetConn) stop(quitMsg string) {
+	n.life.Lock()
+	defer n.life.Unlock()
 	if n.cancel == nil {
 		return
 	}
@@ -599,6 +616,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		n.setAway(nick, strings.HasPrefix(m.Param(5), "G"), false)
 		n.noteHost(&irc.Prefix{Name: nick, User: m.Param(2), Host: m.Param(3)})
+		if n.rnWho == nil {
+			n.rnWho = map[string]string{}
+		}
 		n.notePerson(nick, m.Trailing(), m.Param(6), true)
 		n.dropDown = true
 		return
@@ -606,6 +626,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	if m.Command == "315" && n.whoQ[fold(m.Param(1))] {
 		delete(n.whoQ, fold(m.Param(1)))
 		n.dropDown = true
+		if len(n.rnWho) > 0 { // one event for the whole channel, not one per member
+			n.u.broadcast(Event{Type: "realnames", NetworkID: n.cfg.ID, Realnames: n.rnWho})
+		}
+		n.rnWho = nil
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			n.sendUsers(b) // now with everyone's user@host
 		}
@@ -832,7 +856,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		if p := n.people[fold(from)]; p != nil && fold(from) != fold(newNick) {
 			delete(n.people, fold(from))
 			n.people[fold(newNick)] = p
-			if p.Realname != "" {
+			if p.Realname != "" { // the old nick is free for someone else now
+				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: from})
 				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: newNick, Realname: p.Realname})
 			}
 		}
@@ -976,6 +1001,12 @@ func (n *NetConn) handle(m *irc.Message) {
 		delete(n.away, fold(from))
 		delete(n.cloud, fold(from))
 		n.avatarSet(from, "")
+		if p := n.people[fold(from)]; p != nil {
+			delete(n.people, fold(from))
+			if p.Realname != "" {
+				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: from})
+			}
+		}
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
 				delete(b.Users, fold(from))
@@ -1215,7 +1246,11 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 	if realname != "" && p.Realname != realname {
 		p.Realname = realname
 		// the Extended layout shows it beside the nick
-		n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: nick, Realname: realname})
+		if n.rnWho != nil {
+			n.rnWho[fold(nick)] = realname
+		} else {
+			n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: nick, Realname: realname})
+		}
 	}
 	if setAccount {
 		if account == "*" || account == "0" {
@@ -1675,4 +1710,15 @@ func withHost(p *irc.Prefix, reason string) string {
 		return reason
 	}
 	return p.User + "@" + p.Host + "\x1f" + reason
+}
+
+// shares says whether a folded nick is in one of our channels or has an
+// open query. Caller holds n.mu.
+func (n *NetConn) shares(k string) bool {
+	for _, b := range n.buffers {
+		if b.Users[k] != nil || (b.Kind == "query" && fold(b.Name) == k) {
+			return true
+		}
+	}
+	return false
 }

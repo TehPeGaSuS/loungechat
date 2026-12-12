@@ -117,9 +117,8 @@ func (u *UserState) SetClientCert(networkID int64, bundle string, generate bool)
 	}
 	n.mu.Lock()
 	n.cfg.ClientCert = bundle
-	running := n.cancel != nil
 	n.mu.Unlock()
-	if running {
+	if n.running() {
 		n.stop("Reconnecting (client certificate changed)")
 		n.start()
 	}
