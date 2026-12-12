@@ -75,7 +75,7 @@ function Rank({ nick }) {
 // Material Symbols "robot_2" (google/material-design-icons, Apache-2.0)
 // Bot: a robot icon for IRCv3 bot-mode users.
 function Bot({ nick, net = lineNet }) {
-	return net?.bots?.includes(nick?.toLowerCase()) ? <span class="bot-badge" title={t("Bot")}>BOT</span> : null;
+	return net?.bots?.includes(nick?.toLowerCase()) ? <span class="bot-badge" title={t("Bot")}><Icon name="bot" size={16} /></span> : null;
 }
 
 const CHAT = ["message", "notice", "action"];
