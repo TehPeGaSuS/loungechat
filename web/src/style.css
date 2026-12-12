@@ -193,14 +193,14 @@ body.menu-open #sidebar { display: flex; }
 .channel-list-item.has-unread:not(.active) { color: var(--sidebar-strong); font-weight: 600; }
 .channel-list-item.not-secure:not(.active) { color: var(--danger); }
 .channel-list-item.tls-unverified:not(.active) { color: var(--warn); }
-.channel-list-item.not-connected .tls-state { color: var(--muted); }
 .channel-list-item.is-secure:not(.active) { color: var(--secure); }
 .channel-list-item .type { opacity: .65; width: 15px; height: 15px; }
 .channel-list-item .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 18px); }
 .channel-list-item[data-type="server"] { color: var(--sidebar-heading); font-weight: 700; font-size: 15px; padding-left: 2px; gap: 4px; }
 .channel-list-item[data-type="server"]:hover { color: var(--sidebar-heading-hover); }
 .channel-list-item[data-type="server"].active { color: var(--sidebar-active-fg); }
-.channel-list-item.not-connected, .channel-list-item.parted-channel { color: var(--danger); }
+.channel-list-item.parted-channel { color: var(--danger); }
+.channel-list-item.not-connected:not(.active) { color: var(--muted); }
 
 .channel-list-item .name:has(+ .tls-state) { flex: 0 1 auto; mask-image: none; text-overflow: ellipsis; }
 .channel-list-item .net-icon { width: 16px; height: 16px; flex: none; object-fit: contain; border-radius: 3px; margin-right: 6px; }

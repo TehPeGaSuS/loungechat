@@ -18,11 +18,13 @@ function showCount(buf) {
 	return m === "all" || (m === "unmuted" && !buf.muted);
 }
 
-// TLSState: the shield after a network's name. Not connected: minus;
-// TLS: check, or exclamation mark when certificate checks are skipped;
-// plaintext: x.
+// TLSState: the shield after a network's name, one colour each: connecting
+// or waiting to reconnect: dots (plain text colour); disconnected: struck
+// out (grey); TLS: check (green), or exclamation mark when certificate
+// checks are skipped (yellow); plaintext: x (red).
 function TLSState({ net }) {
-	const [icon, title] = !net.connected ? ["shieldMinus", t("Not connected")]
+	const [icon, title] = !net.connected && net.active ? ["shieldDots", t("Connecting…")]
+		: !net.connected ? ["shieldOff", t("Not connected")]
 		: !net.secure ? ["shieldX", t("Unencrypted connection: others on the path can read it")]
 		: net.tlsInsecure ? ["shieldAlert", t("Encrypted, but the server certificate isn't checked: an impostor could be in the middle")]
 		: ["shieldCheck", t("Encrypted connection (TLS)")];
@@ -33,7 +35,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
 	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
 		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
-		lobby && !net.connected && "not-connected", lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
+		lobby && !net.connected && (net.active ? "connecting" : "not-connected"), lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;
 	return (
 		<div class={cls} data-type={buf.kind} role="tab" aria-selected={active} title={name}

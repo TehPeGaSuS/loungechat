@@ -196,6 +196,7 @@
 	"Connecting to {host} from {from}…": "Connecting to {host} from {from}…",
 	"Connecting to {host}…": "Connecting to {host}…",
 	"Connecting to {url}…": "Connecting to {url}…",
+	"Connecting…": "Connecting…",
 	"Connection": "Connection",
 	"Connects from": "Connects from",
 	"Copy": "Copy",
