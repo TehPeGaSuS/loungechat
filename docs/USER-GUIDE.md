@@ -42,8 +42,8 @@ so every device shows the same.
 **Shield:** the shield after a network's name shows how LoungeChat talks to
 it: green with a check for TLS, yellow with an exclamation mark for TLS
 with **Skip server certificate verification** on, red with an x for
-plaintext, dots while connecting or waiting to reconnect, and a grey
-struck-out shield when disconnected.
+plaintext. While connecting or waiting to reconnect it's replaced by
+spinning arrows, and by a grey unplugged icon when disconnected.
 
 **Icon:** networks that advertise an icon (IRCv3 `draft/ICON`) show it
 before their name.

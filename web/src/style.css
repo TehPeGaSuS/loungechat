@@ -206,6 +206,9 @@ body.menu-open #sidebar { display: flex; }
 .channel-list-item .net-icon { width: 16px; height: 16px; flex: none; object-fit: contain; border-radius: 3px; margin-right: 6px; }
 .channel-list-item .tls-state { display: inline-flex; flex: none; margin: 0 auto 0 6px; opacity: 1; }
 .channel-list-item .tls-state .icon { width: 16px; height: 16px; }
+.channel-list-item .tls-state.spin .icon { animation: tls-spin 2s linear infinite; }
+@keyframes tls-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .channel-list-item .tls-state.spin .icon { animation: none; } }
 .channel-list-item.is-muted { opacity: .5; }
 .channel-list-item .state { width: 14px; height: 14px; opacity: .85; }
 .collapse-network { width: 26px; height: 22px; display: grid; place-items: center; opacity: .55; transition: opacity .15s; }

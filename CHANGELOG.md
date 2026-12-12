@@ -199,9 +199,9 @@ LoungeChat 0.2.1 (unreleased)
 
 * **TLS at a glance**: a shield after each network's name, and its colour:
   green with a check for TLS, yellow with an exclamation mark for TLS with
-  certificate checks skipped, red with an x for plaintext; dots while
-  connecting or waiting to reconnect, and a grey struck-out shield (and grey
-  name, no longer red) when disconnected (suggested by Koragg).
+  certificate checks skipped, red with an x for plaintext. While connecting
+  or waiting to reconnect, spinning arrows take its place; when disconnected,
+  a grey unplugged icon (and grey name, no longer red) (suggested by Koragg).
 * **Real names in the Extended layout**: the sender's real name is shown
   dimmed beside the nick, IRCCloud style, once the network has told
   LoungeChat (on join with extended-join, WHO, WHOIS or SETNAME). Settings →

@@ -18,17 +18,18 @@ function showCount(buf) {
 	return m === "all" || (m === "unmuted" && !buf.muted);
 }
 
-// TLSState: the shield after a network's name, one colour each: connecting
-// or waiting to reconnect: dots (plain text colour); disconnected: struck
-// out (grey); TLS: check (green), or exclamation mark when certificate
-// checks are skipped (yellow); plaintext: x (red).
+// TLSState: the icon after a network's name, one colour each. Shields mean
+// security only: TLS check (green), TLS with certificate checks skipped
+// exclamation mark (yellow), plaintext x (red). Connecting or waiting to
+// reconnect: spinning arrows (plain text colour); disconnected: unplugged
+// (grey).
 function TLSState({ net }) {
-	const [icon, title] = !net.connected && net.active ? ["shieldDots", t("Connecting…")]
-		: !net.connected ? ["shieldOff", t("Not connected")]
+	const [icon, title] = !net.connected && net.active ? ["refresh", t("Connecting…")]
+		: !net.connected ? ["unplug", t("Not connected")]
 		: !net.secure ? ["shieldX", t("Unencrypted connection: others on the path can read it")]
 		: net.tlsInsecure ? ["shieldAlert", t("Encrypted, but the server certificate isn't checked: an impostor could be in the middle")]
 		: ["shieldCheck", t("Encrypted connection (TLS)")];
-	return <span class="tls-state" title={title}><Icon name={icon} class="state" /></span>;
+	return <span class={`tls-state ${icon === "refresh" ? "spin" : ""}`} title={title}><Icon name={icon} class="state" /></span>;
 }
 
 function Item({ net, buf, active, onPick, filtering }) {
