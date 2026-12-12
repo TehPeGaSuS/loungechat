@@ -315,6 +315,7 @@
 	"Installed by the server admin. Each plugin runs as its own program and only sees what its permissions allow, and only for you once it's loaded.": "Installed by the server admin. Each plugin runs as its own program and only sees what its permissions allow, and only for you once it's loaded.",
 	"Invalid username or password.": "Invalid username or password.",
 	"Invite someone": "Invite someone",
+	"IRC operator": "IRC operator",
 	"IRC server": "IRC server",
 	"irc.example.org or wss://irc.example.org": "irc.example.org or wss://irc.example.org",
 	"IRCCloud users' own pictures, found from their uid/sid ident. Anyone can fake such an ident, so a picture may not be the person's on networks that don't kill fake IRCCloud idents": "IRCCloud users' own pictures, found from their uid/sid ident. Anyone can fake such an ident, so a picture may not be the person's on networks that don't kill fake IRCCloud idents",

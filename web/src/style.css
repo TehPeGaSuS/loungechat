@@ -836,6 +836,7 @@ html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="ope
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="halfop"] { --rank: #ffbf82; }
 html[data-scheme="dark"] :is(.line, .input-nick, .userlist) .rank[data-rank="voice"] { --rank: #99ff7e; }
 /* BOT badge */
+.oper-badge { flex: none; display: inline-flex; margin-left: 4px; color: var(--accent); vertical-align: -.15em; }
 .bot-badge { flex: none; margin-left: 4px; padding: 0 3px; border-radius: 3px; background: var(--subtle); color: var(--muted); font-size: .58em; font-weight: 600; letter-spacing: .03em; line-height: 1.45; vertical-align: .2em; }
 /* Extended: a narrow gutter with a 32px avatar beside name + messages;
  * status and condensed lines use the same text column. */

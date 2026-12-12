@@ -475,6 +475,7 @@ class Guest {
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276":
 				if (m.command === "311") this.setRealname(p(1), last);
+				if (m.command === "313") deliver({ type: "oper", networkId: NET, nick: p(1), connected: true });
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
 				if (m.command === "301" && !this.whoisTo) { // away reply to a message

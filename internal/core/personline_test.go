@@ -267,3 +267,42 @@ func TestISupportIcon(t *testing.T) {
 		t.Fatalf("bad icon kept: %q", got)
 	}
 }
+
+func TestOpers(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, _ := m.User(usr)
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick = "me"
+	n.caps, n.batches, n.hosts, n.whoisTo, n.pmReplied = map[string]bool{}, map[string]*batchInfo{}, map[string]string{}, map[string]whoisReq{}, map[string]bool{}
+	n.gapAsked, n.remoteDone, n.olderPending = map[*bufState]bool{}, map[*bufState]bool{}, map[string]bool{}
+	n.whoQ = map[string]bool{"#c": true}
+	n.getBuffer("*", "server")
+	n.getBuffer("#c", "channel")
+	n.mu.Unlock()
+	for _, l := range []string{
+		":srv 354 me 152 ~a h alice H*@ * :Alice",
+		":srv 354 me 152 ~b h bob H * :Bob",
+		":srv 315 me #c :End of WHO",
+		":alice!~a@h NICK :alicia",
+		":srv 354 me 152 ~c h carol G* * :Carol",
+		":carol!~c@h QUIT :bye",
+	} {
+		msg, err := irc.ParseMessage(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handle(msg)
+	}
+	got := n.info().Opers
+	if len(got) != 1 || got[0] != "alicia" {
+		t.Fatalf("opers = %q, want [alicia]", got)
+	}
+}

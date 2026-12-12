@@ -343,6 +343,13 @@ function handle(ev) {
 			if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];
 			break;
 		}
+		case "oper": { // connected = whether the nick is an IRC operator now
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (!net) break;
+			const k = ev.nick.toLowerCase(), rest = (net.opers || []).filter((x) => x !== k);
+			net.opers = ev.connected ? [...rest, k] : rest;
+			break;
+		}
 		case "realname": { // "" = that nick is gone (quit or renamed)
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (!net) break;

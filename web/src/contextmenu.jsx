@@ -18,6 +18,11 @@ export const menu = signal(null); // {x, y, items}
 
 // UserCard: the top of a nick's menu, IRCCloud style: their picture (when
 // they have one), nick, (user@host), real name and account.
+// Oper: an IRC operator's badge (user list, nick card).
+export function Oper({ nick, net }) {
+	return net?.opers?.includes(nick?.toLowerCase()) ? <span class="oper-badge" title={t("IRC operator")}><Icon name="userShield" size={13} /></span> : null;
+}
+
 function UserCard({ net, nick }) {
 	useEffect(() => { send({ type: "user_info", networkId: net.id, username: nick }); }, [net.id, nick]);
 	const i = userInfo.value?.networkId === net.id && userInfo.value?.nick === nick ? userInfo.value : null;
@@ -25,7 +30,7 @@ function UserCard({ net, nick }) {
 	return (
 		<li class="user-card" role="presentation">
 			{pic && <img class="user-card-pic" src={pic} alt="" referrerpolicy="no-referrer" />}
-			<div class="user-card-nick">{nick}</div>
+			<div class="user-card-nick">{nick}<Oper nick={nick} net={net} /></div>
 			{i?.host && <div class="user-card-line mono">({i.host})</div>}
 			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
 			{i?.account && <div class="user-card-line">{tx("Logged in as {account}", { account: <strong>{i.account}</strong> })}</div>}

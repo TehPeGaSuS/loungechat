@@ -206,6 +206,9 @@ LoungeChat 0.2.1 (unreleased)
   dimmed beside the nick, IRCCloud style, once the network has told
   LoungeChat (on join with extended-join, WHO, WHOIS or SETNAME). Settings →
   Appearance → Show real names turns it off (suggested by Koragg).
+* **IRC operator badge**: a small shield after an IRC operator's nick in the
+  user list and on their nick card, from LoungeChat's WHO on join (the `*`
+  flag) and WHOIS (313).
 * **Unread counts setting**: show the numbers in the sidebar for all
   channels, not for muted ones, or none; mentions always count (suggested
   by Koragg).

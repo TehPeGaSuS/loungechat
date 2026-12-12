@@ -95,6 +95,7 @@ type NetConn struct {
 	routes      []*route          // attached clients' queries waiting for replies
 	cloud       map[string]string // folded nick → IRCCloud avatar URL (from the ident)
 	bots        map[string]bool   // folded nicks seen with the IRCv3 bot tag or RPL_WHOISBOT
+	opers       map[string]bool   // folded nicks of IRC operators (WHO "*" flag, RPL_WHOISOPERATOR)
 	away        map[string]bool   // folded nicks known to be away (WHOX G flag, away-notify)
 	topicSeen   map[string]string // last topic shown per channel (folded name)
 	topicQ      map[string]bool   // channels whose next 332/333 should be shown
@@ -615,6 +616,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if strings.Contains(m.Param(5), "B") {
 			n.markBot(nick)
 		}
+		n.setOper(nick, strings.Contains(m.Param(5), "*"))
 		n.setAway(nick, strings.HasPrefix(m.Param(5), "G"), false)
 		n.noteHost(&irc.Prefix{Name: nick, User: m.Param(2), Host: m.Param(3)})
 		if n.rnWho == nil {
@@ -856,6 +858,10 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "NICK":
 		newNick := m.Param(0)
 		n.avatarRename(from, newNick)
+		if n.opers[fold(from)] && fold(from) != fold(newNick) {
+			n.setOper(from, false)
+			n.setOper(newNick, true)
+		}
 		if p := n.people[fold(from)]; p != nil && fold(from) != fold(newNick) {
 			delete(n.people, fold(from))
 			n.people[fold(newNick)] = p
@@ -1004,6 +1010,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		delete(n.away, fold(from))
 		delete(n.cloud, fold(from))
 		n.avatarSet(from, "")
+		n.setOper(from, false)
 		if p := n.people[fold(from)]; p != nil {
 			delete(n.people, fold(from))
 			if p.Realname != "" {
@@ -1195,6 +1202,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		if m.Command == "335" { // RPL_WHOISBOT
 			n.markBot(m.Param(1))
+		}
+		if m.Command == "313" { // RPL_WHOISOPERATOR
+			n.setOper(m.Param(1), true)
 		}
 		if n.whoisLine(m, t) {
 			return
@@ -1756,4 +1766,22 @@ func (n *NetConn) setIcon(url string) {
 	}
 	n.icon = url
 	n.u.broadcast(Event{Type: "network_icon", NetworkID: n.cfg.ID, Avatar: url})
+}
+
+// setOper records whether a nick is an IRC operator and tells browsers
+// (the user list and nick card show a badge). Caller holds n.mu.
+func (n *NetConn) setOper(nick string, on bool) {
+	k := fold(nick)
+	if nick == "" || n.opers[k] == on {
+		return
+	}
+	if on {
+		if n.opers == nil {
+			n.opers = map[string]bool{}
+		}
+		n.opers[k] = true
+	} else {
+		delete(n.opers, k)
+	}
+	n.u.broadcast(Event{Type: "oper", NetworkID: n.cfg.ID, Nick: nick, Connected: &on})
 }

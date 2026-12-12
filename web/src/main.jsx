@@ -14,7 +14,7 @@ import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
-import { ContextMenu, ConfirmDialog, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
+import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { t, tn, tx, lineText, getLanguage } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
@@ -603,7 +603,7 @@ function UserList({ buf, net }) {
 		<button key={u.nick} class={u.away ? "user away" : "user"} data-nick={u.nick} title={(u.host ? `${u.nick} (${u.host})` : u.nick) + (u.away ? t(" (away)") : "")} style={colour(u.nick)}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
-			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Bot nick={u.nick} net={net} />
+			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Oper nick={u.nick} net={net} /><Bot nick={u.nick} net={net} />
 		</button>
 	);
 	return (
