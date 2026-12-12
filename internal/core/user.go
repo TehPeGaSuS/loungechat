@@ -110,6 +110,7 @@ type NetworkInfo struct {
 	CloudAvatars    map[string]string `json:"cloudAvatars,omitempty"` // folded nick → IRCCloud picture (fallback)
 	Bots            []string          `json:"bots,omitempty"`         // folded nicks of bots (IRCv3 bot mode)
 	Realnames       map[string]string `json:"realnames,omitempty"`    // folded nick → real name (Extended layout)
+	Icon            string            `json:"icon,omitempty"`         // the network's icon (ISUPPORT draft/ICON)
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -147,6 +148,7 @@ func (n *NetConn) info() NetworkInfo {
 			ni.Avatars[k] = v
 		}
 	}
+	ni.Icon = n.icon
 	for k, p := range n.people { // only people in our channels and queries
 		if p.Realname != "" && n.shares(k) {
 			if ni.Realnames == nil {

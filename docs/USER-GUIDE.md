@@ -42,6 +42,9 @@ so every device shows the same.
 **Lock:** the lock after a network's name shows how LoungeChat talks to it:
 green and closed for TLS, yellow and open for plaintext.
 
+**Icon:** networks that advertise an icon (IRCv3 `draft/ICON`) show it
+before their name.
+
 **Raw buffer:** **Raw buffer** in a network's right-click menu (or
 `/server raw` in one of its buffers, as in WeeChat) adds a **raw** buffer
 right below the network. It shows the IRC lines sent (`>>`) and received

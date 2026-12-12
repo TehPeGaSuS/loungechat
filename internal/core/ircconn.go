@@ -63,6 +63,7 @@ type NetConn struct {
 	prefixes     string // mode chars, e.g. "ov"
 	prefixSym    string // symbols, e.g. "@+"
 	chanTypes    string
+	icon         string   // the network's icon (ISUPPORT draft/ICON)
 	lsCaps       []string // accumulated CAP LS entries
 	outq         chan string
 	chLimit      int // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
@@ -796,6 +797,8 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.whox = true
 			case "CLIENTTAGDENY":
 				n.tagDeny = v
+			case "draft/ICON", "ICON":
+				n.setIcon(isupportValue(v))
 			}
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
@@ -1721,4 +1724,36 @@ func (n *NetConn) shares(k string) bool {
 		}
 	}
 	return false
+}
+
+// isupportValue undoes ISUPPORT value escapes (\x20, \x5C, \x3D).
+func isupportValue(v string) string {
+	if !strings.Contains(v, `\x`) {
+		return v
+	}
+	var b strings.Builder
+	for i := 0; i < len(v); i++ {
+		if v[i] == '\\' && i+3 < len(v) && v[i+1] == 'x' {
+			if c, err := strconv.ParseUint(v[i+2:i+4], 16, 8); err == nil {
+				b.WriteByte(byte(c))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(v[i])
+	}
+	return b.String()
+}
+
+// setIcon records the network's icon (an http(s) URL) and tells browsers.
+// Caller holds n.mu.
+func (n *NetConn) setIcon(url string) {
+	if (!strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://")) || len(url) > 400 {
+		url = ""
+	}
+	if url == n.icon {
+		return
+	}
+	n.icon = url
+	n.u.broadcast(Event{Type: "network_icon", NetworkID: n.cfg.ID, Avatar: url})
 }

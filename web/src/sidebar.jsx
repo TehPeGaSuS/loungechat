@@ -6,6 +6,7 @@ import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 import { rawOpen, RawItem } from "./rawlog.jsx";
 import { settings } from "./settings.jsx";
+import { avatarSrc } from "./avatars.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -32,6 +33,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 						onClick={(e) => { e.stopPropagation(); toggleCollapsed(net.id); }}><Icon name="caret" /></button>
 					: <span class="collapse-network" />
 			) : <Icon name={{ server: "network", channel: "chan", query: "query" }[buf.kind]} class="type" />}
+			{lobby && net.icon && <img class="net-icon" src={avatarSrc(net.icon)} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />}
 			<span class="name">{name}</span>
 			{lobby && (net.secure
 				? <span class="tls-state" title={t("Encrypted connection (TLS)")}><Icon name="lock" class="state" /></span>

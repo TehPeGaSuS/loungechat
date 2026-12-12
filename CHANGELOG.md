@@ -207,6 +207,10 @@ LoungeChat 0.2.1 (unreleased)
 * **Unread counts setting**: show the numbers in the sidebar for all
   channels, not for muted ones, or none; mentions always count (suggested
   by Koragg).
+* **Network icons**: a network that advertises its icon (IRCv3
+  `draft/ICON`, e.g. UnrealIRCd's `set::network-icon`) shows it, text-sized,
+  before its name in the sidebar. Loaded through the image proxy; SVG icons
+  aren't shown (suggested by Koragg).
 
 ### Fixes:
 

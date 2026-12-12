@@ -267,6 +267,10 @@ class Guest {
 					if (k === "PREFIX") { const r = /^\((\w+)\)(.+)$/.exec(v); if (r) [this.prefixes, this.prefixSym] = [r[1], r[2]]; }
 					if (k === "CHANTYPES") this.chanTypes = v;
 					if (k === "CLIENTTAGDENY") this.tagDeny = v;
+					if (k === "draft/ICON" || k === "ICON") { // the network's icon; the value may hold "="
+						const url = tok.slice(k.length + 1).replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+						deliver({ type: "network_icon", networkId: NET, avatar: /^https?:\/\//.test(url) && url.length <= 400 ? url : "" });
+					}
 				}
 				this.status(m.params.slice(1).join(" "));
 				this.sendPrefix();

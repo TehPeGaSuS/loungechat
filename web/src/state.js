@@ -351,6 +351,11 @@ function handle(ev) {
 			else delete net.realnames[ev.nick.toLowerCase()];
 			break;
 		}
+		case "network_icon": { // ISUPPORT draft/ICON
+			const net = state.networks.find((n) => n.id === ev.networkId);
+			if (net) net.icon = ev.avatar || "";
+			break;
+		}
 		case "realnames": { // a whole channel's, at the end of a WHO
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) Object.assign((net.realnames ??= {}), ev.realnames);

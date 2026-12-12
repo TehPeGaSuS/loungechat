@@ -227,3 +227,43 @@ func TestStopTwiceAtOnce(t *testing.T) {
 	}
 	n.stop("bye")
 }
+
+func TestISupportIcon(t *testing.T) {
+	if got := isupportValue(`https://x.org/i.png?a\x3Db\x20c`); got != "https://x.org/i.png?a=b c" {
+		t.Fatalf("isupportValue = %q", got)
+	}
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, _ := m.User(usr)
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick = "me"
+	n.caps, n.batches, n.hosts, n.whoisTo, n.pmReplied = map[string]bool{}, map[string]*batchInfo{}, map[string]string{}, map[string]whoisReq{}, map[string]bool{}
+	n.gapAsked, n.remoteDone, n.olderPending = map[*bufState]bool{}, map[*bufState]bool{}, map[string]bool{}
+	n.getBuffer("*", "server")
+	n.mu.Unlock()
+	for _, l := range []string{
+		":srv 005 me CHANTYPES=# draft/ICON=https://irc.example.org/icon.png?v\\x3D2 :are supported",
+	} {
+		msg, err := irc.ParseMessage(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handle(msg)
+	}
+	if got := n.info().Icon; got != "https://irc.example.org/icon.png?v=2" {
+		t.Fatalf("icon = %q", got)
+	}
+	n.mu.Lock()
+	n.setIcon("javascript:alert(1)")
+	n.mu.Unlock()
+	if got := n.info().Icon; got != "" {
+		t.Fatalf("bad icon kept: %q", got)
+	}
+}
