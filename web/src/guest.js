@@ -697,6 +697,7 @@ class Guest {
 			case "kick": if (here && a[0]) this.raw(`KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
 			case "invite": if (here && a[0]) this.raw(`INVITE ${a[0]} ${here}`); return;
 			case "mode": this.raw("MODE " + (args || here)); return;
+			case "umode": this.raw(("MODE " + this.nick + " " + args).trim()); return; // your own user modes
 			case "whois": case "wi": case "wii": {
 				const nick = a[0] || (b.kind === "query" ? b.name : "");
 				if (!nick) return;

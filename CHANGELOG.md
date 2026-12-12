@@ -229,6 +229,9 @@ LoungeChat 0.2.1 (unreleased)
   on the sign-in pages; with custom branding, the admin's icon is used, or
   LoungeChat's when none is set (`[icon] Network Webchat`).
 
+* `/umode [modes]`: shows or sets your own user modes, like `/mode
+  <your nick>` (suggested by Koragg).
+
 ### Fixes:
 
 * Auto-away set you away and back again seconds apart after a LoungeChat

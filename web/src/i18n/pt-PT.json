@@ -762,5 +762,6 @@
 	"Channel URL: {url}": "URL do canal: {url}",
 	"Show, set or clear the topic": "Mostrar, definir ou apagar o tópico",
 	"{nick} cleared the topic": "{nick} apagou o tópico",
-	"Only members with {prefix} or higher see this": "Apenas os membros com o nível {prefix} ou superior podem ver isto"
+	"Only members with {prefix} or higher see this": "Apenas os membros com o nível {prefix} ou superior podem ver isto",
+	"Show or set your user modes": "Mostrar ou definir os seus modos de utilizador"
 }

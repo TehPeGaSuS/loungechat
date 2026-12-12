@@ -230,6 +230,11 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			args = strings.TrimSpace(b.Name + " " + args)
 		}
 		return n.send("MODE " + args)
+	case "umode": // your own user modes: /mode <your nick> …
+		n.mu.Lock()
+		me := n.nick
+		n.mu.Unlock()
+		return n.send(strings.TrimSpace("MODE " + me + " " + args))
 	case "op", "deop", "voice", "devoice":
 		if err := needArgs("<nick> [nick…]"); err != nil {
 			return err

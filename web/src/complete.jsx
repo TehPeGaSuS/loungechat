@@ -25,6 +25,7 @@ export const COMMANDS = [
 	["invite", "<nick> [#channel]", N_("Invite someone")],
 	["kick", "<nick> [reason]", N_("Kick from this channel")],
 	["mode", "<modes>", N_("Set modes")],
+	["umode", "[modes]", N_("Show or set your user modes")],
 	["op", "<nick…>", N_("Give operator")],
 	["deop", "<nick…>", N_("Take operator")],
 	["voice", "<nick…>", N_("Give voice")],
