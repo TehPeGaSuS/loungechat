@@ -578,13 +578,13 @@ func (n *NetConn) handle(m *irc.Message) {
 	n.noteHost(m.Prefix)
 	n.curIgn, n.curFrom = "", from
 	if !self && m.Prefix != nil && m.Prefix.User != "" {
+		// an ignore hides what someone says, not where they are: joins,
+		// parts, quits, nick changes, kicks, modes and topics stay visible
 		switch m.Command {
-		case "PRIVMSG", "NOTICE", "JOIN", "PART", "KICK", "TOPIC", "MODE", "TAGMSG":
+		case "PRIVMSG", "NOTICE", "TAGMSG":
 			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, m.Param(0))
 		case "INVITE":
 			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, m.Param(1))
-		case "QUIT", "NICK", "AWAY", "CHGHOST":
-			n.curIgn = n.ignoredBy(from, m.Prefix.User+"@"+m.Prefix.Host, "")
 		}
 	}
 	defer func() { n.curIgn, n.curFrom = "", "" }()

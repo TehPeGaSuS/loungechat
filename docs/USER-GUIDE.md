@@ -254,8 +254,10 @@ wildcards (a nick is turned into `*!*@host` when the host is known), and can
 be limited to some channels, expire, and carry a note.
 
 Ignored messages are **stored but hidden**: a run of them shows as *"3
-ignored messages · Show"*. They never count as unread, highlight or notify,
-and their joins/parts/quits disappear. Ignored private messages go quietly
+ignored messages · Show"*. They never count as unread, highlight or notify.
+An ignore hides what someone says (messages, notices, actions, CTCPs,
+invites, typing), not where they are: their joins, parts, quits, nick
+changes, kicks, modes and topics stay visible. Ignored private messages go quietly
 to the server buffer. **Settings → Appearance → Show ignored messages**
 always shows them greyed out (handy for channel operators).
 

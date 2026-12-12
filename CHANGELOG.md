@@ -228,6 +228,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Ignoring someone no longer hides their joins, parts, quits, nick changes,
+  kicks, modes and topic changes; it hides what they say (messages,
+  notices, actions, CTCPs, invites, typing) (suggested by Koragg).
 * The emoji picker was empty on instances served over plain `http://`
   (other than localhost): static files now carry an ETag, so the picker no
   longer needs `crypto.subtle`, which browsers only offer over HTTPS
