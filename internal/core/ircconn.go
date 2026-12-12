@@ -57,7 +57,7 @@ type NetConn struct {
 	raw          transport
 	connected    bool
 	liveKey      string // our entry in Manager.live ("" = none)
-	quitting     bool // stop() sent QUIT: don't reconnect when the server closes
+	quitting     bool   // stop() sent QUIT: don't reconnect when the server closes
 	nick         string
 	caps         map[string]bool
 	prefixes     string // mode chars, e.g. "ov"
