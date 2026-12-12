@@ -39,8 +39,10 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
 **Move down** in its right-click menu. The order is saved with your account,
 so every device shows the same.
 
-**Lock:** the lock after a network's name shows how LoungeChat talks to it:
-green and closed for TLS, yellow and open for plaintext.
+**Shield:** the shield after a network's name shows how LoungeChat talks to
+it: green with a check for TLS, yellow with an exclamation mark for TLS
+with **Skip server certificate verification** on, red with an x for
+plaintext, and a grey minus while not connected.
 
 **Icon:** networks that advertise an icon (IRCv3 `draft/ICON`) show it
 before their name.

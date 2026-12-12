@@ -197,9 +197,10 @@ LoungeChat 0.2.1 (unreleased)
   TheLounge's text storage. Off by default; see CONFIG.md. Lines still queued
   when LoungeChat stops are written before it exits.
 
-* **TLS at a glance**: each network in the sidebar shows a lock after its
-  name: green with a closed lock for TLS, yellow with an open lock for
-  plaintext (suggested by Koragg).
+* **TLS at a glance**: a shield after each network's name, and its colour:
+  green with a check for TLS, yellow with an exclamation mark for TLS with
+  certificate checks skipped, red with an x for plaintext; a grey minus while
+  not connected (suggested by Koragg).
 * **Real names in the Extended layout**: the sender's real name is shown
   dimmed beside the nick, IRCCloud style, once the network has told
   LoungeChat (on join with extended-join, WHO, WHOIS or SETNAME). Settings →

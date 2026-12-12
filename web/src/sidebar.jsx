@@ -18,11 +18,22 @@ function showCount(buf) {
 	return m === "all" || (m === "unmuted" && !buf.muted);
 }
 
+// TLSState: the shield after a network's name. Not connected: minus;
+// TLS: check, or exclamation mark when certificate checks are skipped;
+// plaintext: x.
+function TLSState({ net }) {
+	const [icon, title] = !net.connected ? ["shieldMinus", t("Not connected")]
+		: !net.secure ? ["shieldX", t("Unencrypted connection: others on the path can read it")]
+		: net.tlsInsecure ? ["shieldAlert", t("Encrypted, but the server certificate isn't checked: an impostor could be in the middle")]
+		: ["shieldCheck", t("Encrypted connection (TLS)")];
+	return <span class="tls-state" title={title}><Icon name={icon} class="state" /></span>;
+}
+
 function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
 	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
 		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
-		lobby && !net.connected && "not-connected", lobby && net.connected && (net.secure ? "is-secure" : "not-secure")].filter(Boolean).join(" ");
+		lobby && !net.connected && "not-connected", lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;
 	return (
 		<div class={cls} data-type={buf.kind} role="tab" aria-selected={active} title={name}
@@ -35,9 +46,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 			) : <Icon name={{ server: "network", channel: "chan", query: "query" }[buf.kind]} class="type" />}
 			{lobby && net.icon && <img class="net-icon" src={avatarSrc(net.icon)} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />}
 			<span class="name">{name}</span>
-			{lobby && (net.secure
-				? <span class="tls-state" title={t("Encrypted connection (TLS)")}><Icon name="lock" class="state" /></span>
-				: <span class="tls-state" title={t("Unencrypted connection: others on the path can read it")}><Icon name="unlock" class="state" /></span>)}
+			{lobby && <TLSState net={net} />}
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
 			{lobby && !net.connected && <span title={t("Disconnected")}><Icon name="disconnect" class="state" /></span>}

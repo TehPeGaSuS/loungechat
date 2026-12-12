@@ -754,5 +754,7 @@
 	"Beside the nick, when the network has told LoungeChat that person's real name.": "Ao lado do nick, quando a rede já indicou ao LoungeChat o nome real dessa pessoa.",
 	"Unread counts": "Contagem de não lidas",
 	"Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.": "Números ao lado dos canais na barra lateral. As menções são sempre contadas; sem número, os canais com mensagens por ler continuam a negrito.",
-	"Not for muted": "Exceto silenciados"
+	"Not for muted": "Exceto silenciados",
+	"Not connected": "Sem ligação",
+	"Encrypted, but the server certificate isn't checked: an impostor could be in the middle": "Cifrada, mas o certificado do servidor não é verificado: um impostor pode estar pelo meio"
 }
