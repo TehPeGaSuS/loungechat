@@ -293,7 +293,6 @@
 	"in {channels}": "em {channels}",
 	"In {name}": "Em {name}",
 	"in the channel header: your highlights across all networks.": "no cabeçalho do canal: as suas menções em todas as redes.",
-	"Insecure connection": "Ligação insegura",
 	"Installed by the server admin. Each plugin runs as its own program and only sees what its permissions allow, and only for you once it's loaded.": "Instalados pelo administrador do servidor. Cada plugin corre como um programa próprio e só vê o que as permissões permitem, e só para si depois de carregado.",
 	"Invalid username or password.": "Nome de utilizador ou palavra-passe inválidos.",
 	"Invite someone": "Convidar alguém",
@@ -748,5 +747,7 @@
 	"{nick} {host} left": "{nick} {host} saiu",
 	"{nick} {host} quit": "{nick} {host} desligou-se",
 	"{names} was kicked": "{names} foi expulso",
-	"{names} were kicked": "{names} foram expulsos"
+	"{names} were kicked": "{names} foram expulsos",
+	"Encrypted connection (TLS)": "Ligação cifrada (TLS)",
+	"Unencrypted connection: others on the path can read it": "Ligação não cifrada: quem estiver no caminho pode lê-la"
 }

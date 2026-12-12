@@ -31,6 +31,7 @@
 	--button-fg: #ffffff;
 	--danger: #e74c3c;
 	--warn: #f39c12;
+	--secure: #27ae60;          /* TLS networks in the sidebar */
 	--hl-bg: #efe8dc;
 	--hl-border: #b08c4f;
 	--date: rgb(0 107 59 / 55%);
@@ -189,13 +190,18 @@ body.menu-open #sidebar { display: flex; }
 .channel-list-item:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
 .channel-list-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-fg); cursor: default; }
 .channel-list-item.has-unread:not(.active) { color: var(--sidebar-strong); font-weight: 600; }
+.channel-list-item.not-secure:not(.active) { color: var(--warn); }
+.channel-list-item.is-secure:not(.active) { color: var(--secure); }
 .channel-list-item .type { opacity: .65; width: 15px; height: 15px; }
 .channel-list-item .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 18px); }
 .channel-list-item[data-type="server"] { color: var(--sidebar-heading); font-weight: 700; font-size: 15px; padding-left: 2px; gap: 4px; }
 .channel-list-item[data-type="server"]:hover { color: var(--sidebar-heading-hover); }
 .channel-list-item[data-type="server"].active { color: var(--sidebar-active-fg); }
 .channel-list-item.not-connected, .channel-list-item.parted-channel { color: var(--danger); }
-.channel-list-item.not-secure { color: var(--warn); }
+
+.channel-list-item .name:has(+ .tls-state) { flex: 0 1 auto; mask-image: none; text-overflow: ellipsis; }
+.channel-list-item .tls-state { display: inline-flex; flex: none; margin: 0 auto 0 4px; }
+.channel-list-item .tls-state .icon { width: 12px; height: 12px; }
 .channel-list-item.is-muted { opacity: .5; }
 .channel-list-item .state { width: 14px; height: 14px; opacity: .85; }
 .collapse-network { width: 26px; height: 22px; display: grid; place-items: center; opacity: .55; transition: opacity .15s; }

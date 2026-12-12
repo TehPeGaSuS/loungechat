@@ -197,6 +197,10 @@ LoungeChat 0.2.1 (unreleased)
   TheLounge's text storage. Off by default; see CONFIG.md. Lines still queued
   when LoungeChat stops are written before it exits.
 
+* **TLS at a glance**: each network in the sidebar shows a lock after its
+  name: green with a closed lock for TLS, yellow with an open lock for
+  plaintext (suggested by Koragg).
+
 ### Fixes:
 * `lc<id>` idents (`[identd] ident = "id"`) no longer give anyone this
   instance's user's avatar: another LoungeChat's `lc1`, or anyone choosing
