@@ -353,9 +353,11 @@ function handle(ev) {
 		case "realname": { // "" = that nick is gone (quit or renamed)
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (!net) break;
-			net.realnames ??= {};
-			if (ev.realname) net.realnames[ev.nick.toLowerCase()] = ev.realname;
-			else delete net.realnames[ev.nick.toLowerCase()];
+			// replaced, not mutated: lines redraw when it changes (main.jsx peopleKey)
+			const r = { ...net.realnames };
+			if (ev.realname) r[ev.nick.toLowerCase()] = ev.realname;
+			else delete r[ev.nick.toLowerCase()];
+			net.realnames = r;
 			break;
 		}
 		case "network_icon": { // ISUPPORT draft/ICON
@@ -365,7 +367,7 @@ function handle(ev) {
 		}
 		case "realnames": { // a whole channel's, at the end of a WHO
 			const net = state.networks.find((n) => n.id === ev.networkId);
-			if (net) Object.assign((net.realnames ??= {}), ev.realnames);
+			if (net) net.realnames = { ...net.realnames, ...ev.realnames };
 			break;
 		}
 		case "avatar":

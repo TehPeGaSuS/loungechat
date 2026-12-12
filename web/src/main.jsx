@@ -65,6 +65,17 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 // Previews load after the line renders; keep the view pinned to the bottom.
 let onPreviewLoad = null;
 let lineNet = null; // network of the buffer being rendered (for avatars)
+// peopleKey: changes whenever the network's opers, bots or real names do (each
+// is replaced, never mutated, on update), so lines redraw with new badges.
+const peopleKeys = new WeakMap();
+function peopleKey(net) {
+	if (!net) return null;
+	const k = peopleKeys.get(net);
+	if (k && k.o === net.opers && k.b === net.bots && k.r === net.realnames) return k;
+	const nk = { o: net.opers, b: net.bots, r: net.realnames };
+	peopleKeys.set(net, nk);
+	return nk;
+}
 let lineRanks = new Map(); // folded nick → highest prefix symbol in the buffer being rendered
 const RANK_OF = { "~": "owner", "&": "admin", "@": "operator", "%": "halfop", "+": "voice" };
 // Rank: the nick's channel prefix (~ & @ % +) in its rank colour, as IRCCloud shows it.
@@ -81,14 +92,17 @@ function Bot({ nick, net = lineNet }) {
 const CHAT = ["message", "notice", "action"];
 const FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
-function Line({ m, cont }) {
+// people: the network's opers/bots/realnames lists. Unused here, but lines read
+// signals, so @preact/signals redraws them only when their props change: a
+// badge or real name learned after a line was drawn must reach it this way.
+function Line({ m, cont, people }) {
 	const chat = CHAT.includes(m.type);
-	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} />;
+	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} people={people} />;
 	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
 	switch (m.type) {
-		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /></span><span class="text">{fmt(m.text)}</span></>; break;
+		case "message": body = <><span class="from from-nick"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span><span class="text">{fmt(m.text)}</span></>; break;
 		case "notice":
 			// WeeChat 4.8+: -nick- / -nick:@#channel- in the prefix; server notices as "-- server: text"
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
@@ -193,7 +207,7 @@ function Realname({ nick }) {
 	return <span class="realname" title={r}>{r}</span>;
 }
 
-function ExtLine({ m, cont }) {
+function ExtLine({ m, cont }) { // also gets people (see Line)
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
 	const stamp = <time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>;
@@ -205,7 +219,7 @@ function ExtLine({ m, cont }) {
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
-				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
+				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
 				<span class="text">{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />
@@ -369,6 +383,7 @@ function Messages({ bufferId, net, buf }) {
 			{(() => {
 				// one flat, keyed list
 				const items = [];
+				const people = peopleKey(net);
 				let prev = null; // previous chat line, for Extended runs
 				// Extended: each person's run of lines is one block, so its avatar
 				// can stay in view (sticky) while you scroll through it.
@@ -414,7 +429,7 @@ function Messages({ bufferId, net, buf }) {
 					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
 					if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
 					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
-					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} /> : <Line key={"m" + g.id} m={g} cont={cont} />);
+					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} people={people} /> : <Line key={"m" + g.id} m={g} cont={cont} people={people} />);
 					if (collapseThreads && !g.msgs && g.replies > 0) add(<ThreadSummary key={"t" + g.id} m={g} bufferId={bufferId} msgs={h.msgs} />);
 					prev = isChat ? g : g.msgs ? prev : null; // a condensed row doesn't break a run (IRCCloud)
 				}
@@ -517,7 +532,7 @@ function condensedText(msgs) {
 	return out;
 }
 
-function Condensed({ msgs }) {
+function Condensed({ msgs, people }) {
 	const [open, setOpen] = useState(false);
 	const box = useRef();
 	// show what was expanded: near the bottom (or with the phone keyboard
@@ -530,7 +545,7 @@ function Condensed({ msgs }) {
 				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
 				<span class="text">{condensedText(msgs)}</span>
 			</div>
-			{open && msgs.map((m) => <Line key={m.id} m={m} />)}
+			{open && msgs.map((m) => <Line key={m.id} m={m} people={people} />)}
 		</div>
 	);
 }
