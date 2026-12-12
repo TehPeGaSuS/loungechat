@@ -231,6 +231,8 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* A channel's URL (numeric 328, sent on join by DALnet and others) went to
+  the server buffer; it's now shown in the channel (reported by Koragg).
 * Ignoring someone no longer hides their joins, parts, quits, nick changes,
   kicks, modes and topic changes; it hides what they say (messages,
   notices, actions, CTCPs, invites, typing) (suggested by Koragg).

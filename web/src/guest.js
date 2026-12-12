@@ -451,6 +451,11 @@ class Guest {
 				return;
 			}
 			case "331": { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", text: t("No topic is set") }); return; }
+			case "328": { // RPL_CHANNEL_URL, on join
+				const b = this.buffers.get(fold(p(1)));
+				this.add(b || this.buffers.get("*"), { time: ts, type: "status", text: b ? t("Channel URL: {url}", { url: last }) : p(1) + " " + last });
+				return;
+			}
 			case "329": case "366": return;
 			case "353": {
 				const b = this.buffers.get(fold(p(2)));

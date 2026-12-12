@@ -1167,6 +1167,14 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.addMsg(srv, tm)
 		}
 	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
+	case "328": // RPL_CHANNEL_URL <me> <channel> :<url> (DALnet, Libera, … on join)
+		if b := n.buffers[fold(m.Param(1))]; b != nil {
+			um := msgL("status", "Channel URL: {url}", "url", m.Trailing())
+			um.Time = t
+			n.addMsg(b, um)
+		} else {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Param(1) + " " + m.Trailing()})
+		}
 	case "353":
 		if b := n.buffers[fold(m.Param(2))]; b != nil {
 			for _, entry := range strings.Fields(m.Trailing()) {

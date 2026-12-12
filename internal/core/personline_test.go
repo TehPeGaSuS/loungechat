@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"gopkg.in/irc.v4"
@@ -307,5 +308,53 @@ func TestOpers(t *testing.T) {
 	sort.Strings(got)
 	if len(got) != 2 || got[0] != "alicia" || got[1] != "dave" {
 		t.Fatalf("opers = %q, want [alicia dave]", got)
+	}
+}
+
+func TestChannelURLNumeric(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, err := m.User(usr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick = "me"
+	n.caps, n.batches, n.hosts, n.whoisTo, n.pmReplied = map[string]bool{}, map[string]*batchInfo{}, map[string]string{}, map[string]whoisReq{}, map[string]bool{}
+	n.gapAsked, n.remoteDone, n.olderPending = map[*bufState]bool{}, map[*bufState]bool{}, map[string]bool{}
+	srv := n.getBuffer("*", "server")
+	ch := n.getBuffer("#c", "channel")
+	n.mu.Unlock()
+	for _, l := range []string{
+		":irc.test 328 me #c :https://example.org/chan",
+		":irc.test 328 me #gone :https://example.org/gone", // not joined: server buffer
+	} {
+		msg, err := irc.ParseMessage(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handle(msg)
+	}
+	has := func(b *bufState, s string) bool {
+		msgs, _ := m.store.History(ctx, b.ID, 0, 50)
+		for _, x := range msgs {
+			if strings.Contains(x.Text, s) {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(ch, "https://example.org/chan") || has(srv, "example.org/chan") {
+		t.Fatal("328 for a joined channel must go to that channel, not the server buffer")
+	}
+	if !has(srv, "https://example.org/gone") {
+		t.Fatal("328 for an unknown channel must stay in the server buffer")
 	}
 }
