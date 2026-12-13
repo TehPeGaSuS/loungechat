@@ -97,16 +97,20 @@ export function UploadProgress() {
 	);
 }
 
+// a fresh name per paste, e.g. paste-k3x9q2.txt (several pastes don't all
+// end up called paste.txt)
+const pasteName = () => "paste-" + Math.random().toString(36).slice(2, 8) + ".txt";
+
 export function PasteDialog() {
 	const p = pastePrompt.value;
-	const [name, setName] = useState("paste.txt");
+	const [name, setName] = useState(pasteName);
 	const [busy, setBusy] = useState(false);
 	if (!p) return null;
 	const lines = p.text.split("\n");
-	const close = () => { pastePrompt.value = null; setBusy(false); setName("paste.txt"); };
+	const close = () => { pastePrompt.value = null; setBusy(false); setName(pasteName()); };
 	const asFile = async () => {
 		setBusy(true);
-		let fname = name.trim() || "paste.txt";
+		let fname = name.trim() || pasteName();
 		if (!/\.[a-z0-9]{1,8}$/i.test(fname)) fname += ".txt";
 		try {
 			const url = await uploadFile(new Blob([p.text], { type: "text/plain" }), fname);

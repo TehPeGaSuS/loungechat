@@ -247,6 +247,9 @@ LoungeChat 0.2.1 (unreleased)
   apply at once; the log names anything that still needs a restart
   (suggested by Koragg). The example systemd units gain `ExecReload=`.
 
+* Long pastes sent as a file get their own name (`paste-k3x9q2.txt`)
+  instead of always `paste.txt`.
+
 ### Fixes:
 
 * Colour picker: picking a text colour and then a background (or the other
