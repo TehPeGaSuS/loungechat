@@ -526,8 +526,10 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
 		return err
 	}
+	// server and SASL passwords are only sent when connecting: a change is
+	// used next time, no reconnect needed
 	reconnect := cfg.Host != old.Host || cfg.Port != old.Port || cfg.TLS != old.TLS || cfg.TLSInsecure != old.TLSInsecure || cfg.Username != old.Username ||
-		cfg.ServerPass != old.ServerPass || cfg.SASLUser != old.SASLUser || cfg.SASLPass != old.SASLPass
+		cfg.SASLUser != old.SASLUser
 	n.mu.Lock()
 	*n.cfg = cfg
 	// a new real name goes out with SETNAME where the server has it (IRCv3

@@ -245,6 +245,8 @@ LoungeChat 0.2.1 (unreleased)
   a network ("Clear password"); an empty box keeps it (reported by Koragg).
   Password boxes also get an eye button that shows what you typed or, for
   a saved password, fetches and shows it.
+* Changing a network's server or SASL password no longer reconnects it;
+  the new one is used at the next connection (reported by Koragg).
 
 * Auto-away set you away and back again seconds apart after a LoungeChat
   restart (networks reconnect before the browsers do) or a tab reload. It
