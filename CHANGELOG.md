@@ -260,6 +260,10 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Channel names in messages are clickable only for the network's own
+  channel types (ISUPPORT CHANTYPES): `&chan` isn't a link on UnrealIRCd,
+  and `+chan` is one where the network has `+` channels (Koragg).
+
 * Video and audio previews over 25 MB failed ("no video with supported
   format"): the proxy now streams them in 8 MB ranges, any size.
 

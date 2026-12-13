@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
-import { formatIRC, nickColour, stripIRC, linksIn } from "./format.jsx";
+import { formatIRC, nickColour, stripIRC, linksIn, linkTypes } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
@@ -264,6 +264,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 
 function Messages({ bufferId, net, buf }) {
 	lineNet = net;
+	linkTypes.v = net?.chanTypes || "#&";
 	lineRanks = new Map((buf?.users || []).filter((u) => u.prefix).map((u) => [u.nick.toLowerCase(), u.prefix[0]]));
 	tick.value; // subscribe: lines can be added to this buffer without its props changing
 	const ref = useRef();

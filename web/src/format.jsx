@@ -12,7 +12,11 @@ export function colour(n) {
 	return null;
 }
 
-const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&][^\s,\x07]{1,199})/gi;
+const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&+!][^\s,\x07]{1,199})/gi;
+
+// channel types of the network being rendered (its CHANTYPES): only those
+// become clickable channel names (+chan isn't a channel everywhere)
+export const linkTypes = { v: "#&" };
 
 // linksIn: the URLs in a message, as linkify would link them.
 export function linksIn(text) {
@@ -32,7 +36,7 @@ function linkify(text, key, opts) {
 	for (const m of text.matchAll(URL_RE)) {
 		if (m[2]) { // #channel
 			let chan = m[2].replace(/[.,;:!?'")\]]+$/, "");
-			if (chan.length < 2) continue;
+			if (chan.length < 2 || !linkTypes.v.includes(chan[0]) || /^[+!]\d*$/.test(chan)) continue;
 			if (m.index > last) out.push(text.slice(last, m.index));
 			out.push(<span key={key + "-c" + m.index} class="inline-channel" data-chan={chan}>{chan}</span>);
 			last = m.index + chan.length;
