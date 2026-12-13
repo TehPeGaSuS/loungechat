@@ -470,3 +470,21 @@ func TestAutoAwayGrace(t *testing.T) {
 	}
 	u.Detach(c)
 }
+
+func TestReactTags(t *testing.T) {
+	for _, c := range []struct {
+		tags   irc.Tags
+		emoji  string
+		remove bool
+	}{
+		{irc.Tags{"+draft/react": "👍", "+draft/reply": "m1"}, "👍", false},
+		{irc.Tags{"+react": "👍", "+draft/reply": "m1"}, "👍", false},
+		{irc.Tags{"+draft/unreact": "👍", "+draft/reply": "m1"}, "👍", true},
+		{irc.Tags{"+unreact": "👍", "+draft/reply": "m1"}, "👍", true},
+	} {
+		e, ref, rm := reactTags(c.tags)
+		if e != c.emoji || ref != "m1" || rm != c.remove {
+			t.Errorf("reactTags(%v) = %q %q %v", c.tags, e, ref, rm)
+		}
+	}
+}

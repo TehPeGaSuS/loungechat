@@ -1648,6 +1648,9 @@ func reactTags(tags irc.Tags) (emoji, ref string, remove bool) {
 	if e := tags["+draft/unreact"]; e != "" {
 		return e, ref, true
 	}
+	if e := tags["+unreact"]; e != "" { // the name once the spec is final
+		return e, ref, true
+	}
 	return "", ref, false
 }
 
