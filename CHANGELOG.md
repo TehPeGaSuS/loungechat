@@ -235,7 +235,7 @@ LoungeChat 0.2.1 (unreleased)
 * Extended layout: /me actions are one line like IRCCloud: small avatar,
   — nick, then the action in italics (suggested by Koragg).
 
-* Settings → General → Uploads lists your files on this server ("On this
+* Settings → Files lists your files on this server ("On this
   server": size, date, expiry, quota used) with Copy link, Delete and
   Delete all, like IRCCloud's file manager (suggested by Koragg).
 

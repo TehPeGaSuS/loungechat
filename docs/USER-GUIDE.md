@@ -216,7 +216,7 @@ press Ctrl+V in the message box. The link is inserted into the input.
 
 By default files are stored on this server. If your admin set up other hosts
 (Litterbox, Catbox, Jirafeau, their own filehost…), choose one in **Settings →
-General → Uploads**, along with its options (how long to keep files, a
+Files**, along with its options (how long to keep files, a
 download password, one-time downloads…). Files you sent to other hosts are
 listed there, with Delete where the host allows it. If a host is down, the
 file is stored on this server instead and you're told.

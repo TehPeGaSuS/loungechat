@@ -229,7 +229,7 @@ How long history is kept is set in [`[retention]`](#retention).
 ### `[[uploads.provider]]`
 
 Third-party hosts users may choose instead of this server (Settings →
-General → Uploads). Files are sent by LoungeChat, so upload passwords and
+Files). Files are sent by LoungeChat, so upload passwords and
 custom headers never reach browsers, and the host sees the server's IP.
 Users can always go back to "This server".
 

@@ -161,7 +161,7 @@ removes files the database doesn't know about.
 
 Third-party hosts are defined with `[[uploads.provider]]` blocks (see
 [CONFIG.md](CONFIG.md#uploadsprovider)). Users pick one, or this server, in
-**Settings → General → Uploads**, with only the options the host supports.
+**Settings → Files**, with only the options the host supports.
 They see the files they sent elsewhere, with Delete where the host allows
 it. If a host fails, the file is stored here instead (`fallback = true`),
 within this server's limits.

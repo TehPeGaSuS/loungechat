@@ -779,5 +779,6 @@
 	"Delete {file}? Links to it in chat stop working.": "Eliminar {file}? As ligações para esse ficheiro no chat deixarão de funcionar.",
 	"Delete all files": "Eliminar todos os ficheiros",
 	"Delete all your files on this server ({count})? Links to them in chat stop working. This cannot be undone.": "Eliminar todos os seus ficheiros neste servidor ({count})? As ligações para esses ficheiros no chat deixarão de funcionar. Esta ação não pode ser revertida.",
-	"Delete all": "Eliminar tudo"
+	"Delete all": "Eliminar tudo",
+	"Files": "Ficheiros"
 }

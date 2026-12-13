@@ -7,6 +7,7 @@ import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
+import { serverCfg } from "./upload.jsx";
 import { AvatarSettings } from "./avatars.jsx";
 import { PushSettings } from "./pwa.jsx";
 import { LANGUAGES, getLanguage, setLanguage, t, tn, tx } from "./i18n.js";
@@ -362,7 +363,6 @@ function General() {
 			<h2>{t("Leaving")}</h2>
 			<Text k="partMessage" label={t("Part message")} desc={t("Reason shown when you leave a channel without giving one (empty = none)")} placeholder={t("No reason")} />
 			<Text k="quitMessage" label={t("Quit message")} desc={t("Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = “LoungeChat”)")} placeholder="LoungeChat" />
-			<UploadSettings />
 		</>
 	);
 }
@@ -426,7 +426,8 @@ const TABS = () => [["appearance", t("Appearance"), Appearance], ["general", t("
 export function SettingsWindow({ onClose }) {
 	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");
 	const all = TABS();
-	const tabs = guestMode ? all.slice(0, 3) : state.admin ? [...all, ["users", t("Users"), Users]] : all;
+	const acct = serverCfg.value.uploads ? [...all.slice(0, 2), ["files", t("Files"), UploadSettings], ...all.slice(2)] : all;
+	const tabs = guestMode ? all.slice(0, 3) : state.admin ? [...acct, ["users", t("Users"), Users]] : acct;
 	const Cur = (tabs.find((x) => x[0] === tab) || tabs[0])[2];
 	return (
 		<div class="window settings-window">
