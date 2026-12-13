@@ -264,7 +264,9 @@ LoungeChat 0.2.1 (unreleased)
 ### Fixes:
 
 * `/cap ls` and `/cap list` showed nothing; the answer now appears in the
-  server buffer (reported by Koragg).
+  server buffer (reported by Koragg). `/cap` works as in WeeChat: alone it
+  lists the enabled capabilities; `ls`, `list`, `req <caps>` (`-cap` to drop
+  one) and `end`, with ACK/NAK shown.
 
 * Rejoining many channels on connect sent one JOIN per channel at once,
   which got users with lots of channels killed for "Excess Flood" (Libera).

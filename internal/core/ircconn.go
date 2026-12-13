@@ -1591,6 +1591,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			}
 		}
 		if n.connected {
+			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP ACK: " + m.Trailing()})
 			n.syncDownCaps()
 			return
 		}
@@ -1602,6 +1603,8 @@ func (n *NetConn) handleCap(m *irc.Message) {
 	case "NAK":
 		if !n.connected {
 			n.conn.Write("CAP END")
+		} else {
+			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NAK: " + m.Trailing()})
 		}
 	case "NEW":
 		var req []string

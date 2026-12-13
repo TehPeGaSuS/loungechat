@@ -26,6 +26,7 @@ export const COMMANDS = [
 	["kick", "<nick> [reason]", N_("Kick from this channel")],
 	["mode", "<modes>", N_("Set modes")],
 	["umode", "[modes]", N_("Show or set your user modes")],
+	["cap", "[ls|list|req <cap…>]", N_("Show or request IRCv3 capabilities")],
 	["tableflip", "[text]", N_("Send (╯°□°)╯︵ ┻━┻")],
 	["unflip", "[text]", N_("Send ┬─┬ノ( º _ ºノ)")],
 	["lenny", "[text]", N_("Send ( ͡° ͜ʖ ͡°)")],

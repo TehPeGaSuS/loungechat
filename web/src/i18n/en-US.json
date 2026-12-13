@@ -644,6 +644,7 @@
 	"Show IRCCloud avatars": "Show IRCCloud avatars",
 	"Show lines from ignored users greyed out instead of hiding them behind a marker (handy for channel operators)": "Show lines from ignored users greyed out instead of hiding them behind a marker (handy for channel operators)",
 	"Show MOTD": "Show MOTD",
+	"Show or request IRCv3 capabilities": "Show or request IRCv3 capabilities",
 	"Show or set your user modes": "Show or set your user modes",
 	"Show password": "Show password",
 	"Show preview": "Show preview",

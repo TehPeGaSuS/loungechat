@@ -230,6 +230,24 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			args = strings.TrimSpace(b.Name + " " + args)
 		}
 		return n.send("MODE " + args)
+	case "cap": // WeeChat-style: /cap = enabled list; /cap ls|list|req <caps>|ack|end
+		f := strings.Fields(args)
+		if len(f) == 0 {
+			return n.send("CAP LIST")
+		}
+		sub := strings.ToUpper(f[0])
+		switch sub {
+		case "LS":
+			return n.send("CAP LS 302")
+		case "LIST", "END":
+			return n.send("CAP " + sub)
+		case "REQ", "ACK":
+			if len(f) < 2 {
+				return needArgs(strings.ToLower(sub) + " <capability…>")
+			}
+			return n.send("CAP " + sub + " :" + strings.Join(f[1:], " "))
+		}
+		return fmt.Errorf("usage: /cap [ls|list|req <capability…>|end]")
 	case "umode": // your own user modes: /mode <your nick> …
 		n.mu.Lock()
 		me := n.nick
