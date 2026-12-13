@@ -1,3 +1,4 @@
+import { copyText } from "./format.jsx";
 // Raw buffer, one per network, like WeeChat's /server raw: the IRC lines
 // sent (>>) and received (<<) while it's open, for debugging. It lives only
 // in this browser: never stored, and lines are collected only while it's
@@ -92,7 +93,7 @@ export function RawView({ net }) {
 	useEffect(() => { stick.current = true; setPaused(paused.has(net.id)); }, [net.id]);
 	useEffect(() => { const el = list.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [mine]);
 	const lobby = net.buffers.find((b) => b.kind === "server");
-	const copy = () => navigator.clipboard?.writeText(mine.map((l) => `${hhmmss(l.time)} ${l.out ? ">>" : "<<"} ${l.line}`).join("\n"));
+	const copy = () => copyText(mine.map((l) => `${hhmmss(l.time)} ${l.out ? ">>" : "<<"} ${l.line}`).join("\n"));
 	const togglePause = () => { paused.has(net.id) ? paused.delete(net.id) : paused.add(net.id); setPaused(paused.has(net.id)); };
 	return (
 		<div class="window chan-raw" role="tabpanel">

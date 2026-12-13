@@ -1,3 +1,4 @@
+import { copyText } from "./format.jsx";
 // Settings → General → Uploads: pick a third-party host (defined by the
 // admin) instead of LoungeChat's own storage, and see/delete what you sent.
 import { signal } from "@preact/signals";
@@ -84,7 +85,7 @@ export function UploadSettings() {
 									<li key={u.token}>
 										<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
 										<small>{size(u.size)} · {new Date(u.created).toLocaleDateString(getLanguage())}{u.expires ? " · " + t("until {date}", { date: new Date(u.expires).toLocaleDateString(getLanguage()) }) : ""}</small>
-										<button class="btn btn-small btn-plain" onClick={() => navigator.clipboard?.writeText(u.url)}>{t("Copy link")}</button>
+										<button class="btn btn-small btn-plain" onClick={() => copyText(u.url)}>{t("Copy link")}</button>
 										<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Delete file"),
 											t("Delete {file}? Links to it in chat stop working.", { file: u.name }), t("Delete"),
 											() => send({ type: "upload_delete", text: u.token }))}>{t("Delete")}</button>

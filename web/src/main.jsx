@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
-import { formatIRC, nickColour, stripIRC, linksIn, linkTypes, nickSet } from "./format.jsx";
+import { formatIRC, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
@@ -689,7 +689,7 @@ function lineMenu(e, buf, msgs) {
 	const items = [{ label: host ? `${m.nick} (${host})` : m.nick, icon: "user", title: true, action: () => {} }];
 	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
 	for (const url of linksIn(m.text).slice(0, 3)) {
-		items.push({ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => navigator.clipboard?.writeText(url) });
+		items.push({ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => copyText(url) });
 		if (navigator.share) items.push({ label: t("Share link…"), icon: "send", action: () => navigator.share({ url }).catch(() => {}) });
 	}
 	items.push({ type: "divider" });
@@ -702,7 +702,7 @@ function lineMenu(e, buf, msgs) {
 	const plain = stripIRC(m.text || "").replace(/\s*\n\s*/g, " ");
 	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
 	if (touch) items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) }); // desktop: drag to select
-	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
+	items.push({ label: t("Copy message"), icon: "list", action: () => copyText(`[${time(m.time)}] ${who} ${plain}`) });
 	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
 	openMenu(e, items);
 }
@@ -716,7 +716,7 @@ function eventMenu(e, lineEl, m) {
 	if (m?.nick) items.push({ label: m.nick, icon: "user", title: true, action: () => {} }, { type: "divider" });
 	if (e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents)
 		items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m?.nick || "", text }) });
-	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(text) });
+	items.push({ label: t("Copy message"), icon: "list", action: () => copyText(text) });
 	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${text}`) });
 	openMenu(e, items);
 }
