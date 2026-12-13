@@ -812,6 +812,8 @@ function NickOverlay({ input, nicks }) {
 		const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 		const sync = () => {
 			const v = ta.value;
+			// a command: no nick button, like IRCCloud (a stray space before the / shows)
+			ta.form?.classList.toggle("is-cmd", v.startsWith("/") && !v.startsWith("//"));
 			const key = v + "|" + ta.offsetWidth + "|" + ta.offsetHeight + "|" + ta.scrollTop + "|" + document.documentElement.dataset.theme;
 			if (key === last) return;
 			last = key;

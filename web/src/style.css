@@ -482,6 +482,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .input-nick { flex: none; align-self: flex-end; height: 34px; padding: 0 10px; border-radius: 9px; font-weight: 700; font-size: var(--fs, 14px);
 	max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--subtle); }
 .chat-input .input-nick { width: auto; display: block; }
+.chat-input.is-cmd .input-nick { display: none; }
 .input-nick:hover { filter: brightness(1.1); text-decoration: underline; }
 @media (max-width: 768px) { .input-nick { max-width: 90px; padding: 0 8px; } .chat-input:focus-within .input-nick:not(.editing) { display: none; } }
 

@@ -279,6 +279,10 @@ LoungeChat 0.2.1 (unreleased)
   with an eye icon in the sidebar and an "Ignored" tag in the header
   (suggested by Koragg).
 
+* While typing a command (first character `/`), the nick button in the
+  message box is hidden, like IRCCloud, so a stray space before the `/`
+  shows (suggested by Koragg).
+
 ### Fixes:
 
 * "User information" on a nick that's no longer online showed nothing; it
