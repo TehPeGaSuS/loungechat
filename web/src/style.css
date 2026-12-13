@@ -145,6 +145,11 @@ a { color: var(--accent); }
 .btn:hover { filter: brightness(1.08); }
 .btn-small { padding: 5px 12px; font-size: 13px; }
 .btn-plain { background: transparent; color: var(--fg); border: 1px solid var(--input-border); }
+.pass-field { display: flex; align-items: center; gap: 6px; }
+.pass-field .input { flex: 1; min-width: 0; }
+.pass-field .btn-icon { background: none; border: 0; padding: 4px; color: var(--muted); cursor: pointer; display: inline-flex; }
+.pass-field .btn-icon:hover { color: var(--fg); }
+.pass-field .btn-small { white-space: nowrap; }
 .input {
 	background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius);
 	padding: 8px 10px; outline: none; transition: border-color .15s, box-shadow .15s;

@@ -479,7 +479,9 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	} else if upd.ServerPass != "" {
 		cfg.ServerPass = upd.ServerPass
 	}
-	if upd.SASLPass != "" {
+	if upd.SASLPass == "\x00clear" {
+		cfg.SASLPass = ""
+	} else if upd.SASLPass != "" {
 		cfg.SASLPass = upd.SASLPass
 	}
 	if upd.SASLUser == "" {

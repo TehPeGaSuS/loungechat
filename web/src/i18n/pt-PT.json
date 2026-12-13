@@ -501,7 +501,6 @@
 	"Remove an ignore": "Remover um ignorado",
 	"Remove avatar": "Remover avatar",
 	"Remove network": "Remover rede",
-	"Remove the saved password": "Remover a palavra-passe guardada",
 	"Removed from the allow list: {nicks}": "Removidos da lista de permitidos: {nicks}",
 	"Repeat new password": "Repita a nova palavra-passe",
 	"Replies are shown only in their thread; the original message shows how many replies it has and who wrote them.": "As respostas só aparecem no respetivo fio; a mensagem original mostra quantas respostas tem e quem as escreveu.",
@@ -763,5 +762,10 @@
 	"Show, set or clear the topic": "Mostrar, definir ou apagar o tópico",
 	"{nick} cleared the topic": "{nick} apagou o tópico",
 	"Only members with {prefix} or higher see this": "Apenas os membros com o nível {prefix} ou superior podem ver isto",
-	"Show or set your user modes": "Mostrar ou definir os seus modos de utilizador"
+	"Show or set your user modes": "Mostrar ou definir os seus modos de utilizador",
+	"(will be removed)": "(será apagada)",
+	"Hide password": "Ocultar palavra-passe",
+	"Show password": "Mostrar palavra-passe",
+	"Keep password": "Manter a palavra-passe",
+	"Clear password": "Apagar palavra-passe"
 }

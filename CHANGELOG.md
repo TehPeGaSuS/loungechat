@@ -234,8 +234,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
-* A saved server password can now be removed when editing a network
-  ("Remove the saved password"); an empty box keeps it (reported by Koragg).
+* A saved server, SASL or services password can now be removed when editing
+  a network ("Clear password"); an empty box keeps it (reported by Koragg).
+  Password boxes also get an eye button to show what you typed.
 
 * Auto-away set you away and back again seconds apart after a LoungeChat
   restart (networks reconnect before the browsers do) or a tab reload. It

@@ -934,6 +934,24 @@ function CertBox({ net }) {
 
 const NET_PANES = [["connection", t("Connection")], ["identity", t("Identity")], ["onconnect", t("On connect")], ["pm", t("Blocked users")]];
 
+// password box: show/hide what's typed, and [Clear password] for a saved one
+// (saved passwords never reach the browser, so they can't be shown)
+function PassField({ name, saved }) {
+	const [show, setShow] = useState(false);
+	const [clear, setClear] = useState(false);
+	const box = useRef();
+	return (
+		<div class="pass-field">
+			<input ref={box} class="input" name={name} type={show ? "text" : "password"} autocomplete="new-password" disabled={clear}
+				placeholder={clear ? t("(will be removed)") : saved ? t("(unchanged)") : ""} />
+			{clear && <input type="hidden" name={name} value={"\u0000clear"} />}
+			<button type="button" class="btn-icon" title={show ? t("Hide password") : t("Show password")} aria-label={show ? t("Hide password") : t("Show password")}
+				onClick={() => setShow(!show)}><Icon name={show ? "eyeOff" : "eye"} /></button>
+			{saved && <button type="button" class="btn btn-small btn-plain" onClick={() => { if (!clear) box.current.value = ""; setClear(!clear); }}>{clear ? t("Keep password") : t("Clear password")}</button>}
+		</div>
+	);
+}
+
 function NetworkForm({ net, onClose }) {
 	const [pane, setPane] = useState("connection");
 	const [wsScheme, setWsScheme] = useState(((net?.host || "").match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "");
@@ -954,8 +972,8 @@ function NetworkForm({ net, onClose }) {
 		const network = {
 			id: net?.id, name: f.name, host: (f.host || "").trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
 			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
-			serverPass: f.clearServer === "on" ? "\u0000clear" : f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
-			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
+			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
+			servicesPass: f.servicesPass,
 			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
 			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
 		};
@@ -1000,8 +1018,7 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
 				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
-				<div class="connect-row"><label>{t("Password")}</label><div class="stack"><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? t("(unchanged)") : ""} />
-					{net?.hasServerPass && <p class="hint"><label class="check"><input type="checkbox" name="clearServer" /> {t("Remove the saved password")}</label></p>}</div></div>
+				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>{t("Identity")}</h2>
@@ -1010,12 +1027,11 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label>{t("Real name")}</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
 				<h3>{t("Authentication")}</h3>
 				<div class="connect-row"><label>{t("SASL account")}</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
-				<div class="connect-row"><label>{t("SASL password")}</label><input class="input" name="saslPass" type="password" autocomplete="new-password" placeholder={net?.hasSaslPass ? t("(unchanged)") : ""} /></div>
+				<div class="connect-row"><label>{t("SASL password")}</label><PassField name="saslPass" saved={net?.hasSaslPass} /></div>
 					<div class="connect-row"><label>{t("Services password")}</label>
 						<div class="stack">
-							<input class="input" name="servicesPass" type="password" autocomplete="new-password" placeholder={net?.hasServicesPass ? t("(unchanged)") : ""} />
-							<p class="hint">{tx("Sent as {cmd} only when SASL isn't available or fails.", { cmd: <code>/NS IDENTIFY</code> })}
-								{net?.hasServicesPass && <label class="check"> <input type="checkbox" name="clearServices" /> {t("Remove the saved password")}</label>}</p>
+							<PassField name="servicesPass" saved={net?.hasServicesPass} />
+							<p class="hint">{tx("Sent as {cmd} only when SASL isn't available or fails.", { cmd: <code>/NS IDENTIFY</code> })}</p>
 						</div>
 					</div>
 					<div class="connect-row"><label>{t("Client certificate")}</label>{net ? <CertBox net={net} /> : <p class="hint">{t("Save the network first, then generate or upload a certificate.")}</p>}</div>
