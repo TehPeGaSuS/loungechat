@@ -514,6 +514,10 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		cfg.ServicesPass = upd.ServicesPass
 	}
 	cfg.Perform, cfg.AutoRejoin, cfg.TLSInsecure = upd.Perform, upd.AutoRejoin, upd.TLSInsecure
+	if _, ok := Encodings[upd.Encoding]; ok || upd.Encoding == "" {
+		cfg.Encoding = upd.Encoding
+	}
+	cfg.EncodeOut = upd.EncodeOut
 	if err := u.m.applyLock(&cfg); err != nil {
 		return err
 	}
@@ -535,6 +539,7 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 		cfg.SASLUser != old.SASLUser
 	n.mu.Lock()
 	*n.cfg = cfg
+	n.setEnc(cfg.Encoding, cfg.EncodeOut)
 	// a new real name goes out with SETNAME where the server has it (IRCv3
 	// setname); elsewhere only a reconnect changes it
 	setname := cfg.Realname != old.Realname && n.connected && n.caps["setname"]
@@ -569,6 +574,9 @@ func fillNetworkDefaults(cfg *store.Network, username string) {
 	cfg.ServicesPass, cfg.PMReply = ircSafe(cfg.ServicesPass), ircSafe(cfg.PMReply)
 	cfg.Host = strings.TrimSpace(ircSafe(cfg.Host))
 	cfg.JoinDelay = max(0, min(cfg.JoinDelay, 300))
+	if _, ok := Encodings[cfg.Encoding]; !ok {
+		cfg.Encoding = ""
+	}
 	cfg.PMAllow = normAllow(cfg.PMAllow)
 	if cfg.ServicesPass == "\x00clear" {
 		cfg.ServicesPass = ""

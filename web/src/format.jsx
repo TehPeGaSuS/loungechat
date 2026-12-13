@@ -12,6 +12,20 @@ export function colour(n) {
 	return null;
 }
 
+// On dark themes, very dark text colours (mIRC navy, black, maroon…) on
+// the theme's own background are lifted toward white so they stay
+// readable; with an explicit background the sender's pair is kept.
+const lifted = new Map();
+export function readable(hex) {
+	if (!/^#[0-9a-f]{6}$/i.test(hex) || document.documentElement.dataset.scheme !== "dark") return hex;
+	if (lifted.has(hex)) return lifted.get(hex);
+	const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+	const lum = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+	const out = lum >= 0.12 ? hex : `color-mix(in srgb, ${hex} ${Math.round(50 + lum * 200)}%, white)`;
+	lifted.set(hex, out);
+	return out;
+}
+
 const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&+!][^\s,\x07]{1,199})/gi;
 
 // channel types of the network being rendered (its CHANTYPES): only those
@@ -92,7 +106,7 @@ export function formatIRC(text, opts) {
 		const style = {};
 		let fg = st.fg, bg = st.bg;
 		if (st.rev) [fg, bg] = [bg || "var(--bg)", fg || "var(--fg)"];
-		if (fg) style.color = fg;
+		if (fg) style.color = bg ? fg : readable(fg);
 		if (bg) style.backgroundColor = bg;
 		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m"].filter(Boolean).join(" ");
 		const content = linkify(buf, key, opts);

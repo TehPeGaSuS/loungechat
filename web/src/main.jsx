@@ -109,6 +109,22 @@ function StatusTo({ m }) {
 // then everyone else alphabetically; our own nick last
 const FACES = { tableflip: "(╯°□°)╯︵ ┻━┻", unflip: "┬─┬ノ( º _ ºノ)", lenny: "( ͡° ͜ʖ ͡°)" };
 
+// Fallback encodings for lines that aren't UTF-8 (core/encoding.go).
+const N_ = (s) => s; // marks catalog keys (scripts/i18n.mjs); t() translates at display
+const ENCODINGS = [
+	["", N_("Western European (Windows-1252)")],
+	["iso-8859-15", N_("Western European with € (ISO-8859-15)")],
+	["windows-1250", N_("Central European (Windows-1250)")],
+	["windows-1257", N_("Baltic (Windows-1257)")],
+	["windows-1251", N_("Cyrillic (Windows-1251)")],
+	["koi8-r", N_("Cyrillic (KOI8-R)")],
+	["windows-1253", N_("Greek (Windows-1253)")],
+	["windows-1254", N_("Turkish (Windows-1254)")],
+	["windows-1255", N_("Hebrew (Windows-1255)")],
+	["windows-1256", N_("Arabic (Windows-1256)")],
+	["windows-1258", N_("Vietnamese (Windows-1258)")],
+];
+
 // per-buffer input history, kept while the page is open
 const HIST = new Map();
 function inputHistory(id) {
@@ -1035,6 +1051,7 @@ function NetworkForm({ net, onClose }) {
 			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.servicesPass,
 			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
+			encoding: f.encoding || "", encodeOut: f.encodeOut === "on",
 			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
 		};
 		send({ type: net ? "network_edit" : "network_add", network });
@@ -1080,6 +1097,13 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> {t("Use secure connection (TLS)")}</label></div>
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
+					<div class="connect-row"><label>{t("Fallback encoding")}</label>
+						<div class="stack"><select class="input" name="encoding" defaultValue={defaults.encoding || ""}>
+							{ENCODINGS.map(([v, l]) => <option value={v}>{t(l)}</option>)}
+						</select>
+							<p class="hint">{t("For lines that aren't UTF-8, from old clients using their local character set. UTF-8 is always read as UTF-8.")}</p>
+							<label class="tls"><input name="encodeOut" type="checkbox" defaultChecked={defaults.encodeOut} /> {t("Also send in this encoding (only for networks where everyone uses it)")}</label></div>
+					</div>
 				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
 				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} netId={net?.id} /></div>

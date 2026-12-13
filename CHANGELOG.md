@@ -264,6 +264,13 @@ LoungeChat 0.2.1 (unreleased)
 * Up/Down in the message box recall what you sent in that buffer only,
   like WeeChat, instead of one history for every buffer (Koragg).
 
+* Per-network **fallback encoding** for lines that aren't UTF-8 (e.g.
+  Turkish Windows-1254 on Zurna.NET), with an option to also send in it.
+  Before, those letters showed as `�`.
+* Very dark mIRC text colours (navy, black, maroon…) are lifted on dark
+  themes so they stay readable; text with its own background colour is
+  left as sent.
+
 ### Fixes:
 
 * Scrolling up into older messages could jump far back (up to a day) as

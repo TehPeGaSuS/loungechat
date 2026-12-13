@@ -23,6 +23,11 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   verification** for servers with a self-signed certificate). A `ws://` or `wss://` URL as the
   server connects over WebSocket (`wss://` = TLS). Enter `wss://host` or
   `wss://host/path`, without a port; the port goes in the Port box.
+  **Fallback encoding** decodes lines that aren't UTF-8 (old clients
+  sending their local character set, e.g. Turkish Windows-1254); UTF-8
+  lines are always read as UTF-8. Default: Western European
+  (Windows-1252). **Also send in this encoding** is only for networks where
+  everyone uses it.
 - **Identity:** nick, username, real name, server password, SASL account and
   password, and a **services password** used with `/NS IDENTIFY` on
   networks without SASL. **Client certificate:** generate one (the form

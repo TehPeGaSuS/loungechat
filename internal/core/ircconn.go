@@ -46,7 +46,8 @@ type bufState struct {
 
 // NetConn is one user's always-on connection to one IRC network.
 type NetConn struct {
-	avatars map[string]string // folded nick → avatar URL (draft/metadata)
+	enc     atomic.Pointer[encCfg] // fallback/send encoding (encoding.go)
+	avatars map[string]string      // folded nick → avatar URL (draft/metadata)
 	u       *UserState
 	cfg     *store.Network
 	pos     int          // sidebar order (guarded by u.mu; see SetNetworkOrder)
@@ -137,6 +138,7 @@ func (n *NetConn) isChannel(name string) bool {
 func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
 	n := &NetConn{u: u, cfg: cfg, pos: cfg.Position, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
 		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}}
+	n.setEnc(cfg.Encoding, cfg.EncodeOut)
 	for _, b := range bufs {
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
 		n.buffers[fold(b.Name)] = bs
@@ -371,7 +373,7 @@ func (n *NetConn) session(ctx context.Context) error {
 		n.statusL("The server didn't ask for a client certificate, so CertFP and SASL EXTERNAL won't work on this port (on UnrealIRCd: no-client-certificate in its listen block). Try the server's normal TLS port.")
 	}
 	n.rawIn = n.rawIn[:0]
-	c := irc.NewConn(rawTap{writeDeadline{raw}, n})
+	c := irc.NewConn(rawTap{encodeTap{writeDeadline{raw}, n}, n})
 	n.mu.Lock()
 	n.raw, n.conn = raw, c
 	n.caps = map[string]bool{}
@@ -486,6 +488,7 @@ func (n *NetConn) session(ctx context.Context) error {
 			return err
 		}
 		lastRead.Store(time.Now().UnixNano())
+		decodeMsg(m, n.charmap())
 		n.handle(m)
 	}
 }
