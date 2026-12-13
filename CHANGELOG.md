@@ -1,6 +1,9 @@
 LoungeChat 0.2.3 (unreleased)
 =============================
 
+### Changes:
+* "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
+
 LoungeChat 0.2.2
 ================
 

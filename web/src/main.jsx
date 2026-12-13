@@ -701,7 +701,7 @@ function lineMenu(e, buf, msgs) {
 	}
 	const plain = stripIRC(m.text || "").replace(/\s*\n\s*/g, " ");
 	const who = m.type === "action" ? `* ${m.nick}` : m.type === "notice" ? `-${m.nick}-` : `<${m.nick}>`;
-	items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
+	if (touch) items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) }); // desktop: drag to select
 	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
 	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
 	openMenu(e, items);
@@ -714,7 +714,8 @@ function eventMenu(e, lineEl, m) {
 	if (!text) return;
 	const items = [];
 	if (m?.nick) items.push({ label: m.nick, icon: "user", title: true, action: () => {} }, { type: "divider" });
-	items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m?.nick || "", text }) });
+	if (e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents)
+		items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m?.nick || "", text }) });
 	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(text) });
 	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${text}`) });
 	openMenu(e, items);
