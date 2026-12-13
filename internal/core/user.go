@@ -474,7 +474,9 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	if upd.Nick != "" { // empty: unchanged in the form (a /nick since then must not be undone)
 		cfg.Nick = upd.Nick
 	}
-	if upd.ServerPass != "" {
+	if upd.ServerPass == "\x00clear" {
+		cfg.ServerPass = ""
+	} else if upd.ServerPass != "" {
 		cfg.ServerPass = upd.ServerPass
 	}
 	if upd.SASLPass != "" {

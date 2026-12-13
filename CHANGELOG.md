@@ -234,6 +234,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* A saved server password can now be removed when editing a network
+  ("Remove the saved password"); an empty box keeps it (reported by Koragg).
+
 * Auto-away set you away and back again seconds apart after a LoungeChat
   restart (networks reconnect before the browsers do) or a tab reload. It
   now waits a minute with nobody attached, and only undoes an away it set

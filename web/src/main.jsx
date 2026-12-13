@@ -954,7 +954,7 @@ function NetworkForm({ net, onClose }) {
 		const network = {
 			id: net?.id, name: f.name, host: (f.host || "").trim(), port: Number(f.port) || 0, tls: f.tls === "on", tlsInsecure: f.tlsInsecure === "on",
 			nick: net && f.nick === net.nick ? "" : f.nick, username: f.username, realname: f.realname,
-			serverPass: f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
+			serverPass: f.clearServer === "on" ? "\u0000clear" : f.serverPass, saslUser: f.saslUser, saslPass: f.saslPass,
 			servicesPass: f.clearServices === "on" ? "\u0000clear" : f.servicesPass,
 			perform: f.perform || "", joinDelay: Number(f.joinDelay) || 0, autoRejoin: f.autoRejoin === "on",
 			pmBlock: f.pmBlock === "on", pmAllow: f.pmAllow || "", pmReply: f.pmReply || "", pmReplyOff: f.pmReplyOn !== "on",
@@ -1000,7 +1000,8 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
 				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
-				<div class="connect-row"><label>{t("Password")}</label><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? t("(unchanged)") : ""} /></div>
+				<div class="connect-row"><label>{t("Password")}</label><div class="stack"><input class="input" name="serverPass" type="password" autocomplete="new-password" placeholder={net?.hasServerPass ? t("(unchanged)") : ""} />
+					{net?.hasServerPass && <p class="hint"><label class="check"><input type="checkbox" name="clearServer" /> {t("Remove the saved password")}</label></p>}</div></div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>{t("Identity")}</h2>
