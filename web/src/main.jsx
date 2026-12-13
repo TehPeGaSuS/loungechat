@@ -1284,4 +1284,25 @@ function App() {
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
 setOnOpen(initPWA());
 boot();
+// Keep the message box focused on desktop: when nothing has focus (page
+// opened, a popup or menu closed, a click on empty space), put it back in
+// the input; typing a character with nothing focused goes there too. Not on
+// touch screens, where focusing pops up the keyboard.
+if (matchMedia("(pointer: fine)").matches) {
+	const input = () => document.querySelector(".chat-input textarea:not([disabled])");
+	const idle = () => {
+		const a = document.activeElement;
+		return (!a || a === document.body || a.id === "app") && !document.querySelector(".modal, .viewer, .settings-body, .color-popup, .emoji-popup") && !getSelection()?.toString();
+	};
+	let pend = 0;
+	const refocus = () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => { if (idle()) input()?.focus({ preventScroll: true }); }); };
+	new MutationObserver(refocus).observe(document.getElementById("app"), { childList: true, subtree: true });
+	document.addEventListener("focusout", () => setTimeout(refocus));
+	window.addEventListener("focus", refocus);
+	document.addEventListener("keydown", (e) => {
+		if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !idle()) return;
+		input()?.focus(); // the key then lands in the box
+	});
+}
+
 render(<App />, document.getElementById("app"));
