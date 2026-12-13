@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode } from "./state.js";
+	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
 import { formatIRC, nickColour, stripIRC, linksIn } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
@@ -934,19 +934,28 @@ function CertBox({ net }) {
 
 const NET_PANES = [["connection", t("Connection")], ["identity", t("Identity")], ["onconnect", t("On connect")], ["pm", t("Blocked users")]];
 
-// password box: show/hide what's typed, and [Clear password] for a saved one
-// (saved passwords never reach the browser, so they can't be shown)
-function PassField({ name, saved }) {
+// password box: the eye shows what's typed or, for a saved password, fetches
+// and shows it (sent only on that click); [Clear password] removes a saved one
+function PassField({ name, saved, netId }) {
 	const [show, setShow] = useState(false);
 	const [clear, setClear] = useState(false);
+	const [wanted, setWanted] = useState(false);
 	const box = useRef();
+	const secret = netSecrets.value[netId]?.[name];
+	useEffect(() => {
+		if (wanted && secret !== undefined && box.current && !box.current.value) box.current.value = secret;
+	}, [wanted, secret]);
+	const toggle = () => {
+		if (!show && saved && !clear && !box.current.value) { const { [netId]: _, ...rest } = netSecrets.value; netSecrets.value = rest; setWanted(true); send({ type: "network_secret", networkId: netId }); }
+		setShow(!show);
+	};
 	return (
 		<div class="pass-field">
 			<input ref={box} class="input" name={name} type={show ? "text" : "password"} autocomplete="new-password" disabled={clear}
 				placeholder={clear ? t("(will be removed)") : saved ? t("(unchanged)") : ""} />
 			{clear && <input type="hidden" name={name} value={"\u0000clear"} />}
 			<button type="button" class="btn-icon" title={show ? t("Hide password") : t("Show password")} aria-label={show ? t("Hide password") : t("Show password")}
-				onClick={() => setShow(!show)}><Icon name={show ? "eyeOff" : "eye"} /></button>
+				onClick={toggle}><Icon name={show ? "eyeOff" : "eye"} /></button>
 			{saved && <button type="button" class="btn btn-small btn-plain" onClick={() => { if (!clear) box.current.value = ""; setClear(!clear); }}>{clear ? t("Keep password") : t("Clear password")}</button>}
 		</div>
 	);
@@ -1018,7 +1027,7 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
 				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
-				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} /></div>
+				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} netId={net?.id} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>
 							<h2>{t("Identity")}</h2>
@@ -1027,10 +1036,10 @@ function NetworkForm({ net, onClose }) {
 				<div class="connect-row"><label>{t("Real name")}</label><input class="input" name="realname" defaultValue={defaults.realname} maxLength="300" /></div>
 				<h3>{t("Authentication")}</h3>
 				<div class="connect-row"><label>{t("SASL account")}</label><input class="input" name="saslUser" defaultValue={defaults.saslUser} /></div>
-				<div class="connect-row"><label>{t("SASL password")}</label><PassField name="saslPass" saved={net?.hasSaslPass} /></div>
+				<div class="connect-row"><label>{t("SASL password")}</label><PassField name="saslPass" saved={net?.hasSaslPass} netId={net?.id} /></div>
 					<div class="connect-row"><label>{t("Services password")}</label>
 						<div class="stack">
-							<PassField name="servicesPass" saved={net?.hasServicesPass} />
+							<PassField name="servicesPass" saved={net?.hasServicesPass} netId={net?.id} />
 							<p class="hint">{tx("Sent as {cmd} only when SASL isn't available or fails.", { cmd: <code>/NS IDENTIFY</code> })}</p>
 						</div>
 					</div>

@@ -768,5 +768,6 @@
 	"Show password": "Mostrar palavra-passe",
 	"Keep password": "Manter a palavra-passe",
 	"Clear password": "Apagar palavra-passe",
-	"Not in this channel": "Não está neste canal"
+	"Not in this channel": "Não está neste canal",
+	"Connection failed, retrying…": "Falha na ligação, a tentar novamente…"
 }

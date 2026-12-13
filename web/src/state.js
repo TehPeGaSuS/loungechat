@@ -21,6 +21,7 @@ export const auth = signal("unknown"); // unknown | loggedOut | loggedIn
 export const connState = signal("connecting"); // connecting | open | closed
 export const activeId = signal(Number(localStorage.getItem("lc.active")) || 0);
 export const lastError = signal("");
+export const netSecrets = signal({}); // networkId → saved passwords, fetched by the eye button
 
 // hook for components that react to new buffers (e.g. switch to a new query)
 let onBufferNew = null;
@@ -148,10 +149,14 @@ function sortBuffers(net) {
 	const rank = { server: 0, channel: 1, query: 2 };
 	// server first, then pinned (in pin order), then channels, then queries
 	const key = (b) => (b.kind === "server" ? 0 : b.pinned ? 1 : 1 + rank[b.kind]);
-	// channel types like IRCCloud: +chan, then &chan, then #chan (others after)
-	const ct = (b) => (b.kind === "channel" ? ({ "+": 0, "&": 1, "#": 2 }[b.name[0]] ?? 3) : 0);
+	// like IRCCloud: channels you're in first, then by name without the
+	// channel-type prefix (#, &, + …: the network's CHANTYPES)
+	const types = net.chanTypes || "#&";
+	const bare = (b) => (b.kind === "channel" ? b.name.replace(new RegExp("^[" + types.replace(/[\\\]^-]/g, "\\$&") + "]+"), "") : b.name);
+	const out = (b) => (b.kind === "channel" && !b.pinned && !(net.connected && (b.in ?? b.joined)) ? 1 : 0);
 	net.buffers.sort((a, b) => key(a) - key(b) || (a.pinned && b.pinned ? a.pinned - b.pinned : 0) ||
-		ct(a) - ct(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+		out(a) - out(b) || bare(a).localeCompare(bare(b), undefined, { sensitivity: "base" }) ||
+		a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 function handle(ev) {
@@ -288,9 +293,12 @@ function handle(ev) {
 			if (net) Object.assign(net, { ...ev.network, buffers: net.buffers });
 			break;
 		}
+		case "network_secret":
+			netSecrets.value = { ...netSecrets.value, [ev.networkId]: ev.secrets || {} };
+			break;
 		case "network_prefix": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
-			if (net) { [net.prefixModes, net.prefixSyms] = ev.topic.split(" "); net.noReply = !!ev.noReply; net.noReact = !!ev.noReact; }
+			if (net) { [net.prefixModes, net.prefixSyms, net.chanTypes] = ev.topic.split(" "); sortBuffers(net); net.noReply = !!ev.noReply; net.noReact = !!ev.noReact; }
 			break;
 		}
 		case "buffer_remove": {
@@ -383,6 +391,8 @@ function handle(ev) {
 				if (ev.active !== undefined) net.active = ev.active;
 				net.currentNick = ev.nick;
 				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = [], b.in = false));
+				if (ev.failed !== undefined) net.failed = ev.failed;
+				sortBuffers(net);
 			}
 			break;
 		}

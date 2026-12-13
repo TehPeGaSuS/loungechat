@@ -849,6 +849,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		case "network_pmblock":
 			opErr = us.SetPMBlock(m.ID, m.Muted)
+		case "network_secret":
+			ev, opErr = us.NetworkSecrets(m.ID)
 		case "network_cert":
 			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
 		case "network_remove":

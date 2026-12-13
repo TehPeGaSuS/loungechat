@@ -206,6 +206,7 @@ body.menu-open #sidebar { display: flex; }
 .channel-list-item[data-type="server"].active { color: var(--sidebar-active-fg); }
 .channel-list-item:is(.parted-channel, .net-down):not(.active) { color: var(--muted); opacity: .7; }
 .channel-list-item.not-connected:not(.active) { color: var(--muted); }
+.channel-list-item.net-failed:not(.active) { color: var(--danger); }
 
 .channel-list-item .name:has(+ .tls-state) { flex: 0 1 auto; mask-image: none; text-overflow: ellipsis; }
 .channel-list-item .net-icon { width: 16px; height: 16px; flex: none; object-fit: contain; border-radius: 3px; margin-right: 6px; }

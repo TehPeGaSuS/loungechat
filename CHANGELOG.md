@@ -237,12 +237,14 @@ LoungeChat 0.2.1 (unreleased)
 * Sidebar: channels you're not actually in (banned, kicked, join failed)
   and every channel of a disconnected network are greyed out; until now a
   failed join looked like a joined channel (reported by Koragg).
-* Sidebar: channel types sort like IRCCloud: +channels, &channels, then
-  #channels.
+* Sidebar: channels sort like IRCCloud: the ones you're in first, then by
+  name ignoring the channel-type prefix (#, &, + …). A network whose last
+  connection failed shows red while it retries.
 
 * A saved server, SASL or services password can now be removed when editing
   a network ("Clear password"); an empty box keeps it (reported by Koragg).
-  Password boxes also get an eye button to show what you typed.
+  Password boxes also get an eye button that shows what you typed or, for
+  a saved password, fetches and shows it.
 
 * Auto-away set you away and back again seconds apart after a LoungeChat
   restart (networks reconnect before the browsers do) or a tab reload. It

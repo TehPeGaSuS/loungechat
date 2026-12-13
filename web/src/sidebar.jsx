@@ -21,10 +21,10 @@ function showCount(buf) {
 // TLSState: the icon after a network's name, one colour each. Shields mean
 // security only: TLS check (green), TLS with certificate checks skipped
 // exclamation mark (yellow), plaintext x (red). Connecting or waiting to
-// reconnect: spinning arrows (plain text colour); disconnected: unplugged
-// (grey).
+// reconnect: spinning arrows (plain text colour; red after a failed
+// connection, like IRCCloud); disconnected: unplugged (grey).
 function TLSState({ net }) {
-	const [icon, title] = !net.connected && net.active ? ["refresh", t("Connecting…")]
+	const [icon, title] = !net.connected && net.active ? ["refresh", net.failed ? t("Connection failed, retrying…") : t("Connecting…")]
 		: !net.connected ? ["unplug", t("Not connected")]
 		: !net.secure ? ["shieldX", t("Unencrypted connection: others on the path can read it")]
 		: net.tlsInsecure ? ["shieldAlert", t("Encrypted, but the server certificate isn't checked: an impostor could be in the middle")]
@@ -40,7 +40,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 		// Hide counts: IRCCloud's activity bar on the left instead of a number
 		buf.unread > 0 && !buf.muted && settings.value.unreadCounts === "none" && "activity-bar",
 		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
-		lobby && !net.connected && (net.active ? "connecting" : "not-connected"), lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
+		lobby && !net.connected && (net.active ? (net.failed ? "connecting net-failed" : "connecting") : "not-connected"), lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;
 	return (
 		<div class={cls} data-type={buf.kind} role="tab" aria-selected={active} title={name}

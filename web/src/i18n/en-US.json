@@ -202,6 +202,7 @@
 	"Connecting to {url}…": "Connecting to {url}…",
 	"Connecting…": "Connecting…",
 	"Connection": "Connection",
+	"Connection failed, retrying…": "Connection failed, retrying…",
 	"Connects from": "Connects from",
 	"Copy": "Copy",
 	"Copy link {url}": "Copy link {url}",

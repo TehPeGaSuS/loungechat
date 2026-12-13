@@ -41,6 +41,8 @@ type Event struct {
 	Topic     string                `json:"topic,omitempty"`
 	Connected *bool                 `json:"connected,omitempty"`
 	Active    *bool                 `json:"active,omitempty"`
+	Failed    *bool                 `json:"failed,omitempty"`  // network_status: last attempt ended in an error
+	Secrets   map[string]string     `json:"secrets,omitempty"` // network_secret: the saved passwords, on request
 	Nick      string                `json:"nick,omitempty"`
 	Avatar    string                `json:"avatar,omitempty"`
 	Locked    bool                  `json:"avatarLocked,omitempty"` // init/my_avatar: an admin locked it
@@ -94,12 +96,14 @@ type NetworkInfo struct {
 	store.Network
 	Connected   bool         `json:"connected"`
 	Active      bool         `json:"active"`
+	Failed      bool         `json:"failed,omitempty"` // last connection ended in an error (retrying)
 	CurrentNick string       `json:"currentNick"`
 	NoReply     bool         `json:"noReply,omitempty"` // replies blocked (no message-tags, CLIENTTAGDENY)
 	NoReact     bool         `json:"noReact,omitempty"` // reactions blocked
 	Secure      bool         `json:"secure"`
 	PrefixModes string       `json:"prefixModes"`
 	PrefixSyms  string       `json:"prefixSyms"`
+	ChanTypes   string       `json:"chanTypes"`
 	Buffers     []BufferInfo `json:"buffers"`
 	// write-only secrets are reported as "set", certificates by fingerprint
 	HasServicesPass bool              `json:"hasServicesPass"`
@@ -125,8 +129,8 @@ func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 func (n *NetConn) info() NetworkInfo {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, Active: n.active, CurrentNick: n.nick,
-		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym}
+	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, Active: n.active, Failed: n.failed, CurrentNick: n.nick,
+		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym, ChanTypes: n.chanTypes}
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
 	ni.HasServerPass = n.cfg.ServerPass != ""
 	if n.connected {
@@ -272,6 +276,19 @@ func (u *UserState) netList() []*NetConn {
 		return out[i].cfg.ID < out[j].cfg.ID
 	})
 	return out
+}
+
+// NetworkSecrets returns a network's saved passwords for the owner's
+// edit form (the eye button). Only sent on request, to that one client.
+func (u *UserState) NetworkSecrets(id int64) (*Event, error) {
+	n := u.net(id)
+	if n == nil {
+		return nil, fmt.Errorf("no such network")
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return &Event{Type: "network_secret", NetworkID: id, Secrets: map[string]string{
+		"serverPass": n.cfg.ServerPass, "saslPass": n.cfg.SASLPass, "servicesPass": n.cfg.ServicesPass}}, nil
 }
 
 func (u *UserState) net(id int64) *NetConn {

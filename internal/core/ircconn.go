@@ -64,6 +64,7 @@ type NetConn struct {
 	prefixes     string // mode chars, e.g. "ov"
 	prefixSym    string // symbols, e.g. "@+"
 	chanTypes    string
+	failed       bool     // the last connection or attempt ended in an error
 	icon         string   // the network's icon (ISUPPORT draft/ICON)
 	lsCaps       []string // accumulated CAP LS entries
 	outq         chan string
@@ -210,9 +211,9 @@ func (n *NetConn) start() {
 // whether LoungeChat is trying to be (connecting or waiting to reconnect).
 func (n *NetConn) statusEvent() {
 	n.mu.Lock()
-	c, a, nick := n.connected, n.active, n.nick
+	c, a, f, nick := n.connected, n.active, n.failed, n.nick
 	n.mu.Unlock()
-	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &c, Active: &a, Nick: nick})
+	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &c, Active: &a, Failed: &f, Nick: nick})
 }
 
 func (n *NetConn) stop(quitMsg string) {
@@ -290,6 +291,7 @@ func (n *NetConn) setDisconnected(err error) {
 		go n.pluginStatus(false, netJSON(n))
 	}
 	n.connected = false
+	n.failed = err != nil
 	n.conn = nil
 	n.setLive(false)
 	for _, b := range n.buffers {
@@ -307,7 +309,8 @@ func (n *NetConn) setDisconnected(err error) {
 	} else {
 		n.statusL("Disconnected")
 	}
-	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: new(bool), Nick: n.nick})
+	f := err != nil
+	n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: new(bool), Failed: &f, Nick: n.nick})
 }
 
 func (n *NetConn) session(ctx context.Context) error {
@@ -748,8 +751,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		}(n.u)
 		n.avatars = map[string]string{}
 		n.metadataStart()
-		conn := true
-		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Nick: n.nick})
+		conn, nf := true, false
+		n.failed = false
+		n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &conn, Failed: &nf, Nick: n.nick})
 		go n.pluginStatus(true, netJSON(n))
 		for _, b := range n.buffers {
 			if b.Kind == "query" {
@@ -817,7 +821,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
 		noReply, noReact := n.tagBlocks()
-		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym, NoReply: noReply, NoReact: noReact})
+		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym + " " + n.chanTypes, NoReply: noReply, NoReact: noReact})
 	case "432", "437": // erroneous / held (Q-line, services hold) / temporarily unavailable
 		if !n.connected {
 			n.nick = n.nick + "_"
