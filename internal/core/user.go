@@ -77,6 +77,7 @@ type BufferInfo struct {
 	Name       string     `json:"name"`
 	Kind       string     `json:"kind"`
 	Joined     bool       `json:"joined"`
+	In         bool       `json:"in"` // channel: in it right now (Joined: should be)
 	Topic      string     `json:"topic,omitempty"`
 	Unread     int        `json:"unread"`
 	Highlights int        `json:"highlights"`
@@ -117,7 +118,7 @@ type NetworkInfo struct {
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
-	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, Topic: b.Topic,
+	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, In: b.In, Topic: b.Topic,
 		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: n.usersList(b)}
 }
 

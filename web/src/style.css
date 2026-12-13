@@ -204,7 +204,7 @@ body.menu-open #sidebar { display: flex; }
 .channel-list-item[data-type="server"] { color: var(--sidebar-heading); font-weight: 700; font-size: 15px; padding-left: 2px; gap: 4px; }
 .channel-list-item[data-type="server"]:hover { color: var(--sidebar-heading-hover); }
 .channel-list-item[data-type="server"].active { color: var(--sidebar-active-fg); }
-.channel-list-item.parted-channel { color: var(--danger); }
+.channel-list-item:is(.parted-channel, .net-down):not(.active) { color: var(--muted); opacity: .7; }
 .channel-list-item.not-connected:not(.active) { color: var(--muted); }
 
 .channel-list-item .name:has(+ .tls-state) { flex: 0 1 auto; mask-image: none; text-overflow: ellipsis; }

@@ -34,7 +34,9 @@ function TLSState({ net }) {
 
 function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
-	const cls = ["channel-list-item", active && "active", buf.kind === "channel" && !buf.joined && "parted-channel",
+	// not in the channel right now (left, kicked, banned, join failed) or network down: grey
+	const out = buf.kind === "channel" && net.connected && !(buf.in ?? buf.joined);
+	const cls = ["channel-list-item", active && "active", out && "parted-channel", !lobby && !net.connected && "net-down",
 		// Hide counts: IRCCloud's activity bar on the left instead of a number
 		buf.unread > 0 && !buf.muted && settings.value.unreadCounts === "none" && "activity-bar",
 		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
@@ -54,7 +56,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{lobby && <TLSState net={net} />}
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
-			{buf.kind === "channel" && !buf.joined && <span title={t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
+			{out && <span title={buf.joined ? t("Not in this channel") : t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
 			{buf.unread > 0 && showCount(buf) && (settings.value.unreadCounts === "dots"
 				// TheLounge's custom-CSS trick as a setting: a dot, coloured for mentions
 				? <span class={`badge dot ${buf.highlights && !buf.muted ? "highlight" : ""}`} title={String(buf.highlights || buf.unread)} />

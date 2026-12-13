@@ -148,8 +148,10 @@ function sortBuffers(net) {
 	const rank = { server: 0, channel: 1, query: 2 };
 	// server first, then pinned (in pin order), then channels, then queries
 	const key = (b) => (b.kind === "server" ? 0 : b.pinned ? 1 : 1 + rank[b.kind]);
+	// channel types like IRCCloud: +chan, then &chan, then #chan (others after)
+	const ct = (b) => (b.kind === "channel" ? ({ "+": 0, "&": 1, "#": 2 }[b.name[0]] ?? 3) : 0);
 	net.buffers.sort((a, b) => key(a) - key(b) || (a.pinned && b.pinned ? a.pinned - b.pinned : 0) ||
-		a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+		ct(a) - ct(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 function handle(ev) {
@@ -380,7 +382,7 @@ function handle(ev) {
 				net.connected = !!ev.connected;
 				if (ev.active !== undefined) net.active = ev.active;
 				net.currentNick = ev.nick;
-				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = []));
+				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = [], b.in = false));
 			}
 			break;
 		}

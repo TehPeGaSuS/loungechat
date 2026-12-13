@@ -41,6 +41,7 @@ type bufState struct {
 	*store.Buffer
 	Topic string
 	Users map[string]*chanUser // key: casefolded nick
+	In    bool                 // channel: actually in it on this connection (Joined = want to be)
 }
 
 // NetConn is one user's always-on connection to one IRC network.
@@ -294,6 +295,7 @@ func (n *NetConn) setDisconnected(err error) {
 	for _, b := range n.buffers {
 		if b.Kind == "channel" {
 			clear(b.Users)
+			b.In = false
 		}
 	}
 	n.mu.Unlock()
@@ -936,6 +938,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		if self {
 			clear(b.Users)
+			b.In = true
 			if !b.Joined {
 				b.Joined = true
 				n.u.m.store.SetBufferJoined(context.Background(), b.ID, true, b.ChanKey)
@@ -1343,7 +1346,7 @@ func (n *NetConn) markBot(nick string) {
 }
 
 func (n *NetConn) partSelf(b *bufState) {
-	b.Joined = false
+	b.Joined, b.In = false, false
 	n.u.m.store.SetBufferJoined(context.Background(), b.ID, false, b.ChanKey)
 	n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(b)})
 }
