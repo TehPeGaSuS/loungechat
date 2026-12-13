@@ -769,5 +769,15 @@
 	"Keep password": "Manter a palavra-passe",
 	"Clear password": "Apagar palavra-passe",
 	"Not in this channel": "Não está neste canal",
-	"Connection failed, retrying…": "Falha na ligação, a tentar novamente…"
+	"Connection failed, retrying…": "Falha na ligação, a tentar novamente…",
+	"On this server": "Neste servidor",
+	"{used} of {quota} used": "{used} de {quota} utilizados",
+	"{used} used": "{used} utilizados",
+	"No files.": "Não há ficheiros.",
+	"Copy link": "Copiar ligação",
+	"Delete file": "Eliminar ficheiro",
+	"Delete {file}? Links to it in chat stop working.": "Eliminar {file}? As ligações para esse ficheiro no chat deixarão de funcionar.",
+	"Delete all files": "Eliminar todos os ficheiros",
+	"Delete all your files on this server ({count})? Links to them in chat stop working. This cannot be undone.": "Eliminar todos os seus ficheiros neste servidor ({count})? As ligações para esses ficheiros no chat deixarão de funcionar. Esta ação não pode ser revertida.",
+	"Delete all": "Eliminar tudo"
 }

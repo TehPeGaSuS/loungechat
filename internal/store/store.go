@@ -868,13 +868,33 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 // ---- uploads ----
 
 type Upload struct {
-	ID        int64
-	UserID    int64
-	Token     string
-	Name      string
-	MIME      string
-	Size      int64
-	CreatedAt int64
+	ID        int64  `json:"-"`
+	UserID    int64  `json:"-"`
+	Token     string `json:"token"`
+	Name      string `json:"name"`
+	MIME      string `json:"mime"`
+	Size      int64  `json:"size"`
+	CreatedAt int64  `json:"created"`
+	URL       string `json:"url,omitempty"`     // filled in for the owner's list
+	Expires   int64  `json:"expires,omitempty"` // ditto: created + ttl
+}
+
+// UserUploads lists a user's files on this server, newest first.
+func (s *Store) UserUploads(ctx context.Context, userID int64) ([]Upload, error) {
+	rows, err := s.query(ctx, `SELECT id, token, name, mime, size, created_at FROM uploads WHERE user_id = ? ORDER BY created_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Upload{}
+	for rows.Next() {
+		u := Upload{UserID: userID}
+		if err := rows.Scan(&u.ID, &u.Token, &u.Name, &u.MIME, &u.Size, &u.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) AddUpload(ctx context.Context, u *Upload) error {

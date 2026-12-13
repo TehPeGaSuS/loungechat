@@ -196,6 +196,45 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 	writeJSON(w, http.StatusOK, map[string]any{"url": s.publicURL(r) + "/u/" + token + "/" + url.PathEscape(name), "name": name, "size": n, "type": mt, "note": note})
 }
 
+// Mine lists a user's files here with their links and expiry, plus the
+// total used and the quota (bytes, 0 = unlimited).
+func (s *Service) Mine(r *http.Request, userID int64) (list []store.Upload, used, quota int64, err error) {
+	if list, err = s.st.UserUploads(r.Context(), userID); err != nil {
+		return
+	}
+	base := s.publicURL(r)
+	for i := range list {
+		u := &list[i]
+		used += u.Size
+		u.URL = base + "/u/" + u.Token + "/" + url.PathEscape(u.Name)
+		if ttl := s.cfg.Uploads.TTL.Duration; ttl > 0 {
+			u.Expires = u.CreatedAt + ttl.Milliseconds()
+		}
+	}
+	return list, used, s.cfg.Uploads.QuotaMB << 20, nil
+}
+
+// DeleteMine removes one of the user's files (token) or, with token "*",
+// all of them. Other users' files are left alone.
+func (s *Service) DeleteMine(r *http.Request, userID int64, token string) error {
+	list, err := s.st.UserUploads(r.Context(), userID)
+	if err != nil {
+		return err
+	}
+	for _, u := range list {
+		if token != "*" && u.Token != token {
+			continue
+		}
+		if err := os.Remove(s.path(u.Token)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := s.st.DeleteUpload(r.Context(), u.Token); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) publicURL(r *http.Request) string {
 	if s.cfg.Uploads.PublicURL != "" {
 		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")

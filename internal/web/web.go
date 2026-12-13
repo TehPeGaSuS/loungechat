@@ -794,6 +794,20 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		case "push_unsubscribe":
 			opErr = s.st.DeletePushSub(r.Context(), usr.ID, m.Endpoint)
+		case "uploads", "upload_delete":
+			if s.up == nil {
+				opErr = errors.New(i18n.T("uploads are disabled"))
+				break
+			}
+			if m.Type == "upload_delete" {
+				opErr = s.up.DeleteMine(r, usr.ID, m.Text) // Text: token, or "*" for all
+			}
+			if opErr == nil {
+				list, used, quota, err := s.up.Mine(r, usr.ID)
+				if opErr = err; err == nil {
+					ev = &core.Event{Type: "uploads", Uploads: list, UploadUsed: used, UploadQuota: quota}
+				}
+			}
 		case "remote_uploads", "remote_upload_delete":
 			if s.up == nil {
 				opErr = errors.New(i18n.T("uploads are disabled"))

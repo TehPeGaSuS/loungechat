@@ -5,9 +5,11 @@ import { useEffect } from "preact/hooks";
 import { send } from "./state.js";
 import { settings, setSetting } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
+import { confirmDialog } from "./contextmenu.jsx";
 import { t, tn, getLanguage } from "./i18n.js";
 
 export const remoteUploads = signal(null);
+export const myUploads = signal(null); // {list, used, quota}: files on this server
 
 const hours = (n) => tn(n, "{n} hour", "{n} hours"), days = (n) => tn(n, "{n} day", "{n} days");
 const EXPIRY_LABEL = () => ({
@@ -16,7 +18,7 @@ const EXPIRY_LABEL = () => ({
 	month: tn(1, "{n} month", "{n} months"), quarter: tn(3, "{n} month", "{n} months"), year: tn(1, "{n} year", "{n} years"), none: t("Never"),
 });
 const expiryLabel = (p, v) => (p.type === "0x0" && /^\d+$/.test(v) ? hours(Number(v)) : EXPIRY_LABEL()[v] || v);
-const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const size = (n) => (n >= 1048576 ? `${+(n / 1048576).toFixed(1)} MB` : `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB`);
 
 export function currentProvider() {
 	const id = settings.value.uploadProvider;
@@ -25,12 +27,13 @@ export function currentProvider() {
 
 export function UploadSettings() {
 	const provs = serverCfg.value.uploadProviders || [];
-	useEffect(() => { if (serverCfg.value.uploads) send({ type: "remote_uploads" }); }, []);
+	useEffect(() => { if (serverCfg.value.uploads) { send({ type: "remote_uploads" }); send({ type: "uploads" }); } }, []);
 	if (!serverCfg.value.uploads) return null;
 	const p = currentProvider();
 	const opts = settings.value.uploadOptions || {};
 	const setOpt = (k, v) => setSetting("uploadOptions", { ...opts, [k]: v });
 	const list = remoteUploads.value || [];
+	const mine = myUploads.value;
 	return (
 		<>
 			<h2>{t("Uploads")}</h2>
@@ -69,6 +72,31 @@ export function UploadSettings() {
 					<small>{t("Optional: files go to your Catbox account, and you can delete them from here.")}</small>
 					<input class="input" value={opts.userhash || ""} onInput={(e) => setOpt("userhash", e.target.value)} />
 				</label>
+			)}
+			{mine && (
+				<>
+					<h3 class="uploads-title">{t("On this server")}</h3>
+					<p class="hint">{mine.quota ? t("{used} of {quota} used", { used: size(mine.used), quota: size(mine.quota) }) : t("{used} used", { used: size(mine.used) })}</p>
+					{mine.list.length === 0 ? <p class="hint">{t("No files.")}</p> : (
+						<>
+							<ul class="remote-uploads">
+								{mine.list.map((u) => (
+									<li key={u.token}>
+										<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
+										<small>{size(u.size)} · {new Date(u.created).toLocaleDateString(getLanguage())}{u.expires ? " · " + t("until {date}", { date: new Date(u.expires).toLocaleDateString(getLanguage()) }) : ""}</small>
+										<button class="btn btn-small btn-plain" onClick={() => navigator.clipboard?.writeText(u.url)}>{t("Copy link")}</button>
+										<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Delete file"),
+											t("Delete {file}? Links to it in chat stop working.", { file: u.name }), t("Delete"),
+											() => send({ type: "upload_delete", text: u.token }))}>{t("Delete")}</button>
+									</li>
+								))}
+							</ul>
+							<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Delete all files"),
+								t("Delete all your files on this server ({count})? Links to them in chat stop working. This cannot be undone.", { count: mine.list.length }), t("Delete all"),
+								() => send({ type: "upload_delete", text: "*" }))}>{t("Delete all")}</button>
+						</>
+					)}
+				</>
 			)}
 			{list.length > 0 && (
 				<>

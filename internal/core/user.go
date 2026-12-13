@@ -69,6 +69,9 @@ type Event struct {
 	Plugins   []PluginInfo          `json:"plugins,omitempty"`
 	// third-party uploads (Settings → General → Uploads)
 	RemoteUploads []store.RemoteUpload `json:"remoteUploads,omitempty"`
+	Uploads       []store.Upload       `json:"uploads,omitempty"`    // "uploads": the user's files on this server
+	UploadUsed    int64                `json:"uploadUsed,omitempty"` // bytes
+	UploadQuota   int64                `json:"uploadQuota,omitempty"`
 	Order         []int64              `json:"order,omitempty"` // network_order: network ids, first to last
 	Out           bool                 `json:"out,omitempty"`   // raw: a line we sent (else received)
 	Line          string               `json:"line,omitempty"`  // raw: the IRC line

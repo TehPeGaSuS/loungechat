@@ -221,6 +221,11 @@ download password, one-time downloads…). Files you sent to other hosts are
 listed there, with Delete where the host allows it. If a host is down, the
 file is stored on this server instead and you're told.
 
+Your files on this server are listed in the same place under **On this
+server**, with how much of your quota they use: copy a link, **Delete** one,
+or **Delete all**. A deleted file is gone at once, and links to it in chat
+stop working.
+
 ## Previews
 
 Links get a small ▸ after them; click it to see a preview (page title and
