@@ -266,6 +266,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Scrolling up into older messages could jump far back (up to a day) as
+  they loaded; the line you were reading now stays in place.
+
 * `/cap ls` and `/cap list` showed nothing; the answer now appears in the
   server buffer (reported by Koragg). `/cap` works as in WeeChat: alone it
   lists what the server supports and what is enabled; `ls`, `list`, `req <caps>` (`-cap` to drop

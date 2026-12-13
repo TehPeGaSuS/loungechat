@@ -281,6 +281,7 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => setReveal(false), [bufferId]);
 	const stick = useRef(true);
 	const prevHeight = useRef(0);
+	const anchor = useRef(null); // the line at the top while older history loads
 	const inner = useRef();
 	const [away, setAway] = useState(false); // scrolled up from the bottom
 	useEffect(() => setAway(false), [bufferId]);
@@ -394,8 +395,12 @@ function Messages({ bufferId, net, buf }) {
 		}
 		const pl = pinLine.current;
 		if (pl && Date.now() < pl.until && pl.el.isConnected) { pl.el.scrollIntoView({ block: "center" }); prevHeight.current = el.scrollHeight; return; }
+		const an = anchor.current;
 		if (stick.current) el.scrollTop = el.scrollHeight;
-		else if (prevHeight.current && el.scrollHeight > prevHeight.current && el.scrollTop < 50) {
+		else if (an && an.el.isConnected) { // older lines came in above: keep the same line where it was
+			el.scrollTop += an.el.getBoundingClientRect().top - an.top;
+			if (!h.waiting && !h.loading) anchor.current = null;
+		} else if (prevHeight.current && el.scrollHeight > prevHeight.current && el.scrollTop < 50) {
 			el.scrollTop += el.scrollHeight - prevHeight.current; // keep position after loading older
 		}
 		prevHeight.current = el.scrollHeight;
@@ -412,7 +417,12 @@ function Messages({ bufferId, net, buf }) {
 		stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
 		const far = el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2;
 		if (far !== away) setAway(far);
-		if (el.scrollTop < 100 && h.more && h.loaded) loadHistory(bufferId);
+		if (el.scrollTop < 100 && h.more && h.loaded) {
+			const top = el.getBoundingClientRect().top;
+			const line = [...el.querySelectorAll("[data-id]")].find((x) => x.getBoundingClientRect().bottom > top);
+			if (line && !anchor.current) anchor.current = { el: line, top: line.getBoundingClientRect().top };
+			loadHistory(bufferId);
+		}
 		if (stick.current && h.msgs.length && !h.detached) markRead(bufferId, newestId(h));
 	};
 
@@ -420,7 +430,7 @@ function Messages({ bufferId, net, buf }) {
 	return (
 		<div class="messages" ref={ref} onScroll={onScroll} onCopy={(e) => copyLines(e, h.msgs)} onClick={(e) => onMsgClick(e, net, buf)} onContextMenu={(e) => onMsgClick(e, net, buf, h.msgs)}>
 			<div class="messages-inner" ref={inner}>
-			{h.loaded && h.more && !h.waiting && <button class="more" onClick={() => loadHistory(bufferId)}>{t("Load older messages")}</button>}
+			{h.loaded && h.more && !h.waiting && <button class="more" onClick={(e) => { const l = ref.current?.querySelector("[data-id]"); if (l) anchor.current = { el: l, top: l.getBoundingClientRect().top }; loadHistory(bufferId); }}>{t("Load older messages")}</button>}
 			{h.waiting && <p class="loading">{t("Fetching older messages from the server…")}</p>}
 			{!h.loaded && <p class="loading">{t("Loading…")}</p>}
 			{(() => {
