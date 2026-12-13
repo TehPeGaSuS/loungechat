@@ -16,6 +16,26 @@ export function codes(st) {
 	return s;
 }
 
+// resetOnce: codes just typed with no text after them are taken back; a
+// style that's in effect gets a \x0f; nothing to reset does nothing
+// (a lone \x0f only shows up as ␏).
+const TRAIL = /(?:[\x02\x1d\x1f\x1e\x11\x16]|\x03\d{1,2}(?:,\d{1,2})?|\x04[0-9a-f]{6}(?:,[0-9a-f]{6})?)+$/i;
+function resetOnce(el) {
+	const { selectionStart: a, selectionEnd: b, value } = el;
+	const before = value.slice(0, a);
+	const t = !value.slice(a, b) && TRAIL.exec(before);
+	if (t) {
+		el.value = before.slice(0, t.index) + value.slice(b);
+		el.setSelectionRange(t.index, t.index);
+		el.dispatchEvent(new Event("input"));
+		el.focus();
+		return;
+	}
+	const line = before.slice(before.lastIndexOf("\n") + 1);
+	if (/[\x02\x03\x04\x1d\x1f\x1e\x11\x16]/.test(line.slice(line.lastIndexOf("\x0f") + 1))) insertAtCursor(el, "\x0f", true);
+	else el.focus();
+}
+
 const empty = (st) => !st || (!st.b && !st.i && !st.u && !st.s && st.fg == null && st.bg == null);
 
 // applySticky adds the kept style to each line of a message (not to
@@ -93,7 +113,7 @@ export function ColorPopup({ textarea, onClose }) {
 	};
 	const reset = () => {
 		if (keep) { setDraft({}); setSetting("stickyFormat", null); }
-		else insertAtCursor(textarea, "\x0f", true), onClose();
+		else resetOnce(textarea), onClose();
 	};
 	const cur = keep ? draft : {};
 	return (
