@@ -315,7 +315,8 @@ done:
 // ProxyURL is the path browsers use to load remote preview media.
 func ProxyURL(raw string) string { return "/api/proxy?url=" + url.QueryEscape(raw) }
 
-// Proxy streams remote image/video/audio for previews (max 25 MB).
+// Proxy streams remote image/video/audio for previews (images max 25 MB;
+// video/audio in 8 MB ranges, any size).
 func (f *Fetcher) Proxy(w http.ResponseWriter, r *http.Request) { f.proxy(w, r, false) }
 
 // ProxyAvatar serves a remote avatar: images only, at most 2 MB, cached
@@ -333,8 +334,10 @@ func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 		http.Error(w, "bad url", http.StatusBadRequest)
 		return
 	}
-	if rg := r.Header.Get("Range"); rg != "" && !avatar { // lets video seek
-		req.Header.Set("Range", rg)
+	if rg := r.Header.Get("Range"); rg != "" && !avatar { // video/audio: lets it
+		// seek; open ranges are cut into chunks so big videos stream (the
+		// browser asks for the next one) instead of hitting the size limit
+		req.Header.Set("Range", chunkRange(rg))
 	}
 	client := f.stream
 	if avatar {
@@ -359,7 +362,7 @@ func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 			return
 		}
 	}
-	if resp.ContentLength > max {
+	if resp.ContentLength > max && resp.StatusCode != http.StatusPartialContent {
 		http.Error(w, "too large", http.StatusRequestEntityTooLarge)
 		return
 	}
@@ -375,6 +378,29 @@ func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	io.Copy(w, io.LimitReader(resp.Body, max))
+}
+
+const mediaChunk = 8 << 20
+
+// chunkRange turns the browser's Range ("bytes=N-", or none) into a closed
+// range of at most mediaChunk bytes. Closed ranges are kept, up to the chunk.
+func chunkRange(rg string) string {
+	start, end := int64(0), int64(-1)
+	if v, ok := strings.CutPrefix(rg, "bytes="); ok && !strings.Contains(v, ",") {
+		a, b, _ := strings.Cut(v, "-")
+		if n, err := strconv.ParseInt(a, 10, 64); err == nil {
+			start = n
+		} else if a == "" { // suffix range (bytes=-500): pass it on
+			return rg
+		}
+		if n, err := strconv.ParseInt(b, 10, 64); err == nil {
+			end = n
+		}
+	}
+	if end < 0 || end-start+1 > mediaChunk {
+		end = start + mediaChunk - 1
+	}
+	return fmt.Sprintf("bytes=%d-%d", start, end)
 }
 
 // webPort limits previews to usual web ports, so links can't be used to
