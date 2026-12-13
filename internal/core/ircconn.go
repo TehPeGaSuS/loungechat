@@ -65,6 +65,7 @@ type NetConn struct {
 	prefixSym    string // symbols, e.g. "@+"
 	chanTypes    string
 	failed       bool     // the last connection or attempt ended in an error
+	botMode      byte     // ISUPPORT BOT=<mode> (user mode marking bots), 0 if none
 	icon         string   // the network's icon (ISUPPORT draft/ICON)
 	lsCaps       []string // accumulated CAP LS entries
 	outq         chan string
@@ -807,6 +808,10 @@ func (n *NetConn) handle(m *irc.Message) {
 				}
 			case "CHANTYPES":
 				n.chanTypes = v
+			case "BOT":
+				if v != "" {
+					n.botMode = v[0]
+				}
 			case "CHATHISTORY":
 				n.chLimit = parseChathistoryISupport(v)
 			case "MONITOR":
@@ -1208,6 +1213,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		target := m.Param(0)
 		b := n.buffers[fold(target)]
 		if b == nil || !n.isChannel(target) {
+			if fold(target) == fold(n.nick) { // our own user modes: bot (+B) and oper (-o) badges follow
+				n.selfUserModes(m.Param(1))
+			}
 			n.addMsg(srv, &store.Message{Time: t, Type: "mode", Nick: from, Text: strings.Join(m.Params, " ")})
 			return
 		}
@@ -1216,6 +1224,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.sendUsers(b)
 	case "375", "372", "376":
 		n.addMsg(srv, &store.Message{Time: t, Type: "motd", Text: m.Trailing()})
+	case "381": // RPL_YOUREOPER: our own oper badge, without waiting for a WHO
+		n.setOper(n.nick, true)
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
 	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401", "344", "350", "569":
@@ -1337,6 +1348,35 @@ const whoToken = "152"
 
 // markBot records a bot (IRCv3 bot mode), shown with a BOT badge.
 // Caller holds n.mu.
+// selfUserModes applies a change to our own user modes ("+B", "-o"…).
+func (n *NetConn) selfUserModes(modes string) {
+	on := true
+	for i := 0; i < len(modes); i++ {
+		switch c := modes[i]; {
+		case c == '+' || c == '-':
+			on = c == '+'
+		case n.botMode != 0 && c == n.botMode:
+			if on {
+				n.markBot(n.nick)
+			} else {
+				n.unmarkBot(n.nick)
+			}
+		case c == 'o' && !on: // +o comes with 381/WHO; losing it only shows here
+			n.setOper(n.nick, false)
+		}
+	}
+}
+
+func (n *NetConn) unmarkBot(nick string) {
+	k := fold(nick)
+	if !n.bots[k] {
+		return
+	}
+	delete(n.bots, k)
+	off := false
+	n.u.broadcast(Event{Type: "bot", NetworkID: n.cfg.ID, Nick: nick, Connected: &off})
+}
+
 func (n *NetConn) markBot(nick string) {
 	k := fold(nick)
 	if nick == "" || n.bots[k] {

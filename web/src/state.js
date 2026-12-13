@@ -350,7 +350,8 @@ function handle(ev) {
 			break;
 		case "bot": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
-			if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];
+			if (net && ev.connected === false) net.bots = (net.bots || []).filter((b) => b !== ev.nick.toLowerCase());
+			else if (net) net.bots = [...new Set([...(net.bots || []), ev.nick.toLowerCase()])];
 			break;
 		}
 		case "oper": { // connected = whether the nick is an IRC operator now

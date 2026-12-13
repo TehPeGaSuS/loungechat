@@ -312,6 +312,45 @@ func TestOpers(t *testing.T) {
 	}
 }
 
+func TestSelfUserModes(t *testing.T) {
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
+	ctx := context.Background()
+	uid, _ := m.store.CreateUser(ctx, "tester", "x", false)
+	cfg := &store.Network{UserID: uid, Name: "Net", Host: "irc.example.org", Port: 6697, Nick: "me"}
+	if err := m.store.CreateNetwork(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(ctx, uid)
+	u, _ := m.User(usr)
+	n := u.net(cfg.ID)
+	n.mu.Lock()
+	n.nick = "me"
+	n.caps, n.batches, n.hosts, n.whoisTo, n.pmReplied = map[string]bool{}, map[string]*batchInfo{}, map[string]string{}, map[string]whoisReq{}, map[string]bool{}
+	n.gapAsked, n.remoteDone, n.olderPending = map[*bufState]bool{}, map[*bufState]bool{}, map[string]bool{}
+	n.getBuffer("*", "server")
+	n.mu.Unlock()
+	step := func(l string) {
+		msg, err := irc.ParseMessage(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handle(msg)
+	}
+	step(":srv 005 me BOT=B CHANTYPES=# :are supported by this server")
+	step(":me MODE me :+iB")
+	if b := n.info().Bots; len(b) != 1 || b[0] != "me" {
+		t.Fatalf("after +B bots = %q, want [me]", b)
+	}
+	step(":srv 381 me :You are now an IRC Operator")
+	if o := n.info().Opers; len(o) != 1 || o[0] != "me" {
+		t.Fatalf("after 381 opers = %q, want [me]", o)
+	}
+	step(":me MODE me :-Bo")
+	if b, o := n.info().Bots, n.info().Opers; len(b) != 0 || len(o) != 0 {
+		t.Fatalf("after -Bo bots = %q opers = %q, want none", b, o)
+	}
+}
+
 func TestChannelURLNumeric(t *testing.T) {
 	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), &config.Config{})
 	ctx := context.Background()

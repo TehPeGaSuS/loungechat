@@ -241,6 +241,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Setting yourself as a bot (`/umode +B`, ISUPPORT `BOT`) or opering up now
+  shows your own badge at once; `-B` / `-o` remove it.
+
 * Sidebar: channels you're not actually in (banned, kicked, join failed)
   and every channel of a disconnected network are greyed out; until now a
   failed join looked like a joined channel (reported by Koragg).
