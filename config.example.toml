@@ -237,6 +237,9 @@ strict_pools = false
 # the same host). Off: otherwise any user could make the server talk to
 # internal services.
 allow_private = false
+# Send PING after this long without anything from the server; no reply in
+# as long again = reconnect. Applies to every network ("15s" at least).
+ping_interval = "90s"
 
 
 # RFC 1413 ident for LoungeChat's IRC connections: answers with the login

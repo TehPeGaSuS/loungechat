@@ -290,6 +290,7 @@ func Load(path string) (*Config, error) {
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Retention.KeepLines = 200
+	c.Upstream.PingInterval = Duration{90 * time.Second}
 	c.Logs.Dir = "logs"
 	c.Private.Enabled = true
 	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3}
@@ -412,6 +413,9 @@ type Upstream struct {
 	// StrictPools: when a pool has no range for an address family, refuse
 	// that family instead of using the server's own address.
 	StrictPools bool `toml:"strict_pools"`
+	// PingInterval: after this long without a line from the server,
+	// LoungeChat sends PING; no answer within the same time = disconnect.
+	PingInterval Duration `toml:"ping_interval"`
 }
 
 // Plugin is installed by the admin; each user opts in in Settings → Plugins.

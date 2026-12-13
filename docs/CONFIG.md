@@ -352,6 +352,7 @@ Outgoing connections to IRC servers.
 | `user_ip` | `[]` | Pools, at most one per address family, e.g. `["2001:db8:1::/64", "192.0.2.16/28"]`. Each user connects from base + user ID. See [ADMIN.md](ADMIN.md#outgoing-addresses). |
 | `freebind` | `false` | Bind pool addresses that aren't configured locally (`IP_FREEBIND`). Not needed when the prefix is routed to `lo`. |
 | `strict_pools` | `false` | With pools, refuse an address family the pools don't cover instead of using the server's own address. |
+| `ping_interval` | `"90s"` | After this long without a line from the server, LoungeChat sends `PING`; no reply within as long again means the connection is dead and it reconnects. Shorter finds dead links sooner; at least `15s`. Applies on reload. |
 | `allow_private` | `false` | Let users connect to loopback, LAN, link-local and similar addresses. Off, so users can't make the server talk to internal services. Turn on for an ircd on the same host or LAN. |
 
 Addresses pinned by an admin always win over pools, and never fall back to

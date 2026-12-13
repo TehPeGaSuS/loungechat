@@ -430,15 +430,29 @@ func (n *NetConn) session(ctx context.Context) error {
 		<-sessCtx.Done()
 		raw.Close()
 	}()
+	// Quiet networks (OFTC pings only every few minutes) mustn't look dead:
+	// after [upstream] ping_interval of silence we PING the server
+	// ourselves, and only give up when that gets no answer in as long again.
+	pinged := false
 	for {
-		raw.SetReadDeadline(time.Now().Add(4 * time.Minute))
+		iv := n.u.m.cfg.Upstream.PingInterval.Duration
+		if iv < 15*time.Second {
+			iv = 90 * time.Second
+		}
+		raw.SetReadDeadline(time.Now().Add(iv))
 		m, err := c.ReadMessage()
 		if err != nil {
 			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				if !pinged {
+					pinged = true
+					c.Writef("PING :lc%d", time.Now().Unix())
+					continue
+				}
 				return fmt.Errorf("ping timeout")
 			}
 			return err
 		}
+		pinged = false
 		n.handle(m)
 	}
 }
