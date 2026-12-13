@@ -168,6 +168,8 @@
 	"Clear the pin": "Clear the pin",
 	"Click to collapse": "Click to collapse",
 	"Click to enlarge": "Click to enlarge",
+	"Client capabilities currently enabled: {caps}": "Client capabilities currently enabled: {caps}",
+	"Client capabilities the server supports: {caps}": "Client capabilities the server supports: {caps}",
 	"Client certificate": "Client certificate",
 	"Client certificate ignored: {error}": "Client certificate ignored: {error}",
 	"Client certificate ignored: the connection isn't TLS": "Client certificate ignored: the connection isn't TLS",

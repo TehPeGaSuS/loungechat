@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -232,8 +233,18 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		return n.send("MODE " + args)
 	case "cap": // WeeChat-style: /cap = enabled list; /cap ls|list|req <caps>|ack|end
 		f := strings.Fields(args)
-		if len(f) == 0 {
-			return n.send("CAP LIST")
+		if len(f) == 0 { // like WeeChat: what we know, no server round trip
+			n.mu.Lock()
+			offered := strings.Join(n.serverCaps, " ")
+			var on []string
+			for c := range n.caps {
+				on = append(on, c)
+			}
+			n.mu.Unlock()
+			sort.Strings(on)
+			n.statusL("Client capabilities the server supports: {caps}", "caps", offered)
+			n.statusL("Client capabilities currently enabled: {caps}", "caps", strings.Join(on, " "))
+			return nil
 		}
 		sub := strings.ToUpper(f[0])
 		switch sub {

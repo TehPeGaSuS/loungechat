@@ -9,6 +9,7 @@ import (
 	"log"
 	"loungechat/internal/i18n"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,6 +68,7 @@ type NetConn struct {
 	botMode      byte     // ISUPPORT BOT=<mode> (user mode marking bots), 0 if none
 	icon         string   // the network's icon (ISUPPORT draft/ICON)
 	lsCaps       []string // accumulated CAP LS entries
+	serverCaps   []string // what the server offered at connect (for /cap)
 	outq         chan string
 	chLimit      int // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
 	batches      map[string]*batchInfo
@@ -1550,6 +1552,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		}
 		all := append(n.lsCaps, strings.Fields(m.Trailing())...)
 		n.lsCaps = nil
+		n.serverCaps = all
 		var req []string
 		for _, c := range all {
 			name, val, _ := strings.Cut(c, "=")
@@ -1608,6 +1611,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		}
 	case "NEW":
 		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
+		n.serverCaps = append(n.serverCaps, strings.Fields(m.Trailing())...)
 		var req []string
 		for _, c := range strings.Fields(m.Trailing()) {
 			name, _, _ := strings.Cut(c, "=")
@@ -1624,6 +1628,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP DEL: " + m.Trailing()})
 		for _, c := range strings.Fields(m.Trailing()) {
 			delete(n.caps, c)
+			n.serverCaps = slices.DeleteFunc(n.serverCaps, func(x string) bool { name, _, _ := strings.Cut(x, "="); return name == c })
 		}
 		n.syncDownCaps()
 	}
