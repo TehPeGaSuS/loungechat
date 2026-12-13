@@ -57,7 +57,11 @@ export function Avatar({ net, nick, size = 20 }) {
 		// a broken picture falls back to the letter through a normal re-render
 		// (never by editing the DOM behind Preact's back)
 		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
-			onError={() => { failed.add(raw); failedTick.value++; }} />;
+			onError={() => { // a hiccup (proxy timeout, host briefly down) isn't for ever: try again later
+				if (failed.has(raw)) return;
+				failed.add(raw); failedTick.value++;
+				setTimeout(() => { failed.delete(raw); failedTick.value++; }, 60000);
+			}} />;
 	}
 	return <span class="avatar initial" style={{ ...style, background: avatarColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
 }
