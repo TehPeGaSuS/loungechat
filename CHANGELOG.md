@@ -260,6 +260,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Avatars and previews from port 9000 (LoungeChat's default, without a
+  reverse proxy) load through the image proxy instead of failing with 502.
+
 * Your own nick changes now show in the server buffer too, not only in
   channels and private chats (reported by I_Am_Smart).
 

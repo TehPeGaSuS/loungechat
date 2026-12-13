@@ -378,10 +378,11 @@ func (f *Fetcher) proxy(w http.ResponseWriter, r *http.Request, avatar bool) {
 }
 
 // webPort limits previews to usual web ports, so links can't be used to
-// probe other services from the server.
+// probe other services from the server. 9000 is LoungeChat's own default,
+// so avatars from other instances without a reverse proxy still load.
 func webPort(p uint16) bool {
 	switch p {
-	case 80, 443, 8080, 8443:
+	case 80, 443, 8080, 8443, 9000:
 		return true
 	}
 	return false

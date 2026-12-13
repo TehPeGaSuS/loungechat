@@ -1302,14 +1302,20 @@ boot();
 // touch screens, where focusing pops up the keyboard.
 if (matchMedia("(pointer: fine)").matches) {
 	const input = () => document.querySelector(".chat-input textarea:not([disabled])");
+	let down = false; // never while selecting with the mouse
+	document.addEventListener("mousedown", () => { down = true; }, true);
+	document.addEventListener("mouseup", () => { down = false; }, true);
+	addEventListener("load", () => setTimeout(() => idle() && input()?.focus({ preventScroll: true }), 300));
 	const idle = () => {
-		const a = document.activeElement;
-		return (!a || a === document.body || a.id === "app") && !document.querySelector(".modal, .viewer, .settings-body, .color-popup, .emoji-popup") && !getSelection()?.toString();
+		const a = document.activeElement, sel = getSelection();
+		return !down && (!a || a === document.body || a.id === "app") && !document.querySelector(".modal, .viewer, .settings-body, .color-popup, .emoji-popup") && (!sel || sel.isCollapsed);
 	};
 	let pend = 0;
 	const refocus = () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => { if (idle()) input()?.focus({ preventScroll: true }); }); };
-	new MutationObserver(refocus).observe(document.getElementById("app"), { childList: true, subtree: true });
 	document.addEventListener("focusout", () => setTimeout(refocus));
+	// popups and menus close on a click or Escape: look again just after
+	document.addEventListener("mouseup", () => setTimeout(refocus, 50));
+	document.addEventListener("keyup", (e) => e.key === "Escape" && setTimeout(refocus, 50));
 	window.addEventListener("focus", refocus);
 	document.addEventListener("keydown", (e) => {
 		if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !idle()) return;
