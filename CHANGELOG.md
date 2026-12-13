@@ -261,12 +261,16 @@ LoungeChat 0.2.1 (unreleased)
 * The server buffer gets the "New messages" line too, above what arrived
   since you last looked (notices, WHOIS and command replies).
 
+* Up/Down in the message box recall what you sent in that buffer only,
+  like WeeChat, instead of one history for every buffer (Koragg).
+
 ### Fixes:
 
 * `/cap ls` and `/cap list` showed nothing; the answer now appears in the
   server buffer (reported by Koragg). `/cap` works as in WeeChat: alone it
   lists the enabled capabilities; `ls`, `list`, `req <caps>` (`-cap` to drop
-  one) and `end`, with ACK/NAK shown.
+  one) and `end`, with ACK/NAK shown. CAP NEW and DEL from the server are
+  shown too.
 
 * Rejoining many channels on connect sent one JOIN per channel at once,
   which got users with lots of channels killed for "Excess Flood" (Libera).

@@ -1607,6 +1607,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NAK: " + m.Trailing()})
 		}
 	case "NEW":
+		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
 		var req []string
 		for _, c := range strings.Fields(m.Trailing()) {
 			name, _, _ := strings.Cut(c, "=")
@@ -1620,6 +1621,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.conn.Writef("CAP REQ :%s", strings.Join(req, " "))
 		}
 	case "DEL":
+		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP DEL: " + m.Trailing()})
 		for _, c := range strings.Fields(m.Trailing()) {
 			delete(n.caps, c)
 		}

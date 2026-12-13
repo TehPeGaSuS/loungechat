@@ -109,6 +109,15 @@ function StatusTo({ m }) {
 // then everyone else alphabetically; our own nick last
 const FACES = { tableflip: "(╯°□°)╯︵ ┻━┻", unflip: "┬─┬ノ( º _ ºノ)", lenny: "( ͡° ͜ʖ ͡°)" };
 
+// per-buffer input history, kept while the page is open
+const HIST = new Map();
+function inputHistory(id) {
+	if (!HIST.has(id)) HIST.set(id, { id, list: [], pos: -1 });
+	const h = HIST.get(id);
+	h.pos = -1;
+	return h;
+}
+
 function completionOrder(buf, net) {
 	const names = (buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : []);
 	const byKey = new Map(names.map((n) => [n.toLowerCase(), n]));
@@ -773,7 +782,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 		el.focus();
 	};
 	const ref = useRef();
-	const histRef = useRef({ list: [], pos: -1 });
+	const histRef = useRef(null); // this buffer's sent lines (Up/Down), like WeeChat
+	if (!histRef.current || histRef.current.id !== bufferId) histRef.current = inputHistory(bufferId);
 	const tabRef = useRef(null);
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
