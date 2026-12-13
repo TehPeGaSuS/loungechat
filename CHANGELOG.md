@@ -253,6 +253,11 @@ LoungeChat 0.2.1 (unreleased)
 * Network form: typing port 6697 or 443 ticks "Use secure connection
   (TLS)", 6667 unticks it (suggested by Koragg).
 
+* Fun: "comic sans" in a message is shown in Comic Sans (as in IRCCloud),
+  and `/tableflip` and `/unflip` send the classic emoticons. The effect can
+  be turned off: Settings → Appearance → Fun text effects (suggested by
+  Koragg).
+
 ### Fixes:
 
 * Your own nick changes now show in the server buffer too, not only in

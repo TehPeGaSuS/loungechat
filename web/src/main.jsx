@@ -799,7 +799,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 	};
 	const submit = () => {
 		typingRef.current.last = 0; // the message itself ends "typing" for everyone
-		const text = ref.current.value;
+		let text = ref.current.value;
 		if (!text.trim()) return;
 		const lines = text.split("\n").length;
 		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && !text.startsWith("/")) {
@@ -815,6 +815,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) { openRaw(net.id); clear(); return; }
 		}
+		const flip = /^\/(tableflip|unflip)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
+		if (flip) text = ((flip[2] || "").trim() + " " + (flip[1].toLowerCase() === "tableflip" ? "(╯°□°)╯︵ ┻━┻" : "┬─┬ノ( º _ ºノ)")).trim();
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
 		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);

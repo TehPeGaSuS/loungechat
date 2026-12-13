@@ -29,6 +29,7 @@ export const DEFAULTS = {
 	avatars: true,
 	layout: "compact", // "compact" | "extended" message layout
 	realnames: true, // Extended layout: real name beside the nick, IRCCloud style
+	funText: true, // "comic sans" in Comic Sans
 	chatFont: "default", // "default" | "mono": messages, user list and input
 	fontSize: 14, // px: messages, user list and input
 	avatarShape: "round", // "round" | "square"
@@ -224,6 +225,7 @@ function Appearance() {
 			<p class="setting-desc">{t("Messages, user list and input, in pixels (14 is the default).")}</p>
 			<h2>{t("User list")}</h2>
 			<Toggle k="collapseThreads" label={t("Collapse threads")} desc={t("Replies are shown only in their thread; the original message shows how many replies it has and who wrote them.")} />
+			<Toggle k="funText" label={t("Fun text effects")} desc={t("Small jokes, like “comic sans” shown in Comic Sans.")} />
 			<Toggle k="markdownCode" label={t("Show code formatting")} desc={t("Text between `backticks` and ```triple backticks``` is shown as code, like IRCCloud. Only the display changes: the message is sent as typed.")} />
 			<Toggle k="groupUsers" label={t("Group users by rank")} desc={t("Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style")} />
 			<h2>{t("Messages")}</h2>

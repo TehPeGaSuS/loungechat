@@ -48,7 +48,13 @@ function linkify(text, key, opts) {
 		last = m.index + url.length;
 	}
 	if (last < text.length) out.push(text.slice(last));
-	return out;
+	return settings.value.funText === false ? out : out.flatMap((x, i) => (typeof x === "string" ? comic(x, key + "-f" + i) : [x]));
+}
+
+// fun: the words "comic sans" are shown in Comic Sans (IRCCloud does it too)
+function comic(text, key) {
+	const parts = text.split(/(comic sans)/i);
+	return parts.length === 1 ? [text] : parts.map((p, i) => (i % 2 ? <span key={key + i} class="comic-sans">{p}</span> : p)).filter((p) => p !== "");
 }
 
 // IRCCloud-style code: ```block``` (may span lines) and `inline`.

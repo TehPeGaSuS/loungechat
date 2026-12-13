@@ -1028,3 +1028,5 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .network.drop-before { box-shadow: inset 0 2px 0 var(--accent, #4a8); }
 .network.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #4a8); }
 .network.dragging-net { opacity: .5; }
+
+.comic-sans { font-family: "Comic Sans MS", "Comic Sans", "Comic Neue", cursive; }
