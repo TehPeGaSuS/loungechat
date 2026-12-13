@@ -254,7 +254,7 @@ LoungeChat 0.2.1 (unreleased)
   (TLS)", 6667 unticks it (suggested by Koragg).
 
 * Fun: "comic sans" in a message is shown in Comic Sans (as in IRCCloud),
-  and `/tableflip` and `/unflip` send the classic emoticons. The effect can
+  and `/tableflip`, `/unflip` and `/lenny` send the classic emoticons. The effect can
   be turned off: Settings → Appearance → Fun text effects (suggested by
   Koragg).
 

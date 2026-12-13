@@ -28,6 +28,7 @@ export const COMMANDS = [
 	["umode", "[modes]", N_("Show or set your user modes")],
 	["tableflip", "[text]", N_("Send (╯°□°)╯︵ ┻━┻")],
 	["unflip", "[text]", N_("Send ┬─┬ノ( º _ ºノ)")],
+	["lenny", "[text]", N_("Send ( ͡° ͜ʖ ͡°)")],
 	["op", "<nick…>", N_("Give operator")],
 	["deop", "<nick…>", N_("Take operator")],
 	["voice", "<nick…>", N_("Give voice")],

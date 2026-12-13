@@ -107,6 +107,8 @@ function StatusTo({ m }) {
 
 // nicks for Tab and the @ popup: whoever spoke last first (newest first),
 // then everyone else alphabetically; our own nick last
+const FACES = { tableflip: "(╯°□°)╯︵ ┻━┻", unflip: "┬─┬ノ( º _ ºノ)", lenny: "( ͡° ͜ʖ ͡°)" };
+
 function completionOrder(buf, net) {
 	const names = (buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : []);
 	const byKey = new Map(names.map((n) => [n.toLowerCase(), n]));
@@ -815,8 +817,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) { openRaw(net.id); clear(); return; }
 		}
-		const flip = /^\/(tableflip|unflip)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
-		if (flip) text = ((flip[2] || "").trim() + " " + (flip[1].toLowerCase() === "tableflip" ? "(╯°□°)╯︵ ┻━┻" : "┬─┬ノ( º _ ºノ)")).trim();
+		const flip = /^\/(tableflip|unflip|lenny)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
+		if (flip) text = ((flip[2] || "").trim() + " " + FACES[flip[1].toLowerCase()]).trim();
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
 		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: applySticky(text) });
 		setColorOpen(false);
@@ -845,7 +847,11 @@ function Input({ bufferId, nicks, nick, channels }) {
 				sugMoved.current = true;
 				return;
 			}
-			if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && sugMoved.current)) { e.preventDefault(); pickSug(sugI); return; }
+			// Enter on a half-typed command (/tab) completes it instead of sending
+			// an unknown command; a whole command name is sent as typed
+			const half = e.key === "Enter" && !e.shiftKey && /^\/\w+$/.test(el.value) && sug.items[0]?.label?.startsWith("/") &&
+				!sug.items.some((x) => x.label.toLowerCase() === el.value.toLowerCase());
+			if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && (sugMoved.current || half))) { e.preventDefault(); pickSug(sugI); return; }
 			if (e.key === "Escape") { e.preventDefault(); setSug(null); return; }
 		}
 		if (e.key === "Enter" && !e.shiftKey) {
