@@ -179,7 +179,11 @@ export function channelMenu(buf, net) {
 					: { label: t("Connect"), icon: "connect", action: () => input(buf.id, "/connect") },
 		);
 	}
-	if (buf.kind === "channel") {
+	// a channel we're not actually in (ban, failed join, kicked, parted):
+	// offer to join it, like other clients, and drop what needs being in it
+	const out = buf.kind === "channel" && net.connected && !(buf.in ?? buf.joined);
+	if (out) items.splice(2, 0, { label: t("Join channel"), icon: "plus", action: () => { setActive(buf.id); input(buf.id, "/join " + buf.name); } });
+	if (buf.kind === "channel" && !out) {
 		items.push(
 			{ label: t("Edit topic"), icon: "edit", action: () => { setActive(buf.id); ui.value = { ...ui.value, editTopic: buf.id }; } },
 			{ label: t("List banned users"), icon: "list", action: () => input(buf.id, "/banlist") },
@@ -205,14 +209,14 @@ export function channelMenu(buf, net) {
 			t("Are you sure you want to quit and remove {name}? This cannot be undone.", { name: net.name }), t("Remove network"),
 			() => send({ type: "network_remove", networkId: net.id })) });
 	} else {
-		items.push({ label: buf.kind === "channel" ? t("Leave") : t("Close"), icon: "close", action: () => closeBuffer(buf) });
+		items.push({ label: buf.kind === "channel" && !out ? t("Leave") : t("Close"), icon: "close", action: () => closeBuffer(buf) });
 	}
 	// guests: no bouncer behind them, so nothing that needs one
 	return guestMode ? items.filter((i) => !GUEST_HIDE.has(i.label)) : items;
 }
 
 export function closeBuffer(buf) {
-	if (buf.kind === "channel" && buf.joined) {
+	if (buf.kind === "channel" && (buf.in ?? buf.joined)) {
 		confirmDialog(t("Leave channel"), t("Are you sure you want to leave {name}?", { name: buf.name }), t("Leave"),
 			() => send({ type: "close", bufferId: buf.id }));
 	} else {
@@ -319,7 +323,7 @@ export function consumePendingQuery(buffer, netId) {
 
 export function inlineChannelMenu(net, fromBuf, chan) {
 	const existing = net.buffers.find((b) => b.kind === "channel" && b.name.toLowerCase() === chan.toLowerCase());
-	if (existing && existing.joined) {
+	if (existing && (existing.in ?? existing.joined)) {
 		return [{ label: t("Go to channel"), icon: "chan", action: () => setActive(existing.id) }];
 	}
 	return [{ label: t("Join channel"), icon: "plus", action: () => { if (existing) setActive(existing.id); input(fromBuf.id, "/join " + chan); } }];
