@@ -107,7 +107,8 @@ function StatusTo({ m }) {
 
 function Line({ m, cont, people }) {
 	const chat = CHAT.includes(m.type);
-	if (chat && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} people={people} />;
+	// a line without a sender (pre-registration server notices) is a plain "--" line
+	if (chat && m.nick && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} people={people} />;
 	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
@@ -437,7 +438,7 @@ function Messages({ bufferId, net, buf }) {
 						prev = null;
 					}
 					if (collapseThreads && !g.msgs && g.thread && h.msgs.some((x) => x.msgid === g.thread)) continue; // shown in the thread
-					const isChat = !g.msgs && CHAT.includes(g.type);
+					const isChat = !g.msgs && CHAT.includes(g.type) && !!g.nick;
 					const cont = isChat && prev && prev.type !== "action" && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
 					if (ext && isChat && g.type === "action") closeRun(); // /me: one line with its own small avatar, no gutter one
 					else if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
