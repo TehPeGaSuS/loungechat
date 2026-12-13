@@ -1,11 +1,15 @@
-LoungeChat 0.2.2 (unreleased)
-=============================
+LoungeChat 0.2.2
+================
 
-### Fixes:
+This release fixes several security issues. Upgrading is recommended for all instances, especially those with guest mode (`[public]`) or the IRC listener enabled.
+
+### Security fixes:
 * Guest limits (requests per minute and the upload quota) now count a whole IPv6 /64 as one guest, so switching addresses no longer gets around them. The limit table no longer forgets everyone at once when it fills up.
 * With `[private] enabled = false`, accounts are now fully off: existing web sessions, the IRC listener's logins and the accounts' networks stop too, not only new web logins. Turning it off or on by reload applies straight away.
 * A reload (SIGHUP) no longer rewrites the config while requests and connections are reading it. It swaps in a new copy, so a request can't crash when a reload removes a `[[public.networks]]` entry while a guest is connecting.
 * `/avatar-redirect/<id>` only redirects to this server's own `/avatar/…` file. Before, without `uploads.public_url`, the uploader's request decided the host it pointed to.
+
+### Fixes:
 * An IRC client attached through the listener that sends `WHO #chan` just as LoungeChat rejoins it no longer gets the end of the list too early, and LoungeChat no longer drops the end of your next `/who` afterwards.
 
 LoungeChat 0.2.1
