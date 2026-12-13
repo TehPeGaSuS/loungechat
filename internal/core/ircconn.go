@@ -1610,7 +1610,9 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NAK: " + m.Trailing()})
 		}
 	case "NEW":
-		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
+		if n.connected { // during registration it's part of the setup, not news
+			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
+		}
 		for _, c := range strings.Fields(m.Trailing()) { // replaces an older value of the same cap
 			name, _, _ := strings.Cut(c, "=")
 			n.serverCaps = slices.DeleteFunc(n.serverCaps, func(x string) bool { xn, _, _ := strings.Cut(x, "="); return xn == name })
@@ -1629,7 +1631,9 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.conn.Writef("CAP REQ :%s", strings.Join(req, " "))
 		}
 	case "DEL":
-		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP DEL: " + m.Trailing()})
+		if n.connected {
+			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP DEL: " + m.Trailing()})
+		}
 		for _, c := range strings.Fields(m.Trailing()) {
 			delete(n.caps, c)
 			n.serverCaps = slices.DeleteFunc(n.serverCaps, func(x string) bool { name, _, _ := strings.Cut(x, "="); return name == c })
