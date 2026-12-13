@@ -1,5 +1,5 @@
-LoungeChat 0.2.1 (unreleased)
-=============================
+LoungeChat 0.2.1
+================
 
 ### Enhancements:
 * **Guest webchat (`/public`):** a KiwiIRC-style public mode next to the
