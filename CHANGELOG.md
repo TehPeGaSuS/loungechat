@@ -239,6 +239,9 @@ LoungeChat 0.2.1 (unreleased)
   server": size, date, expiry, quota used) with Copy link, Delete and
   Delete all, like IRCCloud's file manager (suggested by Koragg).
 
+* Nick completion (Tab and the @ list) offers whoever spoke last first,
+  then everyone else alphabetically, your own nick last.
+
 ### Fixes:
 
 * Colour picker: picking a text colour and then a background (or the other

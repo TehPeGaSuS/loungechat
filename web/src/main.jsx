@@ -105,6 +105,24 @@ function StatusTo({ m }) {
 	return <span class="statusmsg-target rank" data-rank={RANK_OF[sym] || "other"} title={tx("Only members with {prefix} or higher see this", { prefix: sym })}>{sym}{RANK_NAMES[sym]?.[1] || ""} </span>;
 }
 
+// nicks for Tab and the @ popup: whoever spoke last first (newest first),
+// then everyone else alphabetically; our own nick last
+function completionOrder(buf, net) {
+	const names = (buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : []);
+	const byKey = new Map(names.map((n) => [n.toLowerCase(), n]));
+	const me = (net?.currentNick || "").toLowerCase();
+	const out = [], seen = new Set([me]);
+	const msgs = getHistory(buf.id)?.msgs || [];
+	for (let i = msgs.length - 1; i >= 0 && seen.size <= byKey.size; i--) {
+		const m = msgs[i];
+		if (!m.nick || !CHAT.includes(m.type)) continue;
+		const k = m.nick.toLowerCase();
+		if (!seen.has(k) && byKey.has(k)) { seen.add(k); out.push(byKey.get(k)); }
+	}
+	const rest = names.filter((n) => !seen.has(n.toLowerCase())).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+	return out.concat(rest, byKey.has(me) ? [byKey.get(me)] : []);
+}
+
 function Line({ m, cont, people }) {
 	const chat = CHAT.includes(m.type);
 	// a line without a sender (pre-registration server notices) is a plain "--" line
@@ -1221,7 +1239,7 @@ function App() {
 						}}>
 						<Messages bufferId={buf.id} net={net} buf={buf} />
 						<UploadProgress />
-						<Input bufferId={buf.id} nick={net.currentNick} nicks={(buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : [])}
+						<Input bufferId={buf.id} nick={net.currentNick} nicks={completionOrder(buf, net)}
 							channels={net.buffers.filter((b) => b.kind === "channel").map((b) => b.name)} />
 					</div>
 					{ui.value.panel?.mode === "thread"
