@@ -287,6 +287,9 @@ func (n *NetConn) status(text string) {
 }
 
 func (n *NetConn) setDisconnected(err error) {
+	if err != nil { // in the service log too, for admins chasing drops
+		log.Printf("user %d, network %q (%s): disconnected: %v", n.cfg.UserID, n.cfg.Name, n.cfg.Host, err)
+	}
 	n.mu.Lock()
 	if n.connected {
 		go n.pluginStatus(false, netJSON(n))
