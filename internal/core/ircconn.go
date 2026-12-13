@@ -713,6 +713,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params, " ")})
 	case "PING":
 		n.conn.Writef("PONG :%s", m.Trailing())
+	case "PONG": // answers to our keepalive PING; nothing to show
+		if !strings.HasPrefix(m.Trailing(), "lc") {
+			n.statusL(strings.Join(m.Params, " "))
+		}
 	case "CAP":
 		n.handleCap(m)
 	case "AUTHENTICATE":
