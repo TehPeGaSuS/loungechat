@@ -679,9 +679,11 @@ function lineMenu(e, buf, msgs) {
 	const touch = e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
 	if (e.target.closest(touch ? "img, video" : "a[href], img, video") || (!touch && String(getSelection()).trim())) return;
 	if (touch) getSelection()?.removeAllRanges(); // the long-press picked a word
-	const id = e.target.closest(".line[data-id]")?.dataset.id;
+	const lineEl = e.target.closest(".line");
+	const id = lineEl?.dataset.id;
 	const m = id && msgs?.find((x) => String(x.id) === id);
-	if (!m || !CHAT.includes(m.type)) return;
+	if (lineEl && (!m || !CHAT.includes(m.type))) return eventMenu(e, lineEl, m);
+	if (!m) return;
 	// IRCCloud: who said it on top, then the links, then the message actions
 	const host = buf.users?.find((u) => u.nick.toLowerCase() === (m.nick || "").toLowerCase())?.host;
 	const items = [{ label: host ? `${m.nick} (${host})` : m.nick, icon: "user", title: true, action: () => {} }];
@@ -702,6 +704,19 @@ function lineMenu(e, buf, msgs) {
 	items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m.nick, text: stripIRC(m.text || "") }) });
 	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(`[${time(m.time)}] ${who} ${plain}`) });
 	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${who} ${plain}`) });
+	openMenu(e, items);
+}
+
+// eventMenu: joins, parts, modes, server lines and condensed groups get
+// the copy actions too, using the text as shown.
+function eventMenu(e, lineEl, m) {
+	const text = lineEl.innerText.replace(/\s*\n\s*/g, " ").trim();
+	if (!text) return;
+	const items = [];
+	if (m?.nick) items.push({ label: m.nick, icon: "user", title: true, action: () => {} }, { type: "divider" });
+	items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m?.nick || "", text }) });
+	items.push({ label: t("Copy message"), icon: "list", action: () => navigator.clipboard?.writeText(text) });
+	items.push({ label: t("Quote"), icon: "list", action: () => quoteLine(`> ${text}`) });
 	openMenu(e, items);
 }
 
