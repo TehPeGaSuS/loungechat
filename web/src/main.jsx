@@ -439,7 +439,8 @@ function Messages({ bufferId, net, buf }) {
 					if (collapseThreads && !g.msgs && g.thread && h.msgs.some((x) => x.msgid === g.thread)) continue; // shown in the thread
 					const isChat = !g.msgs && CHAT.includes(g.type);
 					const cont = isChat && prev && prev.type !== "action" && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
-					if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
+					if (ext && isChat && g.type === "action") closeRun(); // /me: one line with its own small avatar, no gutter one
+					else if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
 					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
 					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} people={people} /> : <Line key={"m" + g.id} m={g} cont={cont} people={people} />);
 					if (collapseThreads && !g.msgs && g.replies > 0) add(<ThreadSummary key={"t" + g.id} m={g} bufferId={bufferId} msgs={h.msgs} />);
