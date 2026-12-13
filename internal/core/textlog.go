@@ -94,7 +94,7 @@ func appendLine(path, line string) error {
 // textLogLine writes one stored message to the text log, if it's on.
 // Caller holds n.mu.
 func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
-	t := n.u.m.textlog
+	t := n.u.m.textlog.Load()
 	if t == nil || m.Ignored != "" {
 		return
 	}

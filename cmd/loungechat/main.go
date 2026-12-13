@@ -64,6 +64,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	configPath = path
 	st, err := store.Open(cfg.Database.Driver, cfg.Database.DSN)
 	if err != nil {
 		log.Fatalf("database: %v", err)
@@ -161,16 +162,38 @@ func readPasswordHash() string {
 	return string(h)
 }
 
+var configPath string // for reload
+
+// reload re-reads the config file (SIGHUP). A file with errors is
+// reported and the running config is kept.
+func reload(mgr *core.Manager) {
+	nc, err := config.Load(configPath)
+	if err != nil {
+		log.Printf("reload: %v (keeping the running config)", err)
+		return
+	}
+	applied, restart, err := mgr.Reload(nc)
+	if err != nil {
+		log.Printf("reload: %v (keeping the running config)", err)
+		return
+	}
+	switch {
+	case len(applied) == 0 && len(restart) == 0:
+		log.Print("reload: no changes")
+	case len(applied) > 0:
+		log.Printf("reload: applied %s", strings.Join(applied, ", "))
+	}
+	if len(restart) > 0 {
+		log.Printf("reload: restart needed for %s", strings.Join(restart, ", "))
+	}
+}
+
 func serve(cfg *config.Config, st *store.Store) {
 	mgr, err := core.NewManager(cfg, st)
 	if err != nil {
 		log.Fatal(err)
 	}
-	go func() {
-		if err := mgr.RunListener(context.Background()); err != nil {
-			log.Printf("IRC listener: %v", err)
-		}
-	}()
+	mgr.StartListener()
 	if cfg.Identd.Enabled {
 		identCtx, stopIdent := context.WithCancel(context.Background())
 		defer stopIdent()
@@ -215,6 +238,14 @@ func serve(cfg *config.Config, st *store.Store) {
 		log.Printf("LoungeChat %s listening on http://%s (%s)", core.Version, cfg.Listen, cfg.Database.Driver)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
+		}
+	}()
+	// SIGHUP (systemctl reload) re-reads config.toml; INT/TERM shut down
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	go func() {
+		for range hup {
+			reload(mgr)
 		}
 	}()
 	sig := make(chan os.Signal, 1)

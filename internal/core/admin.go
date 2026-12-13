@@ -54,7 +54,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		return AdminInfo{}, err
 	}
 	info := AdminInfo{Users: []AdminUser{}}
-	for _, p := range m.pools {
+	for _, p := range m.pools() {
 		info.Pools = append(info.Pools, p.String())
 	}
 	if m.cfg.Identd.Enabled {

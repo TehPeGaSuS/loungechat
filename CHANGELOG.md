@@ -242,6 +242,11 @@ LoungeChat 0.2.1 (unreleased)
 * Nick completion (Tab and the @ list) offers whoever spoke last first,
   then everyone else alphabetically, your own nick last.
 
+* `systemctl reload loungechat` (SIGHUP) re-reads config.toml: the IRC
+  listener, guest mode, uploads limits, retention, logs, branding and more
+  apply at once; the log names anything that still needs a restart
+  (suggested by Koragg). The example systemd units gain `ExecReload=`.
+
 ### Fixes:
 
 * Colour picker: picking a text colour and then a background (or the other

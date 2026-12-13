@@ -644,12 +644,13 @@ type Manager struct {
 	store               *store.Store
 	mu                  sync.Mutex
 	users               map[int64]*UserState
-	pools               []netip.Prefix // [upstream] user_ip
+	poolsP              atomic.Pointer[[]netip.Prefix] // [upstream] user_ip (swapped on reload)
 	ident               *identTable
-	guestTry            atomic.Uint32 // rotates server addresses for GuestRelay
-	guestSecret         []byte        // see guestKey
-	textlog             *textLog      // [logs] text (nil = off)
-	live                sync.Map      // "server\x00folded nick" → user id, for every connected network
+	guestTry            atomic.Uint32           // rotates server addresses for GuestRelay
+	guestSecret         []byte                  // see guestKey
+	textlog             atomic.Pointer[textLog] // [logs] text (nil = off; swapped on reload)
+	lst                 listenerRun             // the IRC listener (restarted on reload)
+	live                sync.Map                // "server\x00folded nick" → user id, for every connected network
 
 	plugins map[string]*pluginProc
 }
@@ -659,13 +660,14 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, pools: pools, ident: &identTable{m: map[identKey][]identEntry{}}}
+	m := &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, ident: &identTable{m: map[identKey][]identEntry{}}}
+	m.poolsP.Store(&pools)
 	if cfg.Logs.Text {
 		dir, err := filepath.Abs(cfg.Logs.Dir)
 		if err != nil {
 			return nil, err
 		}
-		m.textlog = newTextLog(dir)
+		m.textlog.Store(newTextLog(dir))
 	}
 	return m, nil
 }
@@ -738,8 +740,8 @@ func (m *Manager) Shutdown() {
 	case <-done:
 	case <-time.After(time.Until(deadline)):
 	}
-	if m.textlog != nil { // the "Disconnected" lines just written, too
-		m.textlog.close(max(time.Until(deadline), time.Second))
+	if tl := m.textlog.Load(); tl != nil { // the "Disconnected" lines just written, too
+		tl.close(max(time.Until(deadline), time.Second))
 	}
 }
 

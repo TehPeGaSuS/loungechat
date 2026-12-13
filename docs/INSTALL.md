@@ -49,6 +49,7 @@ Wants=network-online.target
 User=loungechat
 WorkingDirectory=/var/lib/loungechat
 ExecStart=/opt/loungechat/loungechat -config /opt/loungechat/config.toml serve
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 # Hardening (works as is; drop what conflicts with your plugins)
 NoNewPrivileges=yes
@@ -82,6 +83,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/loungechat
 ExecStart=%h/loungechat/loungechat -config %h/loungechat/config.toml serve
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 NoNewPrivileges=yes
 

@@ -82,8 +82,9 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 		pl.desc = a.String()
 		return pl, nil
 	}
-	pl.strictPools = m.cfg.Upstream.StrictPools && len(m.pools) > 0
-	for _, p := range m.pools {
+	pools := m.pools()
+	pl.strictPools = m.cfg.Upstream.StrictPools && len(pools) > 0
+	for _, p := range pools {
 		a, err := poolAddr(p, u.ID)
 		if err != nil {
 			return nil, err

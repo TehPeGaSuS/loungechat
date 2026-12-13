@@ -51,7 +51,8 @@ func TestPathPart(t *testing.T) {
 
 func TestTextLogWrites(t *testing.T) {
 	dir := t.TempDir()
-	m := &Manager{textlog: newTextLog(dir)}
+	m := &Manager{}
+	m.textlog.Store(newTextLog(dir))
 	u := &UserState{m: m, User: store.User{Username: "Alice"}}
 	n := &NetConn{u: u, cfg: &store.Network{Name: "Libera"}}
 	when := time.Date(2026, 12, 11, 22, 57, 25, 0, time.Local)
@@ -99,7 +100,8 @@ func TestShortDuration(t *testing.T) {
 func TestTextLogCloseFlushes(t *testing.T) {
 	dir := t.TempDir()
 	tl := newTextLog(dir)
-	m := &Manager{textlog: tl}
+	m := &Manager{}
+	m.textlog.Store(tl)
 	n := &NetConn{u: &UserState{m: m, User: store.User{Username: "a"}}, cfg: &store.Network{Name: "n"}}
 	b := &bufState{Buffer: &store.Buffer{Name: "#c", Kind: "channel"}}
 	when := time.Date(2026, 12, 12, 1, 0, 0, 0, time.Local)

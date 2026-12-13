@@ -10,8 +10,21 @@ below is optional; the default is shown in brackets.
 > `trust_proxy`) must come **before** the first `[section]`. A key written
 > after a section header belongs to that section and is ignored at the top.
 
-Changes need a restart, except for what admins change in the web interface
-(users, admin rights, outgoing addresses, Global plugins).
+**Reloading:** `systemctl reload loungechat` (or `kill -HUP <pid>`) re-reads
+the file without a restart. A file with errors is refused and the running
+config kept. The log lists what changed: `reload: applied listener, public`.
+
+- Applied at once: `[listener]` (started, stopped or moved; connected IRC
+  clients stay), `[public]` and `[private]` (guest mode on/off, networks,
+  limits), `[uploads]` limits and TTL, `[retention]`, `[logs]`, `[branding]`,
+  `[history]`, `[previews]`, `[slap]`, `[networks]`, `[default_network]`,
+  `[[webirc]]`, `[upstream]` (from the next connection).
+- Restart needed (the log says so): `listen`, `[database]`,
+  `secure_cookies`, `trust_proxy`, `[identd]`, `[[plugin]]`, and turning
+  uploads on/off or moving `uploads.dir`.
+
+What admins change in the web interface (users, admin rights, outgoing
+addresses, Global plugins) never needs either.
 
 ## Top level
 
