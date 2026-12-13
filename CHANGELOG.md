@@ -250,6 +250,9 @@ LoungeChat 0.2.1 (unreleased)
 * Long pastes sent as a file get their own name (`paste-k3x9q2.txt`)
   instead of always `paste.txt`.
 
+* Network form: typing port 6697 or 443 ticks "Use secure connection
+  (TLS)", 6667 unticks it (suggested by Koragg).
+
 ### Fixes:
 
 * Quiet networks (OFTC and others that ping rarely) were dropped every

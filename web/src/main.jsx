@@ -1043,7 +1043,11 @@ function NetworkForm({ net, onClose }) {
 							onInput={(e) => setWsScheme((e.target.value.match(/^(wss?):\/\//i) || [])[1]?.toLowerCase() || "")} />
 					</div>
 				</div>
-				<div class="connect-row"><label>{t("Port")}</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697} /></div>
+				<div class="connect-row"><label>{t("Port")}</label><input class="input port" name="port" type="number" min="1" max="65535" defaultValue={defaults.port || 6697}
+					onInput={(e) => { // the usual ports decide TLS: 6697/443 on, 6667 off
+						const tls = e.currentTarget.form?.elements.tls, p = e.currentTarget.value;
+						if (tls && !tls.disabled) { if (p === "6697" || p === "443") tls.checked = true; else if (p === "6667") tls.checked = false; }
+					}} /></div>
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> {t("Use secure connection (TLS)")}</label></div>
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
