@@ -232,6 +232,9 @@ LoungeChat 0.2.1 (unreleased)
 * `/umode [modes]`: shows or sets your own user modes, like `/mode
   <your nick>` (suggested by Koragg).
 
+* Extended layout: /me actions are one line like IRCCloud: small avatar,
+  — nick, then the action in italics (suggested by Koragg).
+
 ### Fixes:
 
 * Sidebar: channels you're not actually in (banned, kicked, join failed)

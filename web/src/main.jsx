@@ -221,16 +221,18 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
 	const stamp = <time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>;
-	// IRCCloud style: a bigger avatar beside the name and the messages under it
+	// IRCCloud style: a bigger avatar beside the name and the messages under it;
+	// /me is one line: small avatar — @nick action (italic), no header
+	const act = m.type === "action";
 	return (
-		<div data-id={m.id} class={`line ext t-${m.type} ${cont ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+		<div data-id={m.id} class={`line ext t-${m.type} ${cont && !act ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
 			{stamp}
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
-				{!cont && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
-				<span class="text"><StatusTo m={m} />{m.type === "action" ? <>* <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span> {fmt(m.text)}</> : fmt(m.text)}</span>
+				{!cont && !act && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
+				<span class="text"><StatusTo m={m} />{act ? <><span class="ext-act"><Avatar net={lineNet} nick={m.nick} size={16} /> — <span><Rank nick={m.nick} /><span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span></span><Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />
 			</div>
@@ -436,7 +438,7 @@ function Messages({ bufferId, net, buf }) {
 					}
 					if (collapseThreads && !g.msgs && g.thread && h.msgs.some((x) => x.msgid === g.thread)) continue; // shown in the thread
 					const isChat = !g.msgs && CHAT.includes(g.type);
-					const cont = isChat && prev && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
+					const cont = isChat && prev && prev.type !== "action" && prev.nick === g.nick && g.time - prev.time < 5 * 60000 && !g.ignored === !prev.ignored;
 					if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
 					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
 					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} people={people} /> : <Line key={"m" + g.id} m={g} cont={cont} people={people} />);
