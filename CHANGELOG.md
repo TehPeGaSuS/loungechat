@@ -277,6 +277,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* "User information" on a nick that's no longer online showed nothing; it
+  now shows "No such nick", like `/whois` (reported by Koragg).
+
 * Scrolling up into older messages could jump far back (up to a day) as
   they loaded; the line you were reading now stays in place.
 

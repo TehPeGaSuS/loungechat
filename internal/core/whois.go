@@ -72,7 +72,7 @@ func whoisText(m *irc.Message) string {
 		text = "is away: " + last
 	case "318", "369":
 		text = last
-	case "401":
+	case "401", "402": // 402: WHOIS nick nick for a nick that's gone
 		text = last
 	default: // 307 313 320 335 378 379 671 276 310: free text
 		text = last
@@ -139,7 +139,7 @@ func (w *WhoisInfo) add(m *irc.Message, text string) {
 		w.Secure = true
 	case "313":
 		w.Oper = last
-	case "401", "406":
+	case "401", "402", "406":
 		w.NoSuch = true
 	case "318", "369":
 	default:
@@ -156,8 +156,8 @@ func (n *NetConn) whoisPrint(m *irc.Message, nick, cmd string, t int64, text str
 		asked = false
 	}
 	id := req.buf
-	if !asked && (cmd == "301" || cmd == "401") {
-		return false // away reply to a message, or "no such nick" from /msg
+	if !asked && (cmd == "301" || cmd == "401" || cmd == "402") {
+		return false // away reply to a message, or "no such nick/server" from elsewhere
 	}
 	b := n.buffers["*"]
 	if tb := n.byID[id]; asked && tb != nil {
@@ -166,7 +166,8 @@ func (n *NetConn) whoisPrint(m *irc.Message, nick, cmd string, t int64, text str
 	if req.info != nil {
 		req.info.add(m, text)
 	}
-	if cmd == "318" || cmd == "369" {
+	// 402 ends it: no "End of WHOIS" follows "No such server"
+	if cmd == "318" || cmd == "369" || cmd == "402" {
 		delete(n.whoisTo, key)
 		if req.info != nil {
 			n.u.broadcast(Event{Type: "whois", NetworkID: n.cfg.ID, Whois: req.info})

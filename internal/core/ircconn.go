@@ -1323,7 +1323,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "ERROR":
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Trailing()})
-	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401", "344", "350", "569":
+	case "311", "314", "312", "313", "317", "318", "319", "301", "307", "320", "330", "335", "338", "378", "379", "671", "276", "310", "369", "401", "402", "344", "350", "569":
 		if m.Command == "311" && len(m.Params) >= 6 { // nick user host * :realname
 			n.notePerson(m.Param(1), m.Trailing(), "", false)
 		}
