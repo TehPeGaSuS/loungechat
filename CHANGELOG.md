@@ -1,6 +1,9 @@
 LoungeChat 0.2.3 (unreleased)
 =============================
 
+### Enhancements:
+* On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
+
 ### Changes:
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 

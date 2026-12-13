@@ -273,7 +273,7 @@ function Appearance() {
 }
 
 function Notifications() {
-	const [perm, setPerm] = useState("Notification" in window ? Notification.permission : "unsupported");
+	const [perm, setPerm] = useState(!window.isSecureContext ? "insecure" : "Notification" in window ? Notification.permission : "unsupported");
 	const enable = async (on) => {
 		if (on && perm !== "granted" && "Notification" in window) {
 			const p = await Notification.requestPermission();
@@ -286,10 +286,10 @@ function Notifications() {
 		<>
 			<h2>{t("Browser notifications")}</h2>
 			<label class="setting-toggle">
-				<input type="checkbox" checked={settings.value.desktopNotifications && perm === "granted"} disabled={perm === "unsupported" || perm === "denied"}
+				<input type="checkbox" checked={settings.value.desktopNotifications && perm === "granted"} disabled={perm === "unsupported" || perm === "denied" || perm === "insecure"}
 					onChange={(e) => enable(e.target.checked)} />
 				<span><strong>{t("Enable browser notifications")}</strong>
-					<small>{perm === "denied" ? t("Notifications are blocked in this browser's site settings.") : perm === "unsupported" ? t("This browser does not support notifications.") : t("Notify on highlights and private messages in channels and queries you are not looking at")}</small></span>
+					<small>{perm === "insecure" ? t("Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.") : perm === "denied" ? t("Notifications are blocked in this browser's site settings.") : perm === "unsupported" ? t("This browser does not support notifications.") : t("Notify on highlights and private messages in channels and queries you are not looking at")}</small></span>
 			</label>
 			<h2>{t("Close notifications after")}</h2>
 			<div class="segmented">

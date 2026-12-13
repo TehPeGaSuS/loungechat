@@ -721,6 +721,21 @@ function eventMenu(e, lineEl, m) {
 	openMenu(e, items);
 }
 
+// HttpNotice: admins on a plain-HTTP instance learn why notifications,
+// push and app install are missing. Once per browser.
+const httpSeen = signal(localStorage.getItem("lc.httpNotice") === "1");
+function HttpNotice() {
+	tick.value; // state.admin arrives with the hello event
+	if (window.isSecureContext || guestMode || !state.admin || httpSeen.value) return null;
+	const close = () => { localStorage.setItem("lc.httpNotice", "1"); httpSeen.value = true; };
+	return (
+		<div class="banner">
+			{t("This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.")}
+			{" "}<button type="button" class="btn btn-small btn-plain" onClick={close}>{t("Dismiss")}</button>
+		</div>
+	);
+}
+
 function UserList({ buf, net }) {
 	tick.value; // subscribe: "users" events change buf.users in place
 	const [q, setQ] = useState("");
@@ -1361,6 +1376,7 @@ function App() {
 				</div>
 				{connState.value !== "open" && <div class="banner">{t("Reconnecting to {name}…", { name: brand().name })}</div>}
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
+				<HttpNotice />
 				<div class="chat-content">
 					<div class={`chat ${dragging ? "dragging" : ""}`}
 						onDragOver={(e) => { if (serverCfg.value.uploads && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}

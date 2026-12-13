@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -188,6 +189,19 @@ func reload(mgr *core.Manager) {
 	}
 }
 
+// loopbackListen: listen only on this machine (behind a reverse proxy).
+func loopbackListen(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func serve(cfg *config.Config, st *store.Store) {
 	mgr, err := core.NewManager(cfg, st)
 	if err != nil {
@@ -236,6 +250,9 @@ func serve(cfg *config.Config, st *store.Store) {
 	srv := &http.Server{Addr: cfg.Listen, Handler: web.New(cfg, st, mgr, up).Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		log.Printf("LoungeChat %s listening on http://%s (%s)", core.Version, cfg.Listen, cfg.Database.Driver)
+		if !loopbackListen(cfg.Listen) && !strings.HasPrefix(cfg.Uploads.PublicURL, "https://") {
+			log.Printf("warning: the web UI is reachable over plain HTTP on %s. Browsers turn off notifications, push and installing as an app without HTTPS: put LoungeChat behind an HTTPS reverse proxy (docs/INSTALL.md) and set listen to 127.0.0.1", cfg.Listen)
+		}
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
