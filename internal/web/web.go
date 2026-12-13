@@ -534,6 +534,9 @@ func sameOrigin(origin, host string) bool {
 }
 
 func (s *Server) sessionUser(r *http.Request) (*store.User, error) {
+	if !s.cfg.Private.Enabled { // guest-only server: sessions are off too
+		return nil, errors.New("private mode is off")
+	}
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, err

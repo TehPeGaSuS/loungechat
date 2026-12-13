@@ -81,6 +81,8 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 	}
 	logsChanged := m.cfg.Logs != nc.Logs
 	listenerChanged := !reflect.DeepEqual(m.cfg.Listener, nc.Listener)
+	privateOff := m.cfg.Private.Enabled && !nc.Private.Enabled
+	privateOn := !m.cfg.Private.Enabled && nc.Private.Enabled
 	for i := 0; i < typ.NumField(); i++ {
 		if liveSections[typ.Field(i).Name] {
 			cur.Field(i).Set(next.Field(i))
@@ -102,6 +104,16 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 	}
 	if listenerChanged {
 		m.StartListener()
+	}
+	if privateOff {
+		m.stopUsers()
+	}
+	if privateOn {
+		if users, err := m.store.Users(context.Background()); err == nil {
+			for _, usr := range users {
+				m.load(usr)
+			}
+		}
 	}
 	return applied, restart, nil
 }

@@ -564,6 +564,9 @@ func (d *Down) checkLogin(login, pw string) bool {
 	}
 	bcryptSem <- struct{}{} // bounded parallel password checks
 	defer func() { <-bcryptSem }()
+	if !d.m.cfg.Private.Enabled { // guest-only server: no account logins
+		return false
+	}
 	user, netName, client := parseLogin(login)
 	u, err := d.m.store.UserByName(context.Background(), user)
 	hash := []byte(dummyDownHash)

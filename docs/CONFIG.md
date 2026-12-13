@@ -128,7 +128,8 @@ modes.
 
 ```toml
 [private]
-enabled = true             # false: guest chat only, logins refused
+enabled = true             # false: guest chat only: logins, sessions and the
+                           # IRC listener refused, no account networks run
 
 [public]
 enabled = true
@@ -136,7 +137,7 @@ nick = "Guest?????"        # suggested nick; each ? becomes a random digit
 uploads = true             # guests may send files to this server
 upload_ttl = "24h"         # guest files are deleted after this
 upload_max_mb = 10         # largest guest file
-upload_quota_mb = 50       # per IP per upload_ttl
+upload_quota_mb = 50       # per IP (IPv6: per /64) per upload_ttl
 relay_max_per_ip = 3       # relayed connections one IP may have open
 
 # One block per network; a dropdown when there are several.

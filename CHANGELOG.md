@@ -3,6 +3,7 @@ LoungeChat 0.2.2 (unreleased)
 
 ### Fixes:
 * Guest limits (requests per minute and the upload quota) now count a whole IPv6 /64 as one guest, so switching addresses no longer gets around them. The limit table no longer forgets everyone at once when it fills up.
+* With `[private] enabled = false`, accounts are now fully off: existing web sessions, the IRC listener's logins and the accounts' networks stop too, not only new web logins. Turning it off or on by reload applies straight away.
 
 LoungeChat 0.2.1
 ================

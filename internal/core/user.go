@@ -692,6 +692,9 @@ func (m *Manager) Start() error {
 		return err
 	}
 	m.startPlugins()
+	if !m.cfg.Private.Enabled { // guest-only server: no bouncer accounts run
+		return nil
+	}
 	for _, usr := range users {
 		if _, err := m.load(usr); err != nil {
 			return err
@@ -731,6 +734,28 @@ func (m *Manager) load(usr store.User) (*UserState, error) {
 // User returns the runtime state for a user, loading it on first use
 // (e.g. a user created with the CLI while the server runs).
 func (m *Manager) User(usr *store.User) (*UserState, error) { return m.load(*usr) }
+
+// stopUsers disconnects every account's networks and clients: [private]
+// was turned off by a reload.
+func (m *Manager) stopUsers() {
+	m.mu.Lock()
+	users := make([]*UserState, 0, len(m.users))
+	for id, u := range m.users {
+		users = append(users, u)
+		delete(m.users, id)
+	}
+	m.mu.Unlock()
+	for _, u := range users {
+		for _, n := range u.netList() {
+			go n.stop(u.quitReason("LoungeChat shutting down"))
+		}
+		u.mu.Lock()
+		for c := range u.clients {
+			c.close()
+		}
+		u.mu.Unlock()
+	}
+}
 
 func (m *Manager) Shutdown() {
 	m.mu.Lock()

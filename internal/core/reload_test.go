@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -82,5 +83,40 @@ func TestJoinLines(t *testing.T) {
 	}
 	if n != 100 || len(lines) < 3 {
 		t.Errorf("%d lines, %d channels", len(lines), n)
+	}
+}
+
+// Turning [private] off by reload stops every account and refuses listener
+// logins; turning it back on loads them again.
+func TestReloadPrivateOff(t *testing.T) {
+	cfg, _ := config.Load("")
+	cfg.Public.Enabled = true
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), cfg)
+	uid, err := m.store.CreateUser(context.Background(), "tester", "pw", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usr, _ := m.store.UserByID(context.Background(), uid)
+	if _, err := m.User(usr); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := config.Load("")
+	next.Public.Enabled, next.Private.Enabled = true, false
+	if _, _, err := m.Reload(next); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.users) != 0 {
+		t.Errorf("%d account(s) still running with [private] off", len(m.users))
+	}
+	if (&Down{m: m, ip: "192.0.2.1"}).checkLogin("tester", "pw") {
+		t.Error("listener login accepted with [private] off")
+	}
+	next2, _ := config.Load("")
+	next2.Public.Enabled = true
+	if _, _, err := m.Reload(next2); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.users) != 1 {
+		t.Errorf("%d account(s) loaded after turning [private] back on, want 1", len(m.users))
 	}
 }
