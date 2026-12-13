@@ -805,6 +805,6 @@
 	"Also send in this encoding (only for networks where everyone uses it)": "Enviar também nesta codificação (apenas para redes em que todos a utilizam)",
 	"You are ignoring {mask}": "Está a ignorar {mask}",
 	"Ignored": "Ignorado",
-	"Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.": "As notificações, o push e a instalação como aplicação precisam de HTTPS. Esta página é servida por HTTP simples.",
-	"This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.": "Esta instância é servida por HTTP simples, por isso os navegadores desativam as notificações, o push e a instalação como aplicação. Consulte “Reverse proxy and HTTPS” em docs/INSTALL.md."
+	"Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.": "As notificações, o push e a instalação como aplicação precisam de HTTPS. Esta página é servida através de HTTP simples.",
+	"This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.": "Esta instância é servida através de HTTP simples, por isso os navegadores desativam as notificações, o push e a instalação como aplicação. Consulte “Reverse proxy and HTTPS” em docs/INSTALL.md."
 }
