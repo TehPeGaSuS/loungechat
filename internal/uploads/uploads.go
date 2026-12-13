@@ -96,7 +96,7 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		prefs = s.PrefsFor(user.ID)
 		prov = s.providers()[prefs.Provider]
 	}
-	max := s.cfg.Uploads.MaxSizeMB << 20
+	max := s.cfg.Now().Uploads.MaxSizeMB << 20
 	if prov != nil && prov.MaxSizeMB > 0 {
 		max = prov.MaxSizeMB << 20
 	}
@@ -127,7 +127,7 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "database error"})
 		return
 	}
-	quota := s.cfg.Uploads.QuotaMB << 20
+	quota := s.cfg.Now().Uploads.QuotaMB << 20
 	if prov == nil && quota > 0 && used >= quota {
 		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "Upload quota reached; old files are removed automatically after a while."})
 		return
@@ -161,13 +161,13 @@ func (s *Service) HandleUpload(w http.ResponseWriter, r *http.Request, user *sto
 			writeJSON(w, http.StatusOK, map[string]any{"url": link, "name": name, "size": n, "type": mt})
 			return
 		}
-		builtinMax := s.cfg.Uploads.MaxSizeMB << 20
-		if !s.cfg.Uploads.Fallback || r.Context().Err() != nil {
+		builtinMax := s.cfg.Now().Uploads.MaxSizeMB << 20
+		if !s.cfg.Now().Uploads.Fallback || r.Context().Err() != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 			return
 		}
 		if n > builtinMax {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("%v (and the file is too big for this server: over %d MB)", err, s.cfg.Uploads.MaxSizeMB)})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("%v (and the file is too big for this server: over %d MB)", err, s.cfg.Now().Uploads.MaxSizeMB)})
 			return
 		}
 		note = fmt.Sprintf("%v. Sent via this server instead.", err)
@@ -207,11 +207,11 @@ func (s *Service) Mine(r *http.Request, userID int64) (list []store.Upload, used
 		u := &list[i]
 		used += u.Size
 		u.URL = base + "/u/" + u.Token + "/" + url.PathEscape(u.Name)
-		if ttl := s.cfg.Uploads.TTL.Duration; ttl > 0 {
+		if ttl := s.cfg.Now().Uploads.TTL.Duration; ttl > 0 {
 			u.Expires = u.CreatedAt + ttl.Milliseconds()
 		}
 	}
-	return list, used, s.cfg.Uploads.QuotaMB << 20, nil
+	return list, used, s.cfg.Now().Uploads.QuotaMB << 20, nil
 }
 
 // DeleteMine removes one of the user's files (token) or, with token "*",
@@ -236,11 +236,11 @@ func (s *Service) DeleteMine(r *http.Request, userID int64, token string) error 
 }
 
 func (s *Service) publicURL(r *http.Request) string {
-	if s.cfg.Uploads.PublicURL != "" {
-		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")
+	if s.cfg.Now().Uploads.PublicURL != "" {
+		return strings.TrimRight(s.cfg.Now().Uploads.PublicURL, "/")
 	}
 	scheme := "http"
-	if r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
+	if r.TLS != nil || (s.cfg.Now().TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host
@@ -330,7 +330,7 @@ func (s *Service) RunJanitor(ctx context.Context, interval time.Duration) {
 
 func (s *Service) sweep(ctx context.Context) {
 	removed := 0
-	if ttl := s.cfg.Public.UploadTTL.Duration; ttl > 0 {
+	if ttl := s.cfg.Now().Public.UploadTTL.Duration; ttl > 0 {
 		expired, _ := s.st.ExpiredGuestUploads(ctx, time.Now().Add(-ttl).UnixMilli())
 		for _, tok := range expired {
 			if err := os.Remove(s.path(tok)); err == nil || errors.Is(err, os.ErrNotExist) {
@@ -339,7 +339,7 @@ func (s *Service) sweep(ctx context.Context) {
 			}
 		}
 	}
-	if ttl := s.cfg.Uploads.TTL.Duration; ttl > 0 {
+	if ttl := s.cfg.Now().Uploads.TTL.Duration; ttl > 0 {
 		expired, err := s.st.ExpiredUploads(ctx, time.Now().Add(-ttl).UnixMilli())
 		if err != nil {
 			log.Printf("janitor: %v", err)
@@ -452,7 +452,7 @@ func (s *Service) LocalPreview(ctx context.Context, u *url.URL) (*preview.Previe
 // HandleGuestUpload accepts one multipart "file" field from a /public guest,
 // within [public] upload_max_mb and upload_quota_mb per IP per upload_ttl.
 func (s *Service) HandleGuestUpload(w http.ResponseWriter, r *http.Request, ip string) {
-	pc := s.cfg.Public
+	pc := s.cfg.Now().Public
 	max := pc.UploadMaxMB << 20
 	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
 	mr, err := r.MultipartReader()

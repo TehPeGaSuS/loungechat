@@ -174,7 +174,7 @@ func (c *certCache) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 
 // RunListener serves the configured IRC listeners until ctx is done.
 func (m *Manager) RunListener(ctx context.Context) error {
-	cfg := m.cfg.Listener
+	cfg := m.cfg.Now().Listener
 	var lns []net.Listener
 	if cfg.Listen != "" {
 		ln, err := net.Listen("tcp", cfg.Listen)
@@ -564,7 +564,7 @@ func (d *Down) checkLogin(login, pw string) bool {
 	}
 	bcryptSem <- struct{}{} // bounded parallel password checks
 	defer func() { <-bcryptSem }()
-	if !d.m.cfg.Private.Enabled { // guest-only server: no account logins
+	if !d.m.cfg.Now().Private.Enabled { // guest-only server: no account logins
 		return false
 	}
 	user, netName, client := parseLogin(login)

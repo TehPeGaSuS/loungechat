@@ -57,8 +57,8 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 	for _, p := range m.pools() {
 		info.Pools = append(info.Pools, p.String())
 	}
-	if m.cfg.Identd.Enabled {
-		info.Identd = m.cfg.Identd.Listen
+	if m.cfg.Now().Identd.Enabled {
+		info.Identd = m.cfg.Now().Identd.Listen
 	}
 	for _, usr := range users {
 		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, Networks: []AdminNetwork{}}

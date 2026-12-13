@@ -389,7 +389,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.routes = nil
 	n.mu.Unlock()
 
-	if w := n.u.m.cfg.WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
+	if w := n.u.m.cfg.Now().WebIRCFor(serverHost(cfg.Host)); w != nil && cfg.ClientIP != "" {
 		host := cfg.ClientHost
 		if host == "" {
 			host = cfg.ClientIP
@@ -402,8 +402,8 @@ func (n *NetConn) session(ctx context.Context) error {
 	c.Write("CAP LS 302")
 	c.Writef("NICK %s", n.cfg.Nick)
 	user := n.cfg.Username
-	if n.u.m.cfg.Identd.Ident == "id" {
-		user = IdentFor(n.u.m.cfg, n.u.User.ID, "")
+	if n.u.m.cfg.Now().Identd.Ident == "id" {
+		user = IdentFor(n.u.m.cfg.Now(), n.u.User.ID, "")
 	}
 	c.Writef("USER %s 0 * :%s", user, n.cfg.Realname)
 
@@ -447,7 +447,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	go func() {
 		pinged := false
 		for {
-			iv := n.u.m.cfg.Upstream.PingInterval.Duration
+			iv := n.u.m.cfg.Now().Upstream.PingInterval.Duration
 			if iv < 15*time.Second {
 				iv = 90 * time.Second
 			}

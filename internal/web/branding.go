@@ -60,15 +60,15 @@ func (f *brandFile) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) brandName() string {
-	if n := strings.TrimSpace(s.cfg.Branding.Name); n != "" {
+	if n := strings.TrimSpace(s.cfg.Now().Branding.Name); n != "" {
 		return n
 	}
 	return "LoungeChat"
 }
 
 func (s *Server) themeColour() string {
-	if colourRe.MatchString(s.cfg.Branding.ThemeColor) {
-		return s.cfg.Branding.ThemeColor
+	if colourRe.MatchString(s.cfg.Now().Branding.ThemeColor) {
+		return s.cfg.Now().Branding.ThemeColor
 	}
 	return "#2b3a46"
 }
@@ -94,14 +94,14 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) brandConfig() map[string]any {
-	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Branding.Name) != "", "themeColor": s.themeColour()}
+	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Now().Branding.Name) != "", "themeColor": s.themeColour()}
 	if s.brandLogo != nil {
 		b["logo"] = fmt.Sprintf("/branding/logo?v=%d", len(s.brandLogo.data))
 	}
 	if s.brandIcon != nil {
 		b["icon"] = fmt.Sprintf("/branding/icon?v=%d", len(s.brandIcon.data))
 	}
-	if t := strings.TrimSpace(s.cfg.Branding.LoginText); t != "" {
+	if t := strings.TrimSpace(s.cfg.Now().Branding.LoginText); t != "" {
 		if len(t) > 1000 {
 			t = t[:1000]
 		}

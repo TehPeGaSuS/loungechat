@@ -44,12 +44,12 @@ var avatarMu sync.Mutex
 var avatarNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,40}\.(jpg|png)$`)
 
 func (s *Server) avatarDir() string {
-	return filepath.Join(s.cfg.Uploads.Dir, "avatars")
+	return filepath.Join(s.cfg.Now().Uploads.Dir, "avatars")
 }
 
 func (s *Server) avatarBase(r *http.Request) string {
-	if s.cfg.Uploads.PublicURL != "" {
-		return strings.TrimRight(s.cfg.Uploads.PublicURL, "/")
+	if s.cfg.Now().Uploads.PublicURL != "" {
+		return strings.TrimRight(s.cfg.Now().Uploads.PublicURL, "/")
 	}
 	scheme := "http"
 	if s.isHTTPS(r) {

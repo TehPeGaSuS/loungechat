@@ -52,8 +52,8 @@ var defaultExpiry = map[string][]string{
 
 func (s *Service) providers() map[string]*config.UploadProvider {
 	out := map[string]*config.UploadProvider{}
-	for i := range s.cfg.Uploads.Providers {
-		p := &s.cfg.Uploads.Providers[i]
+	for i := range s.cfg.Now().Uploads.Providers {
+		p := &s.cfg.Now().Uploads.Providers[i]
 		if !providerIDRe.MatchString(p.ID) || p.ID == "builtin" {
 			continue
 		}
@@ -93,7 +93,7 @@ func (s *Service) providers() map[string]*config.UploadProvider {
 // Providers lists the hosts users can choose.
 func (s *Service) Providers() []ProviderInfo {
 	out := []ProviderInfo{}
-	for _, c := range s.cfg.Uploads.Providers {
+	for _, c := range s.cfg.Now().Uploads.Providers {
 		p := s.providers()[c.ID]
 		if p == nil {
 			continue

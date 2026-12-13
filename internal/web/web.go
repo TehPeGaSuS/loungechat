@@ -137,8 +137,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
-	if s.cfg.Slap.Enabled {
-		slaps := slap.New(s.cfg.Slap.File)
+	if s.cfg.Now().Slap.Enabled {
+		slaps := slap.New(s.cfg.Now().Slap.File)
 		mux.HandleFunc("GET /api/slaps", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, slaps.Get()) })
 	}
 	mux.HandleFunc("GET /branding/logo", s.brandLogo.serve)
@@ -188,7 +188,7 @@ func (s *Server) Handler() http.Handler {
 		verify := q.Has("nick")
 		if verify { // ?network=<public network>&nick=: only if that nick there is this user right now
 			host := ""
-			for _, pn := range s.cfg.Public.Networks {
+			for _, pn := range s.cfg.Now().Public.Networks {
 				if pn.Name == q.Get("network") {
 					host = pn.Host
 				}
@@ -234,7 +234,7 @@ func (s *Server) Handler() http.Handler {
 			s.inflight.limit(w, "upload "+ipBucket(s.clientIP(r)), 3, func() { s.up.HandleUpload(w, r, u) })
 		})
 		mux.HandleFunc("POST /api/public/upload", func(w http.ResponseWriter, r *http.Request) {
-			if !s.cfg.Public.Enabled || !s.cfg.Public.Uploads {
+			if !s.cfg.Now().Public.Enabled || !s.cfg.Now().Public.Uploads {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Guest uploads are disabled.")})
 				return
 			}
@@ -304,13 +304,13 @@ func (s *Server) Handler() http.Handler {
 			// the only mode on, or the bouncer (also when both are on: the
 			// login page links to /public)
 			to := "/private"
-			if !s.cfg.Private.Enabled {
+			if !s.cfg.Now().Private.Enabled {
 				to = "/public"
 			}
 			http.Redirect(w, r, to, http.StatusFound)
 			return
 		case p == "/public" || p == "/private":
-			if (p == "/public" && !s.cfg.Public.Enabled) || (p == "/private" && !s.cfg.Private.Enabled) {
+			if (p == "/public" && !s.cfg.Now().Public.Enabled) || (p == "/private" && !s.cfg.Now().Private.Enabled) {
 				http.Redirect(w, r, "/", http.StatusFound)
 				return
 			}
@@ -349,7 +349,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // clientIP is the browser's address; with trust_proxy, the last X-Forwarded-For hop.
 func (s *Server) clientIP(r *http.Request) string {
-	if s.cfg.TrustProxy {
+	if s.cfg.Now().TrustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
 			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
@@ -397,7 +397,7 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("x"), bcrypt.DefaultCost)
 
 // guestOK lets a /public guest through up to n requests a minute per IP.
 func (s *Server) guestOK(r *http.Request, n int) bool {
-	if !s.cfg.Public.Enabled {
+	if !s.cfg.Now().Public.Enabled {
 		return false
 	}
 	ip := ipBucket(s.clientIP(r)) // one IPv6 /64 counts as one guest
@@ -437,7 +437,7 @@ func (s *Server) loggedInOrGuest(r *http.Request, n int) bool {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Private.Enabled {
+	if !s.cfg.Now().Private.Enabled {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Accounts are disabled on this server.")})
 		return
 	}
@@ -469,7 +469,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
-		Secure: s.cfg.SecureCookies || s.isHTTPS(r), SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 3600})
+		Secure: s.cfg.Now().SecureCookies || s.isHTTPS(r), SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 3600})
 	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
 }
 
@@ -483,38 +483,38 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"defaultNetwork": s.cfg.DefaultNetwork,
-		"private":        s.cfg.Private.Enabled,
+		"defaultNetwork": s.cfg.Now().DefaultNetwork,
+		"private":        s.cfg.Now().Private.Enabled,
 		"public": func() any {
-			pc := s.cfg.Public
+			pc := s.cfg.Now().Public
 			if !pc.Enabled {
 				return nil
 			}
 			// the ident for direct connections; relayed ones get it from the server
 			ident := "guest"
-			if s.cfg.TrustProxy || r.Header.Get("X-Forwarded-For") == "" { // else it's the proxy's IP
+			if s.cfg.Now().TrustProxy || r.Header.Get("X-Forwarded-For") == "" { // else it's the proxy's IP
 				ident = s.mgr.GuestIdent(s.clientIP(r))
 			}
 			return map[string]any{"ident": ident, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
 				"uploadMaxMB": pc.UploadMaxMB, "uploadHours": int(pc.UploadTTL.Hours())}
 		}(),
 		"lockedNetworks": func() any {
-			if !s.cfg.Networks.Lock {
+			if !s.cfg.Now().Networks.Lock {
 				return nil
 			}
-			return s.cfg.Networks.Allowed
+			return s.cfg.Now().Networks.Allowed
 		}(),
 		"uploads":     s.up != nil,
-		"uploadMaxMB": s.cfg.Uploads.MaxSizeMB,
+		"uploadMaxMB": s.cfg.Now().Uploads.MaxSizeMB,
 		"uploadProviders": func() any {
 			if s.up == nil {
 				return []any{}
 			}
 			return s.up.Providers()
 		}(),
-		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Uploads.PasteLines,
+		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Now().Uploads.PasteLines,
 		"previews":       s.pv != nil,
-		"slap":           s.cfg.Slap.Enabled,
+		"slap":           s.cfg.Now().Slap.Enabled,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
 		"brand":          s.brandConfig(),
 		"version":        core.Version,
@@ -525,7 +525,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 // through a trusted proxy that says so. The session cookie is then Secure
 // even when secure_cookies was forgotten.
 func (s *Server) isHTTPS(r *http.Request) bool {
-	return r.TLS != nil || (s.cfg.TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https")
+	return r.TLS != nil || (s.cfg.Now().TrustProxy && r.Header.Get("X-Forwarded-Proto") == "https")
 }
 
 func sameOrigin(origin, host string) bool {
@@ -534,7 +534,7 @@ func sameOrigin(origin, host string) bool {
 }
 
 func (s *Server) sessionUser(r *http.Request) (*store.User, error) {
-	if !s.cfg.Private.Enabled { // guest-only server: sessions are off too
+	if !s.cfg.Now().Private.Enabled { // guest-only server: sessions are off too
 		return nil, errors.New("private mode is off")
 	}
 	c, err := r.Cookie(cookieName)
@@ -592,7 +592,8 @@ type clientMsg struct {
 // directly (see core.CheckGuestNetwork).
 func (s *Server) guestCheck(w http.ResponseWriter, r *http.Request) {
 	i, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || !s.cfg.Public.Enabled || i < 0 || i >= len(s.cfg.Public.Networks) || s.cfg.Public.Networks[i].Relay {
+	pub := s.cfg.Now().Public // one snapshot: a reload can't shrink it mid-check
+	if err != nil || !pub.Enabled || i < 0 || i >= len(pub.Networks) || pub.Networks[i].Relay {
 		http.NotFound(w, r)
 		return
 	}
@@ -607,7 +608,7 @@ func (s *Server) guestCheck(w http.ResponseWriter, r *http.Request) {
 			if s.isHTTPS(r) {
 				scheme = "https://"
 			}
-			writeJSON(w, http.StatusOK, map[string]string{"result": core.CheckGuestNetwork(r.Context(), s.cfg.Public.Networks[i].URL, scheme+r.Host)})
+			writeJSON(w, http.StatusOK, map[string]string{"result": core.CheckGuestNetwork(r.Context(), pub.Networks[i].URL, scheme+r.Host)})
 		})
 	})
 }
@@ -619,12 +620,13 @@ const maxRelayed = 1000
 // that's reached through this server (see core.GuestRelay).
 func (s *Server) guestRelay(w http.ResponseWriter, r *http.Request) {
 	i, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || !s.cfg.Public.Enabled || i < 0 || i >= len(s.cfg.Public.Networks) || !s.cfg.Public.Networks[i].Relay {
+	pub := s.cfg.Now().Public // one snapshot: a reload can't shrink it mid-check
+	if err != nil || !pub.Enabled || i < 0 || i >= len(pub.Networks) || !pub.Networks[i].Relay {
 		http.NotFound(w, r)
 		return
 	}
-	n := &s.cfg.Public.Networks[i]
-	if !s.cfg.TrustProxy && r.Header.Get("X-Forwarded-For") != "" {
+	n := &pub.Networks[i]
+	if !s.cfg.Now().TrustProxy && r.Header.Get("X-Forwarded-For") != "" {
 		// every guest would have the proxy's IP, in WEBIRC (often 127.0.0.1,
 		// which ircds tend to exempt from bans) or in the hashed ident
 		log.Printf("guest relay refused: the request came through a reverse proxy but trust_proxy is off, so the guest's IP is unknown")
@@ -639,7 +641,7 @@ func (s *Server) guestRelay(w http.ResponseWriter, r *http.Request) {
 	defer c.CloseNow()
 	ip := s.clientIP(r)
 	key := "relay " + ipBucket(ip)
-	if !s.inflight.take(key, s.cfg.Public.RelayMaxPerIP) {
+	if !s.inflight.take(key, s.cfg.Now().Public.RelayMaxPerIP) {
 		c.Close(core.RelayTooMany, "too many connections")
 		return
 	}

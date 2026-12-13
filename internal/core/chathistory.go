@@ -170,7 +170,7 @@ func (n *NetConn) handleHistoryLine(m *irc.Message, bi *batchInfo) {
 	if kind == "query" && n.buffers[fold(target)] == nil && !n.pmAllowed(target) {
 		return // history must not open (and so allow) a blocked conversation
 	}
-	if r := n.u.m.cfg.Retention; r.Messages.Duration > 0 && msgTime(m) < time.Now().Add(-r.Messages.Duration).UnixMilli() {
+	if r := n.u.m.cfg.Now().Retention; r.Messages.Duration > 0 && msgTime(m) < time.Now().Add(-r.Messages.Duration).UnixMilli() {
 		// Already past retention: it would be stored only to be pruned again,
 		// and fetched again on the next connect. Keep it only while the
 		// buffer has fewer than keep_lines lines (they'd survive pruning).

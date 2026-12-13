@@ -11,13 +11,13 @@ import (
 // allowed ones (matched by name), and its server, port and TLS settings are
 // taken from that entry, whatever the browser sent.
 func (m *Manager) applyLock(cfg *store.Network) error {
-	if !m.cfg.Networks.Lock {
+	if !m.cfg.Now().Networks.Lock {
 		return nil
 	}
-	a := m.cfg.LockedNetwork(cfg.Name)
+	a := m.cfg.Now().LockedNetwork(cfg.Name)
 	if a == nil {
-		names := make([]string, len(m.cfg.Networks.Allowed))
-		for i, x := range m.cfg.Networks.Allowed {
+		names := make([]string, len(m.cfg.Now().Networks.Allowed))
+		for i, x := range m.cfg.Now().Networks.Allowed {
 			names[i] = x.Name
 		}
 		return fmt.Errorf("this server only allows these networks: %s", strings.Join(names, ", "))

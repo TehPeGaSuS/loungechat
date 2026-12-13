@@ -63,7 +63,7 @@ type bindPlan struct {
 }
 
 func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
-	pl := &bindPlan{freebind: m.cfg.Upstream.Freebind, allowPrivate: m.cfg.Upstream.AllowPrivate}
+	pl := &bindPlan{freebind: m.cfg.Now().Upstream.Freebind, allowPrivate: m.cfg.Now().Upstream.AllowPrivate}
 	pin := n.BindIP
 	if pin == "" {
 		pin = u.BindIP
@@ -83,7 +83,7 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 		return pl, nil
 	}
 	pools := m.pools()
-	pl.strictPools = m.cfg.Upstream.StrictPools && len(pools) > 0
+	pl.strictPools = m.cfg.Now().Upstream.StrictPools && len(pools) > 0
 	for _, p := range pools {
 		a, err := poolAddr(p, u.ID)
 		if err != nil {
@@ -159,7 +159,7 @@ func (m *Manager) dialer(u store.User, n store.Network) (dialFunc, string, error
 		return nil, "", err
 	}
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute, Control: pl.control}
-	ident := IdentFor(m.cfg, u.ID, u.Username)
+	ident := IdentFor(m.cfg.Now(), u.ID, u.Username)
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
 		if err == nil && !pl.allowPrivate {
@@ -266,12 +266,12 @@ func identName(s string) string {
 // RunIdentd serves ident queries until ctx ends. Works standalone on :113
 // or behind oidentd ("force forward 127.0.0.1 1133").
 func (m *Manager) RunIdentd(ctx context.Context) error {
-	ln, err := net.Listen("tcp", m.cfg.Identd.Listen)
+	ln, err := net.Listen("tcp", m.cfg.Now().Identd.Listen)
 	if err != nil {
 		return err
 	}
 	go func() { <-ctx.Done(); ln.Close() }()
-	log.Printf("identd listening on %s", m.cfg.Identd.Listen)
+	log.Printf("identd listening on %s", m.cfg.Now().Identd.Listen)
 	for {
 		c, err := ln.Accept()
 		if err != nil {

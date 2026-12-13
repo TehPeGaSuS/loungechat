@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/BurntSushi/toml"
@@ -123,6 +124,9 @@ func (d *Duration) UnmarshalText(b []byte) error {
 }
 
 type Config struct {
+	// live holds the config a reload swapped in; read it with Now.
+	live *atomic.Pointer[Config]
+
 	Listen   string   `toml:"listen"`
 	Database Database `toml:"database"`
 	// SecureCookies marks the session cookie Secure (set when served over HTTPS).
@@ -281,8 +285,29 @@ func (c *Config) checkPublicNetwork(i int) error {
 	return nil
 }
 
+// Now returns the config in effect: the one a reload last swapped in, or c.
+// Long-lived holders keep the pointer they started with and call Now, so a
+// reload never changes a Config that someone is reading.
+func (c *Config) Now() *Config {
+	if c.live != nil {
+		if p := c.live.Load(); p != nil {
+			return p
+		}
+	}
+	return c
+}
+
+// Swap makes next the config Now returns, for c and every copy of it.
+func (c *Config) Swap(next *Config) {
+	if c.live == nil {
+		c.live = new(atomic.Pointer[Config])
+	}
+	next.live = c.live
+	c.live.Store(next)
+}
+
 func Load(path string) (*Config, error) {
-	c := &Config{Listen: "127.0.0.1:9000"}
+	c := &Config{Listen: "127.0.0.1:9000", live: new(atomic.Pointer[Config])}
 	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Previews.Enabled = true
 	c.Slap.Enabled = true

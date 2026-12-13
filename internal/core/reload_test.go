@@ -35,10 +35,10 @@ func TestReload(t *testing.T) {
 	if want := []string{"listen", "uploads.enabled/dir"}; !reflect.DeepEqual(restart, want) {
 		t.Errorf("restart = %q, want %q", restart, want)
 	}
-	if !cfg.Public.Enabled || cfg.Retention.KeepLines != 50 || cfg.Uploads.MaxSizeMB != 99 {
+	if now := cfg.Now(); !now.Public.Enabled || now.Retention.KeepLines != 50 || now.Uploads.MaxSizeMB != 99 {
 		t.Error("live sections not applied")
 	}
-	if cfg.Listen == "127.0.0.1:9999" || cfg.Uploads.Dir == "elsewhere" {
+	if now := cfg.Now(); now.Listen == "127.0.0.1:9999" || now.Uploads.Dir == "elsewhere" {
 		t.Error("restart-only settings changed while running")
 	}
 	if m.textlog.Load() == nil {
@@ -52,12 +52,12 @@ func TestReload(t *testing.T) {
 	if _, _, err := m.Reload(bad); err == nil {
 		t.Error("bad [upstream] accepted")
 	}
-	if !cfg.Public.Enabled {
+	if !cfg.Now().Public.Enabled {
 		t.Error("a failed reload changed the config")
 	}
 
 	same, _ := config.Load("")
-	*same = *cfg
+	*same = *cfg.Now()
 	if a, r, _ := m.Reload(same); len(a)+len(r) != 0 {
 		t.Errorf("no-op reload reported %q / %q", a, r)
 	}
@@ -119,4 +119,29 @@ func TestReloadPrivateOff(t *testing.T) {
 	if len(m.users) != 1 {
 		t.Errorf("%d account(s) loaded after turning [private] back on, want 1", len(m.users))
 	}
+}
+
+// Readers never see a Config change under them (run with -race).
+func TestReloadConcurrentReads(t *testing.T) {
+	cfg, _ := config.Load("")
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), cfg)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 200; i++ {
+			pub := cfg.Now().Public
+			if n := len(pub.Networks); n > 0 {
+				_ = pub.Networks[n-1].URL
+			}
+		}
+	}()
+	for i := 0; i < 20; i++ {
+		next, _ := config.Load("")
+		next.Public.Enabled = true
+		next.Public.Networks = make([]config.PublicNetwork, i%3)
+		if _, _, err := m.Reload(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	<-done
 }

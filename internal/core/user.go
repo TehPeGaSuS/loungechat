@@ -309,7 +309,7 @@ func (u *UserState) net(id int64) *NetConn {
 func (u *UserState) Snapshot() Event {
 	me := u.user()
 	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL(), Locked: u.AvatarLocked()}
-	lines := u.m.cfg.History.InitialLines
+	lines := u.m.cfg.Now().History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()
 		if lines > 0 { // DB reads happen outside n.mu
@@ -348,7 +348,7 @@ func (u *UserState) History(bufferID, before int64, limit int) (Event, error) {
 	if b == nil {
 		return Event{}, fmt.Errorf("no such buffer")
 	}
-	limit = max(1, min(limit, u.m.cfg.History.PageLines))
+	limit = max(1, min(limit, u.m.cfg.Now().History.PageLines))
 	msgs, err := u.m.store.History(context.Background(), bufferID, before, limit+1)
 	if err != nil {
 		return Event{}, err
@@ -464,7 +464,7 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	if err := u.m.applyLock(cfg); err != nil { // first: a locked network fills in the host
 		return err
 	}
-	if clientIP != "" && u.m.cfg.WebIRCFor(serverHost(cfg.Host)) != nil {
+	if clientIP != "" && u.m.cfg.Now().WebIRCFor(serverHost(cfg.Host)) != nil {
 		cfg.ClientHost = resolveClientHost(clientIP)
 	}
 	fillNetworkDefaults(cfg, u.User.Username)
@@ -692,7 +692,7 @@ func (m *Manager) Start() error {
 		return err
 	}
 	m.startPlugins()
-	if !m.cfg.Private.Enabled { // guest-only server: no bouncer accounts run
+	if !m.cfg.Now().Private.Enabled { // guest-only server: no bouncer accounts run
 		return nil
 	}
 	for _, usr := range users {

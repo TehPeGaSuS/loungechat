@@ -37,7 +37,7 @@ func (m *Manager) RunRetention(ctx context.Context, interval time.Duration, avat
 }
 
 func (m *Manager) retentionPass(ctx context.Context, avatarDir string) {
-	r := m.cfg.Retention
+	r := m.cfg.Now().Retention
 	if r.Messages.Duration > 0 {
 		cut := time.Now().Add(-r.Messages.Duration).UnixMilli()
 		start := time.Now()

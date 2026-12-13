@@ -84,7 +84,7 @@ type pluginProc struct {
 func (m *Manager) startPlugins() {
 	m.plugins = map[string]*pluginProc{}
 	globals, _ := m.store.PluginGlobals(context.Background())
-	for _, c := range m.cfg.Plugins {
+	for _, c := range m.cfg.Now().Plugins {
 		if !pluginNameRe.MatchString(c.Name) || len(c.Command) == 0 {
 			log.Printf("plugin %q: needs a name (a-z, 0-9, _ -) and a command; skipped", c.Name)
 			continue

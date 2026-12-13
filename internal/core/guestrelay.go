@@ -83,7 +83,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ws.SetReadLimit(64 * 1024)
-	w := m.cfg.WebIRCFor(n.Host)
+	w := m.cfg.Now().WebIRCFor(n.Host)
 	ident := m.GuestIdent(ip)
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {

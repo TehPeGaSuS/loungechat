@@ -55,11 +55,16 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 	if err != nil {
 		return nil, nil, err
 	}
-	cur := reflect.ValueOf(m.cfg).Elem()
+	old := m.cfg.Now()
+	merged := *old // a new Config: readers of the old one are never disturbed
+	cur := reflect.ValueOf(&merged).Elem()
 	next := reflect.ValueOf(nc).Elem()
 	typ := cur.Type()
 	for i := 0; i < typ.NumField(); i++ {
 		name := typ.Field(i).Name
+		if !typ.Field(i).IsExported() {
+			continue
+		}
 		if reflect.DeepEqual(cur.Field(i).Interface(), next.Field(i).Interface()) {
 			continue
 		}
@@ -69,30 +74,31 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 			continue
 		}
 		if name == "Uploads" { // turning uploads on/off or moving them needs a restart
-			if nc.Uploads.Enabled != m.cfg.Uploads.Enabled || nc.Uploads.Dir != m.cfg.Uploads.Dir {
+			if nc.Uploads.Enabled != old.Uploads.Enabled || nc.Uploads.Dir != old.Uploads.Dir {
 				restart = append(restart, "uploads.enabled/dir")
-				nc.Uploads.Enabled, nc.Uploads.Dir = m.cfg.Uploads.Enabled, m.cfg.Uploads.Dir
-				if reflect.DeepEqual(m.cfg.Uploads, nc.Uploads) {
+				nc.Uploads.Enabled, nc.Uploads.Dir = old.Uploads.Enabled, old.Uploads.Dir
+				if reflect.DeepEqual(old.Uploads, nc.Uploads) {
 					continue
 				}
 			}
 		}
 		applied = append(applied, key)
 	}
-	logsChanged := m.cfg.Logs != nc.Logs
-	listenerChanged := !reflect.DeepEqual(m.cfg.Listener, nc.Listener)
-	privateOff := m.cfg.Private.Enabled && !nc.Private.Enabled
-	privateOn := !m.cfg.Private.Enabled && nc.Private.Enabled
+	logsChanged := old.Logs != nc.Logs
+	listenerChanged := !reflect.DeepEqual(old.Listener, nc.Listener)
+	privateOff := old.Private.Enabled && !nc.Private.Enabled
+	privateOn := !old.Private.Enabled && nc.Private.Enabled
 	for i := 0; i < typ.NumField(); i++ {
 		if liveSections[typ.Field(i).Name] {
 			cur.Field(i).Set(next.Field(i))
 		}
 	}
+	m.cfg.Swap(&merged)
 	m.poolsP.Store(&pools)
 	if logsChanged {
 		var tl *textLog
-		if m.cfg.Logs.Text {
-			dir, err := filepath.Abs(m.cfg.Logs.Dir)
+		if m.cfg.Now().Logs.Text {
+			dir, err := filepath.Abs(m.cfg.Now().Logs.Dir)
 			if err != nil {
 				return applied, restart, err
 			}
