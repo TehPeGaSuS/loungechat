@@ -271,8 +271,9 @@ LoungeChat 0.2.1 (unreleased)
   themes so they stay readable; text with its own background colour is
   left as sent.
 
-* Nicks typed or completed in the message box are shown in their nick
-  colour, like IRCCloud (follows the "Coloured nicks" setting).
+* Nicks typed or completed in the message box, and nicks mentioned in
+  messages, are shown in their nick colour, like IRCCloud (follows the
+  "Coloured nicks" setting); a mentioned nick opens its menu on click.
 
 ### Fixes:
 

@@ -31,6 +31,24 @@ const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#
 // channel types of the network being rendered (its CHANTYPES): only those
 // become clickable channel names (+chan isn't a channel everywhere)
 export const linkTypes = { v: "#&" };
+// nicks of the buffer being rendered (lower-case): mentions in message text
+// get the nick colour and open the nick menu, like IRCCloud
+export const nickSet = { v: new Set() };
+
+function nicksIn(text, key) {
+	if (!nickSet.v.size || settings.value.coloredNicks === false) return [text];
+	const out = [];
+	let last = 0;
+	for (const m of text.matchAll(/[^\s,:;!?.'"()<>]+/g)) {
+		if (!nickSet.v.has(m[0].toLowerCase())) continue;
+		if (m.index > last) out.push(text.slice(last, m.index));
+		out.push(<span key={key + "-n" + m.index} class="nick inline-nick" data-nick={m[0]} style={{ color: nickColour(m[0]) }}>{m[0]}</span>);
+		last = m.index + m[0].length;
+	}
+	if (!out.length) return [text];
+	if (last < text.length) out.push(text.slice(last));
+	return out;
+}
 
 // linksIn: the URLs in a message, as linkify would link them.
 export function linksIn(text) {
@@ -44,7 +62,7 @@ export function linksIn(text) {
 	return [...new Set(out)];
 }
 
-function linkify(text, key, opts) {
+function linkify(text, key, opts, plain) {
 	const out = [];
 	let last = 0;
 	for (const m of text.matchAll(URL_RE)) {
@@ -66,7 +84,8 @@ function linkify(text, key, opts) {
 		last = m.index + url.length;
 	}
 	if (last < text.length) out.push(text.slice(last));
-	return settings.value.funText === false ? out : out.flatMap((x, i) => (typeof x === "string" ? comic(x, key + "-f" + i) : [x]));
+	const withNicks = plain ? out.flatMap((x, i) => (typeof x === "string" ? nicksIn(x, key + "-k" + i) : [x])) : out;
+	return settings.value.funText === false ? withNicks : withNicks.flatMap((x, i) => (typeof x === "string" ? comic(x, key + "-f" + i) : [x]));
 }
 
 // fun: the words "comic sans" are shown in Comic Sans (IRCCloud does it too)
@@ -109,7 +128,7 @@ export function formatIRC(text, opts) {
 		if (fg) style.color = bg ? fg : readable(fg);
 		if (bg) style.backgroundColor = bg;
 		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m"].filter(Boolean).join(" ");
-		const content = linkify(buf, key, opts);
+		const content = linkify(buf, key, opts, !fg && !bg);
 		parts.push(cls || fg || bg ? <span key={key} class={cls} style={style}>{content}</span> : <>{content}</>);
 		key++;
 		buf = "";
