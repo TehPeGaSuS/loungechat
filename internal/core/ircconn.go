@@ -535,6 +535,41 @@ func (n *NetConn) sendLoop(ctx context.Context, c *irc.Conn, q chan string) {
 	}
 }
 
+// joinLines packs channels into "JOIN #a,#b,#c k1,k2" parameters of at most
+// ~400 bytes, keyed channels first (keys pair up by position).
+func joinLines(chans, keys []string) []string {
+	type ck struct{ c, k string }
+	var keyed, plain []ck
+	for i, c := range chans {
+		if keys[i] != "" {
+			keyed = append(keyed, ck{c, keys[i]})
+		} else {
+			plain = append(plain, ck{c, ""})
+		}
+	}
+	var out []string
+	var cs, ks []string
+	size := 0
+	flush := func() {
+		if len(cs) > 0 {
+			out = append(out, strings.TrimSpace(strings.Join(cs, ",")+" "+strings.Join(ks, ",")))
+		}
+		cs, ks, size = nil, nil, 0
+	}
+	for _, x := range append(keyed, plain...) {
+		if size+len(x.c)+len(x.k)+2 > 400 {
+			flush()
+		}
+		cs = append(cs, x.c)
+		if x.k != "" {
+			ks = append(ks, x.k)
+		}
+		size += len(x.c) + len(x.k) + 2
+	}
+	flush()
+	return out
+}
+
 func msgTime(m *irc.Message) int64 {
 	if t, ok := m.Tags["time"]; ok {
 		if ts, err := time.Parse(time.RFC3339Nano, t); err == nil {
@@ -820,12 +855,14 @@ func (n *NetConn) handle(m *irc.Message) {
 		if fold(n.nick) != fold(n.cfg.Nick) && n.monitor {
 			n.conn.Writef("MONITOR + %s", n.cfg.Nick)
 		}
-		var joins []string
+		var chans, keys []string
 		for _, b := range n.buffers {
 			if b.Kind == "channel" && b.Joined {
-				joins = append(joins, strings.TrimSpace(ircWord(b.Name)+" "+ircWord(b.ChanKey)))
+				chans = append(chans, ircWord(b.Name))
+				keys = append(keys, ircWord(b.ChanKey))
 			}
 		}
+		joins := joinLines(chans, keys) // a few lines, not one per channel (excess flood)
 		if d := n.cfg.JoinDelay; d > 0 && len(joins) > 0 {
 			jm := msgL("status", "Joining channels in {seconds} s", "seconds", strconv.Itoa(int(d)))
 			jm.Time = t

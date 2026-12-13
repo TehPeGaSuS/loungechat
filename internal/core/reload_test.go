@@ -1,8 +1,10 @@
 package core
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"loungechat/internal/config"
@@ -57,5 +59,28 @@ func TestReload(t *testing.T) {
 	*same = *cfg
 	if a, r, _ := m.Reload(same); len(a)+len(r) != 0 {
 		t.Errorf("no-op reload reported %q / %q", a, r)
+	}
+}
+
+func TestJoinLines(t *testing.T) {
+	got := joinLines([]string{"#a", "#b", "#k", "#c"}, []string{"", "", "sekrit", ""})
+	if len(got) != 1 || got[0] != "#k,#a,#b,#c sekrit" {
+		t.Errorf("joinLines = %q", got)
+	}
+	var many, none []string
+	for i := 0; i < 100; i++ {
+		many = append(many, fmt.Sprintf("#channel-%03d", i))
+		none = append(none, "")
+	}
+	lines := joinLines(many, none)
+	n := 0
+	for _, l := range lines {
+		if len(l) > 410 {
+			t.Errorf("line too long: %d", len(l))
+		}
+		n += strings.Count(l, "#")
+	}
+	if n != 100 || len(lines) < 3 {
+		t.Errorf("%d lines, %d channels", len(lines), n)
 	}
 }

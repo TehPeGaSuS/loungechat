@@ -260,6 +260,10 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Rejoining many channels on connect sent one JOIN per channel at once,
+  which got users with lots of channels killed for "Excess Flood" (Libera).
+  Channels are now joined several per line (Koragg).
+
 * Channel names in messages are clickable only for the network's own
   channel types (ISUPPORT CHANTYPES): `&chan` isn't a link on UnrealIRCd,
   and `+chan` is one where the network has `+` channels (Koragg).
