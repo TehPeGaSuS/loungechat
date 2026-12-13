@@ -6,6 +6,7 @@ LoungeChat 0.2.2 (unreleased)
 * With `[private] enabled = false`, accounts are now fully off: existing web sessions, the IRC listener's logins and the accounts' networks stop too, not only new web logins. Turning it off or on by reload applies straight away.
 * A reload (SIGHUP) no longer rewrites the config while requests and connections are reading it. It swaps in a new copy, so a request can't crash when a reload removes a `[[public.networks]]` entry while a guest is connecting.
 * `/avatar-redirect/<id>` only redirects to this server's own `/avatar/…` file. Before, without `uploads.public_url`, the uploader's request decided the host it pointed to.
+* An IRC client attached through the listener that sends `WHO #chan` just as LoungeChat rejoins it no longer gets the end of the list too early, and LoungeChat no longer drops the end of your next `/who` afterwards.
 
 LoungeChat 0.2.1
 ================

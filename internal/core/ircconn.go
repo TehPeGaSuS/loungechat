@@ -1058,13 +1058,13 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
 		if self && n.whox { // who's a bot (WHOX flag B), for the BOT badge
-			if n.whoQ == nil {
-				n.whoQ = map[string]bool{}
-			}
-			n.whoQ[fold(ch)] = true
 			if n.outq != nil { // n.mu is held: not n.send
 				select {
 				case n.outq <- "WHO " + ch + " %tuhnfar," + whoToken:
+					if n.whoQ == nil { // pending only once it's really queued
+						n.whoQ = map[string]bool{}
+					}
+					n.whoQ[fold(ch)] = true
 				default:
 				}
 			}

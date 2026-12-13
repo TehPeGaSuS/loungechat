@@ -43,4 +43,16 @@ func TestRouteReplies(t *testing.T) {
 	if len(n.routes) != 0 {
 		t.Errorf("%d routes left over", len(n.routes))
 	}
+
+	// LoungeChat's own WHOX on join is answered first: its 315 is ours, and
+	// the client's WHO #c keeps going until its own 315
+	n.whoQ = map[string]bool{"#c": true}
+	ask("WHO #c")
+	if got(":srv 354 me "+whoToken+" u h n H 0 :r") || got(":srv 315 me #c :End of /WHO list.") {
+		t.Error("LoungeChat's own WHOX replies went to the client")
+	}
+	delete(n.whoQ, "#c") // handle() does this on our 315
+	if !got(":srv 352 me #c u h s n H :0 r") || !got(":srv 315 me #c :End of /WHO list.") {
+		t.Error("the client's own WHO #c replies were lost")
+	}
 }

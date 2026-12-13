@@ -138,6 +138,9 @@ func (n *NetConn) routeReply(m *irc.Message) *Down {
 	if len(n.routes) == 0 || (m.Command == "354" && m.Param(1) == whoToken) {
 		return nil // LoungeChat's own WHOX (bot flags, hosts)
 	}
+	if m.Command == "315" && n.whoQ[fold(m.Param(1))] {
+		return nil // the end of that WHOX: ours, not an attached client's
+	}
 	now := time.Now()
 	live := n.routes[:0]
 	for _, r := range n.routes {
