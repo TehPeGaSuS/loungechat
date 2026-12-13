@@ -241,6 +241,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Colour picker: picking a text colour and then a background (or the other
+  way round) combines them; the second pick used to reset the first.
+
 * Setting yourself as a bot (`/umode +B`, ISUPPORT `BOT`) or opering up now
   shows your own badge at once; `-B` / `-o` remove it.
 

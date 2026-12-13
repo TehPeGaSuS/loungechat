@@ -63,8 +63,16 @@ export function ColorPopup({ textarea, onClose }) {
 	// one-off: insert at the cursor / wrap the selection, then close
 	const insertOnce = (st) => {
 		const el = textarea;
-		const { selectionStart: a, selectionEnd: b, value } = el;
+		let { selectionStart: a, selectionEnd: b, value } = el;
 		const sel = value.slice(a, b);
+		// a colour code right before the cursor (no selection): merge text and
+		// background into it, so picking one then the other gives both
+		const prev = !sel && (st.fg != null || st.bg != null) && /\x03(\d{1,2})(?:,(\d{1,2}))?$/.exec(value.slice(0, a));
+		if (prev) {
+			st = { ...st, fg: st.fg ?? +prev[1], bg: st.bg ?? (prev[2] !== undefined ? +prev[2] : undefined) };
+			value = value.slice(0, a - prev[0].length) + value.slice(a);
+			a = b = a - prev[0].length;
+		}
 		const start = codes(st);
 		const text = sel ? start + sel + "\x0f" : start;
 		el.value = value.slice(0, a) + text + value.slice(b);
