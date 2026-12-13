@@ -786,6 +786,53 @@ function Typing({ bufferId }) {
 	return <div class="typing" aria-live="polite">{who.length === 1 ? t("{names} is typing…", { names }) : t("{names} are typing…", { names })}</div>;
 }
 
+// NickOverlay colours the nicks typed in the message box, like IRCCloud: a
+// layer behind the textarea shows the same text with nick colours while the
+// textarea's own text is transparent. Only used when the text has a known
+// nick and nothing that could render with a different width (formatting
+// codes, sticky formatting); otherwise the textarea shows as usual.
+function NickOverlay({ input, nicks }) {
+	const hl = useRef(null);
+	const known = useRef(new Set());
+	known.current = new Set((nicks || []).map((n) => n.toLowerCase()));
+	useEffect(() => {
+		const ta = input.current, el = hl.current;
+		if (!ta || !el) return;
+		let last = null;
+		const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+		const sync = () => {
+			const v = ta.value;
+			const key = v + "|" + ta.offsetWidth + "|" + ta.offsetHeight + "|" + ta.scrollTop + "|" + document.documentElement.dataset.theme;
+			if (key === last) return;
+			last = key;
+			let any = false;
+			const html = settings.value.coloredNicks === false || !v || /[\x00-\x09\x0b-\x1f]/.test(v) || ta.style.color
+				? "" : esc(v).replace(/[^\s,:;!?.'"()]+/g, (w) => {
+					if (!known.current.has(w.toLowerCase())) return w;
+					any = true;
+					return `<span style="color:${nickColour(w)}">${w}</span>`;
+				});
+			ta.classList.toggle("hl-on", any);
+			if (!any) { el.hidden = true; return; }
+			const cs = getComputedStyle(ta);
+			Object.assign(el.style, {
+				left: ta.offsetLeft + "px", top: ta.offsetTop + "px", width: ta.clientWidth + "px", height: ta.clientHeight + "px",
+				font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
+				padding: cs.padding,
+			});
+			el.innerHTML = html + (v.endsWith("\n") ? " " : "");
+			el.hidden = false;
+			el.scrollTop = ta.scrollTop;
+		};
+		ta.addEventListener("input", sync);
+		ta.addEventListener("scroll", sync);
+		const iv = setInterval(sync, 150); // values set from code (completion, history) fire no input event
+		sync();
+		return () => { clearInterval(iv); ta.removeEventListener("input", sync); ta.removeEventListener("scroll", sync); ta.classList.remove("hl-on"); };
+	}, []);
+	return <div class="input-hl" ref={hl} aria-hidden="true" hidden />;
+}
+
 function Input({ bufferId, nicks, nick, channels }) {
 	const [sug, setSug] = useState(null); // autocomplete popup
 	const [sugI, setSugI] = useState(0);
@@ -942,6 +989,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		<form class="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
+			<NickOverlay input={ref} nicks={nicks} />
 			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" style={inputStyle()}
 				onPaste={(e) => {
 					// screenshots (Windows Print Screen / Snipping Tool, macOS, Linux) arrive as

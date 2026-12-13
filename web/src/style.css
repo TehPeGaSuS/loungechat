@@ -279,6 +279,11 @@ body.menu-open .window { border-radius: 12px 0 0 12px; box-shadow: -2px 0 12px v
 .chat-input { display: flex; align-items: flex-end; position: relative; gap: 4px; margin: 0 12px 12px; padding: 6px 6px 6px 12px; padding-bottom: 6px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); }
 form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .chat-input textarea { font-size: var(--fs, 14px); flex: 1; resize: none; border: 0; outline: none; background: transparent; padding: 6px 0; line-height: 1.45; overflow-y: auto; }
+/* nick colours in the message box (NickOverlay): same text drawn behind */
+.chat-input .input-hl { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: var(--fg); box-sizing: border-box; }
+.chat-input .input-hl[hidden] { display: none; }
+.chat-input textarea.hl-on { position: relative; z-index: 1; color: transparent; caret-color: var(--fg); }
+.chat-input textarea.hl-on::selection { color: transparent; }
 @supports (field-sizing: content) {
 	/* grow with the text up to 3 lines, then scroll; no JS measuring */
 	.chat-input textarea { field-sizing: content; min-height: calc(var(--fs, 14px) * 1.45 + 12px); max-height: calc(var(--fs, 14px) * 1.45 * 3 + 12px); }
