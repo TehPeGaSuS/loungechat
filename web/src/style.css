@@ -266,6 +266,8 @@ body.menu-open .window { border-radius: 12px 0 0 12px; box-shadow: -2px 0 12px v
 .line .nick, .inline-channel { font-weight: 600; cursor: pointer; }
 .line .nick:hover, .inline-channel:hover { text-decoration: underline; }
 .line .inline-nick { font-weight: inherit; }
+.header .ignored-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+.channel-list-item.is-ignored .name { text-decoration: line-through; opacity: .7; }
 .inline-channel { color: var(--accent); font-weight: 500; }
 .line.highlight { background: var(--hl-bg); box-shadow: inset 3px 0 var(--hl-border); }
 .line:is(.t-join, .t-part, .t-quit, .t-nick, .t-mode, .t-kick, .t-status, .t-ctcp, .t-topic) .text { color: var(--muted); }

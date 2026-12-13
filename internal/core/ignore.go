@@ -190,6 +190,7 @@ func (u *UserState) AddIgnore(networkID int64, target, duration, channels, note 
 	}
 	n.mu.Lock()
 	n.ignLoaded = false
+	n.refreshQueryIgnores()
 	n.mu.Unlock()
 	switch {
 	case ig.Channels == "" && d > 0:
@@ -238,6 +239,7 @@ func (u *UserState) RemoveIgnore(networkID, id int64, maskOrNick string) error {
 	}
 	n.mu.Lock()
 	n.ignLoaded = false
+	n.refreshQueryIgnores()
 	n.mu.Unlock()
 	return nil
 }
@@ -328,4 +330,14 @@ func (n *NetConn) ignoreCmd(add bool, args string) error {
 		}
 	}
 	return n.u.AddIgnore(n.cfg.ID, f[0], dur, chans, "")
+}
+
+// refreshQueryIgnores re-sends private chats so their "ignored" mark follows
+// the rules. Caller holds n.mu.
+func (n *NetConn) refreshQueryIgnores() {
+	for _, b := range n.buffers {
+		if b.Kind == "query" {
+			n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(b)})
+		}
+	}
 }

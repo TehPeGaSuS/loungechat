@@ -39,7 +39,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 	const cls = ["channel-list-item", active && "active", out && "parted-channel", !lobby && !net.connected && "net-down",
 		// Hide counts: IRCCloud's activity bar on the left instead of a number
 		buf.unread > 0 && !buf.muted && settings.value.unreadCounts === "none" && "activity-bar",
-		buf.pinned && "is-pinned", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
+		buf.pinned && "is-pinned", buf.ignored && "is-ignored", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",
 		lobby && !net.connected && (net.active ? (net.failed ? "connecting net-failed" : "connecting") : "not-connected"), lobby && net.connected && (!net.secure ? "not-secure" : net.tlsInsecure ? "tls-unverified" : "is-secure")].filter(Boolean).join(" ");
 	const name = lobby ? net.name : buf.name;
 	return (
@@ -56,6 +56,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{lobby && <TLSState net={net} />}
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
+			{buf.ignored && <span title={t("You are ignoring {mask}", { mask: buf.ignored })}><Icon name="eyeOff" class="state flag" /></span>}
 			{out && <span title={buf.joined ? t("Not in this channel") : t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
 			{buf.unread > 0 && showCount(buf) && (settings.value.unreadCounts === "dots"
 				// TheLounge's custom-CSS trick as a setting: a dot, coloured for mentions

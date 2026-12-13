@@ -89,6 +89,7 @@ type BufferInfo struct {
 	LastRead   int64      `json:"lastRead"`
 	Muted      bool       `json:"muted"`
 	Pinned     int64      `json:"pinned"`
+	Ignored    string     `json:"ignored,omitempty"` // query: the ignore mask that matches the nick
 	Users      []chanUser `json:"users,omitempty"`
 	// Messages/More are only filled in the init snapshot.
 	Messages []store.Message `json:"messages,omitempty"`
@@ -125,8 +126,12 @@ type NetworkInfo struct {
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
-	return &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, In: b.In, Topic: b.Topic,
+	bi := &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, In: b.In, Topic: b.Topic,
 		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: n.usersList(b)}
+	if b.Kind == "query" {
+		bi.Ignored = n.ignoredBy(b.Name, "", "")
+	}
+	return bi
 }
 
 func (n *NetConn) info() NetworkInfo {

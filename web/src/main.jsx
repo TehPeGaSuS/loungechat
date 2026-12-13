@@ -787,6 +787,15 @@ function Typing({ bufferId }) {
 	return <div class="typing" aria-live="polite">{who.length === 1 ? t("{names} is typing…", { names }) : t("{names} are typing…", { names })}</div>;
 }
 
+// "Ignored" next to a private chat's name; reads the live buffer (the
+// header itself doesn't redraw when only the buffer's info changes)
+function IgnoredTag({ id }) {
+	tick.value;
+	const { buf } = findBuffer(id);
+	if (!buf?.ignored) return null;
+	return <span class="ignored-tag" title={t("You are ignoring {mask}", { mask: buf.ignored })}><Icon name="eyeOff" size={14} /> {t("Ignored")}</span>;
+}
+
 // NickOverlay colours the nicks typed in the message box, like IRCCloud: a
 // layer behind the textarea shows the same text with nick colours while the
 // textarea's own text is transparent. Only used when the text has a known
@@ -1323,6 +1332,7 @@ function App() {
 				<div class="header">
 					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
 					<span class="title" title={title}>{title}</span>
+					{buf.kind === "query" && <IgnoredTag id={buf.id} />}
 					{buf.kind === "server"
 						? <span class="topic">{net.connected ? t("Connected as {nick}", { nick: net.currentNick }) : t("Disconnected")}</span>
 						: <Topic buf={buf} />}

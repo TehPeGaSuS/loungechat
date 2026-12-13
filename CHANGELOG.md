@@ -275,6 +275,10 @@ LoungeChat 0.2.1 (unreleased)
   messages, are shown in their nick colour, like IRCCloud (follows the
   "Coloured nicks" setting); a mentioned nick opens its menu on click.
 
+* A private chat with someone you ignore is marked: struck-through name
+  with an eye icon in the sidebar and an "Ignored" tag in the header
+  (suggested by Koragg).
+
 ### Fixes:
 
 * "User information" on a nick that's no longer online showed nothing; it

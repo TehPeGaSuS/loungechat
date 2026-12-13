@@ -802,5 +802,7 @@
 	"Vietnamese (Windows-1258)": "Vietnamita (Windows-1258)",
 	"Fallback encoding": "Codificação alternativa",
 	"For lines that aren't UTF-8, from old clients using their local character set. UTF-8 is always read as UTF-8.": "Para linhas que não estejam em UTF-8, vindas de clientes antigos que usam o conjunto de caracteres local. O UTF-8 é sempre lido como UTF-8.",
-	"Also send in this encoding (only for networks where everyone uses it)": "Enviar também nesta codificação (apenas para redes em que todos a utilizam)"
+	"Also send in this encoding (only for networks where everyone uses it)": "Enviar também nesta codificação (apenas para redes em que todos a utilizam)",
+	"You are ignoring {mask}": "Está a ignorar {mask}",
+	"Ignored": "Ignorado"
 }

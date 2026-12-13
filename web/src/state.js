@@ -140,7 +140,7 @@ function upsertBuffer(netId, info) {
 	const net = state.networks.find((n) => n.id === netId);
 	if (!net) return;
 	const i = net.buffers.findIndex((b) => b.id === info.id);
-	if (i >= 0) net.buffers[i] = { ...net.buffers[i], ...info, users: info.users ?? net.buffers[i].users };
+	if (i >= 0) net.buffers[i] = { ...net.buffers[i], ...info, users: info.users ?? net.buffers[i].users, ...(info.kind === "query" ? { ignored: info.ignored || "" } : {}) };
 	else net.buffers.push(info);
 	sortBuffers(net);
 }
