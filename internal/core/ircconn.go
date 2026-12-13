@@ -714,8 +714,8 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "PING":
 		n.conn.Writef("PONG :%s", m.Trailing())
 	case "PONG": // answers to our keepalive PING; nothing to show
-		if !strings.HasPrefix(m.Trailing(), "lc") {
-			n.statusL(strings.Join(m.Params, " "))
+		if !strings.HasPrefix(m.Trailing(), "lc") { // n.mu is held: no statusL here
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params, " ")})
 		}
 	case "CAP":
 		n.handleCap(m)
@@ -939,6 +939,9 @@ func (n *NetConn) handle(m *irc.Message) {
 				}
 			}
 			n.u.broadcast(Event{Type: "network_status", NetworkID: n.cfg.ID, Connected: &n.connected, Nick: n.nick})
+			if from != newNick { // feedback in the server buffer too
+				n.addMsg(srv, &store.Message{Time: t, Type: "nick", Nick: from, Text: newNick, Self: true})
+			}
 		}
 		for _, b := range n.buffers {
 			if cu := b.Users[fold(from)]; cu != nil {

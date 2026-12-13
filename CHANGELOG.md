@@ -255,6 +255,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* Your own nick changes now show in the server buffer too, not only in
+  channels and private chats (reported by I_Am_Smart).
+
 * Quiet networks (OFTC and others that ping rarely) were dropped every
   4 minutes as a "ping timeout". LoungeChat now pings the server itself
   after `[upstream] ping_interval` (default 90 s) of silence and only gives
