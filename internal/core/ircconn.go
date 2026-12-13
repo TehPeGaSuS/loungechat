@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"loungechat/internal/i18n"
-	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -436,26 +435,55 @@ func (n *NetConn) session(ctx context.Context) error {
 	// Quiet networks (OFTC pings only every few minutes) mustn't look dead:
 	// after [upstream] ping_interval of silence we PING the server
 	// ourselves, and only give up when that gets no answer in as long again.
-	pinged := false
-	for {
-		iv := n.u.m.cfg.Upstream.PingInterval.Duration
-		if iv < 15*time.Second {
-			iv = 90 * time.Second
+	// Done with a timer, not read deadlines: a deadline on a WebSocket
+	// connection closes it for good.
+	var lastRead atomic.Int64
+	lastRead.Store(time.Now().UnixNano())
+	var timedOut atomic.Bool
+	go func() {
+		pinged := false
+		for {
+			iv := n.u.m.cfg.Upstream.PingInterval.Duration
+			if iv < 15*time.Second {
+				iv = 90 * time.Second
+			}
+			wait := time.Until(time.Unix(0, lastRead.Load()).Add(iv))
+			if wait > 0 {
+				pinged = false
+				select {
+				case <-sessCtx.Done():
+					return
+				case <-time.After(wait):
+				}
+				continue
+			}
+			if pinged {
+				timedOut.Store(true)
+				raw.Close()
+				return
+			}
+			pinged = true
+			sent := time.Now()
+			c.Writef("PING :lc%d", sent.Unix())
+			select { // as long again for the answer
+			case <-sessCtx.Done():
+				return
+			case <-time.After(iv):
+			}
+			if lastRead.Load() > sent.UnixNano() {
+				pinged = false // answered: start a fresh quiet period
+			}
 		}
-		raw.SetReadDeadline(time.Now().Add(iv))
+	}()
+	for {
 		m, err := c.ReadMessage()
 		if err != nil {
-			if ne, ok := err.(net.Error); ok && ne.Timeout() {
-				if !pinged {
-					pinged = true
-					c.Writef("PING :lc%d", time.Now().Unix())
-					continue
-				}
+			if timedOut.Load() {
 				return fmt.Errorf("ping timeout")
 			}
 			return err
 		}
-		pinged = false
+		lastRead.Store(time.Now().UnixNano())
 		n.handle(m)
 	}
 }

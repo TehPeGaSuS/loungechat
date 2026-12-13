@@ -274,7 +274,8 @@ LoungeChat 0.2.1 (unreleased)
   channels and private chats (reported by I_Am_Smart).
 
 * Quiet networks (OFTC and others that ping rarely) were dropped every
-  4 minutes as a "ping timeout". LoungeChat now pings the server itself
+  4 minutes as a "ping timeout", and WebSocket networks every few minutes
+  after that. LoungeChat now pings the server itself
   after `[upstream] ping_interval` (default 90 s) of silence and only gives
   up if that goes unanswered (reported by Koragg).
 
