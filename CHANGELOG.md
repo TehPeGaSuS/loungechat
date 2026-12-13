@@ -283,6 +283,8 @@ LoungeChat 0.2.1 (unreleased)
   message box is hidden, like IRCCloud, so a stray space before the `/`
   shows (suggested by Koragg).
 
+* Message lines starting with "> " are shown as quotes, with a bar instead of the ">" (IRCCloud style). Display only: other clients still see the "> ".
+
 ### Fixes:
 
 * "User information" on a nick that's no longer online showed nothing; it

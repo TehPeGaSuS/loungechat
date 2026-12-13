@@ -1042,3 +1042,6 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .network.dragging-net { opacity: .5; }
 
 .comic-sans { font-family: "Comic Sans MS", "Comic Sans", "Comic Neue", cursive; }
+
+/* "> " quote lines (IRCCloud style) */
+.md-quote { display: block; border-left: 3px solid var(--muted); padding-left: 8px; margin: 1px 0; color: var(--muted); }

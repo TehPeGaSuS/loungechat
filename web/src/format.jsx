@@ -101,6 +101,18 @@ const CODE_RE = /```\n?([\s\S]+?)\n?```|`([^`\n]+)`/g;
 // (the link-preview toggle, as in TheLounge).
 export function formatIRC(text, opts) {
 	if (!text) return null;
+	// IRCCloud-style quotes: a line starting with "> " (space required, so
+	// >_> stays text) gets a bar instead of the ">". Display only.
+	if (opts?.quote !== false && !text.includes("```") && /^(\x0f|\x02|\x1d|\x03\d*(,\d+)?)*> /m.test(text)) {
+		const lines = text.split("\n");
+		return lines.map((l, i) => {
+			const q = l.match(/^((?:\x0f|\x02|\x1d|\x03\d*(?:,\d+)?)*)> (.*)$/s);
+			const o = { ...opts, quote: false };
+			return q
+				? <span key={i} class="md-quote">{formatIRC(q[1] + q[2], o)}</span>
+				: <span key={i}>{formatIRC(l, o)}{i < lines.length - 1 && !/^(?:\x0f|\x02|\x1d|\x03\d*(?:,\d+)?)*> /.test(lines[i + 1]) ? "\n" : null}</span>;
+		});
+	}
 	if (opts?.code !== false && settings.value.markdownCode !== false && text.includes("`")) {
 		const out = [];
 		let last = 0, n = 0;
