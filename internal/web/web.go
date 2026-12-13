@@ -243,7 +243,7 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			ip := s.clientIP(r)
-			s.inflight.limit(w, "upload "+ipBucket(ip), 3, func() { s.up.HandleGuestUpload(w, r, ip) })
+			s.inflight.limit(w, "upload "+ipBucket(ip), 3, func() { s.up.HandleGuestUpload(w, r, ipBucket(ip)) })
 		})
 		mux.HandleFunc("GET /u/{token}/{name}", s.up.Serve)
 		mux.HandleFunc("GET /u/{token}", s.up.Serve)
@@ -400,15 +400,19 @@ func (s *Server) guestOK(r *http.Request, n int) bool {
 	if !s.cfg.Public.Enabled {
 		return false
 	}
-	ip := s.clientIP(r)
+	ip := ipBucket(s.clientIP(r)) // one IPv6 /64 counts as one guest
 	now := time.Now()
 	s.guestMu.Lock()
 	defer s.guestMu.Unlock()
 	if s.guestHit == nil {
 		s.guestHit = map[string][]time.Time{}
 	}
-	if len(s.guestHit) > 10000 { // forget everyone rather than grow forever
-		s.guestHit = map[string][]time.Time{}
+	if len(s.guestHit) > 10000 { // drop only entries idle for a minute
+		for k, ts := range s.guestHit {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= time.Minute {
+				delete(s.guestHit, k)
+			}
+		}
 	}
 	hits := s.guestHit[ip][:0]
 	for _, t := range s.guestHit[ip] {

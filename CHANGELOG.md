@@ -1,6 +1,9 @@
 LoungeChat 0.2.2 (unreleased)
 =============================
 
+### Fixes:
+* Guest limits (requests per minute and the upload quota) now count a whole IPv6 /64 as one guest, so switching addresses no longer gets around them. The limit table no longer forgets everyone at once when it fills up.
+
 LoungeChat 0.2.1
 ================
 
