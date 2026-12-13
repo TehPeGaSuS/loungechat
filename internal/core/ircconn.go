@@ -1532,6 +1532,16 @@ func (n *NetConn) applyModes(b *bufState, params []string) {
 
 func (n *NetConn) handleCap(m *irc.Message) {
 	sub := m.Param(1)
+	if n.connected && (sub == "LS" || sub == "LIST") { // the user's own /cap ls, /cap list: show the answer
+		if m.Param(2) == "*" {
+			n.lsCaps = append(n.lsCaps, strings.Fields(m.Trailing())...)
+			return
+		}
+		all := append(n.lsCaps, strings.Fields(m.Trailing())...)
+		n.lsCaps = nil
+		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP " + sub + ": " + strings.Join(all, " ")})
+		return
+	}
 	switch sub {
 	case "LS":
 		if m.Param(2) == "*" { // multiline LS: wait for the last chunk

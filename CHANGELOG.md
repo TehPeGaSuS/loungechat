@@ -263,6 +263,9 @@ LoungeChat 0.2.1 (unreleased)
 
 ### Fixes:
 
+* `/cap ls` and `/cap list` showed nothing; the answer now appears in the
+  server buffer (reported by Koragg).
+
 * Rejoining many channels on connect sent one JOIN per channel at once,
   which got users with lots of channels killed for "Excess Flood" (Libera).
   Channels are now joined several per line (Koragg).
