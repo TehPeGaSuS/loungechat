@@ -195,7 +195,7 @@ function copyLines(e, msgs) {
 		const ts = when ? new Date(when).toLocaleTimeString("en-GB", { hour12: false }) : "";
 		const plain = (s) => stripIRC(s || "").replace(/\s*\n\s*/g, " ");
 		let body;
-		if (m && (m.type === "message" || m.type === "self")) body = `<${lineRanks.get(m.nick.toLowerCase()) || ""}${m.nick}> ${plain(m.text)}`;
+		if (m && (m.type === "message" || m.type === "self")) body = `<${lineRanks.get((m.nick || "").toLowerCase()) || ""}${m.nick}> ${plain(m.text)}`;
 		else if (m && m.type === "action") body = `* ${m.nick} ${plain(m.text)}`;
 		else if (m && m.type === "notice") body = `-${m.nick}- ${plain(m.text)}`;
 		else if (l.dataset.group) body = "-- " + [...l.querySelectorAll(".cond-part")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(", ");
@@ -211,7 +211,7 @@ function copyLines(e, msgs) {
 // Realname: the sender's real name beside the nick (Extended layout only,
 // as IRCCloud does), plain text, skipped when it only repeats the nick.
 function Realname({ nick }) {
-	if (settings.value.realnames === false) return null;
+	if (settings.value.realnames === false || !nick) return null;
 	const r = stripIRC(lineNet?.realnames?.[nick.toLowerCase()] || "").trim();
 	if (!r || r.toLowerCase() === nick.toLowerCase()) return null;
 	return <span class="realname" title={r}>{r}</span>;
@@ -713,7 +713,7 @@ function NickButton({ nick, bufferId, onDone }) {
 				onBlur={(e) => finish(true, e.currentTarget.value)} />
 		);
 	}
-	const rank = findBuffer(bufferId)?.buf?.users?.find((u) => u.nick.toLowerCase() === nick.toLowerCase())?.prefix?.[0];
+	const rank = findBuffer(bufferId)?.buf?.users?.find((u) => u.nick.toLowerCase() === (nick || "").toLowerCase())?.prefix?.[0];
 	return <button type="button" class="input-nick" title={t("Change nick")} style={colour(nick)} onClick={() => setEditing(true)}>
 		{rank && <span class="rank" data-rank={RANK_OF[rank] || "other"}>{rank}</span>}{nick}</button>;
 }
