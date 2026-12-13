@@ -153,10 +153,12 @@ function sortBuffers(net) {
 	// channel-type prefix (#, &, + …: the network's CHANTYPES)
 	const types = net.chanTypes || "#&";
 	const bare = (b) => (b.kind === "channel" ? b.name.replace(new RegExp("^[" + types.replace(/[\\\]^-]/g, "\\$&") + "]+"), "") : b.name);
+	// same name on several channel types (+x, &x, #x): + then & then the rest, like IRCCloud
+	const pfx = (b) => { const i = "+&".indexOf(b.name[0]); return i < 0 ? 2 : i; };
 	const out = (b) => (b.kind === "channel" && !b.pinned && !(net.connected && (b.in ?? b.joined)) ? 1 : 0);
 	net.buffers.sort((a, b) => key(a) - key(b) || (a.pinned && b.pinned ? a.pinned - b.pinned : 0) ||
 		out(a) - out(b) || bare(a).localeCompare(bare(b), undefined, { sensitivity: "base" }) ||
-		a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+		pfx(a) - pfx(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 function handle(ev) {
