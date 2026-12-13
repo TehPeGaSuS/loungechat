@@ -210,7 +210,18 @@ func (s *Server) Handler() http.Handler {
 			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		http.Redirect(w, r, url, http.StatusFound)
+		// only ever to this server's own file: the stored URL's host came
+		// from the uploader's request, so it isn't trusted
+		name := path.Base(url)
+		if i := strings.IndexAny(name, "?#"); i >= 0 {
+			name = name[:i]
+		}
+		if name == "" || name == "." || strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != "" {
+			http.NotFound(w, r)
+			return
+		}
+		base := strings.TrimRight(s.cfg.Now().Uploads.PublicURL, "/")
+		http.Redirect(w, r, base+"/avatar/"+name, http.StatusFound)
 	})
 	mux.HandleFunc("GET /api/avatar-img", func(w http.ResponseWriter, r *http.Request) {
 		if !s.loggedInOrGuest(r, 120) {
