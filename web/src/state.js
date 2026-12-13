@@ -524,6 +524,10 @@ export function noteMarker(id, keep) {
 	const { buf } = findBuffer(id);
 	const h = hist(id);
 	if (buf?.unread > 0) h.marker = buf.lastRead || 0;
+	// the server buffer counts no unread (notices, WHOIS, command replies are
+	// status lines), but a marker after what was last seen still helps there;
+	// it only shows if something newer follows
+	else if (buf?.kind === "server" && buf.lastRead) h.marker = buf.lastRead;
 	else if (!keep) h.marker = null;
 }
 

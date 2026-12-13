@@ -258,6 +258,9 @@ LoungeChat 0.2.1 (unreleased)
   be turned off: Settings → Appearance → Fun text effects (suggested by
   Koragg).
 
+* The server buffer gets the "New messages" line too, above what arrived
+  since you last looked (notices, WHOIS and command replies).
+
 ### Fixes:
 
 * Rejoining many channels on connect sent one JOIN per channel at once,
