@@ -1611,7 +1611,11 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		}
 	case "NEW":
 		n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
-		n.serverCaps = append(n.serverCaps, strings.Fields(m.Trailing())...)
+		for _, c := range strings.Fields(m.Trailing()) { // replaces an older value of the same cap
+			name, _, _ := strings.Cut(c, "=")
+			n.serverCaps = slices.DeleteFunc(n.serverCaps, func(x string) bool { xn, _, _ := strings.Cut(x, "="); return xn == name })
+			n.serverCaps = append(n.serverCaps, c)
+		}
 		var req []string
 		for _, c := range strings.Fields(m.Trailing()) {
 			name, _, _ := strings.Cut(c, "=")
