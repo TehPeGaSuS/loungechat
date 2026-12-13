@@ -1011,7 +1011,7 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 .unread-marker::before, .unread-marker::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .6; }
 .modal .select-text-body { color: var(--text); white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; max-height: 60vh; overflow: auto; }
 .md-code { font-family: ui-monospace, monospace; font-size: .92em; padding: 1px 4px; border-radius: 4px; background: var(--subtle); border: 1px solid var(--border); }
-.md-block { display: block; margin: 4px 0; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: .92em; white-space: pre; overflow-x: auto; max-width: 100%; border-radius: 6px; background: var(--subtle); border: 1px solid var(--border); }
+.md-block { display: block; width: fit-content; box-sizing: border-box; margin: 4px 0; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: .92em; white-space: pre; overflow-x: auto; max-width: 100%; border-radius: 6px; background: var(--subtle); border: 1px solid var(--border); }
 
 /* raw buffer (rawlog.jsx) */
 .chan-raw { display: flex; flex-direction: column; }
