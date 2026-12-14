@@ -114,8 +114,10 @@ export function PasteDialog() {
 		if (!/\.[a-z0-9]{1,8}$/i.test(fname)) fname += ".txt";
 		try {
 			const url = await uploadFile(new Blob([p.text], { type: "text/plain" }), fname);
-			send({ type: "input", bufferId: p.bufferId, text: url });
-			p.onDone?.();
+			p.onDone?.(); // clears the box; then the link goes in, to add text or a nick before sending
+			const box = document.querySelector(".chat-input textarea");
+			if (box) insertAtCursor(box, url);
+			else send({ type: "input", bufferId: p.bufferId, text: url });
 			close();
 		} catch {
 			setBusy(false);
@@ -125,13 +127,13 @@ export function PasteDialog() {
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
 			<form class="paste-dialog" onSubmit={(e) => { e.preventDefault(); asFile(); }}>
-				<h2>Send {lines.length} lines?</h2>
+				<h2>{t("Send {n} lines?", { n: lines.length })}</h2>
 				<p>{t("Long pastes flood the channel and are slowed down by the server. Send it as a text file link instead?")}</p>
 				<pre class="paste-preview">{p.text.length > 4000 ? p.text.slice(0, 4000) + "\n…" : p.text}</pre>
 				<label class="paste-name">{t("File name")} <input class="input" value={name} onInput={(e) => setName(e.target.value)} /></label>
 				<div class="actions">
 					<button type="button" onClick={close}>{t("Cancel")}</button>
-					<button type="button" onClick={asLines}>Send as {lines.length} lines</button>
+					<button type="button" onClick={asLines}>{t("Send as {n} lines", { n: lines.length })}</button>
 					<button type="submit" class="primary" disabled={busy} autofocus><Icon name="upload" /> {busy ? t("Uploading…") : t("Send as text file")}</button>
 				</div>
 			</form>
