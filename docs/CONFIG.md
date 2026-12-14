@@ -192,6 +192,8 @@ is valid for the host name (Let's Encrypt is fine). `tls`, `tls_insecure` and
 `g3k7x2ab9`, the same each time they connect, so ops can recognise or ban one
 guest: `/mode #chan +b *!*g3k7x2ab9@*`. For IPv6 it covers their whole `/64`.
 It doesn't reveal the IP (it's hashed with a secret kept in the database).
+It differs per network (the network's host is hashed in too), so a guest can't
+be followed from one network to another, where cloaks hide their host.
 People behind one IPv4 address, like a school, share an ident. Relayed guests
 can't change it. On direct networks the guest's browser sends it, so someone
 determined could fake it: ban by host there.

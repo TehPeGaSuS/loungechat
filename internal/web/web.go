@@ -502,11 +502,14 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 				return nil
 			}
 			// the ident for direct connections; relayed ones get it from the server
-			ident := "guest"
+			// per network (the same guest gets a different ident on each)
+			idents := map[string]string{}
 			if s.cfg.Now().TrustProxy || r.Header.Get("X-Forwarded-For") == "" { // else it's the proxy's IP
-				ident = s.mgr.GuestIdent(s.clientIP(r))
+				for _, n := range pc.Networks {
+					idents[n.Name] = s.mgr.GuestIdent(s.clientIP(r), n.Host)
+				}
 			}
-			return map[string]any{"ident": ident, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
+			return map[string]any{"idents": idents, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
 				"uploadMaxMB": pc.UploadMaxMB, "uploadHours": int(pc.UploadTTL.Hours())}
 		}(),
 		"lockedNetworks": func() any {

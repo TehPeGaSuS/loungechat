@@ -57,7 +57,7 @@ func TestGuestIdent(t *testing.T) {
 	dsn := filepath.Join(t.TempDir(), "t.db")
 	open := func() *Manager { return guestManager(t, dsn, &config.Config{}) }
 	m := open()
-	id := func(ip string) string { return m.GuestIdent(ip) }
+	id := func(ip string) string { return m.GuestIdent(ip, "irc.example.net") }
 	a := id("203.0.113.7")
 	if !regexp.MustCompile(`^g[a-z2-7]{8}$`).MatchString(a) {
 		t.Errorf("ident %q", a)
@@ -73,7 +73,10 @@ func TestGuestIdent(t *testing.T) {
 	if a != id("::ffff:203.0.113.7") || id("2001:db8:0:1::1") != id("2001:db8:0:1:aaaa::9") {
 		t.Error("the same client got different idents")
 	}
-	if b := open().GuestIdent("203.0.113.7"); b != a {
+	if m.GuestIdent("203.0.113.7", "irc.other.net") == a || m.GuestIdent("203.0.113.7", "IRC.example.net") != a {
+		t.Error("the ident should differ per network (host, case-insensitive)")
+	}
+	if b := open().GuestIdent("203.0.113.7", "irc.example.net"); b != a {
 		t.Errorf("changed after a restart: %q, %q", a, b)
 	}
 }
@@ -126,7 +129,7 @@ func TestGuestRelay(t *testing.T) {
 	if s := next(); !strings.HasPrefix(s, "WEBIRC pw loungechat ") || !strings.HasSuffix(s, " 0::1") {
 		t.Errorf("first line: %q", s)
 	}
-	for _, want := range []string{"NICK bob", "USER " + m.GuestIdent("::1") + " 0 * :Bob"} {
+	for _, want := range []string{"NICK bob", "USER " + m.GuestIdent("::1", n.Host) + " 0 * :Bob"} {
 		if s := next(); s != want {
 			t.Errorf("got %q, want %q", s, want)
 		}

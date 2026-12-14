@@ -35,7 +35,7 @@ const (
 // the server's IP. The hash is keyed because all IPv4 addresses can be tried
 // in seconds. Relayed guests can't change it (see guestLine), so they can't
 // pose as an account's lc<id>; on direct connections the browser sends it.
-func (m *Manager) GuestIdent(ip string) string {
+func (m *Manager) GuestIdent(ip, host string) string {
 	if a, err := netip.ParseAddr(ip); err == nil {
 		a = a.Unmap().WithZone("")
 		ip = a.String()
@@ -45,7 +45,7 @@ func (m *Manager) GuestIdent(ip string) string {
 		}
 	}
 	h := hmac.New(sha256.New, m.guestKey())
-	h.Write([]byte(ip))
+	h.Write([]byte(ip + "\x00" + strings.ToLower(host))) // per network: no tracking a guest across networks
 	return "g" + strings.ToLower(base32.StdEncoding.EncodeToString(h.Sum(nil)))[:8]
 }
 
@@ -84,7 +84,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	defer cancel()
 	ws.SetReadLimit(64 * 1024)
 	w := m.cfg.Now().WebIRCFor(n.Host)
-	ident := m.GuestIdent(ip)
+	ident := m.GuestIdent(ip, n.Host)
 	d := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: time.Minute}
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
