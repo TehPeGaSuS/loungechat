@@ -251,7 +251,7 @@ func serve(cfg *config.Config, st *store.Store) {
 	go func() {
 		log.Printf("LoungeChat %s listening on http://%s (%s)", core.Version, cfg.Listen, cfg.Database.Driver)
 		if !loopbackListen(cfg.Listen) && !strings.HasPrefix(cfg.Uploads.PublicURL, "https://") {
-			log.Printf("warning: the web UI is reachable over plain HTTP on %s. Browsers turn off notifications, push and installing as an app without HTTPS: put LoungeChat behind an HTTPS reverse proxy (docs/INSTALL.md) and set listen to 127.0.0.1", cfg.Listen)
+			log.Printf("warning: the web UI is reachable over plain HTTP on %s. Browsers turn off notifications, push and installing as an app without HTTPS: put LoungeChat behind an HTTPS reverse proxy (docs/webservers) and set listen to 127.0.0.1", cfg.Listen)
 		}
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)

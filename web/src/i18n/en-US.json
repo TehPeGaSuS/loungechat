@@ -734,7 +734,7 @@
 	"This browser doesn't support push notifications.": "This browser doesn't support push notifications.",
 	"This conversation was closed": "This conversation was closed",
 	"This host doesn't allow deleting; remove from this list": "This host doesn't allow deleting; remove from this list",
-	"This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.": "This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.",
+	"This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See docs/webservers.": "This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See docs/webservers.",
 	"This is how your messages look": "This is how your messages look",
 	"This is the server buffer: join a channel or /msg someone to talk.": "This is the server buffer: join a channel or /msg someone to talk.",
 	"This server (built-in)": "This server (built-in)",

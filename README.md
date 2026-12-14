@@ -32,14 +32,16 @@ cp config.example.toml config.toml    # adjust: database, listen address…
 ./loungechat serve
 ```
 
-Open http://127.0.0.1:9000 and sign in. For a real deployment (reverse
-proxy, HTTPS, systemd, PostgreSQL) see **[docs/INSTALL.md](docs/INSTALL.md)**.
+Open http://127.0.0.1:9000 and sign in. For a real deployment (systemd,
+PostgreSQL) see **[docs/INSTALL.md](docs/INSTALL.md)**; for HTTPS see
+**[docs/webservers](docs/webservers/README.md)**.
 
 ## Documentation
 
 | | |
 |---|---|
-| [docs/INSTALL.md](docs/INSTALL.md) | Building, reverse proxy (Apache, nginx, Caddy), systemd (system or user), PostgreSQL, upgrades, backups |
+| [docs/webservers](docs/webservers/README.md) | HTTPS with Caddy, nginx or Apache, step by step |
+| [docs/INSTALL.md](docs/INSTALL.md) | Building, systemd (system or user), PostgreSQL, upgrades, backups |
 | [docs/CONFIG.md](docs/CONFIG.md) | Every option in `config.toml` |
 | [docs/ADMIN.md](docs/ADMIN.md) | Users, admins, outgoing addresses, identd, WEBIRC, upload hosts, plugins |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Using LoungeChat: networks, commands, PM blocker, ignore list, uploads… |

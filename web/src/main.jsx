@@ -730,7 +730,7 @@ function HttpNotice() {
 	const close = () => { localStorage.setItem("lc.httpNotice", "1"); httpSeen.value = true; };
 	return (
 		<div class="banner">
-			{t("This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See “Reverse proxy and HTTPS” in docs/INSTALL.md.")}
+			{t("This instance is served over plain HTTP, so browsers turn off notifications, push and installing as an app. See docs/webservers.")}
 			{" "}<button type="button" class="btn btn-small btn-plain" onClick={close}>{t("Dismiss")}</button>
 		</div>
 	);
