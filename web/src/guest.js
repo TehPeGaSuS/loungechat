@@ -483,24 +483,32 @@ class Guest {
 			case "ERROR": this.status(last, "error"); return;
 			case "FAIL": case "WARN": case "NOTE": this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
-			case "335": case "338": case "378": case "379": case "671": case "276":
+			case "335": case "338": case "378": case "379": case "671": case "276": case "344": case "569": case "401": case "402":
 				if (m.command === "311") this.setRealname(p(1), last);
 				if (m.command === "313") deliver({ type: "oper", networkId: NET, nick: p(1), connected: true });
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
+				if ((m.command === "401" || m.command === "402") && !this.whoisTo) { this.status(last, "error"); return; }
 				if (m.command === "301" && !this.whoisTo) { // away reply to a message
 					const q = this.buffers.get(fold(p(1)));
 					this.add(q || srv, { time: ts, type: "status", text: t("{nick} is away: {message}", { nick: p(1), message: last }) });
 					return;
 				}
 				let text = m.command === "311" ? `(${p(2)}@${p(3)}): ${last}` : m.params.slice(2).join(" ");
+				if (m.command === "344" || m.command === "569") text = `${last} (${p(2)})`; // is connecting from AS24940 […]
+				if (m.command === "401" || m.command === "402") text = last;
 				if (m.command === "317") {
 					const s = Number(p(2));
 					const idle = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, "0"));
 					text = Number(p(3)) ? t("idle: {h} hours {m} minutes {s} seconds, signon at: {date}", { h: idle[0], m: idle[1], s: idle[2], date: new Date(Number(p(3)) * 1000).toLocaleString(getLanguage()) }) : t("idle: {h} hours {m} minutes {s} seconds", { h: idle[0], m: idle[1], s: idle[2] });
 				}
-				this.add(this.whoisTo || srv, { time: ts, type: "whois", nick: p(1), text });
-				if (m.command === "318") this.whoisTo = null;
+				const req = this.whoisTo;
+				if (req?.info) whoisAdd(req.info, m.command, m.params, text);
+				if (!req?.only) this.add(req?.buf || srv, { time: ts, type: "whois", nick: p(1), text });
+				if (m.command === "318" || m.command === "402") {
+					this.whoisTo = null;
+					if (req?.info) deliver({ type: "whois", networkId: NET, whois: req.info });
+				}
 				return;
 		}
 		// other numerics: the server buffer
@@ -701,7 +709,11 @@ class Guest {
 			case "whois": case "wi": case "wii": {
 				const nick = a[0] || (b.kind === "query" ? b.name : "");
 				if (!nick) return;
-				this.whoisTo = b;
+				// where the lines go: the WHOIS display setting, as with accounts
+				const mode = settings.value.whoisOutput || "popup";
+				this.whoisTo = mode === "query" ? { buf: this.buffer(nick, "query") }
+					: mode === "server" ? { buf: this.buffers.get("*"), info: { nick } }
+					: { info: { nick }, only: true };
 				this.raw(cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
 				return;
 			}
@@ -711,6 +723,8 @@ class Guest {
 			case "quote": case "raw": this.raw(args); return;
 			case "banlist": if (here) this.raw(`MODE ${here} +b`); return;
 			case "list": this.raw("LIST " + args); return;
+			case "server": // the raw buffer is account-only; SERVER would go to the ircd
+				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
 			case "quit": case "disconnect": this.raw("QUIT :" + (args || settings.value.quitMessage?.trim() || "Leaving")); return;
 			default:
 				this.raw(cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
@@ -729,3 +743,22 @@ export function startGuest(opts) {
 }
 export const guestActive = () => !!g;
 export { getHistory, activeId };
+
+// whoisAdd fills the popup's info like WhoisInfo.add in internal/core/whois.go.
+function whoisAdd(w, cmd, p, text) {
+	const last = p[p.length - 1];
+	switch (cmd) {
+		case "311": w.nick = p[1]; w.user = p[2]; w.host = p[3]; w.realname = last; break;
+		case "312": w.server = p[2]; w.serverInfo = last; break;
+		case "319": (w.channels ||= []).push(...last.trim().split(/\s+/).filter(Boolean)); break;
+		case "330": w.account = p[2]; break;
+		case "301": w.away = last; break;
+		case "317": w.idle = Number(p[2]) || 0; if (p.length > 4) w.signon = Number(p[3]) || 0; break;
+		case "335": w.bot = true; break;
+		case "671": w.secure = true; break;
+		case "313": w.oper = last; break;
+		case "401": case "402": w.noSuch = true; break;
+		case "318": break;
+		default: (w.lines ||= []).push(text);
+	}
+}

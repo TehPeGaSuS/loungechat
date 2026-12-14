@@ -1,4 +1,5 @@
 {
+	"/{cmd} isn't available in guest mode": "/{cmd} não está disponível no modo de convidado",
 	" (away)": " (ausente)",
 	" and ": " e ",
 	"…": "…",

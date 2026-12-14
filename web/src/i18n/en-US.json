@@ -78,6 +78,7 @@
 	"{used} of {quota} used": "{used} of {quota} used",
 	"{used} used": "{used} used",
 	"@ button": "@ button",
+	"/{cmd} isn't available in guest mode": "/{cmd} isn't available in guest mode",
 	"a network, channel or nick for its menu (Pin to top, Mute, Ignore…).": "a network, channel or nick for its menu (Pin to top, Mute, Ignore…).",
 	"A plain nick is turned into {mask} when the host is known, so it still matches after a nick change.": "A plain nick is turned into {mask} when the host is known, so it still matches after a nick change.",
 	"Accept": "Accept",
