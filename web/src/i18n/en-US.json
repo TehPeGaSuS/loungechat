@@ -493,6 +493,7 @@
 	"Notifications are blocked in this browser's site settings.": "Notifications are blocked in this browser's site settings.",
 	"Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.": "Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.",
 	"Notify on highlights and private messages in channels and queries you are not looking at": "Notify on highlights and private messages in channels and queries you are not looking at",
+	"now {nick}": "now {nick}",
 	"Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.": "Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.",
 	"off": "off",
 	"On connect": "On connect",

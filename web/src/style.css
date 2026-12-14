@@ -911,6 +911,8 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 #context-menu .user-card { padding: 8px 10px 6px; max-width: 260px; white-space: normal; cursor: default; }
 .user-card-pic { display: block; width: 240px; max-width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
 .user-card-nick { font-weight: 700; overflow-wrap: anywhere; }
+.user-card-gone { font-weight: normal; color: var(--muted); }
+.user-card-gone a { color: inherit; text-decoration: underline; }
 .user-card-line { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .user-card-line.mono { font-family: ui-monospace, monospace; font-size: 12px; }
 #context-menu .user-compose { padding: 4px 10px 8px; cursor: default; }

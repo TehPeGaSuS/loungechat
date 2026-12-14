@@ -23,14 +23,30 @@ export function Oper({ nick, net }) {
 	return net?.opers?.includes(nick?.toLowerCase()) ? <span class="oper-badge" title={t("IRC operator")}><Icon name="userShield" size={16} /></span> : null;
 }
 
-function UserCard({ net, nick }) {
+// whereNow: for a nick clicked in a channel, null while they're in it; else
+// { now } if they changed nick and the new one is here, or { left: true }.
+function whereNow(buf, nick) {
+	if (buf?.kind !== "channel" || !(buf.in ?? buf.joined) || !buf.users?.length) return null;
+	const here = (n) => buf.users.some((u) => u.nick.toLowerCase() === n.toLowerCase());
+	if (here(nick)) return null;
+	let cur = nick;
+	for (const m of state.history.get(buf.id)?.msgs || []) {
+		if (m.type === "nick" && m.text && (m.nick || "").toLowerCase() === cur.toLowerCase()) cur = m.text;
+	}
+	return cur !== nick && here(cur) ? { now: cur } : { left: true };
+}
+
+function UserCard({ net, nick, where, buf }) {
 	useEffect(() => { send({ type: "user_info", networkId: net.id, username: nick }); }, [net.id, nick]);
 	const i = userInfo.value?.networkId === net.id && userInfo.value?.nick === nick ? userInfo.value : null;
 	const pic = avatarURL(net, nick);
 	return (
 		<li class="user-card" role="presentation">
 			{pic && <img class="user-card-pic" src={pic} alt="" referrerpolicy="no-referrer" />}
-			<div class="user-card-nick">{nick}<Oper nick={nick} net={net} /></div>
+			<div class="user-card-nick">{nick}<Oper nick={nick} net={net} />
+				{where?.left && <span class="user-card-gone" title={t("Not in this channel")}> → {t("left")}</span>}
+				{where?.now && <span class="user-card-gone"> → {tx("now {nick}", { nick: <a href="#" onClick={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(e, userMenu(buf, net, where.now)); }}>{where.now}</a> })}</span>}
+			</div>
 			{i?.host && <div class="user-card-line mono">({i.host})</div>}
 			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
 			{i?.account && <div class="user-card-line">{tx("Logged in as {account}", { account: <strong>{i.account}</strong> })}</div>}
@@ -117,7 +133,7 @@ export function ContextMenu() {
 				style={{ left: (pos?.x ?? 0) + "px", top: (pos?.y ?? 0) + "px", /* measured at 0,0: at the right edge it would shrink */ visibility: pos ? "visible" : "hidden" }}>
 				{m.items.map((it, i) => it.type === "divider"
 					? <li key={i} class="context-menu-divider" />
-					: it.type === "card" ? <UserCard key={i} net={it.net} nick={it.nick} />
+					: it.type === "card" ? <UserCard key={i} net={it.net} nick={it.nick} where={it.where} buf={it.buf} />
 					: it.type === "compose" ? <Compose key={i} it={it} close={close} />
 					: <li key={i} role="menuitem" class={`context-menu-item ${i === active ? "active" : ""} ${it.title ? "title" : ""}`}
 						onMouseEnter={() => setActiveItem(i)} onClick={() => run(it)}>
@@ -243,7 +259,7 @@ export function userMenu(buf, net, nick) {
 		input(buf.id, "/wii " + nick);
 	};
 	const items = [
-		{ type: "card", net, nick },
+		{ type: "card", net, nick, buf, where: whereNow(buf, nick) },
 		{ type: "divider" },
 		{ label: t("User information"), icon: "info", action: whois },
 		{ label: t("Direct messages"), icon: "query", action: () => {

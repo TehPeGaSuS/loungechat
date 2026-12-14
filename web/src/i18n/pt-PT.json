@@ -1,4 +1,5 @@
 {
+	"now {nick}": "agora {nick}",
 	"Send {n} lines?": "Enviar {n} linhas?",
 	"Send as {n} lines": "Enviar como {n} linhas",
 	"{n} file": "{n} ficheiro",
