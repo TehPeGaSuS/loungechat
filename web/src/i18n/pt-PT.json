@@ -1,4 +1,10 @@
 {
+	"{n} file": "{n} ficheiro",
+	"{n} files": "{n} ficheiros",
+	"Guest {ip}": "Convidado {ip}",
+	"All files on this server": "Todos os ficheiros neste servidor",
+	"Admins only. Files sent to other hosts can't be deleted from here.": "Só para administradores. Os ficheiros enviados para outros serviços não podem ser eliminados aqui.",
+	"Delete every file from {who}? Links to them in chat stop working.": "Eliminar todos os ficheiros de {who}? As ligações para eles no chat deixam de funcionar.",
 	"/{cmd} isn't available in guest mode": "/{cmd} não está disponível no modo de convidado",
 	" (away)": " (ausente)",
 	" and ": " e ",

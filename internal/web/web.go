@@ -814,6 +814,28 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			}
 		case "push_unsubscribe":
 			opErr = s.st.DeletePushSub(r.Context(), usr.ID, m.Endpoint)
+		case "admin_uploads", "admin_upload_delete": // every file on this server, for admins
+			if s.up == nil {
+				opErr = errors.New(i18n.T("uploads are disabled"))
+				break
+			}
+			if a, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !a.Admin { // fresh, like adminOp
+				opErr = errors.New(i18n.T("admins only"))
+				break
+			}
+			if m.Type == "admin_upload_delete" {
+				if n, err := s.up.DeleteAny(r, m.Text); err != nil {
+					opErr = err
+				} else if n > 0 {
+					log.Printf("uploads: admin %s deleted %d file(s) (%s)", usr.Username, n, m.Text)
+				}
+			}
+			if opErr == nil {
+				list, err := s.up.All(r)
+				if opErr = err; err == nil {
+					ev = &core.Event{Type: "admin_uploads", AdminUploads: list}
+				}
+			}
 		case "uploads", "upload_delete":
 			if s.up == nil {
 				opErr = errors.New(i18n.T("uploads are disabled"))

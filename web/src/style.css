@@ -652,6 +652,8 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .uploads-title { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
 .remote-uploads { list-style: none; margin: 0; padding: 0; }
 .remote-uploads li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.admin-uploads h4 { margin: 12px 0 2px; font-size: 14px; }
+.admin-uploads h4 small { font-weight: normal; color: var(--muted); margin-left: 6px; }
 .remote-uploads li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
 .remote-uploads li small { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

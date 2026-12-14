@@ -9,7 +9,7 @@ import { addRaw, isRawId } from "./rawlog.jsx";
 import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
-import { remoteUploads, myUploads } from "./uploadhosts.jsx";
+import { remoteUploads, myUploads, allUploads } from "./uploadhosts.jsx";
 import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -416,6 +416,9 @@ function handle(ev) {
 			break;
 		case "remote_uploads":
 			remoteUploads.value = ev.remoteUploads || [];
+			break;
+		case "admin_uploads":
+			allUploads.value = ev.adminUploads || [];
 			break;
 		case "uploads":
 			myUploads.value = { list: ev.uploads || [], used: ev.uploadUsed || 0, quota: ev.uploadQuota || 0 };

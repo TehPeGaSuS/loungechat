@@ -877,13 +877,15 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 
 type Upload struct {
 	ID        int64  `json:"-"`
-	UserID    int64  `json:"-"`
+	UserID    int64  `json:"userId,omitempty"`
 	Token     string `json:"token"`
 	Name      string `json:"name"`
 	MIME      string `json:"mime"`
 	Size      int64  `json:"size"`
 	CreatedAt int64  `json:"created"`
 	URL       string `json:"url,omitempty"`     // filled in for the owner's list
+	Owner     string `json:"owner,omitempty"`   // admin list: the username, "" for a guest
+	IP        string `json:"ip,omitempty"`      // admin list: a guest's IP
 	Expires   int64  `json:"expires,omitempty"` // ditto: created + ttl
 }
 
@@ -898,6 +900,28 @@ func (s *Store) UserUploads(ctx context.Context, userID int64) ([]Upload, error)
 	for rows.Next() {
 		u := Upload{UserID: userID}
 		if err := rows.Scan(&u.ID, &u.Token, &u.Name, &u.MIME, &u.Size, &u.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// AllUploads lists every file on this server for admins, newest first:
+// users' (with their username) and guests' (with their IP).
+func (s *Store) AllUploads(ctx context.Context) ([]Upload, error) {
+	rows, err := s.query(ctx, `SELECT u.user_id, u.token, u.name, u.mime, u.size, u.created_at, COALESCE(us.username, ''), ''
+		FROM uploads u LEFT JOIN users us ON us.id = u.user_id
+		UNION ALL SELECT 0, token, name, mime, size, created_at, '', ip FROM guest_uploads
+		ORDER BY 6 DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Upload{}
+	for rows.Next() {
+		var u Upload
+		if err := rows.Scan(&u.UserID, &u.Token, &u.Name, &u.MIME, &u.Size, &u.CreatedAt, &u.Owner, &u.IP); err != nil {
 			return nil, err
 		}
 		out = append(out, u)

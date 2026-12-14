@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -233,6 +234,57 @@ func (s *Service) DeleteMine(r *http.Request, userID int64, token string) error 
 		}
 	}
 	return nil
+}
+
+// All lists every file here for admins, with links and expiry.
+func (s *Service) All(r *http.Request) ([]store.Upload, error) {
+	list, err := s.st.AllUploads(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	base := s.publicURL(r)
+	ttl, gttl := s.cfg.Now().Uploads.TTL.Duration, s.cfg.Now().Public.UploadTTL.Duration
+	for i := range list {
+		u := &list[i]
+		u.URL = base + "/u/" + u.Token + "/" + url.PathEscape(u.Name)
+		t := ttl
+		if u.UserID == 0 { // a guest's file
+			t = gttl
+		}
+		if t > 0 {
+			u.Expires = u.CreatedAt + t.Milliseconds()
+		}
+	}
+	return list, nil
+}
+
+// DeleteAny removes files for an admin: one token, or every file of a
+// user ("user:<id>") or of a guest IP ("ip:<ip>").
+func (s *Service) DeleteAny(r *http.Request, what string) (int, error) {
+	list, err := s.st.AllUploads(r.Context())
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, u := range list {
+		match := u.Token == what
+		if id, ok := strings.CutPrefix(what, "user:"); ok {
+			match = u.UserID != 0 && strconv.FormatInt(u.UserID, 10) == id
+		} else if ip, ok := strings.CutPrefix(what, "ip:"); ok {
+			match = u.UserID == 0 && u.IP == ip
+		}
+		if !match {
+			continue
+		}
+		if err := os.Remove(s.path(u.Token)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return n, err
+		}
+		if err := s.st.DeleteUpload(r.Context(), u.Token); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 func (s *Service) publicURL(r *http.Request) string {

@@ -3,13 +3,14 @@ import { copyText } from "./format.jsx";
 // admin) instead of LoungeChat's own storage, and see/delete what you sent.
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
-import { send } from "./state.js";
+import { send, state } from "./state.js";
 import { settings, setSetting } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { confirmDialog } from "./contextmenu.jsx";
 import { t, tn, getLanguage } from "./i18n.js";
 
 export const remoteUploads = signal(null);
+export const allUploads = signal(null); // admins: every file on this server
 export const myUploads = signal(null); // {list, used, quota}: files on this server
 
 const hours = (n) => tn(n, "{n} hour", "{n} hours"), days = (n) => tn(n, "{n} day", "{n} days");
@@ -37,6 +38,7 @@ export function UploadSettings() {
 	const mine = myUploads.value;
 	return (
 		<>
+			{state.admin && <AllUploads />}
 			<h2>{t("Uploads")}</h2>
 			<label class="setting-text">
 				<strong>{t("Upload files to")}</strong>
@@ -116,6 +118,44 @@ export function UploadSettings() {
 					</ul>
 				</>
 			)}
+		</>
+	);
+}
+
+// AllUploads: admins see every file stored here, grouped by who sent it
+// (account or guest IP), to remove abuse one file or one uploader at a time.
+function AllUploads() {
+	useEffect(() => send({ type: "admin_uploads" }), []);
+	const list = allUploads.value;
+	if (!list) return null;
+	const groups = new Map();
+	for (const u of list) {
+		const key = u.owner ? "user:" + u.userId : "ip:" + u.ip;
+		if (!groups.has(key)) groups.set(key, { key, label: u.owner || t("Guest {ip}", { ip: u.ip }), files: [] });
+		groups.get(key).files.push(u);
+	}
+	const del = (what, title, text) => confirmDialog(title, text, t("Delete"), () => send({ type: "admin_upload_delete", text: what }));
+	return (
+		<>
+			<h3 class="uploads-title">{t("All files on this server")}</h3>
+			<p class="hint">{t("Admins only. Files sent to other hosts can't be deleted from here.")}</p>
+			{list.length === 0 ? <p class="hint">{t("No files.")}</p> : [...groups.values()].map((g) => (
+				<div key={g.key} class="admin-uploads">
+					<h4>{g.label} <small>{tn(g.files.length, "{n} file", "{n} files")} · {size(g.files.reduce((a, u) => a + u.size, 0))}</small>
+						{" "}<button class="btn btn-small btn-plain danger" onClick={() => del(g.key, t("Delete all files"),
+							t("Delete every file from {who}? Links to them in chat stop working.", { who: g.label }))}>{t("Delete all")}</button></h4>
+					<ul class="remote-uploads">
+						{g.files.map((u) => (
+							<li key={u.token}>
+								<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
+								<small>{size(u.size)} · {new Date(u.created).toLocaleString(getLanguage())}</small>
+								<button class="btn btn-small btn-plain danger" onClick={() => del(u.token, t("Delete file"),
+									t("Delete {file}? Links to it in chat stop working.", { file: u.name }))}>{t("Delete")}</button>
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
 		</>
 	);
 }
