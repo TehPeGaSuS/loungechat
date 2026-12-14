@@ -49,7 +49,7 @@ func whoisText(m *irc.Message) string {
 		idle, _ := strconv.ParseInt(arg(2), 10, 64)
 		text = "idle: " + humanDur(time.Duration(idle)*time.Second)
 		if on, err := strconv.ParseInt(arg(3), 10, 64); err == nil && len(p) > 4 {
-			text += ", signon at: " + time.Unix(on, 0).Format("Mon, 02 Jan 2006 15:04:05")
+			text += ", signon at: " + time.Unix(on, 0).Format("2006-01-02 15:04:05")
 		}
 	case "330": // nick account :is logged in as
 		text = last + " " + arg(2)

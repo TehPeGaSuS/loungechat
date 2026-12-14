@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { send, state, tick } from "./state.js";
 import { formatIRC } from "./format.jsx";
 import { Icon } from "./icons.jsx";
-import { t, getLanguage } from "./i18n.js";
+import { t, getLanguage, fmtDate } from "./i18n.js";
 
 export const pmWindow = signal(null); // network id
 export const pmList = signal({}); // networkId -> [{nick, count, last, lastTime}]
@@ -15,7 +15,7 @@ const ago = (ts) => {
 	if (s < 60) return t("just now");
 	if (s < 3600) return t("{n} min ago", { n: Math.round(s / 60) });
 	if (s < 86400) return t("{n} h ago", { n: Math.round(s / 3600) });
-	return new Date(ts).toLocaleDateString(getLanguage());
+	return fmtDate(ts);
 };
 
 export function PMWindow() {

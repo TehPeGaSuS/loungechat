@@ -5,7 +5,7 @@ import { state, find, findResult, jumpTo, findBuffer } from "./state.js";
 import { stripIRC, nickColour } from "./format.jsx";
 import { settings, formatTime } from "./settings.jsx";
 import { Icon } from "./icons.jsx";
-import { t, tx, getLanguage } from "./i18n.js";
+import { t, tx, getLanguage, fmtDate } from "./i18n.js";
 
 function where(hit) {
 	const { net, buf } = findBuffer(hit.bufferId);
@@ -32,7 +32,7 @@ function Hits({ res, query, onPick, empty }) {
 		<ul class="find-hits">
 			{res.hits.map((h) => {
 				const w = where(h);
-				const d = new Date(h.time).toLocaleDateString(getLanguage());
+				const d = fmtDate(h.time);
 				const showDay = d !== lastDay;
 				lastDay = d;
 				return (

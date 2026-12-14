@@ -106,3 +106,15 @@ export function lineText(m) {
 		return m.text;
 	}
 }
+
+// Dates as ISO, whatever the language: %F (2026-12-14) and %F %T. Locale
+// formats put the month first in English (12/14/2026), which confuses Europe.
+const pad = (n) => String(n).padStart(2, "0");
+export function fmtDate(ms) {
+	const d = new Date(ms);
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+export function fmtDateTime(ms) {
+	const d = new Date(ms);
+	return `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}

@@ -5,7 +5,7 @@ import { state, whoisPopup, send, setActive } from "./state.js";
 import { settings } from "./settings.jsx";
 import { formatIRC } from "./format.jsx";
 import { expectQuery, expectJoin } from "./contextmenu.jsx";
-import { t, getLanguage } from "./i18n.js";
+import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 // a function: t() needs the catalog, which loads after the modules
 const RANKS = () => [["~", t("Owner in")], ["&", t("Admin in")], ["@", t("Operator in")], ["%", t("Half-operator in")], ["+", t("Voiced in")]];
@@ -70,7 +70,7 @@ export function WhoisDialog() {
 						<ul>{chans.map((c) => <li key={c}><button type="button" class="link-btn" onClick={() => join(c)}>{c}</button></li>)}</ul>
 					</section>
 				))}
-				{w.idle > 0 && <section><h3>{t("Idle")}</h3><p>{dur(w.idle)}{w.signon > 0 && <span class="muted"> · {t("signed on {date}", { date: new Date(w.signon * 1000).toLocaleString(getLanguage()) })}</span>}</p></section>}
+				{w.idle > 0 && <section><h3>{t("Idle")}</h3><p>{dur(w.idle)}{w.signon > 0 && <span class="muted"> · {t("signed on {date}", { date: fmtDateTime(w.signon * 1000) })}</span>}</p></section>}
 				<div class="actions"><button type="button" class="primary" onClick={close} autofocus>{t("Close")}</button></div>
 			</div>
 		</div>

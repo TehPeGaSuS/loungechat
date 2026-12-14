@@ -4,7 +4,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { send, state, tick } from "./state.js";
 import { Icon } from "./icons.jsx";
-import { t, tn, tx, getLanguage } from "./i18n.js";
+import { t, tn, tx, getLanguage, fmtDateTime } from "./i18n.js";
 
 export const ignoreWindow = signal(null); // network id
 export const ignoreList = signal({}); // networkId -> [{id, mask, channels, expires, note, created}]
@@ -35,7 +35,7 @@ export function IgnoreWindow() {
 						{list.map((ig) => (
 							<li key={ig.id}>
 								<div class="pm-who"><strong class="mono">{ig.mask}</strong>
-									<small>{ig.channels ? t("in {channels}", { channels: ig.channels }) : t("everywhere")} · {ig.expires ? t("until {date}", { date: new Date(ig.expires).toLocaleString(getLanguage()) }) : t("no expiry")}{ig.note && ` · ${ig.note}`}</small></div>
+									<small>{ig.channels ? t("in {channels}", { channels: ig.channels }) : t("everywhere")} · {ig.expires ? t("until {date}", { date: fmtDateTime(ig.expires) }) : t("no expiry")}{ig.note && ` · ${ig.note}`}</small></div>
 								<div class="pm-actions"><button class="btn btn-small btn-plain danger" onClick={() => send({ type: "ignore_remove", networkId: id, userId: ig.id })}>{t("Remove")}</button></div>
 							</li>
 						))}

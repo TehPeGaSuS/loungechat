@@ -4,7 +4,7 @@
 // the UI works unchanged. Nothing is kept once the tab closes.
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
-import { t, getLanguage } from "./i18n.js";
+import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
@@ -447,7 +447,7 @@ class Guest {
 			case "333": {
 				const b = this.buffers.get(fold(p(1)));
 				const sec = Number(p(3));
-				if (b) this.add(b, { time: ts, type: "status", text: sec ? t("Topic set by {nick} on {date}", { nick: p(2).split("!")[0], date: new Date(sec * 1000).toLocaleString(getLanguage()) }) : t("Topic set by {nick}", { nick: p(2).split("!")[0] }) });
+				if (b) this.add(b, { time: ts, type: "status", text: sec ? t("Topic set by {nick} on {date}", { nick: p(2).split("!")[0], date: fmtDateTime(sec * 1000) }) : t("Topic set by {nick}", { nick: p(2).split("!")[0] }) });
 				return;
 			}
 			case "331": { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", text: t("No topic is set") }); return; }
@@ -500,7 +500,7 @@ class Guest {
 				if (m.command === "317") {
 					const s = Number(p(2));
 					const idle = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, "0"));
-					text = Number(p(3)) ? t("idle: {h} hours {m} minutes {s} seconds, signon at: {date}", { h: idle[0], m: idle[1], s: idle[2], date: new Date(Number(p(3)) * 1000).toLocaleString(getLanguage()) }) : t("idle: {h} hours {m} minutes {s} seconds", { h: idle[0], m: idle[1], s: idle[2] });
+					text = Number(p(3)) ? t("idle: {h} hours {m} minutes {s} seconds, signon at: {date}", { h: idle[0], m: idle[1], s: idle[2], date: fmtDateTime(Number(p(3)) * 1000) }) : t("idle: {h} hours {m} minutes {s} seconds", { h: idle[0], m: idle[1], s: idle[2] });
 				}
 				const req = this.whoisTo;
 				if (req?.info) whoisAdd(req.info, m.command, m.params, text);

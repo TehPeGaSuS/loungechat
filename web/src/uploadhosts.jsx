@@ -7,7 +7,7 @@ import { send, state } from "./state.js";
 import { settings, setSetting } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { confirmDialog } from "./contextmenu.jsx";
-import { t, tn, getLanguage } from "./i18n.js";
+import { t, tn, getLanguage, fmtDate, fmtDateTime } from "./i18n.js";
 
 export const remoteUploads = signal(null);
 export const allUploads = signal(null); // admins: every file on this server
@@ -86,7 +86,7 @@ export function UploadSettings() {
 								{mine.list.map((u) => (
 									<li key={u.token}>
 										<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
-										<small>{size(u.size)} · {new Date(u.created).toLocaleDateString(getLanguage())}{u.expires ? " · " + t("until {date}", { date: new Date(u.expires).toLocaleDateString(getLanguage()) }) : ""}</small>
+										<small>{size(u.size)} · {fmtDate(u.created)}{u.expires ? " · " + t("until {date}", { date: fmtDate(u.expires) }) : ""}</small>
 										<button class="btn btn-small btn-plain" onClick={() => copyText(u.url)}>{t("Copy link")}</button>
 										<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Delete file"),
 											t("Delete {file}? Links to it in chat stop working.", { file: u.name }), t("Delete"),
@@ -108,7 +108,7 @@ export function UploadSettings() {
 						{list.map((u) => (
 							<li key={u.id}>
 								<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
-								<small>{u.provider} · {size(u.size)}{u.expires ? " · " + t("until {date}", { date: new Date(u.expires).toLocaleString(getLanguage()) }) : ""}</small>
+								<small>{u.provider} · {size(u.size)}{u.expires ? " · " + t("until {date}", { date: fmtDateTime(u.expires) }) : ""}</small>
 								<button class="btn btn-small btn-plain" title={u.canDelete ? t("Delete from the host") : t("This host doesn't allow deleting; remove from this list")}
 									onClick={() => (!u.canDelete || confirm(t("Delete {file} from {host}?", { file: u.name, host: u.provider }))) && send({ type: "remote_upload_delete", uploadId: u.id })}>
 									{u.canDelete ? t("Delete") : t("Forget")}
@@ -148,7 +148,7 @@ function AllUploads() {
 						{g.files.map((u) => (
 							<li key={u.token}>
 								<a href={u.url} target="_blank" rel="noopener noreferrer">{u.name}</a>
-								<small>{size(u.size)} · {new Date(u.created).toLocaleString(getLanguage())}</small>
+								<small>{size(u.size)} · {fmtDateTime(u.created)}</small>
 								<button class="btn btn-small btn-plain danger" onClick={() => del(u.token, t("Delete file"),
 									t("Delete {file}? Links to it in chat stop working.", { file: u.name }))}>{t("Delete")}</button>
 							</li>

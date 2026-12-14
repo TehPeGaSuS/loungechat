@@ -1259,7 +1259,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			who, _, _ := strings.Cut(m.Param(2), "!")
 			tm := msgL("status", "Topic set by {nick}", "nick", who)
 			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
-				tm = msgL("status", "Topic set by {nick} on {date}", "nick", who, "date", time.Unix(sec, 0).Format("Mon, 02 Jan 2006 15:04"))
+				tm = msgL("status", "Topic set by {nick} on {date}", "nick", who, "date", time.Unix(sec, 0).Format("2006-01-02 15:04:05"))
 			}
 			tm.Time = t
 			if k := fold(b.Name); n.topicQ[k] {

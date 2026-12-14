@@ -16,7 +16,7 @@ import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
 import "./style.css";
-import { t, tn, tx, lineText, getLanguage } from "./i18n.js";
+import { t, tn, tx, lineText, getLanguage, fmtDateTime } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
@@ -203,7 +203,7 @@ function Line({ m, cont, people }) {
 	return (
 		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
-			<time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>
+			<time title={fmtDateTime(m.time)}>{time(m.time)}</time>
 			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
 			{body}
 			{CHAT.includes(m.type) && <ReactButton m={m} bufferId={m.bufferId} />}
@@ -266,7 +266,7 @@ function Realname({ nick }) {
 function ExtLine({ m, cont }) { // also gets people (see Line)
 	const fmt = (text) => formatIRC(text, { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> });
 	const nick = <span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.type === "notice" ? `-${m.nick}-` : m.nick}</span>;
-	const stamp = <time title={new Date(m.time).toLocaleString(getLanguage())}>{time(m.time)}</time>;
+	const stamp = <time title={fmtDateTime(m.time)}>{time(m.time)}</time>;
 	// IRCCloud style: a bigger avatar beside the name and the messages under it;
 	// /me is one line: small avatar — @nick action (italic), no header
 	const act = m.type === "action";

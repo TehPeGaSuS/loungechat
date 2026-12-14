@@ -10,7 +10,7 @@ import { UploadSettings } from "./uploadhosts.jsx";
 import { serverCfg } from "./upload.jsx";
 import { AvatarSettings } from "./avatars.jsx";
 import { PushSettings } from "./pwa.jsx";
-import { LANGUAGES, getLanguage, setLanguage, t, tn, tx } from "./i18n.js";
+import { LANGUAGES, getLanguage, setLanguage, t, tn, tx, fmtDate } from "./i18n.js";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -374,7 +374,7 @@ const ago = (ms) => {
 	if (s < 60) return t("just now");
 	if (s < 3600) return t("{n} min ago", { n: Math.round(s / 60) });
 	if (s < 86400) return t("{n} h ago", { n: Math.round(s / 3600) });
-	return new Date(ms).toLocaleDateString(getLanguage());
+	return fmtDate(ms);
 };
 const browser = (ua) => {
 	const b = /Firefox\/[\d]+|Edg\/[\d]+|OPR\/[\d]+|Chrome\/[\d]+|Version\/[\d]+.*Safari|node/i.exec(ua)?.[0]?.replace(/\/.*Safari/, " Safari") || t("Unknown browser");
@@ -411,7 +411,7 @@ function Account() {
 			{list.map((x) => (
 				<div key={x.id} class="session">
 					<div><strong>{browser(x.userAgent)}</strong>{x.current && <span class="pill">{t("This session")}</span>}
-						<small>{x.ip || t("unknown IP")} · {t("last active {when}", { when: ago(x.lastSeen) })} · {t("signed in {date}", { date: new Date(x.createdAt).toLocaleDateString(getLanguage()) })}</small></div>
+						<small>{x.ip || t("unknown IP")} · {t("last active {when}", { when: ago(x.lastSeen) })} · {t("signed in {date}", { date: fmtDate(x.createdAt) })}</small></div>
 					{!x.current && <button class="btn btn-small btn-plain" onClick={() => send({ type: "session_revoke", session: x.id })}>{t("Sign out")}</button>}
 				</div>
 			))}
