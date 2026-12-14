@@ -172,6 +172,11 @@ body.menu-open #sidebar { display: flex; }
 #sidebar-overlay { display: none; }
 
 #sidebar .scrollable-area { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+#sidebar { position: relative; }
+.hl-edge { position: absolute; left: 0; right: 0; height: 4px; background: var(--badge-hl-bg); z-index: 3; cursor: pointer; }
+.hl-edge.up { top: 0; }
+.hl-edge-anchor { position: relative; height: 0; }
+.hl-edge.down { bottom: 0; }
 .logo-container { padding: 14px 16px 10px; }
 .logo { font-size: 18px; font-weight: 700; color: var(--sidebar-strong); letter-spacing: -.01em; }
 .logo-icon { height: 1.25em; width: auto; vertical-align: -.25em; margin-right: .35em; }

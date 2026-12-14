@@ -164,6 +164,35 @@ function dropAt(y) {
 
 export function Sidebar({ onPick, onConnect, onSettings }) {
 	const [drop, setDrop] = useState(null); // {id, after}
+	// IRCCloud-style: a red edge when a mention is scrolled out of view
+	const scroller = useRef(null);
+	const [hidden, setHidden] = useState({ up: false, down: false });
+	const checkHidden = () => {
+		const sc = scroller.current;
+		if (!sc) return;
+		const box = sc.getBoundingClientRect();
+		let up = false, down = false;
+		for (const el of sc.querySelectorAll(".has-highlight:not(.is-muted)")) {
+			const r = el.getBoundingClientRect();
+			const mid = (r.top + r.bottom) / 2; // more than half out of view counts as hidden
+			if (mid < box.top) up = true;
+			else if (mid > box.bottom) down = true;
+		}
+		if (up !== hidden.up || down !== hidden.down) setHidden({ up, down });
+	};
+	useEffect(checkHidden);
+	useEffect(() => {
+		const ro = new ResizeObserver(() => checkHidden());
+		if (scroller.current) ro.observe(scroller.current);
+		return () => ro.disconnect();
+	}, []);
+	const jumpHidden = (dir) => {
+		const sc = scroller.current, box = sc.getBoundingClientRect();
+		const els = [...sc.querySelectorAll(".has-highlight:not(.is-muted)")];
+		const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+		const el = dir === "up" ? els.reverse().find((e) => mid(e) < box.top) : els.find((e) => mid(e) > box.bottom);
+		el?.scrollIntoView({ block: "center", behavior: "smooth" });
+	};
 	const canDrag = !guestMode && state.networks.length > 1;
 	return (
 		<aside id="sidebar"
@@ -183,7 +212,8 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 				dragNet = null;
 				setDrop(null);
 			}}>
-			<div class="scrollable-area">
+			{hidden.up && <div class="hl-edge up" onClick={() => jumpHidden("up")} />}
+			<div class="scrollable-area" ref={scroller} onScroll={checkHidden}>
 				<div class="logo-container"><Logo /></div>
 				{state.networks.length === 0 ? (
 					<div class="empty">{t("You are not connected to any networks yet.")}</div>
@@ -215,6 +245,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 					</div>
 				)}
 			</div>
+			<div class="hl-edge-anchor">{hidden.down && <div class="hl-edge down" onClick={() => jumpHidden("down")} />}</div>
 			<footer id="footer">
 				{!guestMode && <button class={`icon ${ui.value.connect ? "active" : ""}`} title={t("Connect to network")} onClick={onConnect}><Icon name="plus" size={18} /></button>}
 				<button class={`icon ${ui.value.settings ? "active" : ""}`} title={t("Settings")} onClick={onSettings}><Icon name="settings" size={18} /></button>
