@@ -740,7 +740,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.setAway(from, m.Param(0) != "", true)
 	case "305", "306": // RPL_UNAWAY / RPL_NOWAWAY: our own away state (no away-notify for ourselves)
 		n.setAway(n.nick, m.Command == "306", true)
-		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+		typ := "back" // own types: the client condenses or hides them like joins
+		if m.Command == "306" {
+			typ = "away"
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: typ, Text: m.Trailing()})
 	case "ACCOUNT": // account-notify: "alice is now logged in as alice" / "alice logged out"
 		n.notePerson(from, "", m.Param(0), true)
 		acct := m.Param(0)

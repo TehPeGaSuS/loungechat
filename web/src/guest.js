@@ -518,7 +518,7 @@ class Guest {
 			const words = new Set(params[params.length - 1].match(/\d+/g) || []);
 			if (params.slice(0, -1).every((x) => /^\d+$/.test(x) && words.has(x))) params = params.slice(-1);
 		}
-		this.add(srv, { time: ts, type: /^[45]/.test(m.command) ? "error" : "status", text: params.join(" ") });
+		this.add(srv, { time: ts, type: { 305: "back", 306: "away" }[m.command] || (/^[45]/.test(m.command) ? "error" : "status"), text: params.join(" ") });
 	}
 
 	// replies and reactions: hidden when the network can't carry them

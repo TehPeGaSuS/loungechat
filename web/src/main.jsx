@@ -469,7 +469,7 @@ function Messages({ bufferId, net, buf }) {
 					run = null;
 				};
 				const add = (el) => (run ? run.kids.push(el) : items.push(el));
-				let marker = h.marker != null && h.msgs.some((x) => x.id > h.marker && !x.self) ? h.marker : null;
+				let marker = h.marker != null && h.msgs.some((x) => x.id > h.marker && !x.self && !AWAY.has(x.type)) ? h.marker : null;
 				for (const g of groupMessages(h.msgs, reveal)) {
 					if (g.hiddenIgnored) {
 						closeRun();
@@ -481,7 +481,7 @@ function Messages({ bufferId, net, buf }) {
 						continue;
 					}
 					const first = g.msgs ? g.msgs[0] : g;
-					if (marker != null && first.id > marker) {
+					if (marker != null && first.id > marker && !(g.msgs || [g]).every((x) => AWAY.has(x.type))) {
 						marker = null;
 						closeRun();
 						items.push(<div class="unread-marker" key="unread"><span>{t("New messages")}</span></div>);
@@ -518,6 +518,7 @@ function Messages({ bufferId, net, buf }) {
 	);
 }
 
+const AWAY = new Set(["away", "back"]); // our own away changes: not news
 const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "chghost", "account", "away", "back"]);
 
 // groupMessages applies the status-message and MOTD settings: runs of 2+
