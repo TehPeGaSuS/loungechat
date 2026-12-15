@@ -753,7 +753,7 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 	html[data-layout="compact"][data-spacing="relaxed"] .line:not(.ext) { padding-top: 4px; padding-bottom: 4px; }
 	.line:not(.ext) time { display: inline; width: auto; padding: 0 5px 0 0; font-size: 13px; }
 	.line:not(.ext) .from { display: inline; width: auto; max-width: none; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
-	.line:not(.ext) .from .avatar { vertical-align: -3px; margin-right: 4px; }
+	.line:not(.ext) .from .avatar { vertical-align: text-bottom; margin-right: 4px; }
 	.line:not(.ext) .text { display: inline; padding: 0; border: 0; }
 	/* phones: no columns, no indentation */
 	.line.ext { display: block; padding: 0 10px; }
@@ -1060,3 +1060,29 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 
 /* "> " quote lines (IRCCloud style) */
 .md-quote { display: block; border-left: 3px solid var(--muted); padding-left: 8px; margin: 1px 0; color: var(--muted); }
+/* Compact with inline nicks (IRCCloud): no nick column, the text follows the
+ * nick and wraps back under it. Phones always look like this. */
+@media (min-width: 769px) {
+	html[data-layout="compact"][data-nicks="inline"] {
+		.line { display: block; padding: 2px 20px 2px calc(var(--time-ch, 8) * 1ch + 28px); }
+		.line > time { position: absolute; left: 0; top: 2px; padding-top: 0; padding-bottom: 0; }
+		.line > .from { display: inline; width: auto; padding: 0 6px 0 0; text-align: left; overflow: visible; white-space: normal; }
+		.line > .from .avatar { vertical-align: text-bottom; }
+		.line.t-condensed > .from svg { display: inline-block; vertical-align: -2px; }
+		.line > .text { display: inline; padding: 0; border: 0; }
+		.line.t-condensed .cond-part { margin-right: 14px; }
+		.line > :is(.previews, .reactions) { padding-left: 0; }
+		.ignored-marker { padding-left: calc(var(--time-ch, 8) * 1ch + 28px); }
+	}
+	html[data-layout="compact"][data-nicks="inline"][data-spacing="relaxed"] {
+		.line { padding-top: 4px; padding-bottom: 4px; }
+		.line > time { top: 4px; padding-top: 0; padding-bottom: 0; }
+		.line > :is(.from, .text) { padding-top: 0; padding-bottom: 0; }
+	}
+	html[data-layout="compact"][data-nicks="inline"][data-time-side="right"] {
+		.line { padding-left: 22px; padding-right: calc(var(--time-ch, 8) * 1ch + 30px); }
+		.line > time { left: auto; right: 0; }
+		.line > .from { padding-left: 0; }
+		.ignored-marker { padding-left: 22px; }
+	}
+}

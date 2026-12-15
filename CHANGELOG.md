@@ -2,13 +2,14 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
-- Compact layout: the nick column is wider (it fits about 16 characters, and grows with the font size). Settings → Appearance: "Nick width" (10, 16, 20 or 30 characters) and "Line spacing" (Normal or Relaxed).
+- Compact layout: the nick column is wider (it fits about 16 characters, and grows with the font size). Settings → Appearance: "Nick position" (Column, or Inline: the text follows the nick, IRCCloud style), "Nick width" (10, 16, 20 or 30 characters) and "Line spacing" (Normal or Relaxed).
 - A red edge at the top or bottom of the channel list shows that a mention is scrolled out of view; clicking it scrolls there (IRCCloud style).
 - Clicking a nick that isn't in the channel any more shows "→ left" on their card, or "→ now <newnick>" (clickable) if they changed nick (IRCCloud style).
 - Settings → Files: admins see every file stored on this server, grouped by account or guest IP, and can delete one file or everything from one uploader (abuse clean-up). Deletions are logged.
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- Your own away/back lines in the server tab are condensed or hidden with the other status messages, and no longer bring up the "New messages" line.
 - Dates are shown as 2026-12-14 (and 2026-12-14 18:00:00 with a time) in every language, instead of the browser's locale format (12/14/2026 in English). Topic and WHOIS sign-on dates too.
 - Guest idents now differ per network (the network's host is hashed in too), so a guest can't be followed across networks that cloak hosts; bans on one network still work.
 - Long paste "Send as text file" puts the link in the message box instead of sending it, so you can add text or a nick first.

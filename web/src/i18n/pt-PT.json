@@ -1,4 +1,7 @@
 {
+	"Nick position": "Posição do nick",
+	"Column": "Coluna",
+	"Inline": "Na linha",
 	"Nick width": "Largura do nick",
 	"Longer nicks are cut off with \"…\".": "Os nicks mais longos são cortados com \"…\".",
 	"{n} characters": "{n} caracteres",

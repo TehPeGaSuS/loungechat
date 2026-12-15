@@ -28,6 +28,7 @@ export const DEFAULTS = {
 	coloredNicks: true,
 	avatars: true,
 	layout: "compact", // "compact" | "extended" message layout
+	nickPosition: "column", // Compact layout: "column" | "inline" (IRCCloud style: text follows the nick)
 	nickWidth: 16, // Compact layout: nick column, in characters
 	lineSpacing: "normal", // Compact layout: "normal" | "relaxed"
 	realnames: true, // Extended layout: real name beside the nick, IRCCloud style
@@ -84,6 +85,7 @@ function applyLocal(s) {
 	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
 	document.documentElement.dataset.layout = s.layout === "extended" ? "extended" : "compact";
 	document.documentElement.style.setProperty("--nick-ch", String(Number(s.nickWidth) || 16));
+	document.documentElement.dataset.nicks = s.nickPosition === "inline" ? "inline" : "column";
 	document.documentElement.dataset.spacing = s.lineSpacing === "relaxed" ? "relaxed" : "normal";
 	document.documentElement.dataset.timeSide = s.timeSide === "right" ? "right" : "left";
 	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
@@ -209,6 +211,13 @@ function Appearance() {
 			<p class="setting-desc">{t("Compact: time, nick and message on one line. Extended: avatar and name, then that person's messages underneath.")}</p>
 			{s.layout === "extended" && <Toggle k="realnames" label={t("Show real names")} desc={t("Beside the nick, when the network has told LoungeChat that person's real name.")} />}
 			{s.layout !== "extended" && <>
+				<h2>{t("Nick position")}</h2>
+				<div class="segmented" data-setting="nickPosition">
+					{[["column", t("Column")], ["inline", t("Inline")]].map(([v, l]) => (
+						<button key={v} class={(s.nickPosition || "column") === v ? "selected" : ""} onClick={() => setSetting("nickPosition", v)}>{l}</button>
+					))}
+				</div>
+				{s.nickPosition !== "inline" && <>
 				<h2>{t("Nick width")}</h2>
 				<div class="segmented" data-setting="nickWidth">
 					{[10, 16, 20, 30].map((v) => (
@@ -216,6 +225,7 @@ function Appearance() {
 					))}
 				</div>
 				<p class="setting-desc">{t("Longer nicks are cut off with \"…\".")}</p>
+				</>}
 				<h2>{t("Line spacing")}</h2>
 				<div class="segmented" data-setting="lineSpacing">
 					{[["normal", t("Normal")], ["relaxed", t("Relaxed")]].map(([v, l]) => (
