@@ -1,4 +1,9 @@
 {
+	"Nick width": "Largura do nick",
+	"Longer nicks are cut off with \"…\".": "Os nicks mais longos são cortados com \"…\".",
+	"{n} characters": "{n} caracteres",
+	"Line spacing": "Espaçamento entre linhas",
+	"Relaxed": "Amplo",
 	"now {nick}": "agora {nick}",
 	"Send {n} lines?": "Enviar {n} linhas?",
 	"Send as {n} lines": "Enviar como {n} linhas",

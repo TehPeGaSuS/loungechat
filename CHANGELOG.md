@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- Compact layout: the nick column is wider (it fits about 16 characters, and grows with the font size). Settings → Appearance: "Nick width" (10, 16, 20 or 30 characters) and "Line spacing" (Normal or Relaxed).
 - A red edge at the top or bottom of the channel list shows that a mention is scrolled out of view; clicking it scrolls there (IRCCloud style).
 - Clicking a nick that isn't in the channel any more shows "→ left" on their card, or "→ now <newnick>" (clickable) if they changed nick (IRCCloud style).
 - Settings → Files: admins see every file stored on this server, grouped by account or guest IP, and can delete one file or everything from one uploader (abuse clean-up). Deletions are logged.
