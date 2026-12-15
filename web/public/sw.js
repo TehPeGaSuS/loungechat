@@ -36,17 +36,31 @@ self.addEventListener("fetch", (e) => {
 	// everything else (API, uploads, avatars, WebSocket) goes to the network
 });
 
+// pagePlaysSound asks our open windows whether they play LoungeChat's own
+// sound. A frozen one (phone in the background) doesn't answer: then no.
+async function pagePlaysSound() {
+	const wins = await self.clients.matchAll({ type: "window" });
+	const ask = (w) => new Promise((done) => {
+		const ch = new MessageChannel();
+		ch.port1.onmessage = (m) => done(m.data === true);
+		setTimeout(() => done(false), 400);
+		w.postMessage({ type: "plays-sound" }, [ch.port2]);
+	});
+	return (await Promise.all(wins.map(ask))).includes(true);
+}
+
 self.addEventListener("push", (e) => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch { d = { title: "LoungeChat", body: e.data?.text() || "" }; }
-	e.waitUntil(self.registration.showNotification(d.title || "LoungeChat", {
+	e.waitUntil(pagePlaysSound().catch(() => false).then((silent) => self.registration.showNotification(d.title || "LoungeChat", {
+		silent, // not the system's sound on top of ours
 		body: d.body || "",
 		tag: d.tag,
 		renotify: true,
 		icon: "/icon-192.png",
 		badge: "/badge-96.png", // white silhouette; Android masks it
 		data: { bufferId: d.bufferId },
-	}));
+	})));
 });
 
 self.addEventListener("notificationclick", (e) => {

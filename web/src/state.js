@@ -85,6 +85,7 @@ function hist(id) {
 export const getHistory = hist;
 
 let ws;
+export const wsOpen = () => ws?.readyState === WebSocket.OPEN;
 let retry = 1000;
 
 let onOpenHook = null;
@@ -562,7 +563,7 @@ function notify(buf, msg) {
 	playSound();
 	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
 	const title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
-	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}` });
+	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}`, silent: !!settings.value.notification }); // our own sound already played
 	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
 	const secs = Number(settings.value.notificationTimeout ?? 10);
 	if (secs > 0) setTimeout(() => n.close(), secs * 1000);

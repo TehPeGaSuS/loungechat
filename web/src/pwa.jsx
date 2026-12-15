@@ -1,7 +1,8 @@
 // PWA: service worker, focus reporting (no push while a window has focus),
 // Web Push subscription, and opening a buffer from a notification.
 import { useEffect, useState } from "preact/hooks";
-import { send, activeId, setActive } from "./state.js";
+import { send, activeId, setActive, wsOpen } from "./state.js";
+import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { t } from "./i18n.js";
 
@@ -13,6 +14,7 @@ export function initPWA() {
 	// a notification click asks an open window to switch buffer
 	if (swOK) navigator.serviceWorker.addEventListener("message", (e) => {
 		if (e.data?.type === "open-buffer") setActive(e.data.bufferId);
+		if (e.data?.type === "plays-sound") e.ports[0]?.postMessage(!!settings.value.notification && wsOpen());
 	});
 	const q = new URLSearchParams(location.search).get("buffer");
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
