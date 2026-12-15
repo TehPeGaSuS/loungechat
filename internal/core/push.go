@@ -141,9 +141,7 @@ func (n *NetConn) maybePush(b *bufState, m *store.Message) {
 	if b.Kind == "channel" {
 		title = m.Nick + " in " + b.Name
 	}
-	if len(n.u.netList()) > 1 {
-		title += " (" + n.cfg.Name + ")"
-	}
+	title += " (" + n.cfg.Name + ")"
 	body := stripCodes(m.Text)
 	if m.Type == "action" {
 		body = "* " + m.Nick + " " + body
