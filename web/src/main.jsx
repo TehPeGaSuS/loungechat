@@ -554,12 +554,14 @@ function groupMessages(msgs, revealIgnored, rankModes = "ov") {
 		// channel settings, bans and our own user modes always show
 		const cond = CONDENSABLE.has(m.type) && (m.type !== "mode" || isRankMode(m.text, rankModes));
 		if (cond && s.statusMessages === "hidden") continue;
-		if (cond && s.statusMessages === "condensed" && day(m.time) === day((run[0] || m).time)) {
+		// our own away/back lines are condensed even with "Show all"
+		const condense = cond && (s.statusMessages === "condensed" || AWAY.has(m.type));
+		if (condense && day(m.time) === day((run[0] || m).time)) {
 			run.push(m);
 			continue;
 		}
 		flush();
-		if (cond && s.statusMessages === "condensed") run.push(m);
+		if (condense) run.push(m);
 		else out.push(m);
 	}
 	flush();

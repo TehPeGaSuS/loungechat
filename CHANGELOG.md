@@ -10,7 +10,7 @@ LoungeChat 0.2.3 (unreleased)
 
 ### Changes:
 - Mode changes: only ops, voices and other ranks are condensed or hidden with the status messages. Channel settings, bans and your own user modes always show (IRCCloud style).
-- Your own away/back lines in the server tab are condensed or hidden with the other status messages, and no longer bring up the "New messages" line.
+- Your own away/back lines in the server tab are condensed (also with "Show all") or hidden with the other status messages, and no longer bring up the "New messages" line.
 - Dates are shown as 2026-12-14 (and 2026-12-14 18:00:00 with a time) in every language, instead of the browser's locale format (12/14/2026 in English). Topic and WHOIS sign-on dates too.
 - Guest idents now differ per network (the network's host is hashed in too), so a guest can't be followed across networks that cloak hosts; bans on one network still work.
 - Long paste "Send as text file" puts the link in the message box instead of sending it, so you can add text or a nick first.
