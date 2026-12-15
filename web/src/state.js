@@ -562,7 +562,11 @@ export function newestId(h) {
 function notify(buf, msg) {
 	playSound();
 	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
-	const title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
+	let title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
+	// Same title as push (maybePush): the browser adds the site's own domain
+	// below, which reads like a network name.
+	const { net } = findBuffer(buf.id);
+	if (net && state.networks.length > 1) title += ` (${net.name})`;
 	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}`, silent: true }); // only our own sound, if it's on
 	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
 	const secs = Number(settings.value.notificationTimeout ?? 10);
