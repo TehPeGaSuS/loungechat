@@ -16,6 +16,15 @@ export function initPWA() {
 		if (e.data?.type === "open-buffer") setActive(e.data.bufferId);
 		if (e.data?.type === "plays-sound") e.ports[0]?.postMessage(!!settings.value.notification && wsOpen());
 	});
+	// "sound off" where the service worker can read it, for push with no window open
+	if (swOK && window.caches) {
+		let was;
+		settings.subscribe((s) => {
+			if (was === !!s.notification) return;
+			was = !!s.notification;
+			caches.open("lc-prefs").then((c) => c.put("/sound", new Response(was ? "on" : "off"))).catch(() => {});
+		});
+	}
 	const q = new URLSearchParams(location.search).get("buffer");
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
 	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });

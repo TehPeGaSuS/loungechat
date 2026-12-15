@@ -1,12 +1,13 @@
 // LoungeChat service worker: app shell cache + Web Push notifications.
 const CACHE = "lc-shell-v3";
+const PREFS = "lc-prefs"; // written by pwa.jsx: /sound is "on" or "off"
 
 self.addEventListener("install", (e) => {
 	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
-	e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+	e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PREFS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (e) => {
@@ -49,11 +50,16 @@ async function pagePlaysSound() {
 	return (await Promise.all(wins.map(ask))).includes(true);
 }
 
+async function soundOff() {
+	const r = await (await caches.open(PREFS)).match("/sound");
+	return !!r && (await r.text()) === "off";
+}
+
 self.addEventListener("push", (e) => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch { d = { title: "LoungeChat", body: e.data?.text() || "" }; }
-	e.waitUntil(pagePlaysSound().catch(() => false).then((silent) => self.registration.showNotification(d.title || "LoungeChat", {
-		silent, // not the system's sound on top of ours
+	e.waitUntil(soundOff().then((off) => off || pagePlaysSound()).catch(() => false).then((silent) => self.registration.showNotification(d.title || "LoungeChat", {
+		silent, // sound turned off, or an open window plays ours
 		body: d.body || "",
 		tag: d.tag,
 		renotify: true,

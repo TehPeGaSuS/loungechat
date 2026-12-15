@@ -14,7 +14,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
-- Notifications no longer play the system's sound on top of LoungeChat's own. With "Enable notification sound" off, the system's sound plays as before.
+- Notifications no longer play the system's sound on top of LoungeChat's own. With "Enable notification sound" off, they make no sound at all.
 - Guest mode: /whois follows the WHOIS display setting (popup, query or server buffer) like accounts, and shows "No such nick" and the "is connecting from" (country/AS) lines.
 - Guest mode: /server now says it isn't available instead of sending SERVER to the IRC server ("You may not reregister").
 * Copy message, Copy link and the raw log's Copy work on instances served over plain HTTP. Browsers only offer the clipboard API on HTTPS, so these silently copied nothing there (reported by Koragg).
