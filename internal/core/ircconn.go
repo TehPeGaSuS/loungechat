@@ -79,6 +79,7 @@ type NetConn struct {
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
 	whoisTo      map[string]whoisReq // folded nick → buffer the /whois was typed in
+	bansTo       map[string]*banReq  // folded channel → /banlist waiting for its replies
 
 	// authentication / nick upkeep, reset per connection
 	hasCert     bool              // a client certificate went out with the TLS handshake
@@ -385,6 +386,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff, n.wantNick = cert != nil, "", false, false, "", false, false, ""
 	n.pmReplied = map[string]bool{}
 	n.whoisTo = map[string]whoisReq{}
+	n.bansTo = nil
 	n.hosts = map[string]string{}
 	n.routes = nil
 	n.mu.Unlock()
@@ -697,6 +699,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		return
 	}
 	defer n.pluginRaw(m)
+	if n.banLine(m) {
+		n.dropDown = true // asked here, not by an attached client
+		return
+	}
 
 	if ref := m.Tags["batch"]; ref != "" {
 		if bi := n.batches[ref]; bi != nil && bi.typ == "chathistory" {

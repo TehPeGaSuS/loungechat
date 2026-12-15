@@ -281,6 +281,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if b.Kind != "channel" {
 			return fmt.Errorf("/banlist needs a channel")
 		}
+		n.askBans(b.Name, b.ID)
 		return n.send("MODE " + b.Name + " +b")
 	case "list":
 		return n.send(strings.TrimSpace("LIST " + args))

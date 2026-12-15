@@ -56,6 +56,7 @@ type Event struct {
 	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
+	Bans      *BanList              `json:"bans,omitempty"`   // bans: the reply to /banlist
 	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
 	Remove    bool                  `json:"remove,omitempty"` // react: taken back
 	Ref       string                `json:"ref,omitempty"`    // react: the msgid reacted to

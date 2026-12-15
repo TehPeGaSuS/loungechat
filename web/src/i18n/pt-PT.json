@@ -1,4 +1,8 @@
 {
+	"Ban list for {channel}": "Lista de bans de {channel}",
+	"No bans in effect.": "Não há bans ativos.",
+	"set by {nick}": "definido por {nick}",
+	"Unban": "Remover ban",
 	"Nick position": "Posição do nick",
 	"Column": "Coluna",
 	"Inline": "Na linha",

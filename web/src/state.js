@@ -15,6 +15,9 @@ import { t } from "./i18n.js";
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
 export const userInfo = signal(null); // last "user_info" reply, for the nick card
+export const banPopup = signal(null); // { bufferId, bans: [{mask, by, at}], error } for the ban list dialog
+let banReload;
+let banAsked = null; // buffer whose ban list this tab asked for; other tabs get the reply too
 export const whoisPopup = signal(null); // { netId, ...WhoisInfo } for the WHOIS dialog
 export const tick = signal(0);
 export const auth = signal("unknown"); // unknown | loggedOut | loggedIn
@@ -133,6 +136,7 @@ export function moveNetwork(id, target, after) {
 }
 
 export function send(obj) {
+	if (obj.type === "input" && /^\/banlist\b/i.test(obj.text || "")) banAsked = obj.bufferId;
 	if (transport) { transport.send(obj); return; }
 	if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
@@ -207,6 +211,11 @@ function handle(ev) {
 				if (tv && tv.bufferId === ev.bufferId && tv.root === ev.msg.thread && tv.msgs) threadView.value = { ...tv, msgs: [...tv.msgs, ev.msg] };
 			}
 			const { buf } = findBuffer(ev.bufferId);
+			// a ban was set or removed while its channel's list is open
+			if (ev.msg.type === "mode" && banPopup.value?.bufferId === ev.bufferId && /^\S*b/.test(ev.msg.text)) {
+				clearTimeout(banReload);
+				banReload = setTimeout(() => banPopup.value?.bufferId === ev.bufferId && send({ type: "input", bufferId: ev.bufferId, text: "/banlist" }), 300);
+			}
 			// PM blocker (like query_blocker.pl): also show the attempt in the
 			// buffer this tab is looking at. Display-only, never stored.
 			const blkKey = ev.networkId + " " + (ev.msg.nick || "").toLowerCase();
@@ -345,6 +354,11 @@ function handle(ev) {
 			if (tv && tv.bufferId === ev.bufferId && tv.root === ev.query) threadView.value = { ...tv, msgs: ev.messages || [] };
 			break;
 		}
+		case "bans":
+			if (banAsked !== ev.bufferId) break;
+			banAsked = null;
+			banPopup.value = { bufferId: ev.bufferId, ...ev.bans };
+			break;
 		case "whois":
 			if ((settings.value?.whoisOutput || "popup") !== "query") whoisPopup.value = { netId: ev.networkId, ...ev.whois };
 			break;

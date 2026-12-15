@@ -73,6 +73,7 @@ class Guest {
 		this.nextBuf = 2;
 		this.nextMsg = 1;
 		this.connected = false;
+		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
 		this.whoisTo = null; // buffer that asked for the last /whois
 		const srv = { id: 1, name: network.name, kind: "server", joined: false, unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
 		this.buffers.set("*", srv);
@@ -479,6 +480,14 @@ class Guest {
 				this.sendUsers(b);
 				return;
 			}
+			case "367": case "368": case "403": case "442": case "482": { // replies to /banlist, see internal/core/banlist.go
+				const req = this.bansTo;
+				if (!req || req.key !== fold(p(1)) || Date.now() - req.at > 60000) break;
+				if (m.command === "367") { req.bans.push({ mask: p(2), by: p(3), at: Number(p(4)) || 0 }); return; }
+				this.bansTo = null;
+				deliver({ type: "bans", networkId: NET, bufferId: req.buf.id, bans: { bans: req.bans, error: m.command === "368" ? "" : last } });
+				return;
+			}
 			case "375": case "372": case "376": this.add(srv, { time: ts, type: "motd", text: last }); return;
 			case "ERROR": this.status(last, "error"); return;
 			case "FAIL": case "WARN": case "NOTE": this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
@@ -721,7 +730,11 @@ class Guest {
 			case "away": this.raw(args ? "AWAY :" + args : "AWAY"); return;
 			case "ctcp": if (a[0] && a[1]) this.raw(`PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
 			case "quote": case "raw": this.raw(args); return;
-			case "banlist": if (here) this.raw(`MODE ${here} +b`); return;
+			case "banlist":
+				if (!here) return;
+				this.bansTo = { key: fold(here), buf: b, at: Date.now(), bans: [] };
+				this.raw(`MODE ${here} +b`);
+				return;
 			case "list": this.raw("LIST " + args); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
