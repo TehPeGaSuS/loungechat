@@ -470,7 +470,7 @@ function Messages({ bufferId, net, buf }) {
 				};
 				const add = (el) => (run ? run.kids.push(el) : items.push(el));
 				let marker = h.marker != null && h.msgs.some((x) => x.id > h.marker && !x.self && !AWAY.has(x.type)) ? h.marker : null;
-				for (const g of groupMessages(h.msgs, reveal)) {
+				for (const g of groupMessages(h.msgs, reveal, net?.prefixModes)) {
 					if (g.hiddenIgnored) {
 						closeRun();
 						const n = g.hiddenIgnored.length;
@@ -521,9 +521,14 @@ function Messages({ bufferId, net, buf }) {
 const AWAY = new Set(["away", "back"]); // our own away changes: not news
 const CONDENSABLE = new Set(["join", "part", "quit", "nick", "mode", "kick", "chghost", "account", "away", "back"]);
 
+function isRankMode(text, rankModes) {
+	const w = (text || "").split(" ")[0]; // "+ov a b"; in the server buffer "nick +iwx"
+	return /^[+-]/.test(w) && [...w.replace(/[+-]/g, "")].every((c) => rankModes.includes(c));
+}
+
 // groupMessages applies the status-message and MOTD settings: runs of 2+
 // status lines become one condensed group (TheLounge's behaviour).
-function groupMessages(msgs, revealIgnored) {
+function groupMessages(msgs, revealIgnored, rankModes = "ov") {
 	const s = settings.value;
 	const out = [];
 	let run = [];
@@ -545,7 +550,9 @@ function groupMessages(msgs, revealIgnored) {
 		}
 		ign = null;
 		if (!s.motd && m.type === "motd") continue;
-		const cond = CONDENSABLE.has(m.type);
+		// modes as in IRCCloud: only ranks (+o, +v…) are condensed or hidden;
+		// channel settings, bans and our own user modes always show
+		const cond = CONDENSABLE.has(m.type) && (m.type !== "mode" || isRankMode(m.text, rankModes));
 		if (cond && s.statusMessages === "hidden") continue;
 		if (cond && s.statusMessages === "condensed" && day(m.time) === day((run[0] || m).time)) {
 			run.push(m);

@@ -367,7 +367,7 @@
 	"Join delay": "Join delay",
 	"joined": "joined",
 	"Joining channels in {seconds} s": "Joining channels in {seconds} s",
-	"Joins, parts, quits, nick and mode changes, kicks.": "Joins, parts, quits, nick and mode changes, kicks.",
+	"Joins, parts, quits, kicks, nick changes, ops and voices. Other mode changes are always shown.": "Joins, parts, quits, kicks, nick changes, ops and voices. Other mode changes are always shown.",
 	"Jump to a channel or query": "Jump to a channel or query",
 	"Jump to latest messages ↓": "Jump to latest messages ↓",
 	"Jump to the bottom": "Jump to the bottom",

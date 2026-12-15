@@ -325,7 +325,7 @@
 	"Join delay": "Atraso de entrada",
 	"joined": "entrou",
 	"Joining channels in {seconds} s": "A entrar nos canais dentro de {seconds} s",
-	"Joins, parts, quits, nick and mode changes, kicks.": "Entradas, saídas, desconexões, mudanças de nick e de modo, expulsões.",
+	"Joins, parts, quits, kicks, nick changes, ops and voices. Other mode changes are always shown.": "Entradas, saídas, desconexões, expulsões, mudanças de nick, ops e voices. As outras mudanças de modos são sempre mostradas.",
 	"Jump to a channel or query": "Ir para um canal ou conversa privada",
 	"Jump to latest messages ↓": "Ir para as mensagens mais recentes ↓",
 	"Jump to the bottom": "Ir para o fim",

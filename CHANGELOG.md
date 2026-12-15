@@ -9,6 +9,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- Mode changes: only ops, voices and other ranks are condensed or hidden with the status messages. Channel settings, bans and your own user modes always show (IRCCloud style).
 - Your own away/back lines in the server tab are condensed or hidden with the other status messages, and no longer bring up the "New messages" line.
 - Dates are shown as 2026-12-14 (and 2026-12-14 18:00:00 with a time) in every language, instead of the browser's locale format (12/14/2026 in English). Topic and WHOIS sign-on dates too.
 - Guest idents now differ per network (the network's host is hashed in too), so a guest can't be followed across networks that cloak hosts; bans on one network still work.

@@ -277,7 +277,7 @@ function Appearance() {
 			<Toggle k="media" label={t("Auto-expand media")} desc={t("Automatically show inline previews for images, videos and audio")} />
 			<Toggle k="links" label={t("Auto-expand websites")} desc={t("Automatically show previews for web pages and text files; otherwise a toggle is shown")} />
 			<h2>{t("Status messages")}</h2>
-			<p class="setting-desc">{t("Joins, parts, quits, nick and mode changes, kicks.")}</p>
+			<p class="setting-desc">{t("Joins, parts, quits, kicks, nick changes, ops and voices. Other mode changes are always shown.")}</p>
 			<div class="segmented">
 				{[["shown", t("Show all")], ["condensed", t("Condense")], ["hidden", t("Hide")]].map(([v, l]) => (
 					<button key={v} class={s.statusMessages === v ? "selected" : ""} onClick={() => setSetting("statusMessages", v)}>{l}</button>
