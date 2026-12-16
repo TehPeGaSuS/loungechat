@@ -839,6 +839,30 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 					ev = &core.Event{Type: "admin_uploads", AdminUploads: list}
 				}
 			}
+		case "purge_preview", "purge": // delete old history: Limit days, Text db|text|both, Admin = every account
+			if m.Admin {
+				if a, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !a.Admin { // fresh, like adminOp
+					opErr = errors.New(i18n.T("admins only"))
+					break
+				}
+			}
+			// can take a while: don't hold up this connection's other messages,
+			// and finish even if the tab is closed
+			go func(m clientMsg) {
+				pctx := context.WithoutCancel(ctx)
+				if m.Type == "purge_preview" {
+					pctx = ctx
+				}
+				ev := core.Event{Type: "purge"}
+				p, err := us.Purge(pctx, m.Limit, m.Text, m.Admin, m.Type == "purge")
+				if ev.Purge = p; err != nil {
+					ev = core.Event{Type: "error", Error: err.Error(), Re: m.Type}
+				}
+				select {
+				case send <- ev:
+				case <-ctx.Done():
+				}
+			}(m)
 		case "uploads", "upload_delete":
 			if s.up == nil {
 				opErr = errors.New(i18n.T("uploads are disabled"))

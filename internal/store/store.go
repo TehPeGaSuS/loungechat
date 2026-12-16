@@ -1515,10 +1515,10 @@ func (s *Store) DeletePushSub(ctx context.Context, userID int64, endpoint string
 	return err
 }
 
-// eachPrunable calls f for every buffer with lines that may go when the
+// eachPrunable calls f for every buffer (of one user, or all: 0) with lines that may go when the
 // newest keep lines are kept; only ids up to limit may be deleted.
-func (s *Store) eachPrunable(ctx context.Context, keep int, f func(buffer, limit int64) error) error {
-	rows, err := s.query(ctx, `SELECT id FROM buffers`)
+func (s *Store) eachPrunable(ctx context.Context, userID int64, keep int, f func(buffer, limit int64) error) error {
+	rows, err := s.query(ctx, `SELECT b.id FROM buffers b JOIN networks n ON n.id = b.network_id WHERE ? = 0 OR n.user_id = ?`, userID, userID)
 	if err != nil {
 		return err
 	}
@@ -1553,12 +1553,12 @@ func (s *Store) eachPrunable(ctx context.Context, keep int, f func(buffer, limit
 	return nil
 }
 
-// PruneMessages deletes lines older than cutoff (unix ms), keeping the newest
+// PruneMessages deletes lines of one user (0 = all) older than cutoff (unix ms), keeping the newest
 // keep lines of every buffer. Deletes in batches so the database isn't
 // locked for long. Returns how many lines went.
-func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int64, error) {
+func (s *Store) PruneMessages(ctx context.Context, userID, cutoff int64, keep int) (int64, error) {
 	var total int64
-	err := s.eachPrunable(ctx, keep, func(b, limit int64) error {
+	err := s.eachPrunable(ctx, userID, keep, func(b, limit int64) error {
 		for {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -1580,11 +1580,12 @@ func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int6
 
 // CountPrunable is what PruneMessages would delete: how many lines, out of
 // how many, and the size of their text in bytes.
-func (s *Store) CountPrunable(ctx context.Context, cutoff int64, keep int) (lines, all, size int64, err error) {
-	if err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages`).Scan(&all); err != nil {
+func (s *Store) CountPrunable(ctx context.Context, userID, cutoff int64, keep int) (lines, all, size int64, err error) {
+	if err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages WHERE ? = 0 OR buffer_id IN (
+		SELECT b.id FROM buffers b JOIN networks n ON n.id = b.network_id WHERE n.user_id = ?)`, userID, userID).Scan(&all); err != nil {
 		return
 	}
-	err = s.eachPrunable(ctx, keep, func(b, limit int64) error {
+	err = s.eachPrunable(ctx, userID, keep, func(b, limit int64) error {
 		var n, sz int64
 		err := s.queryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(octet_length(text) + octet_length(nick)), 0)
 			FROM messages WHERE buffer_id = ? AND id <= ? AND time < ?`, b, limit, cutoff).Scan(&n, &sz)

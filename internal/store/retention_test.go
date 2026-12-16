@@ -41,11 +41,11 @@ func TestPruneMessages(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		s.AddMessage(ctx, &Message{BufferID: quiet.ID, Time: now - 10*day, Type: "message", Nick: "x", Text: "old"})
 	}
-	wouldGo, all, size, err := s.CountPrunable(ctx, now-7*day, 20)
+	wouldGo, all, size, err := s.CountPrunable(ctx, 0, now-7*day, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	removed, err := s.PruneMessages(ctx, now-7*day, 20)
+	removed, err := s.PruneMessages(ctx, 0, now-7*day, 20)
 	if wouldGo != removed || all <= wouldGo || size <= 0 {
 		t.Errorf("preview said %d of %d lines, %d bytes; %d removed", wouldGo, all, size, removed)
 	}
@@ -64,7 +64,7 @@ func TestPruneMessages(t *testing.T) {
 		t.Fatalf("quiet: %d left, want 3 (under keep_lines)", got)
 	}
 	// keep=0: everything old goes
-	removed, _ = s.PruneMessages(ctx, now-7*day, 0)
+	removed, _ = s.PruneMessages(ctx, 0, now-7*day, 0)
 	if count(busy.ID) != 10 || count(quiet.ID) != 0 || removed != 13 {
 		t.Fatalf("keep=0: busy %d quiet %d removed %d", count(busy.ID), count(quiet.ID), removed)
 	}

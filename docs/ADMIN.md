@@ -179,7 +179,11 @@ loungechat purge 90d text -yes      # the plain-text logs instead
 loungechat purge 90d both -yes      # both
 ```
 
-It covers every account. Run it from LoungeChat's own directory, as its user
+In the web interface it's **Settings → Account → Delete old history**: users
+delete their own history (including their text logs), and admins can also
+pick every account.
+
+The command covers every account. Run it from LoungeChat's own directory, as its user
 and with its `-config`, like the commands above. In the database, the newest
 `keep_lines` of every channel and query stay whatever their age. Text logs
 are deleted a whole day at a time.

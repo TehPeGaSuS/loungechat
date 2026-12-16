@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- Settings → Account → Delete old history: everyone can delete their own history older than a number of days, after seeing how much that is. Admins can also do it for every account. If there are text logs, choose the database, the text logs or both.
 - New command `loungechat purge <age> [db|text|both] [-yes]`: deletes history older than e.g. `90d` from the database, the text logs, or both. Without `-yes` it only shows how much would go.
 - "List banned users" and /banlist open a window with each ban, who set it and when, or "No bans in effect." (IRCCloud style), instead of printing to the server tab. Half-ops and up get an Unban button.
 - Compact layout: the nick column is wider (it fits about 16 characters, and grows with the font size). Settings → Appearance: "Nick position" (Column, or Inline: the text follows the nick, IRCCloud style), "Nick width" (10, 16, 20 or 30 characters) and "Line spacing" (Normal or Relaxed).

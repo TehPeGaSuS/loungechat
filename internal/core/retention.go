@@ -41,7 +41,7 @@ func (m *Manager) retentionPass(ctx context.Context, avatarDir string) {
 	if r.Messages.Duration > 0 {
 		cut := time.Now().Add(-r.Messages.Duration).UnixMilli()
 		start := time.Now()
-		n, err := m.store.PruneMessages(ctx, cut, max(r.KeepLines, 0))
+		n, err := m.store.PruneMessages(ctx, 0, cut, max(r.KeepLines, 0))
 		if err != nil && ctx.Err() == nil {
 			log.Printf("retention: messages: %v", err)
 		}

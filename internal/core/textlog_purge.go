@@ -13,12 +13,17 @@ type TextLogFile struct {
 	Size int64
 }
 
-// OldTextLogs lists the text logs in dir whose whole day is before cutoff.
+// OldTextLogs lists the text logs in dir whose whole day is before cutoff,
+// of one account ("" = all).
 // Only <account>/<network>/<buffer>/YYYY-MM-DD.log counts: anything else in
 // there isn't ours. Symlinks aren't followed.
-func OldTextLogs(dir string, cutoff time.Time) ([]TextLogFile, error) {
+func OldTextLogs(dir, account string, cutoff time.Time) ([]TextLogFile, error) {
 	var out []TextLogFile
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	root := dir
+	if account != "" {
+		root = filepath.Join(dir, pathPart(account))
+	}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

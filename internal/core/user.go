@@ -56,6 +56,7 @@ type Event struct {
 	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
+	Purge     *PurgeInfo            `json:"purge,omitempty"`  // purge: preview or result of deleting old history
 	Bans      *BanList              `json:"bans,omitempty"`   // bans: the reply to /banlist
 	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
 	Remove    bool                  `json:"remove,omitempty"` // react: taken back
@@ -664,6 +665,7 @@ type Manager struct {
 	guestTry            atomic.Uint32           // rotates server addresses for GuestRelay
 	guestSecret         []byte                  // see guestKey
 	textlog             atomic.Pointer[textLog] // [logs] text (nil = off; swapped on reload)
+	purging             atomic.Bool             // a web purge is deleting (one at a time)
 	lst                 listenerRun             // the IRC listener (restarted on reload)
 	live                sync.Map                // "server\x00folded nick" → user id, for every connected network
 

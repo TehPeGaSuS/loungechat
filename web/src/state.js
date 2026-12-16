@@ -10,6 +10,7 @@ import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads, myUploads, allUploads } from "./uploadhosts.jsx";
+import { onPurge, purging, purgeMsg } from "./purge.jsx";
 import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -435,6 +436,9 @@ function handle(ev) {
 		case "admin_uploads":
 			allUploads.value = ev.adminUploads || [];
 			break;
+		case "purge":
+			onPurge(ev.purge);
+			break;
 		case "uploads":
 			myUploads.value = { list: ev.uploads || [], used: ev.uploadUsed || 0, quota: ev.uploadQuota || 0 };
 			break;
@@ -472,6 +476,7 @@ function handle(ev) {
 				break;
 			}
 			if (ev.re === "around") jumpTarget.value = null;
+			if (ev.re === "purge" || ev.re === "purge_preview") { purging.value = false; purgeMsg.value = { error: text }; break; }
 			if (/password/i.test(ev.error) && !ev.bufferId) { accountMsg.value = { error: text }; break; }
 			lastError.value = text;
 			setTimeout(() => lastError.value === text && (lastError.value = ""), 6000);

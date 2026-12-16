@@ -19,11 +19,11 @@ func TestOldTextLogs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := OldTextLogs(dir, time.Date(2026, 1, 2, 12, 0, 0, 0, time.Local))
+	got, err := OldTextLogs(dir, "", time.Date(2026, 1, 2, 12, 0, 0, 0, time.Local))
 	if err != nil || len(got) != 1 || got[0].Path != filepath.Join(dir, "a/net/#c/2026-01-01.log") || got[0].Size != 5 {
 		t.Errorf("got %+v, %v", got, err)
 	}
-	if _, err := OldTextLogs(filepath.Join(dir, "nope"), time.Now()); !os.IsNotExist(err) {
+	if _, err := OldTextLogs(filepath.Join(dir, "nope"), "", time.Now()); !os.IsNotExist(err) {
 		t.Errorf("missing dir: %v", err)
 	}
 }

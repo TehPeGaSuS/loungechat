@@ -47,7 +47,7 @@ func purge(cfg *config.Config, st *store.Store, args []string) {
 	var found int64
 
 	if what != "text" {
-		n, all, size, err := st.CountPrunable(ctx, cut.UnixMilli(), keep)
+		n, all, size, err := st.CountPrunable(ctx, 0, cut.UnixMilli(), keep)
 		if err != nil {
 			log.Fatalf("purge: database: %v", err)
 		}
@@ -64,7 +64,7 @@ func purge(cfg *config.Config, st *store.Store, args []string) {
 		if abs, aerr := filepath.Abs(dir); aerr == nil {
 			dir = abs
 		}
-		files, err = core.OldTextLogs(dir, cut)
+		files, err = core.OldTextLogs(dir, "", cut)
 		if errors.Is(err, fs.ErrNotExist) {
 			fmt.Printf("  text logs: no directory %s\n", dir)
 		} else if err != nil {
@@ -88,7 +88,7 @@ func purge(cfg *config.Config, st *store.Store, args []string) {
 	}
 
 	if what != "text" {
-		n, err := st.PruneMessages(ctx, cut.UnixMilli(), keep)
+		n, err := st.PruneMessages(ctx, 0, cut.UnixMilli(), keep)
 		if err != nil {
 			log.Fatalf("purge: database: %v (%d messages deleted before that)", err, n)
 		}
