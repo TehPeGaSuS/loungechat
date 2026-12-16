@@ -286,7 +286,8 @@ The same job forgets third-party uploads whose expiry has passed and removes
 avatar files no user uses any more. Files uploaded to this server expire with
 `uploads.ttl`. Deleting is done in small batches; SQLite doesn't shrink the
 file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat
-stopped) after a big first cleanup if you want the space back.
+stopped) after a big first cleanup if you want the space back. To clean up
+once, or preview an age first, use [`loungechat purge`](ADMIN.md#deleting-old-history).
 
 ## `[logs]`
 
@@ -309,8 +310,8 @@ disconnected) go into the file of their own day, after what's already there.
 
 The logs are write-only: scrollback and search still come from the database,
 and `[retention]` doesn't touch them. They're readable only by LoungeChat's
-OS user (`0700` directories, `0600` files); rotate or prune them with your
-own tools if you need to.
+OS user (`0700` directories, `0600` files). To delete old ones, use
+[`loungechat purge`](ADMIN.md#deleting-old-history).
 
 ## `[previews]`
 

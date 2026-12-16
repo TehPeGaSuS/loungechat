@@ -60,6 +60,7 @@ loungechat [-config file] <command>
   passwd <name>                  change a user's password
   admin <name> on|off            grant or revoke admin rights
   setip <name> <addr|-> [network]  pin a user's (or one network's) outgoing address
+  purge <age> [db|text|both] [-yes]  delete history older than e.g. 90d (only a preview without -yes)
 ```
 
 `-config` defaults to `config.toml` in the working directory; a missing file

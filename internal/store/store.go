@@ -1515,25 +1515,26 @@ func (s *Store) DeletePushSub(ctx context.Context, userID int64, endpoint string
 	return err
 }
 
-// PruneMessages deletes lines older than cutoff (unix ms), keeping the newest
-// keep lines of every buffer. Deletes in batches so the database isn't
-// locked for long. Returns how many lines went.
-func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int64, error) {
+// eachPrunable calls f for every buffer with lines that may go when the
+// newest keep lines are kept; only ids up to limit may be deleted.
+func (s *Store) eachPrunable(ctx context.Context, keep int, f func(buffer, limit int64) error) error {
 	rows, err := s.query(ctx, `SELECT id FROM buffers`)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	var bufs []int64
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return 0, err
+			return err
 		}
 		bufs = append(bufs, id)
 	}
 	rows.Close()
-	var total int64
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	for _, b := range bufs {
 		// newest line that may go: the (keep+1)th newest
 		var limit int64 = 1 << 62
@@ -1542,26 +1543,55 @@ func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int6
 			if err == sql.ErrNoRows {
 				continue // fewer than keep lines
 			} else if err != nil {
-				return total, err
+				return err
 			}
 		}
+		if err := f(b, limit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// PruneMessages deletes lines older than cutoff (unix ms), keeping the newest
+// keep lines of every buffer. Deletes in batches so the database isn't
+// locked for long. Returns how many lines went.
+func (s *Store) PruneMessages(ctx context.Context, cutoff int64, keep int) (int64, error) {
+	var total int64
+	err := s.eachPrunable(ctx, keep, func(b, limit int64) error {
 		for {
 			if err := ctx.Err(); err != nil {
-				return total, err
+				return err
 			}
 			res, err := s.exec(ctx, `DELETE FROM messages WHERE id IN (
 				SELECT id FROM messages WHERE buffer_id = ? AND id <= ? AND time < ? LIMIT 2000)`, b, limit, cutoff)
 			if err != nil {
-				return total, err
+				return err
 			}
 			n, _ := res.RowsAffected()
 			total += n
 			if n < 2000 {
-				break
+				return nil
 			}
 		}
+	})
+	return total, err
+}
+
+// CountPrunable is what PruneMessages would delete: how many lines, out of
+// how many, and the size of their text in bytes.
+func (s *Store) CountPrunable(ctx context.Context, cutoff int64, keep int) (lines, all, size int64, err error) {
+	if err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages`).Scan(&all); err != nil {
+		return
 	}
-	return total, nil
+	err = s.eachPrunable(ctx, keep, func(b, limit int64) error {
+		var n, sz int64
+		err := s.queryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(octet_length(text) + octet_length(nick)), 0)
+			FROM messages WHERE buffer_id = ? AND id <= ? AND time < ?`, b, limit, cutoff).Scan(&n, &sz)
+		lines, size = lines+n, size+sz
+		return err
+	})
+	return
 }
 
 // PruneRemoteUploads forgets third-party uploads whose expiry has passed.

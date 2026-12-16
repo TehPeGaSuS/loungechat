@@ -166,6 +166,28 @@ They see the files they sent elsewhere, with Delete where the host allows
 it. If a host fails, the file is stored here instead (`fallback = true`),
 within this server's limits.
 
+## Deleting old history
+
+`[retention]` in [CONFIG.md](CONFIG.md#retention) deletes old history on a
+schedule. To do it once, or to see how much an age would free before you
+choose one, use `purge` (the server may be running):
+
+```sh
+loungechat purge 90d                # only shows what would go
+loungechat purge 90d -yes           # deletes it from the database, for good
+loungechat purge 90d text -yes      # the plain-text logs instead
+loungechat purge 90d both -yes      # both
+```
+
+It covers every account. Run it from LoungeChat's own directory, as its user
+and with its `-config`, like the commands above. In the database, the newest
+`keep_lines` of every channel and query stay whatever their age. Text logs
+are deleted a whole day at a time.
+
+On networks that keep their own history (`CHATHISTORY`), scrolling to the top
+of a channel can fetch deleted lines again if they're newer than
+`retention.messages`. If you settle on the shorter age, set it there too.
+
 ## Avatars
 
 Users upload their own picture in **Settings → Account**. LoungeChat crops

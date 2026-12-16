@@ -41,7 +41,14 @@ func TestPruneMessages(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		s.AddMessage(ctx, &Message{BufferID: quiet.ID, Time: now - 10*day, Type: "message", Nick: "x", Text: "old"})
 	}
+	wouldGo, all, size, err := s.CountPrunable(ctx, now-7*day, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
 	removed, err := s.PruneMessages(ctx, now-7*day, 20)
+	if wouldGo != removed || all <= wouldGo || size <= 0 {
+		t.Errorf("preview said %d of %d lines, %d bytes; %d removed", wouldGo, all, size, removed)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

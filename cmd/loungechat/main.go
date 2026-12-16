@@ -40,6 +40,10 @@ commands:
   setip <name> <addr|-> [network]
                         pin a user's (or one of their networks') outgoing
                         address; "-" clears it. Admin only: users can't change it.
+  purge <age> [db|text|both] [-yes]
+                        delete history older than age (e.g. 90d, 12h) from the
+                        database (default), the text logs, or both. Without
+                        -yes it only shows what would go.
 `)
 	os.Exit(2)
 }
@@ -134,6 +138,8 @@ func main() {
 			log.Fatalf("setip: %v", err)
 		}
 		fmt.Println("saved; takes effect on the next (re)connect after restarting loungechat")
+	case "purge":
+		purge(cfg, st, args[1:])
 	default:
 		usage()
 	}
