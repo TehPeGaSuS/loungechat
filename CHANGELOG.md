@@ -12,6 +12,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- Switching channels keeps your place: a channel left scrolled up opens at the same line again, with the button to jump to the bottom, instead of always at the newest message (IRCCloud style).
 - User list grouped by rank: the whole group is coloured, with a stripe down its left edge, instead of only its title. Nicks in the list are plain, and muted when away, instead of each having its own colour (IRCCloud style).
 - Desktop and push notifications always name the network: "nick in #channel (Network)". Before, only push did, and only with more than one network.
 - Mode changes: only ops, voices and other ranks are condensed or hidden with the status messages. Channel settings, bans and your own user modes always show (IRCCloud style).

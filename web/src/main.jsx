@@ -288,6 +288,23 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 	);
 }
 
+// Where each buffer was left scrolled up: its top visible line and that
+// line's offset. Kept in this tab until the page reloads.
+const spots = new Map(); // bufferId -> {id, top}
+const spotOf = (el) => {
+	const top = el.getBoundingClientRect().top;
+	for (const x of el.querySelectorAll("[data-id]")) {
+		const b = x.getBoundingClientRect();
+		if (b.height && b.bottom > top) return { id: x.dataset.id, top: b.top - top };
+	}
+	return null;
+};
+// Keep a line in view: at its offset from the top, or centred.
+const follow = (el, p) => {
+	if (p.top === undefined) p.el.scrollIntoView({ block: "center" });
+	else el.scrollTop += p.el.getBoundingClientRect().top - el.getBoundingClientRect().top - p.top;
+};
+
 function Messages({ bufferId, net, buf }) {
 	lineNet = net;
 	linkTypes.v = net?.chanTypes || "#&";
@@ -302,12 +319,33 @@ function Messages({ bufferId, net, buf }) {
 	const anchor = useRef(null); // the line at the top while older history loads
 	const inner = useRef();
 	const [away, setAway] = useState(false); // scrolled up from the bottom
-	useEffect(() => setAway(false), [bufferId]);
-	const pinLine = useRef(null); // {el, until}: keep a jumped-to line in view while content loads
+	const isFar = () => { const el = ref.current; return !!el && !stick.current && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2; };
+	useEffect(() => setAway(isFar()), [bufferId]);
+	const pinLine = useRef(null); // {el, until, top?}: keep a jumped-to line in view while content loads
+	const restore = useRef(null); // the spot to go back to, once its line is there
 	const lastUser = useRef(0); // last wheel/touch/key/pointer on the list
 	const h = getHistory(bufferId);
 
-	useLayoutEffect(() => { stick.current = true; }, [bufferId]);
+	// Leaving a buffer scrolled up: remember the spot as soon as another one
+	// is chosen, while the page still shows this one at its usual width.
+	const shownBuf = useRef(bufferId);
+	const saveSpot = () => {
+		const id = shownBuf.current, el = ref.current;
+		if (restore.current) return; // left before its lines came: keep the old spot
+		const spot = el && (!stick.current || getHistory(id).detached) ? spotOf(el) : null;
+		if (spot) spots.set(id, spot); else spots.delete(id);
+	};
+	useLayoutEffect(() => {
+		shownBuf.current = bufferId;
+		restore.current = jumpTarget.value?.bufferId === bufferId ? null : spots.get(bufferId) || null;
+		stick.current = !restore.current;
+		pinLine.current = anchor.current = null;
+		prevHeight.current = 0;
+	}, [bufferId]);
+	useLayoutEffect(() => {
+		const stop = activeId.subscribe((id) => { if (id !== shownBuf.current) saveSpot(); });
+		return () => { stop(); if (activeId.value === shownBuf.current) saveSpot(); };
+	}, []);
 	useEffect(() => {
 		onPreviewLoad = () => requestAnimationFrame(() => { const el = ref.current; if (el && stick.current) el.scrollTop = el.scrollHeight; });
 		return () => (onPreviewLoad = null);
@@ -320,7 +358,7 @@ function Messages({ bufferId, net, buf }) {
 		let alive = true;
 		const pin = () => {
 			const t = pinLine.current;
-			if (t && Date.now() < t.until && t.el.isConnected) t.el.scrollIntoView({ block: "center" });
+			if (t && Date.now() < t.until && t.el.isConnected) follow(el, t);
 			else if (stick.current) el.scrollTop = el.scrollHeight;
 		};
 		// the user taking over ends following a jumped-to line
@@ -400,7 +438,7 @@ function Messages({ bufferId, net, buf }) {
 		if (jt && jt.bufferId === bufferId) {
 			const line = el.querySelector(`[data-id="${jt.msgId}"]`);
 			if (line) {
-				jumpTarget.value = null;
+				jumpTarget.value = restore.current = null;
 				stick.current = false;
 				line.scrollIntoView({ block: "center" });
 				pinLine.current = { el: line, until: Date.now() + 4000 }; // images loading above keep it centred
@@ -411,8 +449,15 @@ function Messages({ bufferId, net, buf }) {
 			}
 			jumpTarget.value = null; // not shown (e.g. hidden as ignored): don't jump later
 		}
+		const spot = restore.current;
+		if (spot && h.loaded) {
+			restore.current = null;
+			const line = el.querySelector(`[data-id="${spot.id}"]`);
+			if (line) pinLine.current = { el: line, top: spot.top, until: Date.now() + 4000 };
+			else stick.current = true; // no longer loaded: open at the newest line
+		}
 		const pl = pinLine.current;
-		if (pl && Date.now() < pl.until && pl.el.isConnected) { pl.el.scrollIntoView({ block: "center" }); prevHeight.current = el.scrollHeight; return; }
+		if (pl && Date.now() < pl.until && pl.el.isConnected) { follow(el, pl); prevHeight.current = el.scrollHeight; return; }
 		const an = anchor.current;
 		if (stick.current) el.scrollTop = el.scrollHeight;
 		else if (an && an.el.isConnected) { // older lines came in above: keep the same line where it was
