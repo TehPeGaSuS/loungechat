@@ -1760,8 +1760,12 @@ func (n *NetConn) runPerform(text string) {
 }
 
 // topicAsk marks the channel's next topic reply as wanted. Caller holds n.mu.
-// to is the tab that asked; the reply is shown there.
+// to is the tab that asked; the reply is shown there, or in the server
+// tab for a channel we are not in.
 func (n *NetConn) topicAsk(name string, to *bufState) {
+	if c := n.buffers[fold(name)]; c == nil || !c.Joined { // not in it: the server tab
+		to = n.buffers["*"]
+	}
 	n.topicQ[fold(name)] = true
 	n.topicTo[fold(name)] = to
 }

@@ -714,7 +714,7 @@ class Guest {
 				let ch = here, txt = args;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; txt = args.slice(a[0].length).trim(); } // /topic #chan [text]
 				if (!ch) return;
-				if (!txt) this.topicTo.set(fold(ch), b);
+				if (!txt) this.topicTo.set(fold(ch), this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*")); // not in it: the server tab
 				this.raw(txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
 				return;
 			}
