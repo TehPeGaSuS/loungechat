@@ -105,6 +105,8 @@ type NetConn struct {
 	away        map[string]bool      // folded nicks known to be away (WHOX G flag, away-notify)
 	topicSeen   map[string]string    // last topic shown per channel (folded name)
 	topicQ      map[string]bool      // channels whose next 332/333 should be shown
+	namesTo     map[string]*bufState // where an asked-for /names reply goes
+	namesList   map[string][]string  // its entries so far, until 366
 	topicTo     map[string]*bufState // where an asked-for topic reply goes (the tab /topic was typed in)
 	wantNick    string               // nick asked for with /nick; saved as the network's nick once the server confirms it
 	pmReplied   map[string]bool      // PM blocker auto-reply sent, by folded nick
@@ -139,7 +141,7 @@ func (n *NetConn) isChannel(name string) bool {
 
 func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
 	n := &NetConn{u: u, cfg: cfg, pos: cfg.Position, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
-		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}, topicTo: map[string]*bufState{}}
+		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}, topicTo: map[string]*bufState{}, namesTo: map[string]*bufState{}, namesList: map[string][]string{}}
 	n.setEnc(cfg.Encoding, cfg.EncodeOut)
 	for _, b := range bufs {
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
@@ -1321,6 +1323,12 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Param(1) + " " + m.Trailing()})
 		}
 	case "353":
+		if k := fold(m.Param(2)); n.namesTo[k] != nil {
+			if b := n.buffers[k]; b != nil && b.Joined && n.namesList[k] == nil { // /names: rebuild the list from scratch
+				b.Users = map[string]*chanUser{}
+			}
+			n.namesList[k] = append(n.namesList[k], strings.Fields(m.Trailing())...)
+		}
 		if b := n.buffers[fold(m.Param(2))]; b != nil {
 			for _, entry := range strings.Fields(m.Trailing()) {
 				p, nickHost := n.splitPrefix(entry)
@@ -1333,6 +1341,17 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 		}
 	case "366":
+		if k := fold(m.Param(1)); n.namesTo[k] != nil {
+			list := n.namesList[k]
+			for i, e := range list { // drop the user@host of userhost-in-names
+				list[i], _, _ = strings.Cut(e, "!")
+			}
+			nm := msgL("status", "Users on {channel} ({count}): {nicks}", "channel", m.Param(1), "count", strconv.Itoa(len(list)), "nicks", strings.Join(list, " "))
+			nm.Time = t
+			n.addMsg(n.namesTo[k], nm)
+			delete(n.namesTo, k)
+			delete(n.namesList, k)
+		}
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			n.sendUsers(b)
 			n.requestGap(b)

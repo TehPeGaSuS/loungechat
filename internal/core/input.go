@@ -229,6 +229,68 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return err
 		}
 		return n.send("KICK " + b.Name + " " + first + " :" + rest)
+	case "ban", "unban", "kickban", "kb":
+		ch := b.Name
+		if n.isChannel(first) { // /ban #chan nick
+			ch = first
+			first, rest, _ = strings.Cut(rest, " ")
+		} else if b.Kind != "channel" {
+			return fmt.Errorf("/%s needs a channel", cmd)
+		}
+		if first == "" {
+			if cmd == "ban" { // the ban list window, like /banlist
+				n.askBans(ch, b.ID)
+				return n.send("MODE " + ch + " +b")
+			}
+			return fmt.Errorf("usage: /%s [#channel] <nick|mask>", cmd)
+		}
+		mask := first
+		if !strings.ContainsAny(first, "!@*?:~$") { // a nick: *!*@host when known
+			mask = n.suggestMask(first)
+		}
+		switch cmd {
+		case "unban":
+			return n.send("MODE " + ch + " -b " + mask)
+		case "ban":
+			return n.send("MODE " + ch + " +b " + mask)
+		}
+		if err := n.send("MODE " + ch + " +b " + mask); err != nil {
+			return err
+		}
+		return n.send("KICK " + ch + " " + first + " :" + rest)
+	case "cycle":
+		ch, msg := b.Name, args
+		if n.isChannel(first) {
+			ch, msg = first, rest
+		} else if b.Kind != "channel" {
+			return fmt.Errorf("/cycle needs a channel")
+		}
+		key := ""
+		n.mu.Lock()
+		if c := n.buffers[fold(ch)]; c != nil && c.ChanKey != "" {
+			key = " " + c.ChanKey
+		}
+		n.mu.Unlock()
+		if err := n.send(n.u.partCmd(ch, msg)); err != nil {
+			return err
+		}
+		return n.send("JOIN " + ch + key)
+	case "names":
+		ch := b.Name
+		if n.isChannel(first) {
+			ch = first
+		} else if b.Kind != "channel" {
+			return fmt.Errorf("usage: /names <#channel>")
+		}
+		n.mu.Lock()
+		to := b
+		if c := n.buffers[fold(ch)]; c == nil || !c.Joined { // not in it: the server tab
+			to = n.buffers["*"]
+		}
+		n.namesTo[fold(ch)] = to
+		delete(n.namesList, fold(ch))
+		n.mu.Unlock()
+		return n.send("NAMES " + ch)
 	case "mode":
 		if args == "" || (!n.isChannel(first) && first != n.nick && b.Kind == "channel") {
 			args = strings.TrimSpace(b.Name + " " + args)

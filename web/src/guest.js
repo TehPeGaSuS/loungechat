@@ -64,6 +64,7 @@ class Guest {
 		this.prefixSym = "@+";
 		this.chanTypes = "#&";
 		this.buffers = new Map(); // folded name -> buffer
+		this.namesTo = new Map(); // folded channel -> { to: tab /names was typed in, list }
 		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
 		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
 		this.hosts = new Map();
@@ -466,9 +467,20 @@ class Guest {
 				this.add(b || this.buffers.get("*"), { time: ts, type: "status", text: b ? t("Channel URL: {url}", { url: last }) : p(1) + " " + last });
 				return;
 			}
-			case "329": case "366": return;
+			case "329": return;
+			case "366": {
+				const req = this.namesTo.get(fold(p(1)));
+				if (!req) return;
+				this.namesTo.delete(fold(p(1)));
+				this.add(req.to, { time: ts, type: "status", text: t("Users on {channel} ({count}): {nicks}", { channel: p(1), count: req.list.length, nicks: req.list.join(" ") }) });
+				return;
+			}
 			case "353": {
-				const b = this.buffers.get(fold(p(2)));
+				const b = this.buffers.get(fold(p(2))), req = this.namesTo.get(fold(p(2)));
+				if (req) {
+					if (b?.joined && !req.list.length) this.users.set(b.id, new Map()); // /names: rebuild the list from scratch
+					req.list.push(...last.split(" ").filter(Boolean).map((e) => e.split("!")[0]));
+				}
 				if (!b) return;
 				const u = this.users.get(b.id);
 				for (const e of last.split(" ").filter(Boolean)) {
@@ -723,6 +735,31 @@ class Guest {
 				if (!here || !a.length) return;
 				const c = { op: "+o", deop: "-o", voice: "+v", devoice: "-v" }[cmd];
 				this.raw(`MODE ${here} ${c[0]}${c[1].repeat(a.length)} ${a.join(" ")}`);
+				return;
+			}
+			case "names": {
+				const ch = a[0] && this.isChannel(a[0]) ? a[0] : b.kind === "channel" ? here : "";
+				if (!ch) return;
+				this.namesTo.set(fold(ch), { to: this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*"), list: [] });
+				this.raw("NAMES " + ch);
+				return;
+			}
+			case "cycle": {
+				let ch = here, why = args;
+				if (a[0] && this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); } else if (b.kind !== "channel") return;
+				why ||= settings.value.partMessage?.trim();
+				this.raw(`PART ${ch}${why ? " :" + why : ""}`);
+				this.raw("JOIN " + ch);
+				return;
+			}
+			case "ban": case "unban": case "kickban": case "kb": {
+				let ch = here, w = a;
+				if (a[0] && this.isChannel(a[0])) { ch = a[0]; w = a.slice(1); } else if (b.kind !== "channel") return;
+				if (!w[0]) { if (cmd === "ban") { this.bansTo = { key: fold(ch), buf: b, at: Date.now(), bans: [] }; this.raw(`MODE ${ch} +b`); } return; } // the ban list window
+				const uh = this.hosts.get(fold(w[0]));
+				const mask = /[!@*?:~$]/.test(w[0]) ? w[0] : uh ? "*!*@" + uh.split("@")[1] : w[0] + "!*@*"; // a nick: *!*@host when known
+				this.raw(`MODE ${ch} ${cmd === "unban" ? "-b" : "+b"} ${mask}`);
+				if (cmd === "kickban" || cmd === "kb") this.raw(`KICK ${ch} ${w[0]} :${w.slice(1).join(" ")}`);
 				return;
 			}
 			case "kick": if (here && a[0]) this.raw(`KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;

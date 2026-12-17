@@ -1,4 +1,10 @@
 {
+	"Ban someone (*!*@host when known); without a nick, list the bans": "Banir alguém (*!*@host quando conhecido); sem nick, lista os bans",
+	"Remove a ban": "Remover um ban",
+	"Ban, then kick": "Banir e expulsar",
+	"Leave and rejoin the channel": "Sair e voltar a entrar no canal",
+	"List the users in a channel": "Listar os utilizadores de um canal",
+	"Users on {channel} ({count}): {nicks}": "Utilizadores em {channel} ({count}): {nicks}",
 	"Topic of {channel}: {topic}": "Tópico de {channel}: {topic}",
 	"Delete old history": "Eliminar histórico antigo",
 	"Older than (days)": "Mais antigo do que (dias)",
