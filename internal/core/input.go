@@ -207,7 +207,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		if args == "" {
 			n.mu.Lock()
-			n.topicAsk(name)
+			n.topicAsk(name, b)
 			n.mu.Unlock()
 			return n.send("TOPIC " + name)
 		}
@@ -341,7 +341,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		if f := strings.Fields(args); len(f) == 2 && strings.EqualFold(f[0], "TOPIC") { // a topic query: show the reply
 			n.mu.Lock()
-			n.topicAsk(f[1])
+			n.topicAsk(f[1], b)
 			n.mu.Unlock()
 		}
 		return n.send(args)

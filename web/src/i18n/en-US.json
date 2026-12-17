@@ -780,6 +780,7 @@
 	"Too many connections from your address. Close another guest chat and try again.": "Too many connections from your address. Close another guest chat and try again.",
 	"Too many failed logins, try again later.": "Too many failed logins, try again later.",
 	"Too many requests at once, try again shortly.": "Too many requests at once, try again shortly.",
+	"Topic of {channel}: {topic}": "Topic of {channel}: {topic}",
 	"Topic set by {nick}": "Topic set by {nick}",
 	"Topic set by {nick} on {date}": "Topic set by {nick} on {date}",
 	"Topic: {topic}": "Topic: {topic}",

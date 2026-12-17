@@ -64,6 +64,7 @@ class Guest {
 		this.prefixSym = "@+";
 		this.chanTypes = "#&";
 		this.buffers = new Map(); // folded name -> buffer
+		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
 		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
 		this.hosts = new Map();
 		this.pics = new Set(); // folded nicks with an avatar from their ident
@@ -438,20 +439,28 @@ class Guest {
 				return;
 			}
 			case "332": {
-				const b = this.buffers.get(fold(p(1)));
+				const b = this.buffers.get(fold(p(1))), to = this.topicTo.get(fold(p(1)));
+				if (to && to !== b) this.add(to, { time: ts, type: "status", text: t("Topic of {channel}: {topic}", { channel: p(1), topic: last }) });
 				if (!b) return;
 				b.topic = last;
 				deliver({ type: "topic", networkId: NET, bufferId: b.id, topic: last });
-				this.add(b, { time: ts, type: "status", text: t("Topic: {topic}", { topic: last }) });
+				if (!to || to === b) this.add(b, { time: ts, type: "status", text: t("Topic: {topic}", { topic: last }) });
 				return;
 			}
 			case "333": {
-				const b = this.buffers.get(fold(p(1)));
+				const to = this.topicTo.get(fold(p(1))), b = to || this.buffers.get(fold(p(1)));
+				this.topicTo.delete(fold(p(1)));
 				const sec = Number(p(3));
 				if (b) this.add(b, { time: ts, type: "status", text: sec ? t("Topic set by {nick} on {date}", { nick: p(2).split("!")[0], date: fmtDateTime(sec * 1000) }) : t("Topic set by {nick}", { nick: p(2).split("!")[0] }) });
 				return;
 			}
-			case "331": { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", text: t("No topic is set") }); return; }
+			case "331": {
+				const c = this.buffers.get(fold(p(1))), to = this.topicTo.get(fold(p(1)));
+				this.topicTo.delete(fold(p(1)));
+				if (to && to !== c) this.add(to, { time: ts, type: "status", text: t("{channel} has no topic", { channel: p(1) }) });
+				else if (c) this.add(c, { time: ts, type: "status", text: t("No topic is set") });
+				return;
+			}
 			case "328": { // RPL_CHANNEL_URL, on join
 				const b = this.buffers.get(fold(p(1)));
 				this.add(b || this.buffers.get("*"), { time: ts, type: "status", text: b ? t("Channel URL: {url}", { url: last }) : p(1) + " " + last });
@@ -705,6 +714,7 @@ class Guest {
 				let ch = here, txt = args;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; txt = args.slice(a[0].length).trim(); } // /topic #chan [text]
 				if (!ch) return;
+				if (!txt) this.topicTo.set(fold(ch), b);
 				this.raw(txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
 				return;
 			}

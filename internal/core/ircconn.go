@@ -82,32 +82,33 @@ type NetConn struct {
 	bansTo       map[string]*banReq  // folded channel → /banlist waiting for its replies
 
 	// authentication / nick upkeep, reset per connection
-	hasCert     bool              // a client certificate went out with the TLS handshake
-	saslMech    string            // EXTERNAL | PLAIN | ""
-	saslPlain   bool              // PLAIN is available as a fallback
-	saslOK      bool              // logged in through SASL
-	nsAlias     string            // services alias in use for IDENTIFY ("NS", then "NICKSERV")
-	monitor     bool              // ISUPPORT MONITOR
-	whox        bool              // ISUPPORT WHOX
-	tagDeny     string            // ISUPPORT CLIENTTAGDENY
-	whoQ        map[string]bool   // folded channels with LoungeChat's own WHO (bot flags) pending
-	keepOff     bool              // keepnick stood down for this connection (forced rename or /nick)
-	active      bool              // started and not stopped: connected, connecting or waiting to reconnect
-	tries       int               // connection attempts, to rotate through the server's addresses
-	lastIP      string            // server address that last sent a welcome ("" = none)
-	lastIPRead  bool              // lastIP loaded from the database
-	connIP      string            // address of the current connection
-	welcomed    bool              // the current connection got 001
-	routes      []*route          // attached clients' queries waiting for replies
-	cloud       map[string]string // folded nick → IRCCloud avatar URL (from the ident)
-	bots        map[string]bool   // folded nicks seen with the IRCv3 bot tag or RPL_WHOISBOT
-	opers       map[string]bool   // folded nicks of IRC operators (WHO "*" flag, RPL_WHOISOPERATOR)
-	away        map[string]bool   // folded nicks known to be away (WHOX G flag, away-notify)
-	topicSeen   map[string]string // last topic shown per channel (folded name)
-	topicQ      map[string]bool   // channels whose next 332/333 should be shown
-	wantNick    string            // nick asked for with /nick; saved as the network's nick once the server confirms it
-	pmReplied   map[string]bool   // PM blocker auto-reply sent, by folded nick
-	pmLastReply time.Time         // last PM blocker auto-reply (global cooldown)
+	hasCert     bool                 // a client certificate went out with the TLS handshake
+	saslMech    string               // EXTERNAL | PLAIN | ""
+	saslPlain   bool                 // PLAIN is available as a fallback
+	saslOK      bool                 // logged in through SASL
+	nsAlias     string               // services alias in use for IDENTIFY ("NS", then "NICKSERV")
+	monitor     bool                 // ISUPPORT MONITOR
+	whox        bool                 // ISUPPORT WHOX
+	tagDeny     string               // ISUPPORT CLIENTTAGDENY
+	whoQ        map[string]bool      // folded channels with LoungeChat's own WHO (bot flags) pending
+	keepOff     bool                 // keepnick stood down for this connection (forced rename or /nick)
+	active      bool                 // started and not stopped: connected, connecting or waiting to reconnect
+	tries       int                  // connection attempts, to rotate through the server's addresses
+	lastIP      string               // server address that last sent a welcome ("" = none)
+	lastIPRead  bool                 // lastIP loaded from the database
+	connIP      string               // address of the current connection
+	welcomed    bool                 // the current connection got 001
+	routes      []*route             // attached clients' queries waiting for replies
+	cloud       map[string]string    // folded nick → IRCCloud avatar URL (from the ident)
+	bots        map[string]bool      // folded nicks seen with the IRCv3 bot tag or RPL_WHOISBOT
+	opers       map[string]bool      // folded nicks of IRC operators (WHO "*" flag, RPL_WHOISOPERATOR)
+	away        map[string]bool      // folded nicks known to be away (WHOX G flag, away-notify)
+	topicSeen   map[string]string    // last topic shown per channel (folded name)
+	topicQ      map[string]bool      // channels whose next 332/333 should be shown
+	topicTo     map[string]*bufState // where an asked-for topic reply goes (the tab /topic was typed in)
+	wantNick    string               // nick asked for with /nick; saved as the network's nick once the server confirms it
+	pmReplied   map[string]bool      // PM blocker auto-reply sent, by folded nick
+	pmLastReply time.Time            // last PM blocker auto-reply (global cooldown)
 
 	ignores   []store.Ignore
 	ignLoaded bool
@@ -138,7 +139,7 @@ func (n *NetConn) isChannel(name string) bool {
 
 func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn {
 	n := &NetConn{u: u, cfg: cfg, pos: cfg.Position, nick: cfg.Nick, chanTypes: "#&", prefixes: "ov", prefixSym: "@+",
-		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}}
+		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}, topicTo: map[string]*bufState{}}
 	n.setEnc(cfg.Encoding, cfg.EncodeOut)
 	for _, b := range bufs {
 		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
@@ -1248,24 +1249,40 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.setTopicSeen(b) // already shown as a topic change
 		}
 	case "332":
+		if to := n.topicTo[fold(m.Param(1))]; to != nil && to != n.buffers[fold(m.Param(1))] { // asked from another tab
+			tm := msgL("status", "Topic of {channel}: {topic}", "channel", m.Param(1), "topic", m.Trailing())
+			tm.Time = t
+			n.addMsg(to, tm)
+		}
 		if b := n.buffers[fold(m.Param(1))]; b != nil {
 			b.Topic = m.Trailing()
 			n.u.broadcast(Event{Type: "topic", NetworkID: n.cfg.ID, BufferID: b.ID, Topic: b.Topic})
 			k := fold(b.Name)
 			// Shown on the first join, on /topic, and when it changed while
 			// we were away; not again on every rejoin after a reconnect.
-			if n.topicQ[k] || n.topicSeen[k] != b.Topic {
+			if n.topicTo[k] != nil && n.topicTo[k] != b {
+				delete(n.topicQ, k) // already shown where it was asked
+			} else if n.topicQ[k] || n.topicSeen[k] != b.Topic {
 				tm := msgL("status", "Topic: {topic}", "topic", b.Topic)
 				tm.Time = t
 				n.addMsg(b, tm)
-				n.topicAsk(b.Name)
+				n.topicQ[k] = true // for the 333
 			} else {
 				delete(n.topicQ, k)
 			}
 			n.setTopicSeen(b)
 		}
 	case "333": // RPL_TOPICWHOTIME <me> <channel> <setter> <time>
-		if b := n.buffers[fold(m.Param(1))]; b != nil {
+		if to := n.topicTo[fold(m.Param(1))]; to != nil && to != n.buffers[fold(m.Param(1))] {
+			delete(n.topicTo, fold(m.Param(1)))
+			who, _, _ := strings.Cut(m.Param(2), "!")
+			tm := msgL("status", "Topic set by {nick}", "nick", who)
+			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
+				tm = msgL("status", "Topic set by {nick} on {date}", "nick", who, "date", time.Unix(sec, 0).Format("2006-01-02 15:04:05"))
+			}
+			tm.Time = t
+			n.addMsg(to, tm)
+		} else if b := n.buffers[fold(m.Param(1))]; b != nil {
 			who, _, _ := strings.Cut(m.Param(2), "!")
 			tm := msgL("status", "Topic set by {nick}", "nick", who)
 			if sec, err := strconv.ParseInt(m.Param(3), 10, 64); err == nil && sec > 0 {
@@ -1274,18 +1291,25 @@ func (n *NetConn) handle(m *irc.Message) {
 			tm.Time = t
 			if k := fold(b.Name); n.topicQ[k] {
 				delete(n.topicQ, k)
+				delete(n.topicTo, k)
 				n.addMsg(b, tm)
 			}
 		}
 	case "331": // RPL_NOTOPIC
-		if b := n.buffers[fold(m.Param(1))]; b != nil {
+		to := n.topicTo[fold(m.Param(1))]
+		delete(n.topicTo, fold(m.Param(1)))
+		delete(n.topicQ, fold(m.Param(1)))
+		if b := n.buffers[fold(m.Param(1))]; b != nil && (to == nil || to == b) {
 			tm := msgL("status", "No topic is set")
 			tm.Time = t
 			n.addMsg(b, tm)
 		} else {
 			tm := msgL("status", "{channel} has no topic", "channel", m.Param(1))
 			tm.Time = t
-			n.addMsg(srv, tm)
+			if to == nil {
+				to = srv
+			}
+			n.addMsg(to, tm)
 		}
 	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
 	case "328": // RPL_CHANNEL_URL <me> <channel> :<url> (DALnet, Libera, … on join)
@@ -1736,8 +1760,10 @@ func (n *NetConn) runPerform(text string) {
 }
 
 // topicAsk marks the channel's next topic reply as wanted. Caller holds n.mu.
-func (n *NetConn) topicAsk(name string) {
+// to is the tab that asked; the reply is shown there.
+func (n *NetConn) topicAsk(name string, to *bufState) {
 	n.topicQ[fold(name)] = true
+	n.topicTo[fold(name)] = to
 }
 
 // addrIP returns the IP in a dialRotating address ("host:port (ip)"), or
