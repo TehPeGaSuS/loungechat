@@ -701,9 +701,13 @@ class Guest {
 				if (here && b.kind === "channel") { const why = args || settings.value.partMessage?.trim(); this.raw(`PART ${here}${why ? " :" + why : ""}`); }
 				return;
 			case "close": this.close(b); return;
-			case "topic":
-				if (!here) return;
-				this.raw(args === "-clear" ? `TOPIC ${here} :` : args ? `TOPIC ${here} :${args}` : `TOPIC ${here}`); // -clear: WeeChat's
+			case "topic": {
+				let ch = here, txt = args;
+				if (a[0] && this.isChannel(a[0])) { ch = a[0]; txt = args.slice(a[0].length).trim(); } // /topic #chan [text]
+				if (!ch) return;
+				this.raw(txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
+				return;
+			}
 				return;
 			case "op": case "deop": case "voice": case "devoice": {
 				if (!here || !a.length) return;

@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- Clicking the channel topic shows it in full, wrapped over several lines; click again to fold it (IRCCloud style). Double-click still edits it.
 - Settings → Account → Delete old history: everyone can delete their own history older than a number of days, after seeing how much that is. Admins can also do it for every account. If there are text logs, choose the database, the text logs or both.
 - New command `loungechat purge <age> [db|text|both] [-yes]`: deletes history older than e.g. `90d` from the database, the text logs, or both. Without `-yes` it only shows how much would go.
 - "List banned users" and /banlist open a window with each ban, who set it and when, or "No bans in effect." (IRCCloud style), instead of printing to the server tab. Half-ops and up get an Unban button.
@@ -23,6 +24,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
+- `/topic #channel` set the topic to "#channel" instead of showing it; `/topic #channel [text]` now names the channel, as in WeeChat. `/quote TOPIC #channel` now shows the reply.
 - Notifications no longer play the system's sound on top of LoungeChat's own. With "Enable notification sound" off, they make no sound at all.
 - Guest mode: /whois follows the WHOIS display setting (popup, query or server buffer) like accounts, and shows "No such nick" and the "is connecting from" (country/AS) lines.
 - Guest mode: /server now says it isn't available instead of sending SERVER to the IRC server ("You may not reregister").

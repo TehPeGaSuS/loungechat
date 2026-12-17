@@ -1309,18 +1309,21 @@ function NetworkForm({ net, onClose }) {
 
 function Topic({ buf }) {
 	const editing = ui.value.editTopic === buf.id;
+	const [open, setOpen] = useState(null); // buffer id whose topic is shown in full
 	const stop = () => (ui.value = { ...ui.value, editTopic: null });
 	if (editing) {
 		return (
 			<input class="topic-input" defaultValue={buf.topic || ""} placeholder={t("Set channel topic")} autofocus
 				ref={(el) => el && setTimeout(() => el.focus())}
 				onKeyDown={(e) => {
-					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: e.target.value.trim() ? "/topic " + e.target.value : "/topic -clear" }); stop(); }
+					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: `/topic ${buf.name} ${e.target.value.trim() ? e.target.value : "-clear"}` }); stop(); }
 					else if (e.key === "Escape") stop();
 				}} onBlur={stop} />
 		);
 	}
-	return <span class="topic" title={stripIRC(buf.topic || "")} onDblClick={() => buf.kind === "channel" && (ui.value = { ...ui.value, editTopic: buf.id })}>{formatIRC(buf.topic)}</span>;
+	// a click shows a long topic in full (IRCCloud); double-click edits it
+	return <span class={"topic" + (open === buf.id ? " open" : "")} title={open === buf.id ? undefined : stripIRC(buf.topic || "")}
+		onClick={(e) => !e.target.closest("a") && setOpen(open === buf.id ? null : buf.id)} onDblClick={() => buf.kind === "channel" && (ui.value = { ...ui.value, editTopic: buf.id })}>{formatIRC(buf.topic)}</span>;
 }
 
 function App() {

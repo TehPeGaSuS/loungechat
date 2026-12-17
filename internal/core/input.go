@@ -199,19 +199,22 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 	case "close":
 		return n.u.CloseBuffer(b.ID)
 	case "topic":
-		if b.Kind != "channel" {
+		name := b.Name
+		if n.isChannel(first) { // /topic #chan [text], as in WeeChat
+			name, args = first, rest
+		} else if b.Kind != "channel" {
 			return fmt.Errorf("/topic needs a channel")
 		}
 		if args == "" {
 			n.mu.Lock()
-			n.topicAsk(b.Name)
+			n.topicAsk(name)
 			n.mu.Unlock()
-			return n.send("TOPIC " + b.Name)
+			return n.send("TOPIC " + name)
 		}
 		if args == "-clear" { // WeeChat's /topic -clear
 			args = ""
 		}
-		return n.send("TOPIC " + b.Name + " :" + args)
+		return n.send("TOPIC " + name + " :" + args)
 	case "nick":
 		if err := needArgs("<newnick>"); err != nil {
 			return err
@@ -335,6 +338,11 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 	case "quote", "raw":
 		if err := needArgs("<raw IRC line>"); err != nil {
 			return err
+		}
+		if f := strings.Fields(args); len(f) == 2 && strings.EqualFold(f[0], "TOPIC") { // a topic query: show the reply
+			n.mu.Lock()
+			n.topicAsk(f[1])
+			n.mu.Unlock()
 		}
 		return n.send(args)
 	case "connect":
