@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- The lines you sent in each channel (Up/Down in the message box) survive a reload: the last 20 per channel are kept in this browser, until you sign out. Lines that may hold a password or a channel key are never saved. Guests' lines are only kept while the page is open.
 - New commands: `/ban`, `/unban` and `/kickban` (`/kb`) take a nick (turned into `*!*@host` when known) or a mask, with an optional `#channel`; `/ban` alone opens the ban list. `/cycle` leaves and rejoins the channel. `/back` clears away, as in HexChat.
 - Clicking the channel topic shows it in full, wrapped over several lines; click again to fold it (IRCCloud style). Double-click still edits it.
 - Settings → Account → Delete old history: everyone can delete their own history older than a number of days, after seeing how much that is. Admins can also do it for every account. If there are text logs, choose the database, the text logs or both.

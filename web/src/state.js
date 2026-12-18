@@ -1,3 +1,4 @@
+import { forgetInputs } from "./inputhist.js";
 import { stripIRC } from "./format.jsx";
 import { signal } from "@preact/signals";
 import { threadView } from "./thread.jsx";
@@ -606,6 +607,7 @@ export async function login(username, password) {
 
 export async function logout() {
 	auth.value = "loggedOut";
+	forgetInputs(state.username);
 	await fetch("/api/logout", { method: "POST" });
 	ws?.close();
 	state.networks = [];

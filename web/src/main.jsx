@@ -9,6 +9,7 @@ import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
+import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
@@ -125,15 +126,6 @@ const ENCODINGS = [
 	["windows-1256", N_("Arabic (Windows-1256)")],
 	["windows-1258", N_("Vietnamese (Windows-1258)")],
 ];
-
-// per-buffer input history, kept while the page is open
-const HIST = new Map();
-function inputHistory(id) {
-	if (!HIST.has(id)) HIST.set(id, { id, list: [], pos: -1 });
-	const h = HIST.get(id);
-	h.pos = -1;
-	return h;
-}
 
 function completionOrder(buf, net) {
 	const names = (buf.users || []).map((u) => u.nick).concat(buf.kind === "query" ? [buf.name] : []);
@@ -955,7 +947,10 @@ function Input({ bufferId, nicks, nick, channels }) {
 	};
 	const ref = useRef();
 	const histRef = useRef(null); // this buffer's sent lines (Up/Down), like WeeChat
-	if (!histRef.current || histRef.current.id !== bufferId) histRef.current = inputHistory(bufferId);
+	if (!histRef.current || histRef.current.id !== bufferId) {
+		const { net, buf } = findBuffer(bufferId);
+		histRef.current = inputHistory(guestMode ? "" : state.username, net, buf, bufferId);
+	}
 	const tabRef = useRef(null);
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
@@ -1007,10 +1002,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		setColorOpen(false);
 		setEmojiOpen(false);
 		setSug(null);
-		const hh = histRef.current;
-		hh.list.push(text);
-		if (hh.list.length > 100) hh.list.shift();
-		hh.pos = -1;
+		addInput(histRef.current, text);
 		ref.current.value = "";
 		resize();
 	};
