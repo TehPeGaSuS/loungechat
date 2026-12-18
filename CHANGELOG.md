@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- The channel menu shows the channel's modes at the bottom, explaining those that mean the same on every network (IRCCloud style).
 - The lines you sent in each channel (Up/Down in the message box) survive a reload: the last 20 per channel are kept in this browser, until you sign out. Lines that may hold a password or a channel key are never saved. Guests' lines are only kept while the page is open.
 - New commands: `/ban`, `/unban` and `/kickban` (`/kb`) take a nick (turned into `*!*@host` when known) or a mask, with an optional `#channel`; `/ban` alone opens the ban list. `/cycle` leaves and rejoins the channel. `/back` clears away, as in HexChat.
 - Clicking the channel topic shows it in full, wrapped over several lines; click again to fold it (IRCCloud style). Double-click still edits it.
@@ -15,6 +16,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- Closing a private conversation, or a channel you are no longer in, asks first, like leaving a channel does; the question now says that the history is deleted too. `/close` still closes at once.
 - Switching channels keeps your place: a channel left scrolled up opens at the same line again, with the button to jump to the bottom, instead of always at the newest message (IRCCloud style).
 - User list grouped by rank: the whole group is softly coloured, with a stripe down its left edge, instead of only its title. Nicks in the list are plain, and muted when away, instead of each having its own colour (IRCCloud style).
 - Desktop and push notifications always name the network: "nick in #channel (Network)". Before, only push did, and only with more than one network.

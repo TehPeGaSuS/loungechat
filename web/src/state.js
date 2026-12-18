@@ -16,6 +16,7 @@ import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
 // each change so components re-render. Simple and fast enough for chat.
+export const chanModes = signal({}); // bufferId -> "+nt …", asked for when the channel menu opens
 export const userInfo = signal(null); // last "user_info" reply, for the nick card
 export const banPopup = signal(null); // { bufferId, bans: [{mask, by, at}], error } for the ban list dialog
 let banReload;
@@ -356,6 +357,9 @@ function handle(ev) {
 			if (tv && tv.bufferId === ev.bufferId && tv.root === ev.query) threadView.value = { ...tv, msgs: ev.messages || [] };
 			break;
 		}
+		case "chan_modes":
+			chanModes.value = { ...chanModes.value, [ev.bufferId]: ev.modes || "+" };
+			break;
 		case "bans":
 			if (banAsked !== ev.bufferId) break;
 			banAsked = null;

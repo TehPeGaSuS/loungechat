@@ -330,7 +330,7 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 /* ---------- context menu / dialogs ---------- */
 #context-menu-container { position: fixed; inset: 0; z-index: 1000; }
 #context-menu {
-	position: absolute; list-style: none; margin: 0; padding: 5px; min-width: 200px; font-size: 14px; outline: 0;
+	position: absolute; list-style: none; margin: 0; padding: 5px; min-width: 200px; max-height: calc(100dvh - 8px); overflow-y: auto; font-size: 14px; outline: 0;
 	background: var(--menu-bg); color: var(--fg); border: 1px solid var(--border); border-radius: 10px;
 	box-shadow: 0 10px 30px var(--shadow); animation: pop .09s ease-out;
 }
@@ -941,6 +941,9 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 .user-card-gone a { color: inherit; text-decoration: underline; }
 .user-card-line { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .user-card-line.mono { font-family: ui-monospace, monospace; font-size: 12px; }
+/* as wide as the items above it, so the menu keeps its width when the reply comes */
+#context-menu .chan-modes { box-sizing: border-box; width: 0; min-width: 100%; padding: 4px 10px 6px; color: var(--muted); font-size: 13px; white-space: normal; overflow-wrap: anywhere; cursor: default; }
+.chan-modes ul { margin: 4px 0 0; padding-left: 16px; font-size: 12px; }
 #context-menu .user-compose { padding: 4px 10px 8px; cursor: default; }
 .user-compose label { display: block; color: var(--muted); font-size: 12px; }
 .user-compose input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; font-size: 13px; }

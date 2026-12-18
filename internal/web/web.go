@@ -763,6 +763,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			us.MarkRead(m.BufferID, m.MsgID)
 		case "typing":
 			us.SendTyping(m.BufferID, m.Text)
+		case "chan_modes":
+			opErr = us.AskModes(m.BufferID)
 		case "close":
 			opErr = us.CloseBuffer(m.BufferID)
 		case "network_add":

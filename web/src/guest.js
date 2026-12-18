@@ -75,6 +75,7 @@ class Guest {
 		this.nextBuf = 2;
 		this.nextMsg = 1;
 		this.connected = false;
+		this.modesTo = new Map(); // folded channel -> when the channel menu asked for its modes
 		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
 		this.whoisTo = null; // buffer that asked for the last /whois
 		const srv = { id: 1, name: network.name, kind: "server", joined: false, unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
@@ -467,6 +468,13 @@ class Guest {
 				this.add(b || this.buffers.get("*"), { time: ts, type: "status", text: b ? t("Channel URL: {url}", { url: last }) : p(1) + " " + last });
 				return;
 			}
+			case "324": { // see internal/core/chanmodes.go
+				const k = fold(p(1)), at = this.modesTo.get(k), b = this.buffers.get(k);
+				this.modesTo.delete(k);
+				if (!at || !b || Date.now() - at > 60000) break;
+				deliver({ type: "chan_modes", networkId: NET, bufferId: b.id, modes: m.params.slice(2).join(" ").trim() });
+				return;
+			}
 			case "329": return;
 			case "366": {
 				const req = this.namesTo.get(fold(p(1)));
@@ -645,6 +653,12 @@ class Guest {
 				break;
 			case "thread": if (b) deliver({ type: "thread", bufferId: b.id, query: o.text, messages: this.msgs.get(b.id).filter((x) => x.msgid === o.text || x.thread === o.text) }); break;
 			case "close": if (b) this.close(b); break;
+			case "chan_modes":
+				if (b?.kind === "channel" && b.joined && this.connected && !(Date.now() - this.modesTo.get(fold(b.name)) < 10000)) {
+					this.modesTo.set(fold(b.name), Date.now());
+					this.raw("MODE " + b.name);
+				}
+				break;
 			case "mute": case "pin":
 				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
 				break;

@@ -78,8 +78,9 @@ type NetConn struct {
 	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
-	whoisTo      map[string]whoisReq // folded nick → buffer the /whois was typed in
-	bansTo       map[string]*banReq  // folded channel → /banlist waiting for its replies
+	whoisTo      map[string]whoisReq  // folded nick → buffer the /whois was typed in
+	modesTo      map[string]time.Time // folded channel → when the channel menu asked for its modes
+	bansTo       map[string]*banReq   // folded channel → /banlist waiting for its replies
 
 	// authentication / nick upkeep, reset per connection
 	hasCert     bool                 // a client certificate went out with the TLS handshake
@@ -390,6 +391,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.pmReplied = map[string]bool{}
 	n.whoisTo = map[string]whoisReq{}
 	n.bansTo = nil
+	n.modesTo = nil
 	n.hosts = map[string]string{}
 	n.routes = nil
 	n.mu.Unlock()
@@ -1313,6 +1315,11 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 			n.addMsg(to, tm)
 		}
+	case "324": // RPL_CHANNELMODEIS
+		if n.modesLine(m) {
+			return
+		}
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(dropEchoedCounts(m.Params[min(1, len(m.Params)):]), " ")})
 	case "329": // RPL_CREATIONTIME: channel creation time, not worth a line
 	case "328": // RPL_CHANNEL_URL <me> <channel> :<url> (DALnet, Libera, … on join)
 		if b := n.buffers[fold(m.Param(1))]; b != nil {

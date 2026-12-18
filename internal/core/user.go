@@ -58,6 +58,7 @@ type Event struct {
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
 	Purge     *PurgeInfo            `json:"purge,omitempty"`  // purge: preview or result of deleting old history
 	Bans      *BanList              `json:"bans,omitempty"`   // bans: the reply to /banlist
+	Modes     string                `json:"modes,omitempty"`  // chan_modes: "+ntl 20"
 	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
 	Remove    bool                  `json:"remove,omitempty"` // react: taken back
 	Ref       string                `json:"ref,omitempty"`    // react: the msgid reacted to

@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { send, setActive, userInfo, state, guestMode, moveNetwork } from "./state.js";
+import { chanModes, send, setActive, userInfo, state, guestMode, moveNetwork } from "./state.js";
 import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
@@ -71,6 +71,35 @@ function Compose({ it, close }) {
 		</li>
 	);
 }
+
+// what a mode means, only for the letters that mean the same on every network
+function modeNotes(modes) {
+	const [letters, ...args] = modes.split(" ");
+	const nums = args.filter((a) => /^\d+$/.test(a)); // +l's number (a key can be one too)
+	const limit = letters.indexOf("k") > letters.indexOf("l") ? nums[0] : nums[nums.length - 1];
+	const notes = {
+		n: t("No messages from outside the channel"),
+		t: t("Only ops can change the topic"),
+		i: t("Invite only"),
+		m: t("Moderated: only voiced users and ops can speak"),
+		s: t("Secret: hidden from channel lists"),
+		k: t("Needs a key to join"),
+		l: limit && t("Limited to {n} users", { n: limit }),
+	};
+	return [...letters].filter((c) => notes[c]).map((c) => [c, notes[c]]);
+}
+
+// ChannelModes: at the bottom of a channel's menu (IRCCloud style).
+function ChannelModes({ id }) {
+	useEffect(() => { send({ type: "chan_modes", bufferId: id }); }, [id]);
+	const modes = chanModes.value[id];
+	return (
+		<li class="chan-modes" role="presentation">
+			{t("Modes: {modes}", { modes: modes || "…" })}
+			{modes && <ul>{modeNotes(modes).map(([c, note]) => <li key={c}>{note} ({c})</li>)}</ul>}
+		</li>
+	);
+}
 export const dialog = signal(null); // {title, text, button, onOk}
 export const ui = signal({}); // {editTopic: bufferId, joinFor: networkId, editNetwork: networkId}
 
@@ -99,9 +128,9 @@ export function ContextMenu() {
 
 	useLayoutEffect(() => {
 		if (!m || !ref.current) return;
-		const r = ref.current.getBoundingClientRect();
-		const x = Math.min(m.x, window.innerWidth - r.width - 4);
-		const y = m.y + r.height > window.innerHeight ? Math.max(4, m.y - r.height) : m.y;
+		const { offsetWidth: w, offsetHeight: h } = ref.current; // not getBoundingClientRect: the opening animation shrinks that
+		const x = Math.min(m.x, window.innerWidth - w - 4);
+		const y = m.y + h > window.innerHeight ? Math.max(4, m.y - h) : m.y;
 		setPos({ x: Math.max(4, x), y });
 	}, [m]);
 	// only once it's visible: a hidden element can't take the focus
@@ -112,6 +141,14 @@ export function ContextMenu() {
 		window.addEventListener("resize", onResize);
 		return () => window.removeEventListener("resize", onResize);
 	}, [m]);
+	// the channel's modes arrived and the menu grew: keep it on the screen
+	const modesNow = chanModes.value;
+	useLayoutEffect(() => {
+		if (!m || !pos || !ref.current) return;
+		const y = Math.max(4, Math.min(pos.y, window.innerHeight - ref.current.offsetHeight - 4));
+		const x = Math.max(4, Math.min(pos.x, window.innerWidth - ref.current.offsetWidth - 4)); // a scrollbar makes it wider
+		if (y < pos.y || x < pos.x) setPos({ x, y });
+	}, [modesNow]);
 	if (!m) return null;
 
 	const actionable = m.items.map((it, i) => (it.type ? -1 : i)).filter((i) => i >= 0);
@@ -134,6 +171,7 @@ export function ContextMenu() {
 				{m.items.map((it, i) => it.type === "divider"
 					? <li key={i} class="context-menu-divider" />
 					: it.type === "card" ? <UserCard key={i} net={it.net} nick={it.nick} where={it.where} buf={it.buf} />
+					: it.type === "modes" ? <ChannelModes key={i} id={it.id} />
 					: it.type === "compose" ? <Compose key={i} it={it} close={close} />
 					: <li key={i} role="menuitem" class={`context-menu-item ${i === active ? "active" : ""} ${it.title ? "title" : ""}`}
 						onMouseEnter={() => setActiveItem(i)} onClick={() => run(it)}>
@@ -227,17 +265,23 @@ export function channelMenu(buf, net) {
 	} else {
 		items.push({ label: buf.kind === "channel" && !out ? t("Leave") : t("Close"), icon: "close", action: () => closeBuffer(buf) });
 	}
+	if (buf.kind === "channel" && !out && net.connected) items.push({ type: "divider" }, { type: "modes", id: buf.id });
 	// guests: no bouncer behind them, so nothing that needs one
 	return guestMode ? items.filter((i) => !GUEST_HIDE.has(i.label)) : items;
 }
 
+// closing also deletes the buffer's history (guests have none stored)
 export function closeBuffer(buf) {
-	if (buf.kind === "channel" && (buf.in ?? buf.joined)) {
-		confirmDialog(t("Leave channel"), t("Are you sure you want to leave {name}?", { name: buf.name }), t("Leave"),
-			() => send({ type: "close", bufferId: buf.id }));
-	} else {
-		send({ type: "close", bufferId: buf.id });
-	}
+	const name = buf.name, close = () => send({ type: "close", bufferId: buf.id });
+	if (buf.kind === "query") {
+		confirmDialog(t("Close conversation"), guestMode ? t("Close the conversation with {name}?", { name })
+			: t("Close the conversation with {name}? Its history is deleted too.", { name }), t("Close"), close);
+	} else if (buf.in ?? buf.joined) {
+		confirmDialog(t("Leave channel"), guestMode ? t("Are you sure you want to leave {name}?", { name })
+			: t("Leave {name}? Its history is deleted too.", { name }), t("Leave"), close);
+	} else if (!guestMode) {
+		confirmDialog(t("Close channel"), t("Close {name}? Its history is deleted too.", { name }), t("Close"), close);
+	} else close();
 }
 
 // whole labels per prefix, so translators get full phrases; {mode} is the mode letter
