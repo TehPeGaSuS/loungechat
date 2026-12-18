@@ -2,7 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
-- New commands: `/ban`, `/unban` and `/kickban` (`/kb`) take a nick (turned into `*!*@host` when known) or a mask, with an optional `#channel`; `/ban` alone opens the ban list. `/cycle` leaves and rejoins the channel.
+- New commands: `/ban`, `/unban` and `/kickban` (`/kb`) take a nick (turned into `*!*@host` when known) or a mask, with an optional `#channel`; `/ban` alone opens the ban list. `/cycle` leaves and rejoins the channel. `/back` clears away, as in HexChat.
 - Clicking the channel topic shows it in full, wrapped over several lines; click again to fold it (IRCCloud style). Double-click still edits it.
 - Settings → Account → Delete old history: everyone can delete their own history older than a number of days, after seeing how much that is. Admins can also do it for every account. If there are text logs, choose the database, the text logs or both.
 - New command `loungechat purge <age> [db|text|both] [-yes]`: deletes history older than e.g. `90d` from the database, the text logs, or both. Without `-yes` it only shows how much would go.

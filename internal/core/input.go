@@ -387,8 +387,8 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return n.send("WHOIS " + first + " " + first) // asks their server: idle and sign-on time
 		}
 		return n.send("WHOIS " + first)
-	case "away":
-		if args == "" {
+	case "away", "back":
+		if args == "" || cmd == "back" { // /back: HexChat's
 			return n.send("AWAY")
 		}
 		return n.send("AWAY :" + args)

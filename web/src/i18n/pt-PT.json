@@ -1,4 +1,5 @@
 {
+	"Clear away": "Limpar a ausência",
 	"No visible users on {channel} (invisible users are only listed to people in the channel)": "Nenhum utilizador visível em {channel} (os utilizadores invisíveis só são listados a quem está no canal)",
 	"Ban someone (*!*@host when known); without a nick, list the bans": "Banir alguém (*!*@host quando conhecido); sem nick, lista os bans",
 	"Remove a ban": "Remover um ban",

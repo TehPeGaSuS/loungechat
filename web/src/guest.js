@@ -780,6 +780,7 @@ class Guest {
 			}
 			case "nick": if (a[0]) this.raw("NICK " + a[0]); return;
 			case "away": this.raw(args ? "AWAY :" + args : "AWAY"); return;
+			case "back": this.raw("AWAY"); return; // HexChat's
 			case "ctcp": if (a[0] && a[1]) this.raw(`PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
 			case "quote": case "raw": this.raw(args); return;
 			case "banlist":

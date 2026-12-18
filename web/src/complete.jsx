@@ -22,6 +22,7 @@ export const COMMANDS = [
 	["wi", "<nick>", N_("Alias of /whois")],
 	["wii", "<nick>", N_("Whois with idle time (asks their server)")],
 	["away", "[message]", N_("Set or clear away")],
+	["back", "", N_("Clear away")],
 	["invite", "<nick> [#channel]", N_("Invite someone")],
 	["ban", "[#channel] [nick | mask]", N_("Ban someone (*!*@host when known); without a nick, list the bans")],
 	["unban", "[#channel] <nick | mask>", N_("Remove a ban")],
