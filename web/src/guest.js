@@ -472,7 +472,8 @@ class Guest {
 				const req = this.namesTo.get(fold(p(1)));
 				if (!req) return;
 				this.namesTo.delete(fold(p(1)));
-				this.add(req.to, { time: ts, type: "status", text: t("Users on {channel} ({count}): {nicks}", { channel: p(1), count: req.list.length, nicks: req.list.join(" ") }) });
+				this.add(req.to, { time: ts, type: "status", text: req.list.length ? t("Users on {channel} ({count}): {nicks}", { channel: p(1), count: req.list.length, nicks: req.list.join(" ") }) : t("No visible users on {channel} (invisible users are only listed to people in the channel)", { channel: p(1) }) });
+				this.add(req.to, { time: ts, type: "status", text: `${p(1)}: ${last}` }); // End of /NAMES list.
 				return;
 			}
 			case "353": {

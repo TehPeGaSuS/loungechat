@@ -492,6 +492,7 @@
 	"no such upload": "no such upload",
 	"no such user": "no such user",
 	"No topic is set": "No topic is set",
+	"No visible users on {channel} (invisible users are only listed to people in the channel)": "No visible users on {channel} (invisible users are only listed to people in the channel)",
 	"No welcome from the server after 2 minutes; trying another address": "No welcome from the server after 2 minutes; trying another address",
 	"Nobody is ignored on {network}": "Nobody is ignored on {network}",
 	"Nobody is ignored.": "Nobody is ignored.",

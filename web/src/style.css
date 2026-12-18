@@ -862,7 +862,7 @@ html[data-scheme="dark"] .userlist .user-group[data-rank="admin"] { --tint: #553
 html[data-scheme="dark"] .userlist .user-group[data-rank="operator"] { --tint: #843e3e; --edge: color-mix(in srgb, var(--tint-text) 45%, var(--tint)); --tint-text: #ffd0d0; }
 html[data-scheme="dark"] .userlist .user-group[data-rank="halfop"] { --tint: #684f27; --edge: color-mix(in srgb, var(--tint-text) 45%, var(--tint)); --tint-text: #ffd9b0; }
 html[data-scheme="dark"] .userlist .user-group[data-rank="voice"] { --tint: #335700; --edge: color-mix(in srgb, var(--tint-text) 45%, var(--tint)); --tint-text: #b4ffa0; }
-.userlist .user-group { flex: none; padding-bottom: 4px; background: var(--tint); border-left: 3px solid var(--edge); border-bottom: 1px solid var(--edge); }
+.userlist .user-group { flex: none; padding-bottom: 4px; --bgt: color-mix(in srgb, var(--tint) 50%, var(--members-bg)); background: var(--bgt); /* muted: half tint, half the list background */ border-left: 3px solid var(--edge); border-bottom: 1px solid var(--edge); }
 .userlist .user-group:last-child { flex: 1 0 auto; border-bottom: 0; }
 .userlist .user-group-header {
 	display: flex; justify-content: space-between; gap: 12px;
@@ -871,7 +871,7 @@ html[data-scheme="dark"] .userlist .user-group[data-rank="voice"] { --tint: #335
 	color: var(--tint-text);
 }
 .userlist .user-group .user { margin: 0 4px; width: calc(100% - 8px); }
-.userlist .user-group .user:hover { background: color-mix(in srgb, var(--fg) 10%, var(--tint)); }
+.userlist .user-group .user:hover { background: color-mix(in srgb, var(--fg) 10%, var(--bgt)); }
 .userlist .user-group .user .rank { color: var(--tint-text); }
 /* plain nicks on the tints, muted when away */
 .userlist .user-group .user { color: #1f2933; }

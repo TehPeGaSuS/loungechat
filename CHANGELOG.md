@@ -15,7 +15,7 @@ LoungeChat 0.2.3 (unreleased)
 
 ### Changes:
 - Switching channels keeps your place: a channel left scrolled up opens at the same line again, with the button to jump to the bottom, instead of always at the newest message (IRCCloud style).
-- User list grouped by rank: the whole group is coloured, with a stripe down its left edge, instead of only its title. Nicks in the list are plain, and muted when away, instead of each having its own colour (IRCCloud style).
+- User list grouped by rank: the whole group is softly coloured, with a stripe down its left edge, instead of only its title. Nicks in the list are plain, and muted when away, instead of each having its own colour (IRCCloud style).
 - Desktop and push notifications always name the network: "nick in #channel (Network)". Before, only push did, and only with more than one network.
 - Mode changes: only ops, voices and other ranks are condensed or hidden with the status messages. Channel settings, bans and your own user modes always show (IRCCloud style).
 - Your own away/back lines in the server tab are condensed (also with "Show all") or hidden with the other status messages, and no longer bring up the "New messages" line.
@@ -25,7 +25,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
-- `/names` showed nothing; it now lists the users ("Users on #chan (N): …") in the tab you typed it in, or in the server tab for a channel you are not in, and refreshes the user list.
+- `/names` showed nothing; it now lists the users ("Users on #chan (N): …", then the server's "End of /NAMES list.") in the tab you typed it in, or in the server tab for a channel you are not in, and refreshes the user list. An empty reply says that invisible users are only listed to people in the channel.
 - `/topic #channel` set the topic to "#channel" instead of showing it; `/topic #channel [text]` now names the channel, as in WeeChat. The reply shows in the tab you typed it in, or in the server tab for a channel you are not in. `/quote TOPIC #channel` now shows the reply.
 - Notifications no longer play the system's sound on top of LoungeChat's own. With "Enable notification sound" off, they make no sound at all.
 - Guest mode: /whois follows the WHOIS display setting (popup, query or server buffer) like accounts, and shows "No such nick" and the "is connecting from" (country/AS) lines.

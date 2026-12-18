@@ -1347,8 +1347,12 @@ func (n *NetConn) handle(m *irc.Message) {
 				list[i], _, _ = strings.Cut(e, "!")
 			}
 			nm := msgL("status", "Users on {channel} ({count}): {nicks}", "channel", m.Param(1), "count", strconv.Itoa(len(list)), "nicks", strings.Join(list, " "))
+			if len(list) == 0 { // +i users are hidden from outsiders
+				nm = msgL("status", "No visible users on {channel} (invisible users are only listed to people in the channel)", "channel", m.Param(1))
+			}
 			nm.Time = t
 			n.addMsg(n.namesTo[k], nm)
+			n.addMsg(n.namesTo[k], &store.Message{Time: t, Type: "status", Text: m.Param(1) + ": " + m.Trailing()}) // End of /NAMES list.
 			delete(n.namesTo, k)
 			delete(n.namesList, k)
 		}
