@@ -207,7 +207,7 @@ function handle(ev) {
 				let i = h.msgs.length;
 				if (guestMode) while (i > 0 && h.msgs[i - 1].time > ev.msg.time) i--;
 				h.msgs.splice(i, 0, ev.msg);
-			}
+			} else if (h.loading && !h.loaded && !h.detached) (h.live ||= []).push(ev.msg); // may be missing from the history that's on its way
 			if (ev.msg.thread) { // a reply: count it on its root, and show it in an open thread
 				const root = h.msgs.find((x) => x.msgid === ev.msg.thread);
 				if (root) root.replies = (root.replies || 0) + 1;
@@ -270,6 +270,9 @@ function handle(ev) {
 			if (h.stale) { h.stale--; break; }
 			const have = new Set(h.msgs.map((m) => m.id));
 			h.msgs = [...(ev.messages || []).filter((m) => !have.has(m.id)), ...h.msgs];
+			const newest = h.msgs.at(-1)?.id || 0;
+			if (h.live) h.msgs.push(...h.live.filter((m) => m.id > newest));
+			h.live = null;
 			h.more = !!ev.more || !!ev.pending;
 			h.waiting = !!ev.pending; // server is fetching older lines via CHATHISTORY
 			h.loaded = true;
