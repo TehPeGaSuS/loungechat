@@ -76,6 +76,7 @@ type NetConn struct {
 	multiNow     *multiMsg            // the multiline message being handled
 	multiSeq     int                  // reference of the last one we sent
 	labels       map[string]*labelReq // what was typed and not answered yet, see labels.go
+	splitOut     map[string]splitGone // who left in a netsplit, see netsplit.go
 	labelSeq     int
 	multiOut     []multiSent          // sent, not echoed yet
 	gapAsked     map[*bufState]bool   // gap fill requested this connection
@@ -390,7 +391,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.caps = map[string]bool{}
 	n.nick = n.cfg.Nick
 	n.batches = map[string]*batchInfo{}
-	n.multiOut, n.labels = nil, nil
+	n.multiOut, n.labels, n.splitOut = nil, nil, nil
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
@@ -1109,7 +1110,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if len(m.Params) >= 3 {
 			host = joinText(host, m.Param(1), m.Param(2))
 		}
-		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
+		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self, Target: n.splitBack(m, b, from)})
 		if self && n.whox { // who's a bot (WHOX flag B), for the BOT badge
 			if n.outq != nil { // n.mu is held: not n.send
 				select {
@@ -1122,7 +1123,7 @@ func (n *NetConn) handle(m *irc.Message) {
 				}
 			}
 		}
-		n.sendUsers(b)
+		n.usersChanged(m, b)
 	case "PART":
 		b := n.buffers[fold(m.Param(0))]
 		if b == nil {
@@ -1186,11 +1187,15 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: from})
 			}
 		}
+		split := n.splitServers(m)
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
 				delete(b.Users, fold(from))
-				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: withHost(m.Prefix, m.Trailing())})
-				n.sendUsers(b)
+				if split != "" && b.Kind == "channel" {
+					n.splitLeft(b, from, split)
+				}
+				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: withHost(m.Prefix, m.Trailing()), Target: split})
+				n.usersChanged(m, b)
 			}
 		}
 	case "TAGMSG": // IRCv3 client tags: +typing, and reactions

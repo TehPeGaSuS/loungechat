@@ -544,7 +544,7 @@ function Messages({ bufferId, net, buf }) {
 					if (ext && isChat && g.type === "action") closeRun(); // /me: one line with its own small avatar, no gutter one
 					else if (ext && isChat && !cont) { closeRun(); run = { key: "r" + g.id, nick: g.nick, kids: [] }; }
 					else if (!isChat && !g.msgs) closeRun(); // a status line ends the run
-					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} people={people} /> : <Line key={"m" + g.id} m={g} cont={cont} people={people} />);
+					add(g.msgs ? <Condensed key={"c" + first.id} msgs={g.msgs} split={g.split} people={people} /> : <Line key={"m" + g.id} m={g} cont={cont} people={people} />);
 					if (collapseThreads && !g.msgs && g.replies > 0) add(<ThreadSummary key={"t" + g.id} m={g} bufferId={bufferId} msgs={h.msgs} />);
 					prev = isChat ? g : g.msgs ? prev : null; // a condensed row doesn't break a run (IRCCloud)
 				}
@@ -570,6 +570,9 @@ function isRankMode(text, rankModes) {
 	return /^[+-]/.test(w) && [...w.replace(/[+-]/g, "")].every((c) => rankModes.includes(c));
 }
 
+// splitKind: "quit" or "join" of a netsplit (target has its servers)
+const splitKind = (m) => (m.type === "quit" || m.type === "join") && m.target ? m.type + " " + m.target : "";
+
 // groupMessages applies the status-message and MOTD settings: runs of 2+
 // status lines become one condensed group (TheLounge's behaviour).
 function groupMessages(msgs, revealIgnored, rankModes = "ov") {
@@ -577,7 +580,7 @@ function groupMessages(msgs, revealIgnored, rankModes = "ov") {
 	const out = [];
 	let run = [];
 	const flush = () => {
-		if (run.length > 1) out.push({ msgs: run });
+		if (run.length > 1) out.push({ msgs: run, split: !!splitKind(run[0]) });
 		else out.push(...run);
 		run = [];
 	};
@@ -599,7 +602,9 @@ function groupMessages(msgs, revealIgnored, rankModes = "ov") {
 		const cond = CONDENSABLE.has(m.type) && (m.type !== "mode" || isRankMode(m.text, rankModes));
 		if (cond && s.statusMessages === "hidden") continue;
 		// our own away/back lines are condensed even with "Show all"
-		const condense = cond && (s.statusMessages === "condensed" || AWAY.has(m.type));
+		const split = splitKind(m); // a netsplit: its own line, also with "Show all"
+		const condense = cond && (split || s.statusMessages === "condensed" || AWAY.has(m.type));
+		if (condense && run.length && splitKind(run[0]) !== split) flush();
 		if (condense && day(m.time) === day((run[0] || m).time)) {
 			run.push(m);
 			continue;
@@ -657,7 +662,12 @@ function condensedText(msgs) {
 	return out;
 }
 
-function Condensed({ msgs, people }) {
+function SplitText({ m }) {
+	const servers = m.target.startsWith("*.") ? "" : m.target.replace(" ", " ↔ "); // "*.net *.split": hidden
+	return <span class="cond-part"><b>{m.type === "quit" ? t("Netsplit") : t("Netsplit over")}</b>{servers && <> {servers}</>}</span>;
+}
+
+function Condensed({ msgs, split, people }) {
 	const [open, setOpen] = useState(false);
 	const box = useRef();
 	const atBottom = useRef(false);
@@ -681,7 +691,7 @@ function Condensed({ msgs, people }) {
 			<div class="line t-condensed" data-group={open ? undefined : "1"} data-time={msgs[0].time} onClick={toggle}>
 				<time>{time(msgs[0].time)}</time>
 				<span class="from"><Icon name="caret" size={14} class="toggle" /></span>
-				<span class="text">{condensedText(msgs)}</span>
+				<span class="text">{split && <SplitText m={msgs[0]} />}{condensedText(msgs)}</span>
 			</div>
 			{open && msgs.map((m) => <Line key={m.id} m={m} people={people} />)}
 		</div>

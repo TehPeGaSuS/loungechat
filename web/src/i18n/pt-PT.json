@@ -1,4 +1,6 @@
 {
+	"Netsplit": "Netsplit",
+	"Netsplit over": "Fim do netsplit",
 	"Your message to {target} wasn't delivered: the server refused it without giving a reason.": "A sua mensagem para {target} não foi entregue: o servidor recusou-a sem indicar o motivo.",
 	"Your logs are ready to download": "Os seus registos estão prontos a transferir",
 	"Download logs…": "Transferir registos…",

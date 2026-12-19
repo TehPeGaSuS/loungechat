@@ -694,7 +694,8 @@ type Message struct {
 	// Ignored is the ignore mask the sender matched when the line arrived
 	// ("" = not ignored). Such lines are kept but hidden by the client.
 	Ignored string `json:"ignored,omitempty"`
-	// Target of a notice when it differs from the buffer (@#channel, a nick)
+	// Target of a notice when it differs from the buffer (@#channel, a nick);
+	// on a quit or join, the two servers of the netsplit it belongs to
 	Target string `json:"target,omitempty"`
 	// I18n is LoungeChat's own wording as a translation key plus values,
 	// JSON ["key", {"name": "value"}]; Text has the English line.

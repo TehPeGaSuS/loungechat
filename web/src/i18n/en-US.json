@@ -474,6 +474,8 @@
 	"Name": "Name",
 	"need key (≤200 bytes) and value": "need key (≤200 bytes) and value",
 	"Needs a key to join": "Needs a key to join",
+	"Netsplit": "Netsplit",
+	"Netsplit over": "Netsplit over",
 	"Network": "Network",
 	"Network and Channel list": "Network and Channel list",
 	"Network error": "Network error",

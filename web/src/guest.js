@@ -71,6 +71,8 @@ class Guest {
 		this.labels = new Map(); // label -> the tab it was typed in
 		this.labelBatch = new Map(); // batch reference -> the same
 		this.labelSeq = 0;
+		this.splits = new Map(); // netsplit/netjoin batches: reference -> servers, see internal/core/netsplit.go
+		this.splitOut = new Map(); // "#channel nick" -> { servers, at }: who left in a netsplit
 		this.ls = [];
 		this.prefixes = "ov";
 		this.prefixSym = "@+";
@@ -346,7 +348,10 @@ class Guest {
 				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", nick: from, text: t("{nick} invited {target} to {channel}", { nick: from, target: p(0), channel: p(1) }) }); }
 				return;
 			case "ACK": return; // labeled-response: done, nothing to say
-			case "BATCH": return; // lines inside batches (history playback) are shown as they come, with their own time
+			case "BATCH":
+				if (p(0)[0] === "+" && (p(1) === "netsplit" || p(1) === "netjoin")) this.splits.set(p(0).slice(1), m.params.slice(2).join(" "));
+				else if (p(0)[0] === "-") this.splits.delete(p(0).slice(1));
+				return; // lines inside batches (history playback) are shown as they come, with their own time
 			case "NICK": {
 				const nn = p(0);
 				if (self) { this.nick = nn; deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn }); }
@@ -389,7 +394,10 @@ class Guest {
 					}
 				}
 				this.users.get(b.id).set(fold(from), { nick: from, prefix: "" });
-				this.add(b, { time: ts, type: "join", nick: from, text: (m.prefix?.user ? m.prefix.user + "@" + m.prefix.host : "") + (m.params.length >= 3 ? "\x1f" + (p(1) === "*" || p(1) === "0" ? "" : p(1)) + "\x1f" + p(2) : ""), self });
+				const gone = this.splitOut.get(fold(b.name) + " " + fold(from));
+				this.splitOut.delete(fold(b.name) + " " + fold(from));
+				const split = this.splits.get(m.tags.batch) || (gone && Date.now() - gone.at < 3600000 ? gone.servers : undefined);
+				this.add(b, { time: ts, type: "join", target: split, nick: from, text: (m.prefix?.user ? m.prefix.user + "@" + m.prefix.host : "") + (m.params.length >= 3 ? "\x1f" + (p(1) === "*" || p(1) === "0" ? "" : p(1)) + "\x1f" + p(2) : ""), self });
 				this.sendUsers(b);
 				return;
 			}
@@ -416,10 +424,12 @@ class Guest {
 				this.away.delete(fold(from));
 				if (this.people.get(fold(from))?.realname) deliver({ type: "realname", networkId: NET, nick: from, realname: "" });
 				this.people.delete(fold(from));
+				const split = this.splits.get(m.tags.batch) || (/^[\w*-]+(\.[\w*-]+)+ [\w*-]+(\.[\w*-]+)+$/.test(last) ? last : undefined);
 				for (const b of this.buffers.values()) {
 					const u = this.users.get(b.id);
 					if (u?.delete(fold(from)) || (b.kind === "query" && fold(b.name) === fold(from))) {
-						this.add(b, { time: ts, type: "quit", nick: from, text: uh + last });
+						this.add(b, { time: ts, type: "quit", target: split, nick: from, text: uh + last });
+						if (split && b.kind === "channel" && this.splitOut.size < 20000) this.splitOut.set(fold(b.name) + " " + fold(from), { servers: split, at: Date.now() });
 						if (u) this.sendUsers(b);
 					}
 				}

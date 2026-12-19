@@ -136,8 +136,9 @@ type Down struct {
 	login, netName        string // from SASL/PASS
 	client                string
 
-	u *UserState
-	n *NetConn // nil = bouncer control connection
+	u      *UserState
+	n      *NetConn        // nil = bouncer control connection
+	splits map[string]bool // netsplit batches it's in the middle of (under n.mu)
 
 	mu      sync.Mutex
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
@@ -1004,6 +1005,9 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 			}
 		}
 	}
+	if m.Command == "BATCH" && !drop {
+		n.forwardSplit(m)
+	}
 	if len(n.downs) == 0 || drop || notForwarded[m.Command] {
 		return
 	}
@@ -1085,6 +1089,9 @@ func (d *Down) adapt(m *irc.Message) string {
 		}
 	} else if d.hasCap("account-tag") && m.Tags["account"] != "" {
 		tags["account"] = m.Tags["account"]
+	}
+	if ref := m.Tags["batch"]; d.splits[ref] {
+		tags["batch"] = splitRef + ref
 	}
 	if d.hasCap("server-time") {
 		if t := m.Tags["time"]; t != "" {

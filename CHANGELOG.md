@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- Netsplits: everyone who quits in one, and who comes back after it, is one line per channel that opens on click, also with "Show all". Attached IRC apps get the network's `netsplit` and `netjoin` batches.
 - IRCv3 `draft/multiline` (UnrealIRCd has it on since 6.2.6): text with several lines, or too long for one IRC line, is sent and shown as one message where the network supports it. Clients without it get separate lines, as before.
 - Download your logs: "Download logs…" in a network's menu, or Settings → Account → Download my logs, prepares a ZIP of one network or of everything stored, in the background, and tells you when it's ready: in a dialog, or a browser or push notification if you're not looking at LoungeChat. Only you can download it, while signed in, and it's deleted an hour after that, after 24 hours, or when you press Delete.
 - "Mark network as read" and "Mark all as read" in the network menu, when something is unread (IRCCloud style).
@@ -35,6 +36,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
+- A line that arrived just while a channel was being opened could be missing until the page was reloaded.
 - Typing in a channel that doesn't let you speak no longer fills the server tab with errors, on networks with `labeled-response`.
 - Guests' messages too long for one IRC line are no longer cut off by the server.
 - Text sent with "Send as … lines" can be brought back with the Up arrow.
