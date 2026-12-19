@@ -1263,6 +1263,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		switch {
 		case n.isChannel(strings.TrimLeft(target, n.prefixSym)):
 			b = n.getBuffer(strings.TrimLeft(target, n.prefixSym), "channel")
+		case n.contextChan(m, self) != nil:
+			b = n.contextChan(m, self)
 		case from == "" || strings.Contains(from, ".") || target == "*" || (typ == "notice" && n.buffers[fold(from)] == nil && !self):
 			b = srv // server notices and notices from services go to the server buffer
 		case self && typ == "notice" && n.pmReplied[fold(target)] && n.buffers[fold(target)] == nil:
@@ -1287,7 +1289,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.markBot(from)
 		}
 		n.addMsg(b, &store.Message{Time: t, Type: typ, Nick: from, Text: text, Self: self, MsgID: m.Tags["msgid"], Target: tgt, ReplyTo: replyTag(m.Tags),
-			Highlight: !self && !b.Muted && (b.Kind == "query" || n.isHighlight(from, text))})
+			Highlight: !self && !b.Muted && (b.Kind == "query" || typ != "notice" && tgt != "" && fold(tgt) == fold(n.nick) || n.isHighlight(from, text))})
 	case "TOPIC":
 		if b := n.buffers[fold(m.Param(0))]; b != nil {
 			b.Topic = m.Trailing()
@@ -2039,6 +2041,32 @@ func joinText(host, account, realname string) string {
 		return host
 	}
 	return host + "\x1f" + account + "\x1f" + realname
+}
+
+// contextChan is the channel a private message says it belongs in (IRCv3
+// channel-context: a bot's private reply to a command typed there), or nil:
+// the other person has to be in that channel with us, and allowed to write
+// to us in private. Caller holds n.mu.
+func (n *NetConn) contextChan(m *irc.Message, self bool) *bufState {
+	name := m.Tags["+channel-context"]
+	if name == "" {
+		name = m.Tags["+draft/channel-context"]
+	}
+	if name == "" || m.Prefix == nil || !n.isChannel(name) {
+		return nil
+	}
+	who := m.Prefix.Name
+	if self {
+		who = m.Param(0)
+	}
+	b := n.buffers[fold(name)]
+	if b == nil || b.Kind != "channel" || !b.In || b.Users[fold(who)] == nil {
+		return nil
+	}
+	if !self && m.Command == "PRIVMSG" && !n.pmAllowed(who) {
+		return nil
+	}
+	return b
 }
 
 // withHost puts user@host before a part/quit reason, split by \x1f (never

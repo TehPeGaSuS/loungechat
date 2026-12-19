@@ -1,5 +1,7 @@
 {
 	"Netsplit": "Netsplit",
+	"Only you": "Só para si",
+	"A private message, shown here because it's about this channel": "Uma mensagem privada, mostrada aqui por ser sobre este canal",
 	"Netsplit over": "Fim do netsplit",
 	"Your message to {target} wasn't delivered: the server refused it without giving a reason.": "A sua mensagem para {target} não foi entregue: o servidor recusou-a sem indicar o motivo.",
 	"Your logs are ready to download": "Os seus registos estão prontos a transferir",

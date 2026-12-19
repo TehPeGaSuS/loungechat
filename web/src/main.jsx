@@ -105,6 +105,8 @@ const FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", 
 function StatusTo({ m }) {
 	if (!m.target) return null;
 	const sym = m.target[0];
+	if (/^[\w[\]\\`^{}|-]/.test(sym)) // a nick: a private message shown in the channel it's about (channel-context)
+		return <span class="statusmsg-target" title={t("A private message, shown here because it's about this channel")}>{m.self ? "→ " + m.target : t("Only you")} </span>;
 	return <span class="statusmsg-target rank" data-rank={RANK_OF[sym] || "other"} title={tx("Only members with {prefix} or higher see this", { prefix: sym })}>{sym}{RANK_NAMES[sym]?.[1] || ""} </span>;
 }
 

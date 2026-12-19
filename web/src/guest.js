@@ -254,6 +254,13 @@ class Guest {
 		return (has(this.nick) || has(s.highlights)) && !has(s.highlightExceptions);
 	}
 
+	// see contextChan in internal/core/ircconn.go
+	contextChan(m, self) {
+		const name = m.tags["+channel-context"] || m.tags["+draft/channel-context"];
+		const b = name && this.isChannel(name) && this.buffers.get(fold(name));
+		return b && b.joined && this.users.get(b.id)?.has(fold(self ? m.params[0] : m.prefix?.name || "")) ? b : undefined;
+	}
+
 	multiDone(is) { const i = this.multiOut.findIndex(is); if (i >= 0) this.multiOut.splice(i, 1); }
 
 	handle(m) {
@@ -465,12 +472,13 @@ class Guest {
 				const chan = target.replace(new RegExp(`^[${this.prefixSym.replace(/[\]\\^-]/g, "\\$&")}]+`), "");
 				let b;
 				if (this.isChannel(chan)) b = this.buffer(chan, "channel");
+				else if ((b = this.contextChan(m, self))) ;
 				else if (!from || from.includes(".") || target === "*" || (type === "notice" && !this.buffers.has(fold(from)) && !self)) b = srv;
 				else b = this.buffer(self ? target : from, "query");
 				if (!self && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
 				this.add(b, { time: ts, type, nick: from, text, self, msgid: m.tags.msgid, replyTo: m.tags["+draft/reply"] || m.tags["+reply"],
 					target: b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined, // @#chan: STATUSMSG
-					highlight: !self && (b.kind === "query" || this.highlight(from, text)) });
+					highlight: !self && (b.kind === "query" || (type !== "notice" && fold(target) === fold(this.nick)) || this.highlight(from, text)) });
 				return;
 			}
 			case "TOPIC": {
