@@ -847,18 +847,23 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.conn.Write("AUTHENTICATE +")
 			} else {
 				payload := base64.StdEncoding.EncodeToString([]byte(n.cfg.SASLUser + "\x00" + n.cfg.SASLUser + "\x00" + n.cfg.SASLPass))
-				n.conn.Writef("AUTHENTICATE %s", payload)
+				for _, part := range saslParts(payload) {
+					n.conn.Write("AUTHENTICATE " + part)
+				}
 			}
 		}
 	case "900":
 		n.saslOK = true
+		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+	case "901": // logged out
+		n.saslOK = false
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "903", "904", "905", "906", "907":
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 		if m.Command == "903" {
 			n.saslOK = true
 		}
-		if (m.Command == "904" || m.Command == "905") && n.saslMech == "EXTERNAL" && n.saslPlain && !n.connected {
+		if (m.Command == "904" || m.Command == "905") && n.saslMech == "EXTERNAL" && n.saslPlain {
 			// certificate not accepted: try the password
 			n.saslMech = "PLAIN"
 			n.conn.Write("AUTHENTICATE PLAIN")
@@ -1685,15 +1690,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 					continue
 				}
 				if w == "sasl" {
-					mechs := "," + val + ","
-					any := val == ""
-					n.saslPlain = n.cfg.SASLUser != "" && (any || strings.Contains(mechs, ",PLAIN,"))
-					switch {
-					case n.hasCert && (any || strings.Contains(mechs, ",EXTERNAL,")):
-						n.saslMech = "EXTERNAL"
-					case n.saslPlain:
-						n.saslMech = "PLAIN"
-					default:
+					if !n.pickSASL(val) {
 						continue
 					}
 				}
@@ -1720,6 +1717,9 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		if n.connected {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP ACK: " + m.Trailing()})
 			n.syncDownCaps()
+			if sasl && n.saslMech != "" && !n.saslOK { // services are back
+				n.conn.Write("AUTHENTICATE " + n.saslMech)
+			}
 			return
 		}
 		if sasl && n.saslMech != "" {
@@ -1744,9 +1744,9 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		}
 		var req []string
 		for _, c := range strings.Fields(m.Trailing()) {
-			name, _, _ := strings.Cut(c, "=")
+			name, val, _ := strings.Cut(c, "=")
 			for _, w := range wantedCaps {
-				if name == w && w != "sasl" {
+				if name == w && (w != "sasl" || !n.saslOK && n.pickSASL(val)) {
 					req = append(req, name)
 				}
 			}
@@ -1764,6 +1764,34 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		}
 		n.syncDownCaps()
 	}
+}
+
+// pickSASL chooses how to log in from the mechanisms the server lists ("" =
+// it doesn't say); false = it can't be done. Caller holds n.mu.
+func (n *NetConn) pickSASL(mechs string) bool {
+	has := func(m string) bool { return mechs == "" || slices.Contains(strings.Split(mechs, ","), m) }
+	n.saslMech, n.saslPlain = "", n.cfg.SASLUser != "" && has("PLAIN")
+	switch {
+	case n.hasCert && has("EXTERNAL"):
+		n.saslMech = "EXTERNAL"
+	case n.saslPlain:
+		n.saslMech = "PLAIN"
+	}
+	return n.saslMech != ""
+}
+
+// saslParts cuts an AUTHENTICATE payload into the 400 bytes a line may have;
+// a last full part is followed by "+".
+func saslParts(s string) []string {
+	var out []string
+	for len(s) >= 400 {
+		out = append(out, s[:400])
+		s = s[400:]
+	}
+	if s == "" {
+		s = "+"
+	}
+	return append(out, s)
 }
 
 // identify logs in through the services alias (never PRIVMSG). Caller holds n.mu.

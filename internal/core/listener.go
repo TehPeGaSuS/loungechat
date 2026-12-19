@@ -658,13 +658,17 @@ func (d *Down) capCmd(m *irc.Message) {
 		set := capSet(netCaps)
 		d.mu.Lock()
 		d.offered = set
-		if v, _ := strconv.Atoi(m.Param(1)); v >= 302 {
+		v, _ := strconv.Atoi(m.Param(1))
+		if v >= 302 {
 			d.caps["cap-notify"] = true // implied by CAP LS 302
 		}
 		d.mu.Unlock()
 		var l []string
 		for _, c := range ownCaps {
-			if set[c] {
+			if v < 302 { // values came with version 302
+				c, _, _ = strings.Cut(c, "=")
+			}
+			if set[c] || c == "sasl" {
 				l = append(l, c)
 			}
 		}
@@ -958,7 +962,10 @@ func (d *Down) upstream(m *irc.Message) bool {
 		n.mu.Unlock()
 	case "BATCH":
 		return true // multiline isn't offered to clients
-	case "USER", "PASS", "AUTHENTICATE":
+	case "AUTHENTICATE":
+		d.numeric("907", "You have already authenticated using SASL")
+		return true
+	case "USER", "PASS":
 		d.numeric("462", "You may not reregister")
 		return true
 	}

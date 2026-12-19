@@ -296,10 +296,15 @@ class Guest {
 				return;
 			}
 			case "AUTHENTICATE":
-				if (p(0) === "+") this.raw("AUTHENTICATE " + btoa(unescape(encodeURIComponent(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`))));
+				if (p(0) === "+") {
+					const s = btoa(unescape(encodeURIComponent(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`)));
+					for (let i = 0; i <= s.length; i += 400) this.raw("AUTHENTICATE " + (s.slice(i, i + 400) || "+"));
+				}
 				return;
+			case "901": this.loggedIn = false; this.status(last); return;
 			case "900": case "903": case "904": case "905": case "906": case "907":
 				this.status(last, m.command === "904" || m.command === "905" ? "error" : "status");
+				if (m.command === "900" || m.command === "903") this.loggedIn = true;
 				if (m.command !== "900" && !this.connected) this.raw("CAP END");
 				return;
 			case "001":
@@ -689,11 +694,18 @@ class Guest {
 			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
 		} else if (sub === "ACK") {
 			for (const c of last.split(" ").filter(Boolean)) c.startsWith("-") ? this.caps.delete(c.slice(1)) : this.caps.add(c);
-			if (this.connected) return;
+			if (this.connected) {
+				if (this.sasl && !this.loggedIn && last.split(" ").includes("sasl")) this.raw("AUTHENTICATE PLAIN"); // services are back
+				return;
+			}
 			if (this.caps.has("sasl") && this.sasl) this.raw("AUTHENTICATE PLAIN");
 			else this.raw("CAP END");
 		} else if (sub === "NAK" && !this.connected) this.raw("CAP END");
-		else if (sub === "NEW") this.noteMulti(last.split(" ")); // other limits, once the server knows us longer
+		else if (sub === "NEW") {
+			const caps = last.split(" "), sasl = caps.find((c) => /^sasl(=|$)/.test(c));
+			this.noteMulti(caps); // other limits, once the server knows us longer
+			if (sasl && this.sasl && !this.loggedIn && (!sasl.includes("=") || sasl.slice(5).split(",").includes("PLAIN"))) this.raw("CAP REQ :sasl");
+		}
 		else if (sub === "DEL") for (const c of last.split(" ")) this.caps.delete(c);
 	}
 
