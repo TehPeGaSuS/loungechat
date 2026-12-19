@@ -19,7 +19,7 @@ export const DEFAULTS = {
 	theme: "auto",
 	motd: true,
 	showSeconds: false,
-	timeSide: "left", // "left" | "right" (IRCCloud)
+	timeSide: "left", // Compact layout: "left" | "right"; Extended is always right (IRCCloud)
 	use12hClock: false,
 	statusMessages: "condensed", // shown | condensed | hidden
 	unreadCounts: "all", // all | unmuted | dots | none: unread numbers in the sidebar (highlights always count)
@@ -88,7 +88,7 @@ function applyLocal(s) {
 	document.documentElement.style.setProperty("--nick-ch", String(Number(s.nickWidth) || 16));
 	document.documentElement.dataset.nicks = s.nickPosition === "inline" ? "inline" : "column";
 	document.documentElement.dataset.spacing = s.lineSpacing === "relaxed" ? "relaxed" : "normal";
-	document.documentElement.dataset.timeSide = s.timeSide === "right" ? "right" : "left";
+	document.documentElement.dataset.timeSide = s.layout === "extended" || s.timeSide === "right" ? "right" : "left";
 	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
 	document.documentElement.style.setProperty("--time-ch", String(5 + (s.showSeconds ? 3 : 0) + (s.use12hClock ? 3 : 0)));
 	let el = document.getElementById("user-styles");
@@ -233,13 +233,13 @@ function Appearance() {
 						<button key={v} class={(s.lineSpacing || "normal") === v ? "selected" : ""} onClick={() => setSetting("lineSpacing", v)}>{l}</button>
 					))}
 				</div>
+				<h2>{t("Timestamps")}</h2>
+				<div class="segmented" data-setting="timeSide">
+					{[["left", t("Left")], ["right", t("Right")]].map(([v, l]) => (
+						<button key={v} class={(s.timeSide || "left") === v ? "selected" : ""} onClick={() => setSetting("timeSide", v)}>{l}</button>
+					))}
+				</div>
 			</>}
-			<h2>{t("Timestamps")}</h2>
-			<div class="segmented">
-				{[["left", t("Left")], ["right", t("Right")]].map(([v, l]) => (
-					<button key={v} class={(s.timeSide || "left") === v ? "selected" : ""} onClick={() => setSetting("timeSide", v)}>{l}</button>
-				))}
-			</div>
 			<h2>{t("Font")}</h2>
 			<div class="segmented">
 				{[["default", t("Default")], ["mono", t("Monospace")]].map(([v, l]) => (

@@ -270,7 +270,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
-				{!cont && !act && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /><span class="head-time">{time(m.time)}</span></div>}
+				{!cont && !act && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /></div>}
 				<span class="text"><StatusTo m={m} />{act ? <><span class="ext-act"><Avatar net={lineNet} nick={m.nick} size={16} /> — <span><Rank nick={m.nick} /><span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span></span><Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />

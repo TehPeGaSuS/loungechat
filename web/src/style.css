@@ -738,12 +738,17 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 .line.ext .ext-col { flex: 1; min-width: 0; padding: 2px 20px 2px 10px; border-left: 1px solid var(--border); }
 .line.ext:not(.cont) .ext-col { padding-top: 8px; }
 .line.ext:not(.cont) > time { padding-top: 8px; }
-.line.ext.cont > time { visibility: hidden; }
-.line.ext.cont:hover > time { visibility: visible; }
-.line.ext .ext-head { display: flex; align-items: center; gap: 6px; margin-bottom: 1px; }
+.line.ext .ext-head { display: flex; align-items: center; gap: 6px; margin-bottom: 1px; height: calc(var(--fs, 14px) * 1.5); }
+/* the time belongs to the message, not to the nick above it: down by the
+   header's height (IRCCloud style). /me has no header. */
+html[data-layout="extended"] .line.ext:not(.cont, .t-action) > time { padding-top: calc(var(--fs, 14px) * 1.5 + 9px); }
+@media (max-width: 768px) {
+	html[data-layout="extended"] .line > time { line-height: calc(var(--fs, 14px) * 1.5); } /* small, but centred on the text's line */
+	html[data-layout="extended"] .line.ext:not(.cont) > time { padding-top: 9px; }
+	html[data-layout="extended"] .line.ext:not(.cont, .t-action) > time { padding-top: calc(var(--fs, 14px) * 1.5 + 10px); }
+}
 .line.ext .ext-head .nick { font-weight: 700; }
 .line.ext .ext-head .realname { color: var(--muted); font-size: .9em; min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.line.ext .head-time { display: none; }
 .line.ext.t-action .text { font-style: italic; }
 /* one baseline for avatar, dash, nick and the action text (inline-flex
    pushed the nick below the text) */
@@ -767,7 +772,6 @@ html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "Jet
 	.line.ext > time, .line.ext > .from { display: none; }
 	.line.ext .ext-col { border: 0; padding: 1px 0; }
 	.line.ext:not(.cont) .ext-col { padding-top: 8px; }
-	.line.ext .head-time { display: inline; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 2px; }
 	.line.t-condensed:not(.ext) .from { display: inline-flex; vertical-align: -2px; padding-right: 4px; }
 }
 
@@ -911,7 +915,6 @@ html[data-avatars="off"] .line.ext > .from .avatar { display: none; }
 html[data-time-side="right"] .line > time { order: 9; padding: 2px 14px 2px 8px; text-align: right; }
 html[data-time-side="right"] .line .text, html[data-time-side="right"] .line.ext .ext-col { padding-right: 6px; }
 html[data-time-side="right"] .line > .from { padding-left: 12px; }
-html[data-time-side="right"] .line.ext.cont > time { visibility: visible; }
 @media (max-width: 768px) {
 	html[data-layout="extended"] .line.ext > .from { display: none; }
 	html[data-layout="extended"] .line.ext .ext-head .avatar { display: inline-block; }
@@ -960,8 +963,7 @@ html[data-avatars="off"] .ext-run > .run-av { display: none; }
 	html[data-time-side="right"][data-layout="extended"] .line > .from { width: 44px; padding-right: 4px; }
 	html[data-time-side="right"][data-layout="extended"] .line.ext .ext-col { padding: 1px 0 1px 4px; }
 	html[data-time-side="right"][data-layout="extended"] .line.ext:not(.cont) .ext-col { padding-top: 8px; }
-	html[data-time-side="right"][data-layout="extended"] .line.ext .ext-head .avatar,
-	html[data-time-side="right"] .line.ext .head-time { display: none; }
+	html[data-time-side="right"][data-layout="extended"] .line.ext .ext-head .avatar { display: none; }
 	html[data-time-side="right"] .ext-run > .run-av { display: block; left: 4px; width: 36px; }
 	html[data-time-side="right"] .ext-run > .run-av .avatar { width: 32px; height: 32px; }
 	/* status/condensed lines between runs: same columns */
