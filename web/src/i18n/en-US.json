@@ -871,5 +871,6 @@
 	"Your avatar": "Your avatar",
 	"Your avatar was set by an admin and can't be changed.": "Your avatar was set by an admin and can't be changed.",
 	"Your browser couldn't connect to {url}. Checking why…": "Your browser couldn't connect to {url}. Checking why…",
-	"your nick": "your nick"
+	"your nick": "your nick",
+	"Your user modes: {modes}": "Your user modes: {modes}"
 }

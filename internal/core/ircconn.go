@@ -1317,6 +1317,10 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 			n.addMsg(to, tm)
 		}
+	case "221": // RPL_UMODEIS <me> <modes>
+		um := msgL("status", "Your user modes: {modes}", "modes", strings.Join(m.Params[min(1, len(m.Params)):], " "))
+		um.Time = t
+		n.addMsg(srv, um)
 	case "324": // RPL_CHANNELMODEIS
 		if n.modesLine(m) {
 			return
