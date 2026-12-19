@@ -253,7 +253,7 @@ func (m *Manager) DeleteUser(userID int64) error {
 		us.mu.Unlock()
 	}
 	if userID > 0 {
-		m.dropExports(userID)
+		m.dropExports(userID, 0)
 	}
 	return m.store.DeleteUser(ctx, userID)
 }

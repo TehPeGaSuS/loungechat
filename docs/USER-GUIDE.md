@@ -123,13 +123,16 @@ shortcuts, every command and the version.
 ### Downloading your logs
 
 **Download logs…** in a channel's or query's menu saves what LoungeChat has
-stored of it as a text file. For everything at once, use **Settings →
-Account → Download my logs**: it prepares a ZIP with a folder per network
-and a file per channel and conversation. You can close the page meanwhile.
-The ZIP stays there for 24 hours, or an hour after you've downloaded it, and
-goes at once if you delete any history. Only you can download it, while
-signed in. History that was already deleted isn't
-in it, and guests have none.
+stored of it as a text file. For more at once, use **Settings → Account →
+Download my logs**: pick a network or **All**, and it prepares a ZIP with a
+folder per network and a file per channel and conversation. You can close the
+page meanwhile, or prepare several. Preparing the same choice again replaces
+its old ZIP.
+
+A ZIP stays there for 24 hours, or an hour after you've downloaded it, unless
+you delete it sooner. It also goes at once if you delete history it may
+contain. Only you can download it, while signed in. History that was already
+deleted isn't in it, and guests have none.
 
 ## Writing
 

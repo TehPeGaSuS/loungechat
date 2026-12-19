@@ -39,23 +39,29 @@ func logsHeader(w http.ResponseWriter, mimeType, name string) {
 	h.Set("X-Content-Type-Options", "nosniff")
 }
 
-// logsZip serves the user's own ZIP (GET /api/logs), see core/export.go.
+// logsZip serves one of the user's own ZIPs (GET /api/logs/zip/{id}), see core/export.go.
 func (s *Server) logsZip(w http.ResponseWriter, r *http.Request) {
 	us := s.logsUser(w, r)
 	if us == nil {
 		return
 	}
-	f, fi, err := us.OpenExport()
+	id := r.PathValue("id")
+	f, name, err := us.OpenExport(id)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 	defer f.Close()
-	logsHeader(w, "application/zip", "loungechat-logs-"+time.Now().Format("2006-01-02")+".zip")
+	fi, err := f.Stat()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	logsHeader(w, "application/zip", name)
 	sw := &sentWriter{ResponseWriter: w}
 	http.ServeContent(sw, r, "", fi.ModTime(), f)
 	if r.Method == http.MethodGet && sw.all(fi.Size()) {
-		us.ExportSent(fi)
+		us.ExportSent(id)
 	}
 }
 

@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,15 +66,43 @@ func (r *exportRig) say(buf, at int64, text string) {
 	r.m.store.AddMessage(context.Background(), &store.Message{BufferID: buf, Time: at, Type: "message", Nick: "nick", Text: text})
 }
 
-func (r *exportRig) wait(t *testing.T, u *UserState) ExportInfo {
+// wait returns the user's ZIPs once none is being built.
+func (r *exportRig) wait(t *testing.T, u *UserState) []ExportFile {
 	t.Helper()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if i := u.ExportInfo(); i.State != "building" {
-			return i
+		files := u.Exports()
+		if !slices.ContainsFunc(files, func(f ExportFile) bool { return !f.Ready }) {
+			return files
 		}
 	}
 	t.Fatal("the export never finished")
-	return ExportInfo{}
+	return nil
+}
+
+func prepare(t *testing.T, u *UserState, nets ...int64) {
+	t.Helper()
+	for _, n := range nets {
+		if err := u.PrepareExport(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// netID is the network a buffer is on.
+func (r *exportRig) netID(u *UserState, buf string) int64 {
+	_, b := u.findBuffer(r.bufs[buf])
+	return b.NetworkID
+}
+
+// names: the ZIPs without their time, e.g. "All Net".
+func names(files []ExportFile) string {
+	var out []string
+	for _, f := range files {
+		n, _, _ := strings.Cut(f.Name, "-")
+		out = append(out, n)
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
 }
 
 func TestExportZip(t *testing.T) {
@@ -84,19 +114,27 @@ func TestExportZip(t *testing.T) {
 		r.say(c, 1700000001000+int64(i/700), fmt.Sprintf("line %d", i))
 	}
 	r.m.store.AddMessage(context.Background(), &store.Message{BufferID: c, Time: 1700000002000, Type: "message", Nick: "troll", Text: "ignored", Ignored: "troll!*@*"})
-	if i := alice.ExportInfo(); i.State != "" {
-		t.Fatalf("before: %+v", i)
+	if l := alice.Exports(); len(l) != 0 {
+		t.Fatalf("before: %+v", l)
 	}
-	alice.PrepareExport()
-	i := r.wait(t, alice)
-	if left := time.Until(time.UnixMilli(i.Expires)); i.State != "ready" || i.Size == 0 || left < 23*time.Hour || left > exportKeep {
+	prepare(t, alice, 0)
+	l := r.wait(t, alice)
+	if len(l) != 1 {
+		t.Fatalf("%+v", l)
+	}
+	i := l[0]
+	if left := time.Until(time.UnixMilli(i.Expires)); i.Size == 0 || left < 23*time.Hour || left > exportKeep || !regexp.MustCompile(`^All-\d{8}-\d{6}\.zip$`).MatchString(i.Name) {
 		t.Fatalf("info %+v", i)
 	}
-	f, fi, err := alice.OpenExport()
+	f, name, err := alice.OpenExport(i.ID)
+	if err != nil || name != i.Name {
+		t.Fatal(name, err)
+	}
+	defer f.Close()
+	fi, err := f.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", fi.Mode())
 	}
@@ -136,56 +174,140 @@ func TestExportZip(t *testing.T) {
 	}
 
 	// sent: an hour left, not more; another user's is untouched
-	r.u["bob"].PrepareExport()
-	r.wait(t, r.u["bob"])
-	alice.ExportSent(fi)
-	if left := time.Until(time.UnixMilli(alice.ExportInfo().Expires)); left > exportAfter || left < exportAfter-time.Minute {
+	bob := r.u["bob"]
+	prepare(t, bob, 0)
+	theirs := r.wait(t, bob)[0].ID
+	if theirs != i.ID { // same second: the ID alone is never enough
+		if _, _, err := bob.OpenExport(i.ID); err == nil {
+			t.Error("bob opened alice's")
+		}
+	}
+	alice.ExportSent(i.ID)
+	if left := time.Until(time.UnixMilli(alice.Exports()[0].Expires)); left > exportAfter || left < exportAfter-time.Minute {
 		t.Errorf("after the download: %v left", left)
 	}
 	old := time.Now().Add(-exportKeep)
-	os.Chtimes(r.m.exportPath(alice.User.ID), old, old)
-	if i := alice.ExportInfo(); i.State != "" {
-		t.Errorf("expired but offered: %+v", i)
+	path := r.m.findExport(alice.User.ID, i.ID).path
+	os.Chtimes(path, old, old)
+	if l := alice.Exports(); len(l) != 0 {
+		t.Errorf("expired but offered: %+v", l)
+	}
+	if _, _, err := alice.OpenExport(i.ID); err == nil {
+		t.Error("expired but opened")
 	}
 	r.m.expireExports()
-	if _, err := os.Stat(r.m.exportPath(alice.User.ID)); !os.IsNotExist(err) {
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("expired but still there")
 	}
-	if i := r.u["bob"].ExportInfo(); i.State != "ready" {
-		t.Errorf("bob's: %+v", i)
+	if l := bob.Exports(); len(l) != 1 || time.Until(time.UnixMilli(l[0].Expires)) < 23*time.Hour {
+		t.Errorf("bob's: %+v", l)
+	}
+}
+
+func TestExportNetwork(t *testing.T) {
+	r := newExportRig(t)
+	alice := r.u["alice"]
+	one, two := r.netID(alice, "alice Net #c"), r.netID(alice, "alice net #c")
+	if err := alice.PrepareExport(r.netID(r.u["bob"], "bob Net #c")); err == nil {
+		t.Error("alice prepared bob's network")
+	}
+	prepare(t, alice, one, two, 0, one)
+	l := r.wait(t, alice)
+	if got := names(l); got != "All Net net" {
+		t.Fatal(got)
+	}
+	for _, e := range l {
+		f, _, err := alice.OpenExport(e.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		z, err := zip.NewReader(f, e.Size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var in []string
+		for _, x := range z.File {
+			in = append(in, x.Name)
+		}
+		f.Close()
+		n, _, _ := strings.Cut(e.Name, "-")
+		want := map[string]string{"Net": "Net/#c.txt Net/a_b.txt", "net": "net/#c.txt net/a_b.txt", "All": "Net/#c.txt Net/a_b.txt net (2)/#c.txt net (2)/a_b.txt"}[n]
+		if got := strings.Join(in, " "); got != want {
+			t.Errorf("%s: %s", n, got)
+		}
+	}
+
+	// the same choice again replaces the old file
+	k := exportKey{alice.User.ID, one}
+	for _, f := range exportFiles(r.m.exportDir()) {
+		if f.exportKey == k {
+			if err := os.Rename(f.path, r.m.exportPath(k, f.start-100)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	before := alice.Exports()[0].ID
+	prepare(t, alice, one)
+	l = r.wait(t, alice)
+	if got := names(l); got != "All Net net" || slices.ContainsFunc(l, func(f ExportFile) bool { return f.ID == before }) {
+		t.Errorf("replaced: %+v", l)
+	}
+
+	// Delete: only that one, only one's own
+	for _, e := range l {
+		if strings.HasPrefix(e.Name, "All") {
+			if err := r.u["bob"].DeleteExport(e.ID); err != nil || len(alice.Exports()) != 3 {
+				t.Errorf("bob deleting alice's: %v", err)
+			}
+			if err := alice.DeleteExport(e.ID); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	if got := names(alice.Exports()); got != "Net net" {
+		t.Errorf("after Delete: %s", got)
 	}
 }
 
 func TestExportDropped(t *testing.T) {
 	r := newExportRig(t)
 	alice, bob := r.u["alice"], r.u["bob"]
-	for _, u := range []*UserState{alice, bob} {
-		u.PrepareExport()
-		r.wait(t, u)
+	one, two := r.netID(alice, "alice Net #c"), r.netID(alice, "alice net #c")
+	check := func(what string, u *UserState, want string) {
+		t.Helper()
+		if got := names(u.Exports()); got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
 	}
+	prepare(t, alice, 0, one, two)
+	prepare(t, bob, 0)
+	r.wait(t, alice)
+	r.wait(t, bob)
 	if _, err := alice.Purge(context.Background(), 30, "db", false, true); err != nil {
 		t.Fatal(err)
 	}
-	if a, b := alice.ExportInfo().State, bob.ExportInfo().State; a != "" || b != "ready" {
-		t.Errorf("after alice's purge: %q, %q", a, b)
-	}
-	_, b := alice.findBuffer(r.bufs["alice net #c"])
-	for what, del := range map[string]func() error{
-		"clear":  func() error { return alice.ClearHistory(r.bufs["alice Net #c"]) },
-		"close":  func() error { return alice.CloseBuffer(r.bufs["alice Net a/b"]) },
-		"remove": func() error { return alice.RemoveNetwork(b.NetworkID) },
+	check("purge", alice, "")
+	check("purge, bob's", bob, "All")
+
+	// the other network's ZIP stays
+	for _, c := range []struct {
+		what string
+		del  func() error
+		want string
+	}{
+		{"clear", func() error { return alice.ClearHistory(r.bufs["alice Net #c"]) }, "net"},
+		{"close", func() error { return alice.CloseBuffer(r.bufs["alice Net a/b"]) }, "net"},
+		{"remove", func() error { return alice.RemoveNetwork(two) }, "Net"},
 	} {
-		alice.PrepareExport()
-		if i := r.wait(t, alice); i.State != "ready" {
-			t.Fatalf("%s: %+v", what, i)
+		prepare(t, alice, 0, one, two)
+		r.wait(t, alice)
+		check("before "+c.what, alice, "All Net net")
+		if err := c.del(); err != nil {
+			t.Fatalf("%s: %v", c.what, err)
 		}
-		if err := del(); err != nil {
-			t.Fatalf("%s: %v", what, err)
-		}
-		if i := alice.ExportInfo(); i.State != "" {
-			t.Errorf("%s: the ZIP is still there", what)
-		}
+		check(c.what, alice, c.want)
 	}
+	r.m.dropExports(alice.User.ID, 0)
 	if err := r.m.DeleteUser(bob.User.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -196,30 +318,25 @@ func TestExportDropped(t *testing.T) {
 	// cancelled while waiting for its turn: nothing appears later
 	r.m.exportSlots <- struct{}{}
 	r.m.exportSlots <- struct{}{}
-	alice.PrepareExport()
-	if i := alice.ExportInfo(); i.State != "building" {
-		t.Errorf("waiting: %+v", i)
+	prepare(t, alice, 0)
+	if l := alice.Exports(); len(l) != 1 || l[0].Ready {
+		t.Errorf("waiting: %+v", l)
 	}
-	r.m.dropExports(0)
+	r.m.dropExports(0, 0)
 	<-r.m.exportSlots
 	<-r.m.exportSlots
-	if i := alice.ExportInfo(); i.State != "" {
-		t.Errorf("cancelled: %+v", i)
-	}
+	check("cancelled", alice, "")
 
 	// a full disk: no ZIP, and no temporary file either
 	was := exportMinFree
 	exportMinFree = 1 << 62
 	defer func() { exportMinFree = was }()
 	if _, ok := diskFree(t.TempDir()); ok {
-		alice.PrepareExport()
+		prepare(t, alice, 0)
 		r.wait(t, alice)
+		time.Sleep(200 * time.Millisecond) // the job removes its file just after the list changes
 		if ents, _ := os.ReadDir(r.m.exportDir()); len(ents) != 0 {
-			// the job removes its file just after the state changes
-			time.Sleep(200 * time.Millisecond)
-			if ents, _ = os.ReadDir(r.m.exportDir()); len(ents) != 0 {
-				t.Errorf("full disk: %v left", ents)
-			}
+			t.Errorf("full disk: %v left", ents)
 		}
 	}
 }

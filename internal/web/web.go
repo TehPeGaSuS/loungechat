@@ -176,7 +176,7 @@ func (s *Server) Handler() http.Handler {
 			s.inflight.limit(w, "proxy "+ipBucket(s.clientIP(r)), 16, func() { s.pv.Proxy(w, r) })
 		})
 	}
-	mux.HandleFunc("GET /api/logs", s.logsZip)
+	mux.HandleFunc("GET /api/logs/zip/{id}", s.logsZip)
 	mux.HandleFunc("GET /api/logs/{buffer}", s.logsOne)
 	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
 	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
@@ -846,10 +846,11 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		case "export_start":
-			us.PrepareExport()
+			opErr = us.PrepareExport(m.ID) // 0 = every network
+		case "export_delete":
+			opErr = us.DeleteExport(m.Text)
 		case "export_info":
-			i := us.ExportInfo()
-			ev = &core.Event{Type: "export", Export: &i}
+			us.SendExports()
 		case "purge_preview", "purge": // delete old history: Limit days, Text db|text|both, Admin = every account
 			if m.Admin {
 				if a, err := s.st.UserByID(r.Context(), usr.ID); err != nil || !a.Admin { // fresh, like adminOp

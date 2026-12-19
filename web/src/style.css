@@ -663,6 +663,9 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 
 .export-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .export-buttons a.btn { text-decoration: none; }
+.export-files { margin-top: 12px; }
+.export-files .session { flex-wrap: wrap; }
+.export-files b { overflow-wrap: anywhere; }
 .purge-form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .purge-form label { display: flex; align-items: center; gap: 6px; }
 .purge-form input { width: 90px; }

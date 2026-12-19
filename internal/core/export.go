@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -18,11 +19,15 @@ import (
 )
 
 // Log export: a user's stored history as text files. One channel or query is
-// written straight to the browser (WriteLog). Everything is a ZIP built in
-// the background as <uploads dir>/exports/<user id>.zip: one per account,
-// never behind a public link, and deleted exportAfter after a complete
-// download or exportKeep after it was made. The file's mtime + exportKeep is
-// when it goes, so that survives a restart.
+// written straight to the browser (WriteLog). A network, or everything, is a
+// ZIP built in the background as
+//
+//	<uploads dir>/exports/<user id>-<network id, 0 = all>-<unix time>.zip
+//
+// never behind a public link, where a new one replaces the last for the same
+// choice. Each is deleted exportAfter after a complete download or exportKeep
+// after it was made. The file's mtime + exportKeep is when it goes, so that
+// survives a restart.
 
 const (
 	exportKeep  = 24 * time.Hour
@@ -33,116 +38,189 @@ const (
 // exportMinFree: no ZIP is built (or finished) with less disk space left.
 var exportMinFree uint64 = 256 << 20
 
-// ExportInfo is the state of a user's ZIP.
+// ExportInfo lists a user's ZIPs.
 type ExportInfo struct {
-	State   string `json:"state"` // "" (none), "building", "ready", "failed"
+	Files  []ExportFile `json:"files"`
+	Failed bool         `json:"failed,omitempty"` // one couldn't be made just now
+}
+
+type ExportFile struct {
+	ID      string `json:"id"` // "<network id>-<unix time>"
+	Name    string `json:"name"`
+	Ready   bool   `json:"ready,omitempty"` // else it's being built
 	Size    int64  `json:"size,omitempty"`
 	Expires int64  `json:"expires,omitempty"` // unix ms
 }
 
-type exportJob struct{ cancel context.CancelFunc }
+// exportKey: one ZIP per user and choice (net 0 = every network).
+type exportKey struct{ user, net int64 }
+
+type exportJob struct {
+	cancel context.CancelFunc
+	start  int64 // unix seconds
+}
+
+type exportFile struct {
+	exportKey
+	start int64
+	path  string
+}
+
+func exportID(net, start int64) string { return fmt.Sprintf("%d-%d", net, start) }
 
 func (m *Manager) exportDir() string { return filepath.Join(m.cfg.Now().Uploads.Dir, "exports") }
 
-func (m *Manager) exportPath(userID int64) string {
-	return filepath.Join(m.exportDir(), strconv.FormatInt(userID, 10)+".zip")
+func (m *Manager) exportPath(k exportKey, start int64) string {
+	return filepath.Join(m.exportDir(), fmt.Sprintf("%d-%s.zip", k.user, exportID(k.net, start)))
 }
 
-// ExportInfo tells whether the user's ZIP is being built or ready.
-func (u *UserState) ExportInfo() ExportInfo {
+// exportNetName is the network's part of a ZIP's name; "" = no such network.
+func (u *UserState) exportNetName(net int64) string {
+	if net == 0 {
+		return "All"
+	}
+	n := u.net(net)
+	if n == nil {
+		return ""
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return exportName(n.cfg.Name)
+}
+
+// Exports lists the user's ZIPs, finished or being built, oldest first.
+func (u *UserState) Exports() []ExportFile {
 	m, id := u.m, u.user().ID
+	type entry struct {
+		ExportFile
+		net, start int64
+	}
+	var all []entry
 	m.exportMu.Lock()
-	defer m.exportMu.Unlock()
-	return m.exportInfo(id)
+	for k, job := range m.exports {
+		if k.user == id {
+			all = append(all, entry{net: k.net, start: job.start})
+		}
+	}
+	for _, f := range exportFiles(m.exportDir()) {
+		if f.user != id {
+			continue
+		}
+		if fi, err := os.Stat(f.path); err == nil && time.Since(fi.ModTime()) < exportKeep {
+			all = append(all, entry{ExportFile{Ready: true, Size: fi.Size(), Expires: fi.ModTime().Add(exportKeep).UnixMilli()}, f.net, f.start})
+		}
+	}
+	m.exportMu.Unlock()
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].start != all[j].start {
+			return all[i].start < all[j].start
+		}
+		return all[i].net < all[j].net
+	})
+	out := []ExportFile{}
+	for _, e := range all {
+		if name := u.exportNetName(e.net); name != "" {
+			e.ID = exportID(e.net, e.start)
+			e.Name = name + time.Unix(e.start, 0).Format("-20060102-150405") + ".zip"
+			out = append(out, e.ExportFile)
+		}
+	}
+	return out
 }
 
-// exportInfo: caller holds m.exportMu.
-func (m *Manager) exportInfo(userID int64) ExportInfo {
-	if m.exports[userID] != nil {
-		return ExportInfo{State: "building"}
-	}
-	fi, err := os.Stat(m.exportPath(userID))
-	if err != nil || time.Since(fi.ModTime()) >= exportKeep {
-		return ExportInfo{}
-	}
-	return ExportInfo{State: "ready", Size: fi.Size(), Expires: fi.ModTime().Add(exportKeep).UnixMilli()}
+// SendExports tells the user's browsers about their ZIPs.
+func (u *UserState) SendExports() { u.sendExports(false) }
+
+func (u *UserState) sendExports(failed bool) {
+	u.m.exportSend.Lock() // an older list must not arrive after a newer one
+	defer u.m.exportSend.Unlock()
+	u.broadcast(Event{Type: "export", Export: &ExportInfo{Files: u.Exports(), Failed: failed}})
 }
 
-func (u *UserState) sendExport(i ExportInfo) { u.broadcast(Event{Type: "export", Export: &i}) }
-
-// PrepareExport starts building the user's ZIP, unless that's already going
-// on. It goes on without any browser open; they're told when it's done.
-func (u *UserState) PrepareExport() {
+// PrepareExport starts building a ZIP of one of the user's networks (0 = of
+// all), unless that's already going on. It goes on without any browser open;
+// they're told when it's done.
+func (u *UserState) PrepareExport(net int64) error {
+	if u.exportNetName(net) == "" {
+		return errors.New("no such network")
+	}
 	m, usr := u.m, u.user()
+	k := exportKey{usr.ID, net}
 	ctx, cancel := context.WithCancel(context.Background())
-	job := &exportJob{cancel}
+	job := &exportJob{cancel, time.Now().Unix()}
 	m.exportMu.Lock()
-	if m.exports[usr.ID] != nil {
+	if m.exports[k] != nil {
 		m.exportMu.Unlock()
 		cancel()
-		return
+		return nil
 	}
 	if m.exports == nil {
-		m.exports = map[int64]*exportJob{}
+		m.exports = map[exportKey]*exportJob{}
 	}
-	m.exports[usr.ID] = job
+	m.exports[k] = job
 	m.exportMu.Unlock()
-	u.sendExport(ExportInfo{State: "building"})
+	u.SendExports()
 	go func() {
 		defer cancel()
 		tmp, err := "", ctx.Err()
 		select {
 		case m.exportSlots <- struct{}{}: // a few at a time on the whole server
-			tmp, err = m.buildExport(ctx, usr.ID)
+			tmp, err = m.buildExport(ctx, k)
 			<-m.exportSlots
 		case <-ctx.Done():
 			err = ctx.Err()
 		}
 		m.exportMu.Lock()
-		if m.exports[usr.ID] != job { // cancelled: the history or the account was deleted
+		if m.exports[k] != job { // cancelled: the history or the account was deleted
 			m.exportMu.Unlock()
 			if tmp != "" {
 				os.Remove(tmp)
 			}
 			return
 		}
-		delete(m.exports, usr.ID)
+		delete(m.exports, k)
 		if err == nil {
-			err = os.Rename(tmp, m.exportPath(usr.ID))
+			path := m.exportPath(k, job.start)
+			if err = os.Rename(tmp, path); err == nil {
+				for _, f := range exportFiles(m.exportDir()) { // the one it replaces
+					if f.exportKey == k && f.path != path {
+						os.Remove(f.path)
+					}
+				}
+			}
 		}
-		info := m.exportInfo(usr.ID)
 		m.exportMu.Unlock()
 		if err != nil {
 			if tmp != "" {
 				os.Remove(tmp)
 			}
 			log.Printf("export: %s: %v", usr.Username, err)
-			info = ExportInfo{State: "failed"}
 		}
-		u.sendExport(info)
+		u.sendExports(err != nil)
 	}()
+	return nil
 }
 
 // buildExport writes the ZIP to a temporary file and returns its path
 // ("" when there's none to remove).
-func (m *Manager) buildExport(ctx context.Context, userID int64) (string, error) {
+func (m *Manager) buildExport(ctx context.Context, k exportKey) (string, error) {
 	dir := m.exportDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(dir, strconv.FormatInt(userID, 10)+"-*.tmp") // 0600
+	f, err := os.CreateTemp(dir, strconv.FormatInt(k.user, 10)+"-*.tmp") // 0600
 	if err != nil {
 		return "", err
 	}
-	err = m.writeExport(ctx, f, dir, userID)
+	err = m.writeExport(ctx, f, dir, k)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	return f.Name(), err
 }
 
-func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, userID int64) error {
-	nets, err := m.store.Networks(ctx, userID)
+func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k exportKey) error {
+	nets, err := m.store.Networks(ctx, k.user)
 	if err != nil {
 		return err
 	}
@@ -156,6 +234,9 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, user
 	z := zip.NewWriter(w)
 	netNames := exportNames{}
 	for _, n := range nets {
+		if k.net != 0 && n.ID != k.net {
+			continue
+		}
 		bufs, err := m.store.Buffers(ctx, n.ID)
 		if err != nil {
 			return err
@@ -247,60 +328,90 @@ func (u *UserState) WriteLog(ctx context.Context, w io.Writer, bufferID int64) e
 	return bw.Flush()
 }
 
-// OpenExport opens the user's ZIP, or fails if there's none (any more).
-func (u *UserState) OpenExport() (*os.File, os.FileInfo, error) {
-	m, id := u.m, u.user().ID
+// findExport is the user's finished ZIP with that ID, nil if it's gone.
+// Caller holds m.exportMu.
+func (m *Manager) findExport(userID int64, id string) *exportFile {
+	for _, f := range exportFiles(m.exportDir()) {
+		if f.user == userID && exportID(f.net, f.start) == id {
+			if fi, err := os.Stat(f.path); err != nil || time.Since(fi.ModTime()) >= exportKeep {
+				return nil
+			}
+			return &f
+		}
+	}
+	return nil
+}
+
+// OpenExport opens one of the user's ZIPs and gives its name, or fails if
+// it's gone.
+func (u *UserState) OpenExport(id string) (*os.File, string, error) {
+	name := ""
+	for _, e := range u.Exports() {
+		if e.Ready && e.ID == id {
+			name = e.Name
+		}
+	}
+	m, uid := u.m, u.user().ID
 	m.exportMu.Lock()
 	defer m.exportMu.Unlock()
-	if m.exportInfo(id).State != "ready" {
-		return nil, nil, os.ErrNotExist
+	e := m.findExport(uid, id)
+	if e == nil || name == "" {
+		return nil, "", os.ErrNotExist
 	}
-	f, err := os.Open(m.exportPath(id))
-	if err != nil {
-		return nil, nil, err
-	}
-	fi, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, nil, err
-	}
-	return f, fi, nil
+	f, err := os.Open(e.path)
+	return f, name, err
 }
 
-// ExportSent: all of the ZIP fi went out. It's deleted soon; not at once, as
+// ExportSent: all of that ZIP went out. It's deleted soon; not at once, as
 // the server can't see whether the browser saved it.
-func (u *UserState) ExportSent(fi os.FileInfo) {
-	m, id := u.m, u.user().ID
-	m.exportMu.Lock()
-	path := m.exportPath(id)
-	now, err := os.Stat(path)
+func (u *UserState) ExportSent(id string) {
+	m, uid := u.m, u.user().ID
 	soon := time.Now().Add(exportAfter - exportKeep)
-	if err != nil || !os.SameFile(now, fi) || now.ModTime().Before(soon) { // replaced, or going even sooner
-		m.exportMu.Unlock()
-		return
+	m.exportMu.Lock()
+	if e := m.findExport(uid, id); e != nil {
+		if fi, err := os.Stat(e.path); err == nil && fi.ModTime().After(soon) { // else it goes even sooner
+			if err := os.Chtimes(e.path, soon, soon); err != nil {
+				log.Printf("export: %v", err)
+			}
+		}
 	}
-	if err := os.Chtimes(path, soon, soon); err != nil {
-		log.Printf("export: %v", err)
-	}
-	info := m.exportInfo(id)
 	m.exportMu.Unlock()
-	u.sendExport(info)
+	u.SendExports()
 }
 
-// dropExports deletes ZIPs, finished or being built: their history was
-// deleted. userID 0 = everyone's.
-func (m *Manager) dropExports(userID int64) {
+// DeleteExport deletes one of the user's finished ZIPs.
+func (u *UserState) DeleteExport(id string) error {
+	m, uid := u.m, u.user().ID
+	m.exportMu.Lock()
+	var err error
+	if e := m.findExport(uid, id); e != nil {
+		if err = os.Remove(e.path); errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+	}
+	m.exportMu.Unlock()
+	u.SendExports()
+	return err
+}
+
+// dropExports deletes the ZIPs, finished or being built, that can hold
+// history that was just deleted: of one network (and those of all networks),
+// or with net 0 every ZIP of the user. userID 0 = everyone's.
+func (m *Manager) dropExports(userID, net int64) {
+	hit := func(k exportKey) bool {
+		return (userID == 0 || k.user == userID) && (net == 0 || k.net == 0 || k.net == net)
+	}
 	m.exportMu.Lock()
 	gone := map[int64]bool{}
-	for id, job := range m.exports {
-		if userID == 0 || id == userID {
+	for k, job := range m.exports {
+		if hit(k) {
 			job.cancel()
-			delete(m.exports, id)
-			gone[id] = true
+			delete(m.exports, k)
+			gone[k.user] = true
 		}
 	}
 	for _, f := range exportFiles(m.exportDir()) {
-		if userID == 0 || f.user == userID {
+		if hit(f.exportKey) {
 			if err := os.Remove(f.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				log.Printf("export: %v", err)
 			}
@@ -317,13 +428,8 @@ func (m *Manager) dropExports(userID int64) {
 	}
 	m.mu.Unlock()
 	for _, u := range us {
-		u.sendExport(ExportInfo{})
+		u.SendExports()
 	}
-}
-
-type exportFile struct {
-	path string
-	user int64
 }
 
 func exportFiles(dir string) []exportFile {
@@ -331,8 +437,19 @@ func exportFiles(dir string) []exportFile {
 	var out []exportFile
 	for _, e := range ents {
 		name, ok := strings.CutSuffix(e.Name(), ".zip")
-		if id, err := strconv.ParseInt(name, 10, 64); ok && err == nil {
-			out = append(out, exportFile{filepath.Join(dir, e.Name()), id})
+		part := strings.Split(name, "-")
+		if !ok || len(part) != 3 {
+			continue
+		}
+		var n [3]int64
+		var err error
+		for i := range part {
+			if n[i], err = strconv.ParseInt(part[i], 10, 64); err != nil {
+				break
+			}
+		}
+		if err == nil {
+			out = append(out, exportFile{exportKey{n[0], n[1]}, n[2], filepath.Join(dir, e.Name())})
 		}
 	}
 	return out
@@ -353,10 +470,15 @@ func RemoveExports(uploadsDir string) (n int, err error) {
 // StartExports removes what an interrupted build left behind, then deletes
 // ZIPs as they expire. Call it once, before the web server starts.
 func (m *Manager) StartExports(ctx context.Context) {
-	if left, err := filepath.Glob(filepath.Join(m.exportDir(), "*.tmp")); err == nil {
-		for _, p := range left {
-			os.Remove(p)
+	left, _ := filepath.Glob(filepath.Join(m.exportDir(), "*.tmp"))
+	old, _ := filepath.Glob(filepath.Join(m.exportDir(), "*.zip"))
+	for _, p := range old { // named "<user id>.zip" for a short while in 0.2.3's development
+		if !strings.Contains(filepath.Base(p), "-") {
+			left = append(left, p)
 		}
+	}
+	for _, p := range left {
+		os.Remove(p)
 	}
 	m.expireExports()
 	go func() {
