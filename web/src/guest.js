@@ -75,6 +75,7 @@ class Guest {
 		this.nextBuf = 2;
 		this.nextMsg = 1;
 		this.connected = false;
+		this.modeTo = new Map(); // folded channel -> { buf, at }: the tab /mode #chan was typed in
 		this.modesTo = new Map(); // folded channel -> when the channel menu asked for its modes
 		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
 		this.whoisTo = null; // buffer that asked for the last /whois
@@ -471,7 +472,13 @@ class Guest {
 			case "324": { // see internal/core/chanmodes.go
 				const k = fold(p(1)), at = this.modesTo.get(k), b = this.buffers.get(k);
 				this.modesTo.delete(k);
-				if (!at || !b || Date.now() - at > 60000) break;
+				if (!at || !b || Date.now() - at > 60000) {
+					const req = this.modeTo.get(k);
+					this.modeTo.delete(k);
+					const to = req && Date.now() - req.at < 60000 && [...this.buffers.values()].includes(req.buf) ? req.buf : srv;
+					this.add(to, { time: ts, type: "status", text: m.params.slice(1).join(" ").trim() });
+					return;
+				}
 				deliver({ type: "chan_modes", networkId: NET, bufferId: b.id, modes: m.params.slice(2).join(" ").trim() });
 				return;
 			}
@@ -674,6 +681,14 @@ class Guest {
 		}
 	}
 
+	// see modeAsk in internal/core/chanmodes.go
+	modeAsk(args, b) {
+		const f = args.trim().split(/\s+/), k = fold(f[0]);
+		if (f.length !== 1 || !this.isChannel(f[0])) return;
+		this.modeTo.delete(k);
+		if (this.buffers.get(k)?.joined) this.modeTo.set(k, { buf: b, at: Date.now() });
+	}
+
 	close(b) {
 		if (b.kind === "server") return;
 		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name + (settings.value.partMessage?.trim() ? " :" + settings.value.partMessage.trim() : ""));
@@ -779,7 +794,12 @@ class Guest {
 			}
 			case "kick": if (here && a[0]) this.raw(`KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
 			case "invite": if (here && a[0]) this.raw(`INVITE ${a[0]} ${here}`); return;
-			case "mode": this.raw("MODE " + (args || here)); return;
+			case "mode": { // as on the server: the channel's name can be left out
+				const line = !args || (b.kind === "channel" && !this.isChannel(a[0]) && a[0] !== this.nick) ? (b.name + " " + args).trim() : args;
+				this.modeAsk(line, b);
+				this.raw("MODE " + line);
+				return;
+			}
 			case "umode": this.raw(("MODE " + this.nick + " " + args).trim()); return; // your own user modes
 			case "whois": case "wi": case "wii": {
 				const nick = a[0] || (b.kind === "query" ? b.name : "");
@@ -796,7 +816,7 @@ class Guest {
 			case "away": this.raw(args ? "AWAY :" + args : "AWAY"); return;
 			case "back": this.raw("AWAY"); return; // HexChat's
 			case "ctcp": if (a[0] && a[1]) this.raw(`PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
-			case "quote": case "raw": this.raw(args); return;
+			case "quote": case "raw": if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.raw(args); return;
 			case "banlist":
 				if (!here) return;
 				this.bansTo = { key: fold(here), buf: b, at: Date.now(), bans: [] };

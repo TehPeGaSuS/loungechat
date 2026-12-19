@@ -295,6 +295,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if args == "" || (!n.isChannel(first) && first != n.nick && b.Kind == "channel") {
 			args = strings.TrimSpace(b.Name + " " + args)
 		}
+		n.modeAsk(args, b)
 		return n.send("MODE " + args)
 	case "cap": // WeeChat-style: /cap = enabled list; /cap ls|list|req <caps>|ack|end
 		f := strings.Fields(args)
@@ -405,6 +406,8 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			n.mu.Lock()
 			n.topicAsk(f[1], b)
 			n.mu.Unlock()
+		} else if len(f) == 2 && strings.EqualFold(f[0], "MODE") {
+			n.modeAsk(f[1], b)
 		}
 		return n.send(args)
 	case "connect":

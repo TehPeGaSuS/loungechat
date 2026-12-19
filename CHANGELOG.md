@@ -28,6 +28,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
+- `/mode #channel` (and `/quote MODE #channel`) shows the reply in the tab you typed it in, or in the server tab for a channel you are not in. Guest mode: `/mode +m` in a channel works without naming the channel.
 - Extended layout: on `/me` lines, the initial of someone without an avatar sat lower than the text; it now lines up like a picture.
 - `/names` showed nothing; it now lists the users ("Users on #chan (N): …", then the server's "End of /NAMES list.") in the tab you typed it in, or in the server tab for a channel you are not in, and refreshes the user list. An empty reply says that invisible users are only listed to people in the channel.
 - `/topic #channel` set the topic to "#channel" instead of showing it; `/topic #channel [text]` now names the channel, as in WeeChat. The reply shows in the tab you typed it in, or in the server tab for a channel you are not in. `/quote TOPIC #channel` now shows the reply.

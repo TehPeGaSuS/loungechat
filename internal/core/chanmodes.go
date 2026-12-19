@@ -30,6 +30,43 @@ func (u *UserState) AskModes(bufferID int64) error {
 	return n.send("MODE " + b.Name)
 }
 
+// modeReq is a "MODE #chan" somebody typed.
+type modeReq struct {
+	buf int64 // the tab it was typed in
+	at  time.Time
+}
+
+// modeAsk notes that "MODE <args>" was typed in b, if it asks for a channel's
+// modes: the reply is shown there, or in the server tab for a channel we are
+// not in.
+func (n *NetConn) modeAsk(args string, b *bufState) {
+	f := strings.Fields(args)
+	if len(f) != 1 || !n.isChannel(f[0]) {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.modeTo == nil || len(n.modeTo) >= 64 {
+		n.modeTo = map[string]modeReq{}
+	}
+	k := fold(f[0])
+	delete(n.modeTo, k)
+	if c := n.buffers[k]; c != nil && c.Joined {
+		n.modeTo[k] = modeReq{b.ID, time.Now()}
+	}
+}
+
+// modeTab is the tab that asked for channel's modes, or nil. Caller holds n.mu.
+func (n *NetConn) modeTab(channel string) *bufState {
+	k := fold(channel)
+	req, ok := n.modeTo[k]
+	delete(n.modeTo, k)
+	if !ok || time.Since(req.at) > time.Minute {
+		return nil
+	}
+	return n.byID[req.buf] // nil if closed meanwhile
+}
+
 // modesLine takes the 324 (<me> <channel> <modes> [args]) AskModes waits for;
 // false = not asked for, show the line as usual. Called from handle (n.mu held).
 func (n *NetConn) modesLine(m *irc.Message) bool {

@@ -30,3 +30,22 @@ func TestModesLine(t *testing.T) {
 		t.Error("took a reply to an old request")
 	}
 }
+
+func TestModeTab(t *testing.T) {
+	other := &bufState{Buffer: &store.Buffer{ID: 2}}
+	n := &NetConn{chanTypes: "#", buffers: map[string]*bufState{"#a": {Buffer: &store.Buffer{ID: 1, Joined: true}}, "#out": {Buffer: &store.Buffer{ID: 3}}}, byID: map[int64]*bufState{2: other}}
+	n.modeAsk("#A", other)
+	if n.modeTab("#a") != other || n.modeTab("#a") != nil {
+		t.Error("the reply should go to the asking tab, once")
+	}
+	for _, args := range []string{"#out", "#a +m", "me"} {
+		if n.modeAsk(args, other); len(n.modeTo) != 0 {
+			t.Errorf("%q is not for the asking tab", args)
+		}
+	}
+	n.modeAsk("#a", other)
+	delete(n.byID, 2)
+	if n.modeTab("#a") != nil {
+		t.Error("the asking tab was closed")
+	}
+}
