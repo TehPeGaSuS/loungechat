@@ -19,6 +19,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- Joins show the person's account and real name when the network sends them: `nick [account] (real name) (user@host) joined`. Text logs too.
 - Replies and errors to what you type show up in the tab you typed it in, on networks with `labeled-response`: `/mode #channel +b`, "Cannot send to channel" and so on. Other networks work as before.
 - Extended layout: every message shows its time, at the right edge of its own line (the first one too, instead of beside the nick), as in the IRCCloud app. Settings → Appearance: the side of the timestamps is now a choice for the Compact layout only.
 - `/umode` and `/mode <your nick>` answer "Your user modes: +iwx" in the server tab, instead of only the letters. For IRC operators, the line after it reads "Server notice mask: +bcdf".

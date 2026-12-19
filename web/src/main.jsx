@@ -158,7 +158,12 @@ function Line({ m, cont, people }) {
 			if (!m.nick || m.nick.includes(".")) { body = <><span class="from status-mark">--</span><span class="text">{m.nick ? m.nick + ": " : ""}{fmt(m.text)}</span></>; break; }
 			body = <><span class="from from-nick notice-from" title={m.target ? `${m.nick} → ${m.target}` : m.nick}><Avatar net={lineNet} nick={m.nick} size={18} /><span class="nick-wrap">-{nick}-</span></span><span class="text"><StatusTo m={m} />{fmt(m.text)}</span></>; break;
 		case "action": body = <><span class="from">*</span><span class="text"><StatusTo m={m} />{nick} {fmt(m.text)}</span></>; break;
-		case "join": body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: <span class="host">({m.text})</span> })}</span></>; break;
+		case "join": { // "host\x1faccount\x1frealname" (joinText in internal/core/ircconn.go), shown as WeeChat does
+			const [host, account, ...rn] = (m.text || "").split("\x1f"), realname = stripIRC(rn.join("\x1f")).trim();
+			const who = <>{account && <span class="host">[{account}] </span>}{realname && <>({realname}) </>}<span class="host">({host})</span></>;
+			body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: who })}</span></>;
+			break;
+		}
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
 			body = <><span class="from leave-mark">&lt;--</span><span class="text">{(() => { const v = { nick, host: host ? <span class="host">({host})</span> : "" }; return m.type === "part" ? tx("{nick} {host} left", v) : tx("{nick} {host} quit", v); })()}{reason && <> ({formatIRC(reason)})</>}</span></>; break;

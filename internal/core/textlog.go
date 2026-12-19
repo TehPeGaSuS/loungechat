@@ -161,6 +161,14 @@ func textLogBody(m *store.Message, rank string) string {
 		}
 		return "-" + nick + "- " + text
 	case "join":
+		f := strings.SplitN(strings.ReplaceAll(m.Text, "\r", ""), "\x1f", 3) // see joinText
+		if len(f) == 3 {
+			acct := ""
+			if f[1] != "" {
+				acct = " [" + stripFormatting(f[1]) + "]"
+			}
+			return "*** " + nick + acct + paren(stripFormatting(f[2])) + paren(stripFormatting(f[0])) + " joined"
+		}
 		return "*** " + nick + paren(text) + " joined"
 	case "part", "quit":
 		h, r := hostReason()

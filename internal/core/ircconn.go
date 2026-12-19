@@ -738,6 +738,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		}
 	}
 
+	if acct := m.Tags["account"]; acct != "" && m.Prefix != nil && m.Prefix.User != "" { // account-tag
+		n.notePerson(from, "", acct, true)
+	}
+
 	// replies to LoungeChat's own WHO on join (bot flags): not shown, not forwarded
 	if m.Command == "354" && m.Param(1) == whoToken {
 		// <me> <token> <user> <host> <nick> <flags> <account> :<realname>
@@ -1101,6 +1105,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		host := ""
 		if m.Prefix.User != "" {
 			host = m.Prefix.User + "@" + m.Prefix.Host
+		}
+		if len(m.Params) >= 3 {
+			host = joinText(host, m.Param(1), m.Param(2))
 		}
 		n.addMsg(b, &store.Message{Time: t, Type: "join", Nick: from, Text: host, Self: self})
 		if self && n.whox { // who's a bot (WHOX flag B), for the BOT badge
@@ -1998,8 +2005,6 @@ func dropEchoedCounts(params []string) []string {
 	return params[len(params)-1:]
 }
 
-// withHost puts user@host before a part/quit reason, split by \x1f (never
-// sent on IRC), so the client can show "nick (user@host) quit (reason)".
 // selfQuitLines shows our own QUIT in every channel we're in: the server
 // tells everyone else, but not us (the connection is gone by then).
 // Channels stay marked joined, so they're rejoined on the next connect.
@@ -2019,6 +2024,20 @@ func (n *NetConn) selfQuitLines(reason string) {
 	}
 }
 
+// joinText is a join line's text: user@host, then the account ("" = not
+// logged in) and the real name from extended-join, split by \x1f.
+func joinText(host, account, realname string) string {
+	if account == "*" || account == "0" {
+		account = ""
+	}
+	if account == "" && realname == "" {
+		return host
+	}
+	return host + "\x1f" + account + "\x1f" + realname
+}
+
+// withHost puts user@host before a part/quit reason, split by \x1f (never
+// sent on IRC), so the client can show "nick (user@host) quit (reason)".
 func withHost(p *irc.Prefix, reason string) string {
 	if p == nil || p.User == "" || p.Host == "" {
 		return reason

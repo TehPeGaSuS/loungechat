@@ -423,6 +423,11 @@ func (n *NetConn) pluginLine(b *bufState, m *store.Message) {
 	if m.Type == "plugin" || m.Ignored != "" || m.Type == "blocked" {
 		return
 	}
+	if m.Type == "join" { // plugins get the user@host only, as before
+		c := *m
+		c.Text, _, _ = strings.Cut(m.Text, "\x1f")
+		m = &c
+	}
 	for _, p := range n.u.activePluginsOn(n, "events") {
 		p.write(map[string]any{"type": "event", "event": "line", "user": n.u.User.Username,
 			"network": netJSON(n), "buffer": bufJSON(b), "msg": m})

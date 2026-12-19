@@ -9,7 +9,7 @@ import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag"];
 // see internal/core/labels.go
 const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
 const QUIET = {}; // label of a typing notification: errors aren't shown
@@ -275,6 +275,7 @@ class Guest {
 		const last = m.params[m.params.length - 1] ?? "";
 		if (m.prefix?.user) this.setHost(from, m.prefix.user + "@" + m.prefix.host);
 		const uh = m.prefix?.user && m.prefix.host ? m.prefix.user + "@" + m.prefix.host + "\x1f" : "";
+		if (m.tags.account && m.prefix?.user && !m.tags.batch) this.person(from).account = m.tags.account; // account-tag; not from old lines
 		switch (m.command) {
 			case "PING": this.raw("PONG :" + last); return;
 			case "CAP": return this.cap(m);
@@ -388,7 +389,7 @@ class Guest {
 					}
 				}
 				this.users.get(b.id).set(fold(from), { nick: from, prefix: "" });
-				this.add(b, { time: ts, type: "join", nick: from, text: m.prefix?.user ? m.prefix.user + "@" + m.prefix.host : "", self });
+				this.add(b, { time: ts, type: "join", nick: from, text: (m.prefix?.user ? m.prefix.user + "@" + m.prefix.host : "") + (m.params.length >= 3 ? "\x1f" + (p(1) === "*" || p(1) === "0" ? "" : p(1)) + "\x1f" + p(2) : ""), self });
 				this.sendUsers(b);
 				return;
 			}

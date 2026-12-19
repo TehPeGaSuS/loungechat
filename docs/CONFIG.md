@@ -303,7 +303,7 @@ Files are `<dir>/<account>/<network>/<channel or nick>/YYYY-MM-DD.log`, one
 per day in the server's time zone; names are lower case, and server buffers
 go in `-server`. Lines look like `22:57:25 <@nick> text` (the date is the
 file's name; `@`, `+`… is the nick's channel prefix, as IRCCloud copies lines),
-`* nick action`, `-nick- notice` and `*** nick (user@host) joined`, with
+`* nick action`, `-nick- notice` and `*** nick [account] (real name) (user@host) joined`, with
 IRC formatting removed. Guests (`/public`) and ignored lines are never
 written. Lines fetched later through `CHATHISTORY` (missed while
 disconnected) go into the file of their own day, after what's already there.
