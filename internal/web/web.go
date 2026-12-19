@@ -761,6 +761,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			ev, opErr = &h, err
 		case "read":
 			us.MarkRead(m.BufferID, m.MsgID)
+		case "read_all": // networkId: one network, 0 = all
+			us.MarkAllRead(m.ID)
 		case "typing":
 			us.SendTyping(m.BufferID, m.Text)
 		case "chan_modes":

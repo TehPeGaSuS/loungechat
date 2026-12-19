@@ -1,4 +1,6 @@
 {
+	"Mark network as read": "Marcar rede como lida",
+	"Mark all as read": "Marcar tudo como lido",
 	"Your user modes: {modes}": "Os seus modos de utilizador: {modes}",
 	"Close conversation": "Fechar conversa",
 	"Close the conversation with {name}? Its history is deleted too.": "Fechar a conversa com {name}? O histórico também é apagado.",

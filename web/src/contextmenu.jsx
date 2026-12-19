@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { chanModes, send, setActive, userInfo, state, guestMode, moveNetwork } from "./state.js";
+import { chanModes, hasUnread, markAllRead, send, setActive, userInfo, state, guestMode, moveNetwork } from "./state.js";
 import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
@@ -216,6 +216,8 @@ export function channelMenu(buf, net) {
 		{ type: "divider" },
 	];
 	if (buf.kind === "server") {
+		if (hasUnread(net)) items.push({ label: t("Mark network as read"), icon: "check", action: () => markAllRead(net) });
+		if (state.networks.length > 1 && hasUnread()) items.push({ label: t("Mark all as read"), icon: "checkAll", action: () => markAllRead() });
 		items.push(
 			{ label: t("Edit this network…"), icon: "edit", action: () => (ui.value = { ...ui.value, editNetwork: net.id }) },
 			{ label: t("Join a channel…"), icon: "plus", action: () => (ui.value = { ...ui.value, joinFor: net.id }) },

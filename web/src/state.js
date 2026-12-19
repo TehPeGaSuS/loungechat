@@ -357,6 +357,12 @@ function handle(ev) {
 			if (tv && tv.bufferId === ev.bufferId && tv.root === ev.query) threadView.value = { ...tv, msgs: ev.messages || [] };
 			break;
 		}
+		case "read_all": // one network's buffers marked as read
+			for (const [id, last] of Object.entries(ev.reads || {})) {
+				const { buf } = findBuffer(Number(id));
+				if (buf) { buf.unread = 0; buf.highlights = 0; buf.lastRead = last; }
+			}
+			break;
 		case "chan_modes":
 			chanModes.value = { ...chanModes.value, [ev.bufferId]: ev.modes || "+" };
 			break;
@@ -544,6 +550,15 @@ export function markRead(id, msgId) {
 	if (msgId) buf.lastRead = msgId;
 	send({ type: "read", bufferId: id, msgId: msgId || 0 });
 	bump();
+}
+
+const unreadIn = (net) => net.buffers.some((b) => b.unread > 0 || b.highlights > 0);
+export const hasUnread = (net) => (net ? unreadIn(net) : state.networks.some(unreadIn));
+
+// markAllRead: one network, or all of them
+export function markAllRead(net) {
+	if (guestMode) net.buffers.forEach((b) => markRead(b.id, newestId(hist(b.id))));
+	else send({ type: "read_all", networkId: net?.id || 0 });
 }
 
 // noteMarker remembers where the "New messages" line goes: after the last

@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- "Mark network as read" and "Mark all as read" in the network menu, when something is unread (IRCCloud style).
 - The channel menu shows the channel's modes at the bottom, explaining those that mean the same on every network (IRCCloud style).
 - The lines you sent in each channel (Up/Down in the message box) survive a reload: the last 20 per channel are kept in this browser, until you sign out. Lines that may hold a password or a channel key are never saved. Guests' lines are only kept while the page is open.
 - New commands: `/ban`, `/unban` and `/kickban` (`/kb`) take a nick (turned into `*!*@host` when known) or a mask, with an optional `#channel`; `/ban` alone opens the ban list. `/cycle` leaves and rejoins the channel. `/back` clears away, as in HexChat.
