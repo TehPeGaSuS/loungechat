@@ -15,7 +15,7 @@ import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
-import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, ui } from "./contextmenu.jsx";
+import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, expectQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
 import { t, tn, tx, lineText, getLanguage, fmtDateTime } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
@@ -1009,6 +1009,11 @@ function Input({ bufferId, nicks, nick, channels }) {
 		if (jm) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) expectJoin(net, jm[1]);
+		}
+		const qm = /^\/q(?:uery)?\s+([^\s#&+!,]+)/i.exec(text); // as WeeChat: go to the conversation
+		if (qm) {
+			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
+			if (net) expectQuery(net, qm[1]);
 		}
 		if (/^\/server\s+raw\s*$/i.test(text) && !guestMode) { // WeeChat's /server raw
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
