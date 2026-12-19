@@ -12,6 +12,7 @@ import { pluginList } from "./plugins.jsx";
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads, myUploads, allUploads } from "./uploadhosts.jsx";
 import { onPurge, purging, purgeMsg } from "./purge.jsx";
+import { exportInfo } from "./export.jsx";
 import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -446,6 +447,9 @@ function handle(ev) {
 			break;
 		case "admin_uploads":
 			allUploads.value = ev.adminUploads || [];
+			break;
+		case "export":
+			exportInfo.value = ev.export;
 			break;
 		case "purge":
 			onPurge(ev.purge);

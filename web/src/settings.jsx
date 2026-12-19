@@ -2,6 +2,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { PurgeSettings } from "./purge.jsx";
+import { ExportSettings } from "./export.jsx";
 import { send, state, guestMode } from "./state.js";
 import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
@@ -448,6 +449,7 @@ function Account() {
 			{list.filter((x) => !x.current).length > 1 && (
 				<button class="btn btn-small btn-plain" onClick={() => send({ type: "session_revoke", session: "others" })}>{t("Sign out all other sessions")}</button>
 			)}
+			<ExportSettings />
 			<PurgeSettings />
 		</>
 	);

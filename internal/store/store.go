@@ -873,6 +873,26 @@ func (s *Store) History(ctx context.Context, bufferID, before int64, limit int) 
 	return s.withReactions(ctx, bufferID, out), nil
 }
 
+// MessagesAfter returns up to limit messages after (time, id), oldest first.
+// Reactions and thread counts are not filled in.
+func (s *Store) MessagesAfter(ctx context.Context, bufferID, t, id int64, limit int) ([]Message, error) {
+	rows, err := s.query(ctx, `SELECT `+msgCols+` FROM messages
+		WHERE buffer_id = ? AND time >= ? AND (time > ? OR id > ?) ORDER BY time, id LIMIT ?`, bufferID, t, t, id, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := scanMsg(rows, &m); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
 // ---- uploads ----
 
 type Upload struct {

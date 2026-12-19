@@ -10,7 +10,7 @@ export const purgeInfo = signal(null); // last preview: PurgeInfo, see internal/
 export const purgeMsg = signal(null); // { ok } or { error }
 export const purging = signal(false);
 
-const size = (n) => (n >= 1048576 ? `${+(n / 1048576).toFixed(1)} MB` : `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB`);
+export const size = (n) => (n >= 1048576 ? `${+(n / 1048576).toFixed(1)} MB` : `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB`);
 const messages = (n) => tn(n, "{n} message", "{n} messages");
 const files = (n) => tn(n, "{n} file", "{n} files");
 

@@ -93,6 +93,11 @@ func purge(cfg *config.Config, st *store.Store, args []string) {
 			log.Fatalf("purge: database: %v (%d messages deleted before that)", err, n)
 		}
 		fmt.Printf("deleted %d message(s)\n", n)
+		if n, err := core.RemoveExports(cfg.Uploads.Dir); err != nil { // they may still have those lines
+			log.Printf("purge: log exports: %v", err)
+		} else if n > 0 {
+			fmt.Printf("deleted %d log export(s) waiting to be downloaded\n", n)
+		}
 		if n > 0 && cfg.Database.Driver != "postgres" {
 			fmt.Println("the database file keeps its size and reuses the space; to shrink it, stop LoungeChat and run: sqlite3 <database> VACUUM")
 		}

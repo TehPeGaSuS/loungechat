@@ -228,6 +228,7 @@ func serve(cfg *config.Config, st *store.Store) {
 	}
 	retCtx, stopRet := context.WithCancel(context.Background())
 	defer stopRet()
+	mgr.StartExports(retCtx)
 	go mgr.RunRetention(retCtx, time.Hour, filepath.Join(cfg.Uploads.Dir, "avatars"))
 	var up *uploads.Service
 	if cfg.Uploads.Enabled {

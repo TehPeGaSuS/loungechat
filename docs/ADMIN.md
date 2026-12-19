@@ -166,6 +166,21 @@ They see the files they sent elsewhere, with Delete where the host allows
 it. If a host fails, the file is stored here instead (`fallback = true`),
 within this server's limits.
 
+## Log downloads
+
+Everyone can download their own stored history: one channel or query from its
+menu, or all of it as a ZIP from **Settings → Account → Download my logs**.
+Admins can't download other people's.
+
+The ZIP is built in the background as `<uploads dir>/exports/<user id>.zip`
+(also with uploads turned off), readable only by LoungeChat's OS user and
+never behind a public link. There is one per account, and at most two are
+built at a time. It's deleted an hour after a complete download, 24 hours
+after it was made, or at once when the account or any of its history is
+deleted (**Delete old history**, `loungechat purge`, clearing or closing a
+channel or query, removing a network). None is built with less than
+256 MB of free disk space (checked on Linux).
+
 ## Deleting old history
 
 `[retention]` in [CONFIG.md](CONFIG.md#retention) deletes old history on a

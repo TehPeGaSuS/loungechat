@@ -57,6 +57,7 @@ type Event struct {
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
 	Purge     *PurgeInfo            `json:"purge,omitempty"`  // purge: preview or result of deleting old history
+	Export    *ExportInfo           `json:"export,omitempty"` // export: the state of the user's log ZIP
 	Bans      *BanList              `json:"bans,omitempty"`   // bans: the reply to /banlist
 	Reads     map[int64]int64       `json:"reads,omitempty"`  // read_all: buffer → last line read
 	Modes     string                `json:"modes,omitempty"`  // chan_modes: "+ntl 20"
@@ -429,6 +430,7 @@ func (u *UserState) ClearHistory(bufferID int64) error {
 	if err := u.m.store.ClearHistory(context.Background(), b.ID); err != nil {
 		return err
 	}
+	u.m.dropExports(u.User.ID) // a ZIP would still have it
 	n.mu.Lock()
 	info := n.bufferInfo(b)
 	n.mu.Unlock()
@@ -454,6 +456,7 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 	if err := u.m.store.DeleteBuffer(context.Background(), b.ID); err != nil {
 		return err
 	}
+	u.m.dropExports(u.User.ID) // a ZIP would still have it
 	u.broadcast(Event{Type: "buffer_remove", NetworkID: n.cfg.ID, BufferID: b.ID})
 	return nil
 }
@@ -650,6 +653,7 @@ func (u *UserState) RemoveNetwork(id int64) error {
 	if err := u.m.store.DeleteNetwork(context.Background(), u.User.ID, id); err != nil {
 		return err
 	}
+	u.m.dropExports(u.User.ID) // a ZIP would still have it
 	u.broadcast(Event{Type: "network_remove", NetworkID: id})
 	return nil
 }
@@ -668,6 +672,9 @@ type Manager struct {
 	guestSecret         []byte                  // see guestKey
 	textlog             atomic.Pointer[textLog] // [logs] text (nil = off; swapped on reload)
 	purging             atomic.Bool             // a web purge is deleting (one at a time)
+	exportMu            sync.Mutex              // exports and the ZIP files, see export.go
+	exports             map[int64]*exportJob    // user id → ZIP being built
+	exportSlots         chan struct{}           // how many are built at once
 	lst                 listenerRun             // the IRC listener (restarted on reload)
 	live                sync.Map                // "server\x00folded nick" → user id, for every connected network
 
@@ -679,7 +686,7 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, ident: &identTable{m: map[identKey][]identEntry{}}}
+	m := &Manager{cfg: cfg, store: st, users: map[int64]*UserState{}, ident: &identTable{m: map[identKey][]identEntry{}}, exportSlots: make(chan struct{}, 2)}
 	m.poolsP.Store(&pools)
 	if cfg.Logs.Text {
 		dir, err := filepath.Abs(cfg.Logs.Dir)

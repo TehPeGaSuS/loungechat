@@ -67,7 +67,9 @@ func (u *UserState) Purge(ctx context.Context, days int, what string, all, del b
 		return p, err
 	}
 	if what != "text" {
-		if p.Messages, err = m.store.PruneMessages(ctx, uid, cut.UnixMilli(), p.Keep); err != nil {
+		p.Messages, err = m.store.PruneMessages(ctx, uid, cut.UnixMilli(), p.Keep)
+		m.dropExports(uid) // ZIPs that still have those lines
+		if err != nil {
 			return nil, err
 		}
 	}
