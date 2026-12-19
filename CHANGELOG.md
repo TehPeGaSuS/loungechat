@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- What the network supports can change while connected: LoungeChat follows it and tells attached IRC apps, which can also ask for the list (IRCv3 `draft/extended-isupport`).
 - Private conversations show when the other person is away or offline, also without a channel in common, on networks with `MONITOR`. Attached IRC apps have `MONITOR` lists of their own.
 - Login when services come back: if they were down when you connected, LoungeChat logs in (SASL) as soon as the network offers it again.
 - A bot's private reply to a command shows in the channel where it was typed, marked "Only you", when the bot says which channel that is (IRCv3 `channel-context`) and is in it.

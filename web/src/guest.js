@@ -9,7 +9,7 @@ import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor", "draft/extended-isupport"];
 // see internal/core/labels.go
 const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
 const QUIET = {}; // label of a typing notification: errors aren't shown
@@ -340,6 +340,8 @@ class Guest {
 					if (k === "PREFIX") { const r = /^\((\w+)\)(.+)$/.exec(v); if (r) [this.prefixes, this.prefixSym] = [r[1], r[2]]; }
 					if (k === "CHANTYPES") this.chanTypes = v;
 					if (k === "MONITOR") this.monLimit = Number(v) || 0;
+					if (k === "-MONITOR") { this.monLimit = -1; this.monitoring.clear(); } // taken back
+					if (k === "-CLIENTTAGDENY") this.tagDeny = "";
 					if (k === "CLIENTTAGDENY") this.tagDeny = v;
 					if (k === "draft/ICON" || k === "ICON") { // the network's icon; the value may hold "="
 						const url = tok.slice(k.length + 1).replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));

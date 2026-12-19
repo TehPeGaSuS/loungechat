@@ -44,7 +44,7 @@ const listenerName = "loungechat"
 // is bound to a network, all are offered; cap-notify clients get CAP DEL
 // for the missing ones once it is, and CAP NEW/DEL when they change).
 var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
-	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker"}
+	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker", extISupport}
 var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
 	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor"}
 
@@ -142,6 +142,7 @@ type Down struct {
 	splits map[string]bool   // netsplit batches it's in the middle of (under n.mu)
 
 	mu      sync.Mutex
+	isSeq   int            // batch references of sendISupport
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
 }
 
@@ -495,6 +496,9 @@ func (d *Down) handle(m *irc.Message) bool {
 	case "BOUNCER":
 		d.bouncer(m)
 		return true
+	case "ISUPPORT":
+		d.isupportCmd()
+		return true
 	}
 	if d.n != nil {
 		switch m.Command {
@@ -529,6 +533,8 @@ func (d *Down) register(m *irc.Message) bool {
 		}
 	case "BOUNCER":
 		d.bouncer(m)
+	case "ISUPPORT":
+		d.isupportCmd()
 	case "PING":
 		d.send("PONG :%s", m.Trailing())
 	case "QUIT":
@@ -776,7 +782,7 @@ func (d *Down) welcome() bool {
 		d.numeric("002", "Your host is "+listenerName)
 		d.numeric("003", "This server was created at some point")
 		d.numeric("004", listenerName, "loungechat", "i", "")
-		d.numeric("005", "CASEMAPPING=ascii", "BOUNCER_NETID=", "are supported by this server")
+		d.sendISupport(listenerName, controlTokens)
 		d.numeric("422", "No MOTD")
 		return true
 	}
@@ -809,18 +815,7 @@ func (d *Down) attach() {
 	num("002", "Your host is "+srv+", via LoungeChat")
 	num("003", "This server was created at some point")
 	num("004", srv, "loungechat", "iowx", "")
-	var toks []string
-	for _, t := range n.isupport {
-		if !strings.HasPrefix(t, "CHATHISTORY=") && !strings.HasPrefix(t, "MSGREFTYPES=") {
-			toks = append(toks, t)
-		}
-	}
-	toks = append(toks, "BOUNCER_NETID="+strconv.FormatInt(n.cfg.ID, 10), "CHATHISTORY="+strconv.Itoa(downHistoryMax), "MSGREFTYPES=timestamp,msgid")
-	for len(toks) > 0 {
-		k := min(12, len(toks))
-		num("005", append(toks[:k:k], "are supported by this server")...)
-		toks = toks[k:]
-	}
+	d.sendISupport(srv, n.allTokens())
 	num("422", "MOTD not replayed by LoungeChat")
 	if !n.connected {
 		d.send(":%s NOTICE %s :LoungeChat isn't connected to %s right now", listenerName, nick, n.cfg.Name)

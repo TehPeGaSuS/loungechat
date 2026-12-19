@@ -26,7 +26,7 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
 	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
-	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response"}
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -945,8 +945,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		if len(m.Params) < 3 {
 			break
 		}
-		if len(n.isupport) < 200 {
-			n.isupport = append(n.isupport, m.Params[1:len(m.Params)-1]...)
+		n.noteISupport(m.Params[1 : len(m.Params)-1])
+		for d := range n.downs {
+			d.sendISupport(n.servName, downTokens(m.Params[1:len(m.Params)-1]))
 		}
 		for _, tok := range m.Params[1 : len(m.Params)-1] {
 			k, v, _ := strings.Cut(tok, "=")

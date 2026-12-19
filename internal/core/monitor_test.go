@@ -63,6 +63,8 @@ func TestMonitor(t *testing.T) {
 	n.nick, n.cfg.Nick = "me_", "me" // waiting for our nick
 	feed(":s 005 me_ MONITOR=4 :are supported by this server")
 	check("005", "MONITOR + me,Ana")
+	read(d1)
+	read(d2)
 	feed(":s 731 me_ :ana")
 	if pres("ana") != "offline" {
 		t.Error(pres("ana"))
