@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- "Register an account…" in a network's menu, on networks with IRCv3 `draft/account-registration` (e.g. Ergo): name, email and password in a window, and the code if the network sends one. The account is saved in the network's settings. Guests and attached IRC apps can register too.
 - SASL `SCRAM-SHA-256`, used before `PLAIN` where the network has it: your password isn't sent, and the server has to prove that it knows it. Guests too, on HTTPS.
 - IRCv3 `draft/pre-away`: with auto-away on and nobody here, a reconnect shows you away from the start, on networks that have it. IRC apps that connect in the background (`AWAY *`, e.g. Goguma) don't count as you being here.
 - `UTF8ONLY`: on networks that only accept UTF-8, messages are always sent in it, whatever encoding the network's settings have. LoungeChat's IRC listener announces it too.

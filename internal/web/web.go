@@ -947,6 +947,12 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			ev, opErr = us.NetworkSecrets(m.ID)
 		case "network_cert":
 			opErr = us.SetClientCert(m.ID, m.PEM, m.Generate)
+		case "account_register":
+			opErr = us.Register(m.ID, m.Username, m.Text, m.Password)
+		case "account_verify":
+			opErr = us.Verify(m.ID, m.Text)
+		case "account_cancel":
+			us.RegisterCancel(m.ID)
 		case "network_sts_clear":
 			opErr = us.ClearSTS(m.ID)
 		case "network_remove":

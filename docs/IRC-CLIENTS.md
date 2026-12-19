@@ -32,7 +32,8 @@ LoungeChat offers its own capabilities to every client (`server-time`,
 `draft/extended-isupport`, `draft/pre-away`), and
 relays the network's own: `away-notify`, `account-notify`, `account-tag`,
 `extended-join`, `chghost`, `invite-notify`, `setname`, `multi-prefix`,
-`userhost-in-names`, `standard-replies` and `extended-monitor` are offered
+`userhost-in-names`, `standard-replies`, `extended-monitor` and
+`draft/account-registration` (once connected) are offered
 only when the network has them. Clients usually ask before saying which
 network they want, so they're offered all of them first; once bound,
 clients with `cap-notify` get `CAP DEL` for the ones the network lacks, and

@@ -13,6 +13,7 @@ import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads, myUploads, allUploads } from "./uploadhosts.jsx";
 import { onPurge, purging, purgeMsg } from "./purge.jsx";
 import { onExport } from "./export.jsx";
+import { regReply } from "./register.jsx";
 import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -374,6 +375,9 @@ function handle(ev) {
 			if (banAsked !== ev.bufferId) break;
 			banAsked = null;
 			banPopup.value = { bufferId: ev.bufferId, ...ev.bans };
+			break;
+		case "register":
+			regReply.value = { networkId: ev.networkId, ...ev.register };
 			break;
 		case "whois":
 			if ((settings.value?.whoisOutput || "popup") !== "query") whoisPopup.value = { netId: ev.networkId, ...ev.whois };

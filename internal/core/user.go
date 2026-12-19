@@ -56,14 +56,15 @@ type Event struct {
 	Re        string                `json:"re,omitempty"` // request type an error answers
 	Settings  json.RawMessage       `json:"settings,omitempty"`
 	Whois     *WhoisInfo            `json:"whois,omitempty"`
-	Purge     *PurgeInfo            `json:"purge,omitempty"`  // purge: preview or result of deleting old history
-	Export    *ExportInfo           `json:"export,omitempty"` // export: the user's log ZIPs
-	Bans      *BanList              `json:"bans,omitempty"`   // bans: the reply to /banlist
-	Reads     map[int64]int64       `json:"reads,omitempty"`  // read_all: buffer → last line read
-	Modes     string                `json:"modes,omitempty"`  // chan_modes: "+ntl 20"
-	Emoji     string                `json:"emoji,omitempty"`  // react: the emoji
-	Remove    bool                  `json:"remove,omitempty"` // react: taken back
-	Ref       string                `json:"ref,omitempty"`    // react: the msgid reacted to
+	Purge     *PurgeInfo            `json:"purge,omitempty"`    // purge: preview or result of deleting old history
+	Export    *ExportInfo           `json:"export,omitempty"`   // export: the user's log ZIPs
+	Register  *RegReply             `json:"register,omitempty"` // register: the network's answer
+	Bans      *BanList              `json:"bans,omitempty"`     // bans: the reply to /banlist
+	Reads     map[int64]int64       `json:"reads,omitempty"`    // read_all: buffer → last line read
+	Modes     string                `json:"modes,omitempty"`    // chan_modes: "+ntl 20"
+	Emoji     string                `json:"emoji,omitempty"`    // react: the emoji
+	Remove    bool                  `json:"remove,omitempty"`   // react: taken back
+	Ref       string                `json:"ref,omitempty"`      // react: the msgid reacted to
 	NoReply   bool                  `json:"noReply,omitempty"`
 	NoReact   bool                  `json:"noReact,omitempty"`
 	Sessions  any                   `json:"sessions,omitempty"`
@@ -128,6 +129,7 @@ type NetworkInfo struct {
 	Opers           []string          `json:"opers,omitempty"`        // folded nicks of IRC operators
 	Realnames       map[string]string `json:"realnames,omitempty"`    // folded nick → real name (Extended layout)
 	Icon            string            `json:"icon,omitempty"`         // the network's icon (ISUPPORT draft/ICON)
+	Register        *RegInfo          `json:"register"`               // an account can be registered; null = no
 }
 
 // bufferInfo builds the client view of a buffer. Caller holds n.mu.
@@ -172,7 +174,7 @@ func (n *NetConn) info() NetworkInfo {
 			ni.Avatars[k] = v
 		}
 	}
-	ni.Icon = n.icon
+	ni.Icon, ni.Register = n.icon, n.regInfo()
 	for k, p := range n.people { // only people in our channels and queries
 		if p.Realname != "" && n.shares(k) {
 			if ni.Realnames == nil {

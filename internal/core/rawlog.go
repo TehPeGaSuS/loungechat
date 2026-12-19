@@ -157,6 +157,10 @@ func redactRaw(line string) string {
 		if len(f) > 2 {
 			return keep(2)
 		}
+	case "REGISTER", "VERIFY": // account-registration: the password and email, the code
+		if len(f) > 2 && f[1] != "SUCCESS" && f[1] != "VERIFICATION_REQUIRED" {
+			return keep(2)
+		}
 	case "AUTHENTICATE":
 		if !saslMechs[strings.ToUpper(f[1])] {
 			return keep(1)

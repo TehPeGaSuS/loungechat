@@ -1779,6 +1779,11 @@ func (s *Store) LastIP(ctx context.Context, id int64) string {
 	return ip
 }
 
+func (s *Store) SetSASL(ctx context.Context, n *Network) error {
+	_, err := s.exec(ctx, `UPDATE networks SET sasl_user=?, sasl_pass=? WHERE id=?`, n.SASLUser, n.SASLPass, n.ID)
+	return err
+}
+
 func (s *Store) SetSTS(ctx context.Context, n *Network) error {
 	_, err := s.exec(ctx, `UPDATE networks SET sts_port=?, sts_duration=?, sts_until=? WHERE id=?`, n.STSPort, n.STSDuration, n.STSUntil, n.ID)
 	return err

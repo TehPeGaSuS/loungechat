@@ -25,7 +25,7 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
 	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
-	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport, preAway}
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport, preAway, regCap}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -103,6 +103,8 @@ type NetConn struct {
 	saslAbort   bool     // we stopped it ourselves
 	scram       *scram
 	preAwaySent bool                 // marked away before registration, see preaway.go
+	reg         *regReq              // account being registered, see register.go
+	regShown    string               // what the browsers know of regInfo
 	utf8Only    bool                 // ISUPPORT UTF8ONLY
 	saslOK      bool                 // logged in through SASL
 	nsAlias     string               // services alias in use for IDENTIFY ("NS", then "NICKSERV")
@@ -851,7 +853,14 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Param(0) == "TARGETS" {
 			n.handleTargets(m)
 		}
+	case "REGISTER", "VERIFY":
+		if !n.regAnswer(m) {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
+		}
 	case "FAIL":
+		if n.regAnswer(m) {
+			return
+		}
 		if m.Param(0) == "CHATHISTORY" {
 			if len(m.Params) > 2 {
 				delete(n.olderPending, fold(m.Params[2]))
@@ -878,9 +887,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		n.saslStep(m.Param(0))
 	case "900":
 		n.saslOK = true
+		n.regSync()
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "901": // logged out
 		n.saslOK = false
+		n.regSync()
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
 	case "903", "904", "905", "906", "907":
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
@@ -908,6 +919,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			go n.u.m.store.SetLastIP(context.Background(), id, ip)
 		}
 		n.isupport = nil
+		n.regSync()
 		n.setUTF8Only(false) // unless the new list has it
 		away := n.preAwaySent
 		if m.Prefix != nil {
@@ -1758,6 +1770,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		if n.connected {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP ACK: " + m.Trailing()})
 			n.syncDownCaps()
+			n.regSync()
 			if sasl && !n.saslOK { // services are back
 				n.startSASL()
 			}
@@ -1803,6 +1816,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.serverCaps = slices.DeleteFunc(n.serverCaps, func(x string) bool { name, _, _ := strings.Cut(x, "="); return name == c })
 		}
 		n.syncDownCaps()
+		n.regSync()
 	}
 }
 

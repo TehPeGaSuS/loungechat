@@ -47,7 +47,7 @@ const listenerName = "loungechat"
 var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
 	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker", extISupport, preAway}
 var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
-	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor"}
+	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor", regCap}
 
 // capSet is what a client bound to a network with these caps is offered
 // (nil = not bound: everything).
@@ -103,6 +103,19 @@ func (d *Down) syncCaps(netCaps map[string]bool, srv string) {
 	}
 }
 
+// syncRegValue gives a client the value of account-registration (is an
+// email needed…), not known before it was on a network. Caller holds n.mu.
+func (d *Down) syncRegValue(n *NetConn, srv string) {
+	val := n.regValue()
+	d.mu.Lock()
+	tell := d.caps["cap-notify"] && d.offered[regCap] && val != d.regVal
+	d.regVal = val
+	d.mu.Unlock()
+	if tell {
+		d.send(":%s CAP %s NEW :%s=%s", srv, d.curNick(), regCap, val)
+	}
+}
+
 // syncDownCaps updates the attached clients after the network's caps
 // changed. Called with n.mu held.
 func (n *NetConn) syncDownCaps() {
@@ -112,6 +125,7 @@ func (n *NetConn) syncDownCaps() {
 	}
 	for d := range n.downs {
 		d.syncCaps(n.caps, srv)
+		d.syncRegValue(n, srv)
 	}
 }
 
@@ -145,6 +159,7 @@ type Down struct {
 	absent  bool   // it said AWAY *, see preaway.go
 	awayMsg string // AWAY before registration
 	mu      sync.Mutex
+	regVal  string         // value of account-registration it was told
 	isSeq   int            // batch references of sendISupport
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
 }
@@ -518,6 +533,11 @@ func (d *Down) handle(m *irc.Message) bool {
 		case "MARKREAD":
 			d.markread(m)
 			return true
+		case "REGISTER", "VERIFY":
+			if d.hasCap(regCap) {
+				d.regCmd(m)
+				return true
+			}
 		}
 	}
 	if d.n == nil {
@@ -545,6 +565,8 @@ func (d *Down) register(m *irc.Message) bool {
 		d.bouncer(m)
 	case "ISUPPORT":
 		d.isupportCmd()
+	case "REGISTER", "VERIFY":
+		d.regCmd(m)
 	case "AWAY":
 		if !d.awayCmd(m) {
 			d.numeric("451", "You have not registered")
@@ -672,8 +694,10 @@ func (d *Down) capCmd(m *irc.Message) {
 			d.capNeg = true
 		}
 		var netCaps map[string]bool
+		reg := ""
 		if n := d.net(); n != nil {
 			n.mu.Lock()
+			reg = n.regValue()
 			netCaps = maps.Clone(n.caps)
 			n.mu.Unlock()
 		}
@@ -696,6 +720,9 @@ func (d *Down) capCmd(m *irc.Message) {
 		}
 		for _, c := range relayCaps {
 			if set[c] {
+				if c == regCap && reg != "" && v >= 302 {
+					c += "=" + reg
+				}
 				l = append(l, c)
 			}
 		}
@@ -908,6 +935,7 @@ func (d *Down) attach() {
 	}
 	n.downs[d] = true
 	d.syncCaps(n.caps, srv) // CAP DEL what this network lacks
+	d.syncRegValue(n, srv)
 	d.count(!d.absent)
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
 }

@@ -1,5 +1,6 @@
 // TL-style context menus: an overlay + list positioned at the pointer,
 // keyboard navigable (arrows/Home/End/Enter/Escape), closes on outside click.
+import { regWindow } from "./register.jsx";
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
@@ -223,6 +224,7 @@ export function channelMenu(buf, net) {
 			{ label: t("Edit this network…"), icon: "edit", action: () => (ui.value = { ...ui.value, editNetwork: net.id }) },
 			{ label: t("Join a channel…"), icon: "plus", action: () => (ui.value = { ...ui.value, joinFor: net.id }) },
 			{ label: t("List all channels"), icon: "list", action: () => input(buf.id, "/list") },
+			...(net.connected && net.register ? [{ label: t("Register an account…"), icon: "userPlus", action: () => (regWindow.value = { net: net.id }) }] : []),
 			net.pmBlock
 				? { label: t("Allow private messages"), icon: "query", action: () => send({ type: "network_pmblock", networkId: net.id, muted: false }) }
 				: { label: t("Block private messages"), icon: "ignore", action: () => send({ type: "network_pmblock", networkId: net.id, muted: true }) },

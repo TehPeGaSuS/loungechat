@@ -10,7 +10,7 @@ import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor", "draft/extended-isupport"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor", "draft/extended-isupport", "draft/account-registration"];
 // see internal/core/labels.go
 const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
 const QUIET = {}; // label of a typing notification: errors aren't shown
@@ -319,16 +319,17 @@ class Guest {
 			case "AUTHENTICATE":
 				this.saslStep(p(0));
 				return;
-			case "901": this.loggedIn = false; this.status(last); return;
+			case "901": this.loggedIn = false; this.regSync(); this.status(last); return;
 			case "900": case "903": case "904": case "905": case "906": case "907":
 				this.status(last, m.command === "904" || m.command === "905" ? "error" : "status");
-				if (m.command === "900" || m.command === "903") this.loggedIn = true;
+				if (m.command === "900" || m.command === "903") { this.loggedIn = true; this.regSync(); }
 				if ((m.command === "904" || m.command === "905" || (m.command === "906" && this.saslAbort)) && this.startSASL()) return; // no SCRAM for this account
 				if (m.command !== "900" && !this.connected) this.raw("CAP END");
 				return;
 			case "001":
 				this.nick = p(0);
 				this.connected = true;
+				this.regSync();
 				this.status(last);
 				deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: this.nick });
 				for (const c of this.autojoin) this.raw("JOIN " + c);
@@ -621,7 +622,11 @@ class Guest {
 			}
 			case "375": case "372": case "376": this.add(srv, { time: ts, type: "motd", text: last }); return;
 			case "ERROR": this.status(last, "error"); return;
+			case "REGISTER": case "VERIFY":
+				if (!this.regAnswer(m, last)) this.status(last);
+				return;
 			case "FAIL": case "WARN": case "NOTE":
+				if (m.command === "FAIL" && this.regAnswer(m, last)) return;
 				if (p(0) === "BATCH" && p(1).startsWith("MULTILINE_")) { // see multiFailed in internal/core/multiline.go
 					const limit = p(1) === "MULTILINE_MAX_LINES" ? Number(p(2)) || 0 : 0;
 					const i = this.multiOut.findIndex((x) => x.lines > limit);
@@ -730,6 +735,7 @@ class Guest {
 			const all = [...this.ls, ...last.split(" ")];
 			this.ls = [];
 			this.noteMulti(all);
+			this.noteReg(all);
 			this.pickSASL(all.find((c) => /^sasl(=|$)/.test(c)));
 			const req = all.map((c) => c.split("=")[0]).filter((c) => WANTED.includes(c) && (c !== "sasl" || this.sasl));
 			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
@@ -746,7 +752,40 @@ class Guest {
 			this.noteMulti(caps); // other limits, once the server knows us longer
 			if (!this.loggedIn && this.pickSASL(sasl)) this.raw("CAP REQ :sasl");
 		}
-		else if (sub === "DEL") for (const c of last.split(" ")) this.caps.delete(c);
+		else if (sub === "DEL") { for (const c of last.split(" ")) this.caps.delete(c); this.regSync(); }
+	}
+
+	// see internal/core/register.go
+	noteReg(caps) {
+		const v = (caps.find((c) => c.startsWith("draft/account-registration=")) || "").split("=").slice(1).join("=").split(",");
+		const num = (k) => Number(v.find((x) => x.startsWith(k + "="))?.split("=")[1]) || 0;
+		this.regWants = { custom: v.includes("custom-account-name"), email: v.includes("email-required"), min: num("min-password-length"), max: num("max-password-length") };
+	}
+
+	regInfo() {
+		if (!this.connected || this.loggedIn || !this.caps.has("draft/account-registration")) return null;
+		return { ...this.regWants, pending: this.reg?.code ? this.reg.account : "" };
+	}
+
+	regSync() {
+		deliver({ type: "network_update", networkId: NET, network: { id: NET, register: this.regInfo() } });
+	}
+
+	regAnswer(m, text) {
+		const r = this.reg, fail = m.command === "FAIL", p = m.params;
+		if (!r || (fail && p[0] !== "REGISTER" && p[0] !== "VERIFY")) return false;
+		let step = "error";
+		if (fail) { if (p[0] === "REGISTER" && !r.code) this.reg = null; } else if (p[0] === "VERIFICATION_REQUIRED") { r.code = true; step = "code"; } else if (p[0] === "SUCCESS") {
+			step = "done";
+			this.reg = null;
+			this.loggedIn = true;
+			this.sasl = r.pass ? { user: p[1] || r.account, pass: r.pass } : this.sasl;
+			this.status(text);
+		} else return false;
+		if (!fail && p[1] && p[1] !== "*") r.account = p[1];
+		this.regSync();
+		deliver({ type: "register", networkId: NET, register: { step, account: r.account, text } });
+		return true;
 	}
 
 	// see internal/core/scram.go
@@ -865,6 +904,14 @@ class Guest {
 			case "typing":
 				if (b && b.kind !== "server" && this.caps.has("message-tags") && settings.value.shareTyping !== false) this.raw(`@+typing=${o.text}${this.quietTag(b)} TAGMSG ${b.name}`);
 				break;
+			case "account_register": {
+				const w = (s) => s.replace(/[\s\0]/g, "").replace(/^:+/, "") || "*";
+				this.reg = { account: w(o.username) === "*" ? this.nick : w(o.username), pass: o.password.replace(/[\r\n\0]/g, "") };
+				this.raw(`REGISTER ${w(o.username)} ${w(o.text)} :${this.reg.pass}`);
+				break;
+			}
+			case "account_verify": if (this.reg) this.raw(`VERIFY ${this.reg.account} :${o.text.replace(/[\r\n\0]/g, "")}`); break;
+			case "account_cancel": this.reg = null; this.regSync(); break;
 			case "react":
 				if (b && this.caps.has("message-tags")) {
 					this.raw(`@+draft/${o.remove ? "unreact" : "react"}=${tagVal(o.text)};+draft/reply=${tagVal(o.replyTo)} TAGMSG ${b.name}`);

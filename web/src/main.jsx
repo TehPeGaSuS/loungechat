@@ -25,6 +25,7 @@ import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
 import { BanListDialog } from "./banlist.jsx";
 import { ExportDialog } from "./export.jsx";
+import { RegisterDialog } from "./register.jsx";
 import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
@@ -1514,6 +1515,7 @@ function App() {
 			<WhoisDialog />
 			<BanListDialog />
 			<ExportDialog />
+			<RegisterDialog />
 			<ReactPicker />
 			<SelectText />
 			<PMWindow />
