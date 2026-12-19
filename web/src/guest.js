@@ -2,13 +2,14 @@
 // IRC over WebSocket, straight to the network or through LoungeChat's relay
 // (netCfg.relay: networks without WebSocket; the server adds WEBIRC), and turns it into the same events the bouncer sends, so the rest of
 // the UI works unchanged. Nothing is kept once the tab closes.
+import { MultiIn, joinLines, multiChunks, multiLimits, splitLine } from "./multiline.js";
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
 import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline"];
 const fold = (s) => (s || "").toLowerCase();
 const strip = (s) => s.replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-fA-F]{6}(,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/g, "");
 
@@ -59,6 +60,10 @@ class Guest {
 		this.autojoin = channels;
 		this.sasl = sasl; // {user, pass} or null
 		this.caps = new Set();
+		this.multiIn = new MultiIn();
+		this.multiMax = null; // { lines, bytes } the server takes in one message
+		this.multiOut = []; // { target, lines } sent, not echoed yet
+		this.multiSeq = 0;
 		this.ls = [];
 		this.prefixes = "ov";
 		this.prefixSym = "@+";
@@ -241,8 +246,12 @@ class Guest {
 	}
 
 	handle(m) {
+		const whole = this.multiIn.feed(m);
+		if (whole === null) return; // the rest of a multiline message is still to come
+		if (whole) m = whole;
 		const from = m.prefix?.name || "";
 		const self = fold(from) === fold(this.nick);
+		if (whole && self) { const i = this.multiOut.findIndex((x) => fold(x.target) === fold(m.params[0])); if (i >= 0) this.multiOut.splice(i, 1); }
 		const ts = m.tags.time ? Date.parse(m.tags.time) || Date.now() : Date.now();
 		const srv = this.buffers.get("*");
 		// IRCv3 oper-tag: messages from IRC operators carry draft/oper
@@ -529,7 +538,14 @@ class Guest {
 			}
 			case "375": case "372": case "376": this.add(srv, { time: ts, type: "motd", text: last }); return;
 			case "ERROR": this.status(last, "error"); return;
-			case "FAIL": case "WARN": case "NOTE": this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
+			case "FAIL": case "WARN": case "NOTE":
+				if (p(0) === "BATCH" && p(1).startsWith("MULTILINE_")) { // see multiFailed in internal/core/multiline.go
+					const limit = p(1) === "MULTILINE_MAX_LINES" ? Number(p(2)) || 0 : 0;
+					const i = this.multiOut.findIndex((x) => x.lines > limit);
+					const b = i >= 0 && this.buffers.get(fold(this.multiOut.splice(i, 1)[0].target));
+					if (b) { this.add(b, { time: ts, type: "error", text: m.params.join(" ") }); return; }
+				}
+				this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276": case "344": case "569": case "401": case "402":
 				if (m.command === "311") this.setRealname(p(1), last);
@@ -629,6 +645,7 @@ class Guest {
 			if (m.params[2] === "*") { this.ls.push(...last.split(" ")); return; }
 			const all = [...this.ls, ...last.split(" ")];
 			this.ls = [];
+			this.noteMulti(all);
 			const req = all.map((c) => c.split("=")[0]).filter((c) => WANTED.includes(c) && (c !== "sasl" || this.sasl));
 			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
 		} else if (sub === "ACK") {
@@ -637,6 +654,35 @@ class Guest {
 			if (this.caps.has("sasl") && this.sasl) this.raw("AUTHENTICATE PLAIN");
 			else this.raw("CAP END");
 		} else if (sub === "NAK" && !this.connected) this.raw("CAP END");
+		else if (sub === "NEW") this.noteMulti(last.split(" ")); // other limits, once the server knows us longer
+		else if (sub === "DEL") for (const c of last.split(" ")) this.caps.delete(c);
+	}
+
+	noteMulti(caps) {
+		const c = caps.find((x) => x.startsWith("draft/multiline="));
+		if (c) this.multiMax = multiLimits(c.slice(16));
+	}
+
+	// sendText says something of any length; shown gets each message's text
+	sendText(target, verb, text, replyTo, shown) {
+		const limit = Math.max(100, 512 - 2 - new TextEncoder().encode(target + this.nick).length - 10 - 76);
+		const tag = replyTo && this.caps.has("message-tags") ? `+draft/reply=${tagVal(replyTo)}` : "";
+		const single = (line) => this.raw(`${tag && "@" + tag + " "}${verb} ${target} :${line}`);
+		if (!(this.multiMax && ["draft/multiline", "batch", "message-tags"].every((c) => this.caps.has(c)))) {
+			for (const line of text.split("\n")) if (line) for (const part of splitLine(line, limit)) { single(part); shown(part); }
+			return;
+		}
+		for (const chunk of multiChunks(text, limit, this.multiMax.lines, this.multiMax.bytes)) {
+			if (chunk.length === 1) single(chunk[0].text);
+			else {
+				const ref = "g" + ++this.multiSeq;
+				this.raw(`${tag && "@" + tag + " "}BATCH +${ref} draft/multiline ${target}`);
+				for (const l of chunk) this.raw(`@batch=${ref}${l.concat ? ";draft/multiline-concat" : ""} ${verb} ${target} :${l.text}`);
+				this.raw("BATCH -" + ref);
+				if (this.caps.has("echo-message")) this.multiOut = [...this.multiOut.slice(-49), { target, lines: chunk.length }];
+			}
+			shown(joinLines(chunk));
+		}
 	}
 
 	// what the UI sends
@@ -701,12 +747,9 @@ class Guest {
 	}
 
 	say(b, text, replyTo) {
-		const tags = replyTo && this.caps.has("message-tags") ? `@+draft/reply=${tagVal(replyTo)} ` : "";
-		for (const line of text.split("\n")) {
-			if (!line) continue;
-			this.raw(`${tags}PRIVMSG ${b.name} :${line}`);
+		this.sendText(b.name, "PRIVMSG", text, replyTo, (line) => {
 			if (!this.caps.has("echo-message")) this.add(b, { type: "message", nick: this.nick, text: line, self: true, replyTo });
-		}
+		});
 	}
 
 	input(b, text, replyTo) {
@@ -741,10 +784,10 @@ class Guest {
 				const msg = a.slice(1).join(" ");
 				const qb = this.isChannel(target) || statusChan(target) ? null : this.buffer(target, "query");
 				if (qb && cmd !== "msg") setActive(qb.id);
-				if (msg) { this.raw(`PRIVMSG ${target} :${msg}`); echo(target, "message", msg); }
+				if (msg) this.sendText(target, "PRIVMSG", msg, "", (line) => echo(target, "message", line));
 				return;
 			}
-			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.raw(`NOTICE ${a[0]} :${msg}`); echo(a[0], "notice", msg); } return;
+			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.sendText(a[0], "NOTICE", msg, "", (line) => echo(a[0], "notice", line)); } return;
 			case "join": case "j":
 				if (!a[0]) return;
 				this.pendingSwitch = fold(a[0].split(",")[0]);
