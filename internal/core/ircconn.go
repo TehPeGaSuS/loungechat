@@ -77,6 +77,8 @@ type NetConn struct {
 	multiSeq     int                  // reference of the last one we sent
 	labels       map[string]*labelReq // what was typed and not answered yet, see labels.go
 	splitOut     map[string]splitGone // who left in a netsplit, see netsplit.go
+	monitoring   map[string]string    // folded nicks on the network's MONITOR list: "on", "off", "" = not said yet
+	monLimit     int                  // ISUPPORT MONITOR=<limit>, 0 = none
 	labelSeq     int
 	multiOut     []multiSent          // sent, not echoed yet
 	gapAsked     map[*bufState]bool   // gap fill requested this connection
@@ -178,6 +180,9 @@ func (n *NetConn) getBuffer(name, kind string) *bufState {
 	bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
 	n.buffers[key] = bs
 	n.byID[b.ID] = bs
+	if kind == "query" {
+		n.syncMonitor()
+	}
 	if n.done != nil { // only announce after startup
 		n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(bs)})
 	}
@@ -391,7 +396,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.caps = map[string]bool{}
 	n.nick = n.cfg.Nick
 	n.batches = map[string]*batchInfo{}
-	n.multiOut, n.labels, n.splitOut = nil, nil, nil
+	n.multiOut, n.labels, n.splitOut, n.monitoring, n.monLimit = nil, nil, nil, nil, 0
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
@@ -913,9 +918,6 @@ func (n *NetConn) handle(m *irc.Message) {
 		if n.cfg.Perform != "" {
 			go n.runPerform(n.cfg.Perform)
 		}
-		if fold(n.nick) != fold(n.cfg.Nick) && n.monitor {
-			n.conn.Writef("MONITOR + %s", n.cfg.Nick)
-		}
 		var chans, keys []string
 		for _, b := range n.buffers {
 			if b.Kind == "channel" && b.Joined {
@@ -963,6 +965,7 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.chLimit = parseChathistoryISupport(v)
 			case "MONITOR":
 				n.monitor = true
+				n.monLimit, _ = strconv.Atoi(v)
 			case "WHOX":
 				n.whox = true
 			case "CLIENTTAGDENY":
@@ -971,6 +974,7 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.setIcon(isupportValue(v))
 			}
 		}
+		n.syncMonitor()
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
 		noReply, noReact := n.tagBlocks()
 		n.u.broadcast(Event{Type: "network_prefix", NetworkID: n.cfg.ID, Topic: n.prefixes + " " + n.prefixSym + " " + n.chanTypes, NoReply: noReply, NoReact: noReact})
@@ -994,11 +998,10 @@ func (n *NetConn) handle(m *irc.Message) {
 			return // a keepnick attempt lost the race: stay quiet
 		}
 		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: m.Param(1) + ": " + m.Trailing()})
-	case "731": // RPL_MONOFFLINE: our nick may be free
-		for _, t := range strings.Split(m.Trailing(), ",") {
-			if !n.keepOff && fold(t) == fold(n.cfg.Nick) && fold(n.nick) != fold(n.cfg.Nick) {
-				n.conn.Writef("NICK %s", n.cfg.Nick)
-			}
+	case "730", "731":
+		n.dropDown = true // attached clients have lists of their own
+		if !n.monitorLine(m) {
+			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params[1:], " ")})
 		}
 	case "421":
 		if fold(m.Param(1)) == "ns" && n.nsAlias == "NS" && n.cfg.ServicesPass != "" {
@@ -1087,7 +1090,10 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.buffers[fold(newNick)] = q
 			n.u.m.store.RenameBuffer(context.Background(), q.ID, newNick, fold(newNick))
 			n.addMsg(q, &store.Message{Time: t, Type: "nick", Nick: from, Text: newNick})
+			n.syncMonitor()
 			n.u.broadcast(Event{Type: "buffer_new", NetworkID: n.cfg.ID, Buffer: n.bufferInfo(q)})
+		} else if self {
+			n.syncMonitor() // got our nick back, or lost it
 		}
 	case "JOIN":
 		ch := m.Param(0)
@@ -1462,6 +1468,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Command == "313" { // RPL_WHOISOPERATOR
 			n.setOper(m.Param(1), true)
 		}
+		if m.Command == "301" && n.caps["extended-monitor"] { // also the answer to a message
+			n.setAway(m.Param(1), true, true)
+		}
 		if n.whoisLine(m, t) {
 			return
 		}
@@ -1819,9 +1828,6 @@ func (n *NetConn) keepnick(from, newNick string, self bool) {
 	if self {
 		switch {
 		case fold(newNick) == fold(want):
-			if n.monitor {
-				n.conn.Writef("MONITOR - %s", want)
-			}
 			if n.cfg.ServicesPass != "" && !n.saslOK {
 				n.identify()
 			}
@@ -1829,9 +1835,6 @@ func (n *NetConn) keepnick(from, newNick string, self bool) {
 			// we had it and were moved off it
 			if !n.keepOff {
 				n.keepOff = true
-				if n.monitor {
-					n.conn.Writef("MONITOR - %s", want)
-				}
 				nm := msgL("status", "Nick changed away from {nick}; not reclaiming it again until the next reconnect", "nick", want)
 				nm.Time = time.Now().UnixMilli()
 				n.addMsg(n.buffers["*"], nm)
@@ -2012,6 +2015,7 @@ func (n *NetConn) setAway(nick string, away, notify bool) {
 		delete(n.away, k)
 	}
 	if notify {
+		n.sendPresence(k)
 		for _, b := range n.buffers {
 			if b.Users[k] != nil {
 				n.sendUsers(b)

@@ -95,6 +95,7 @@ type BufferInfo struct {
 	LastRead   int64      `json:"lastRead"`
 	Muted      bool       `json:"muted"`
 	Pinned     int64      `json:"pinned"`
+	Presence   string     `json:"presence"`          // query: online, away, offline, "" = unknown
 	Ignored    string     `json:"ignored,omitempty"` // query: the ignore mask that matches the nick
 	Users      []chanUser `json:"users,omitempty"`
 	// Messages/More are only filled in the init snapshot.
@@ -133,7 +134,7 @@ type NetworkInfo struct {
 func (n *NetConn) bufferInfo(b *bufState) *BufferInfo {
 	unread, hl, _ := n.u.m.store.Unread(context.Background(), b.ID, b.LastRead)
 	bi := &BufferInfo{ID: b.ID, Name: b.Name, Kind: b.Kind, Joined: b.Joined, In: b.In, Topic: b.Topic,
-		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Users: n.usersList(b)}
+		Unread: unread, Highlights: hl, LastRead: b.LastRead, Muted: b.Muted, Pinned: b.Pinned, Presence: n.presence(b), Users: n.usersList(b)}
 	if b.Kind == "query" {
 		bi.Ignored = n.ignoredBy(b.Name, "", "")
 	}
@@ -452,6 +453,7 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 	n.mu.Lock()
 	delete(n.buffers, fold(b.Name))
 	delete(n.byID, b.ID)
+	n.syncMonitor()
 	n.mu.Unlock()
 	if err := u.m.store.DeleteBuffer(context.Background(), b.ID); err != nil {
 		return err

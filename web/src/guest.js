@@ -9,7 +9,7 @@ import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor"];
 // see internal/core/labels.go
 const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
 const QUIET = {}; // label of a typing notification: errors aren't shown
@@ -71,6 +71,8 @@ class Guest {
 		this.labels = new Map(); // label -> the tab it was typed in
 		this.labelBatch = new Map(); // batch reference -> the same
 		this.labelSeq = 0;
+		this.monLimit = -1; // ISUPPORT MONITOR: -1 = not there, 0 = no limit
+		this.monitoring = new Map(); // folded nick -> "on", "off" or "" (not said yet), see internal/core/monitor.go
 		this.splits = new Map(); // netsplit/netjoin batches: reference -> servers, see internal/core/netsplit.go
 		this.splitOut = new Map(); // "#channel nick" -> { servers, at }: who left in a netsplit
 		this.ls = [];
@@ -207,7 +209,25 @@ class Guest {
 		this.msgs.set(b.id, []);
 		if (kind === "channel") this.users.set(b.id, new Map());
 		deliver({ type: "buffer_new", networkId: NET, buffer: { ...b, users: [] } });
+		if (kind === "query") this.syncMonitor();
 		return b;
+	}
+
+	syncMonitor() {
+		if (!this.connected || this.monLimit < 0) return;
+		const names = [...this.buffers.values()].filter((b) => b.kind === "query" && !/[ ,:!@*#&.]/.test(b.name)).map((b) => b.name).reverse().slice(0, this.monLimit || undefined);
+		const want = new Set(names.map(fold)), gone = [...this.monitoring.keys()].filter((k) => !want.has(k)), fresh = names.filter((x) => !this.monitoring.has(fold(x)));
+		gone.forEach((k) => this.monitoring.delete(k));
+		fresh.forEach((x) => this.monitoring.set(fold(x), ""));
+		for (let i = 0; i < gone.length; i += 10) this.raw("MONITOR - " + gone.slice(i, i + 10).join(","));
+		for (let i = 0; i < fresh.length; i += 10) this.raw("MONITOR + " + fresh.slice(i, i + 10).join(","));
+	}
+
+	sendPresence(k) {
+		const b = this.buffers.get(k), state = this.monitoring.get(k);
+		if (b?.kind !== "query") return;
+		b.presence = state === "off" ? "offline" : state === "on" ? (this.away.has(k) ? "away" : "online") : "";
+		deliver({ type: "presence", networkId: NET, bufferId: b.id, topic: b.presence });
 	}
 
 	add(b, m) {
@@ -319,12 +339,14 @@ class Guest {
 					const [k, v = ""] = tok.split("=");
 					if (k === "PREFIX") { const r = /^\((\w+)\)(.+)$/.exec(v); if (r) [this.prefixes, this.prefixSym] = [r[1], r[2]]; }
 					if (k === "CHANTYPES") this.chanTypes = v;
+					if (k === "MONITOR") this.monLimit = Number(v) || 0;
 					if (k === "CLIENTTAGDENY") this.tagDeny = v;
 					if (k === "draft/ICON" || k === "ICON") { // the network's icon; the value may hold "="
 						const url = tok.slice(k.length + 1).replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 						deliver({ type: "network_icon", networkId: NET, avatar: /^https?:\/\//.test(url) && url.length <= 400 ? url : "" });
 					}
 				}
+				this.syncMonitor();
 				this.status(m.params.slice(1).join(" "));
 				this.sendPrefix();
 				return;
@@ -338,9 +360,24 @@ class Guest {
 				}
 				this.add(srv, { type: "error", text: m.params.slice(1).join(" ") });
 				return;
+			case "730": case "731": {
+				let ours = false;
+				for (const who of last.split(",")) {
+					const [nick, uh] = who.split("!"), k = fold(nick);
+					if (!this.monitoring.has(k)) continue;
+					ours = true;
+					this.monitoring.set(k, m.command === "730" ? "on" : "off");
+					if (m.command === "731") this.away.delete(k);
+					else if (uh) this.setHost(nick, uh);
+					this.sendPresence(k);
+				}
+				if (!ours) this.add(srv, { time: ts, type: "status", text: m.params.slice(1).join(" ") });
+				return;
+			}
 			case "AWAY": {
 				const k = fold(from);
 				p(0) ? this.away.add(k) : this.away.delete(k);
+				this.sendPresence(k);
 				for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
 				return;
 			}
@@ -388,6 +425,7 @@ class Guest {
 				if (q?.kind === "query" && !this.buffers.has(nk)) {
 					this.buffers.delete(ok); q.name = nn; this.buffers.set(nk, q);
 					this.add(q, { time: ts, type: "nick", nick: from, text: nn });
+					this.syncMonitor();
 					deliver({ type: "buffer_new", networkId: NET, buffer: { ...q } });
 				}
 				return;
@@ -593,6 +631,7 @@ class Guest {
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276": case "344": case "569": case "401": case "402":
 				if (m.command === "311") this.setRealname(p(1), last);
+				if (m.command === "301" && this.caps.has("extended-monitor") && !this.away.has(fold(p(1)))) { this.away.add(fold(p(1))); this.sendPresence(fold(p(1))); }
 				if (m.command === "313") deliver({ type: "oper", networkId: NET, nick: p(1), connected: true });
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
@@ -833,6 +872,7 @@ class Guest {
 		this.buffers.delete(fold(b.name));
 		this.msgs.delete(b.id);
 		this.users.delete(b.id);
+		this.syncMonitor();
 		deliver({ type: "buffer_remove", networkId: NET, bufferId: b.id });
 	}
 

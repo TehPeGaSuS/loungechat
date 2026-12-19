@@ -36,7 +36,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 	const lobby = buf.kind === "server";
 	// not in the channel right now (left, kicked, banned, join failed) or network down: grey
 	const out = buf.kind === "channel" && net.connected && !(buf.in ?? buf.joined);
-	const cls = ["channel-list-item", active && "active", out && "parted-channel", !lobby && !net.connected && "net-down",
+	const cls = ["channel-list-item", active && "active", out && "parted-channel", (buf.presence === "away" || buf.presence === "offline") && `is-${buf.presence}`, !lobby && !net.connected && "net-down",
 		// Hide counts: IRCCloud's activity bar on the left instead of a number
 		buf.unread > 0 && !buf.muted && settings.value.unreadCounts === "none" && "activity-bar",
 		buf.pinned && "is-pinned", buf.ignored && "is-ignored", buf.unread && "has-unread", buf.highlights && "has-highlight", buf.muted && "is-muted",

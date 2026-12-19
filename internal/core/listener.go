@@ -137,8 +137,9 @@ type Down struct {
 	client                string
 
 	u      *UserState
-	n      *NetConn        // nil = bouncer control connection
-	splits map[string]bool // netsplit batches it's in the middle of (under n.mu)
+	n      *NetConn          // nil = bouncer control connection
+	mon    map[string]string // its MONITOR list, folded nick -> nick (under n.mu)
+	splits map[string]bool   // netsplit batches it's in the middle of (under n.mu)
 
 	mu      sync.Mutex
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
@@ -414,6 +415,7 @@ func (d *Down) close() {
 			go func() {
 				n.mu.Lock()
 				delete(n.downs, d)
+				n.syncMonitor()
 				counted := d.away
 				d.away = false
 				n.mu.Unlock()
@@ -960,6 +962,10 @@ func (d *Down) upstream(m *irc.Message) bool {
 		n.keepOff = true
 		n.wantNick = m.Param(0)
 		n.mu.Unlock()
+	case "MONITOR":
+		if d.monitorCmd(m) {
+			return true
+		}
 	case "BATCH":
 		return true // multiline isn't offered to clients
 	case "AUTHENTICATE":

@@ -221,6 +221,10 @@ body.menu-open #sidebar { display: flex; }
 @keyframes tls-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .channel-list-item .tls-state.spin .icon { animation: none; } }
 .channel-list-item.is-muted { opacity: .5; }
+/* private conversations: away as in the user list, offline fainter */
+.channel-list-item:is(.is-away, .is-offline):not(.active) .name { opacity: .7; font-style: italic; }
+.channel-list-item.is-offline:not(.active) :is(.name, .type) { opacity: .45; font-style: normal; }
+.header .presence { color: var(--muted); font-size: 13px; flex: none; }
 .channel-list-item .state { width: 14px; height: 14px; opacity: .85; }
 .collapse-network { width: 26px; height: 22px; display: grid; place-items: center; opacity: .55; transition: opacity .15s; }
 .collapse-network:hover { opacity: 1; }

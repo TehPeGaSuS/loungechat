@@ -550,6 +550,7 @@
 	"now {nick}": "now {nick}",
 	"Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.": "Numbers beside channels in the sidebar. Mentions are always counted; without a number, unread channels are still shown in bold.",
 	"off": "off",
+	"Offline": "Offline",
 	"old history is already being deleted, try again in a moment": "old history is already being deleted, try again in a moment",
 	"Older than (days)": "Older than (days)",
 	"On connect": "On connect",

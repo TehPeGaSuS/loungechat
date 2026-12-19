@@ -418,13 +418,18 @@ function handle(ev) {
 		case "my_avatar":
 			applyAvatarEvent(ev);
 			break;
+		case "presence": { // a private conversation: online, away, offline ("" = unknown)
+			const { buf } = findBuffer(ev.bufferId);
+			if (buf) buf.presence = ev.topic || "";
+			break;
+		}
 		case "network_status": {
 			const net = state.networks.find((n) => n.id === ev.networkId);
 			if (net) {
 				net.connected = !!ev.connected;
 				if (ev.active !== undefined) net.active = ev.active;
 				net.currentNick = ev.nick;
-				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" && (b.users = [], b.in = false));
+				if (!net.connected) net.buffers.forEach((b) => b.kind === "channel" ? (b.users = [], b.in = false) : (b.presence = ""));
 				if (ev.failed !== undefined) net.failed = ev.failed;
 				sortBuffers(net);
 			}

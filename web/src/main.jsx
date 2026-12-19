@@ -1435,6 +1435,7 @@ function App() {
 				<div class="header">
 					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
 					<span class="title" title={title}>{title}</span>
+					{(buf.presence === "away" || buf.presence === "offline") && <span class="presence">{buf.presence === "away" ? t("Away") : t("Offline")}</span>}
 					{buf.kind === "query" && <IgnoredTag id={buf.id} />}
 					{buf.kind === "server"
 						? <span class="topic">{net.connected ? t("Connected as {nick}", { nick: net.currentNick }) : t("Disconnected")}</span>

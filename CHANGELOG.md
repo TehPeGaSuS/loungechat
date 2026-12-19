@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- Private conversations show when the other person is away or offline, also without a channel in common, on networks with `MONITOR`. Attached IRC apps have `MONITOR` lists of their own.
 - Login when services come back: if they were down when you connected, LoungeChat logs in (SASL) as soon as the network offers it again.
 - A bot's private reply to a command shows in the channel where it was typed, marked "Only you", when the bot says which channel that is (IRCv3 `channel-context`) and is in it.
 - Netsplits: everyone who quits in one, and who comes back after it, is one line per channel that opens on click, also with "Show all". Attached IRC apps get the network's `netsplit` and `netjoin` batches.
@@ -38,6 +39,7 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
+- Getting your nick back as soon as it's free now works on networks with `MONITOR` when whoever has it isn't in a channel with you.
 - SASL passwords of about 290 characters or more work now.
 - Attached IRC apps that ask for capabilities the old way (`CAP LS` without a version) are offered `sasl` as they expect it.
 - A line that arrived just while a channel was being opened could be missing until the page was reloaded.
