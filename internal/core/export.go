@@ -20,12 +20,13 @@ import (
 // Log export: a user's stored history as text files, of one network or of
 // everything, in a ZIP built in the background as
 //
-//	<uploads dir>/exports/<user id>-<network id, 0 = all>-<unix time>.zip
+//	<uploads dir>/exports/<user id>-<network id, 0 = all>-<unix time>_<date>-<time>.zip
 //
 // never behind a public link, where a new one replaces the last for the same
 // choice. Each is deleted exportAfter after a complete download or exportKeep
 // after it was made. The file's mtime + exportKeep is when it goes, so that
-// survives a restart.
+// survives a restart. The date and time in the name, like those in the logs,
+// are in the user's time zone.
 
 const (
 	exportKeep  = 24 * time.Hour
@@ -55,12 +56,14 @@ type exportKey struct{ user, net int64 }
 
 type exportJob struct {
 	cancel context.CancelFunc
-	start  int64 // unix seconds
+	start  int64  // unix seconds
+	stamp  string // the same in the user's time zone, for the name
 }
 
 type exportFile struct {
 	exportKey
 	start int64
+	stamp string
 	path  string
 }
 
@@ -68,8 +71,8 @@ func exportID(net, start int64) string { return fmt.Sprintf("%d-%d", net, start)
 
 func (m *Manager) exportDir() string { return filepath.Join(m.cfg.Now().Uploads.Dir, "exports") }
 
-func (m *Manager) exportPath(k exportKey, start int64) string {
-	return filepath.Join(m.exportDir(), fmt.Sprintf("%d-%s.zip", k.user, exportID(k.net, start)))
+func (m *Manager) exportPath(k exportKey, start int64, stamp string) string {
+	return filepath.Join(m.exportDir(), fmt.Sprintf("%d-%s_%s.zip", k.user, exportID(k.net, start), stamp))
 }
 
 // exportNetName is the network's part of a ZIP's name; "" = no such network.
@@ -92,12 +95,13 @@ func (u *UserState) Exports() []ExportFile {
 	type entry struct {
 		ExportFile
 		net, start int64
+		stamp      string
 	}
 	var all []entry
 	m.exportMu.Lock()
 	for k, job := range m.exports {
 		if k.user == id {
-			all = append(all, entry{net: k.net, start: job.start})
+			all = append(all, entry{net: k.net, start: job.start, stamp: job.stamp})
 		}
 	}
 	for _, f := range exportFiles(m.exportDir()) {
@@ -105,7 +109,7 @@ func (u *UserState) Exports() []ExportFile {
 			continue
 		}
 		if fi, err := os.Stat(f.path); err == nil && time.Since(fi.ModTime()) < exportKeep {
-			all = append(all, entry{ExportFile{Ready: true, Size: fi.Size(), Expires: fi.ModTime().Add(exportKeep).UnixMilli()}, f.net, f.start})
+			all = append(all, entry{ExportFile{Ready: true, Size: fi.Size(), Expires: fi.ModTime().Add(exportKeep).UnixMilli()}, f.net, f.start, f.stamp})
 		}
 	}
 	m.exportMu.Unlock()
@@ -119,7 +123,7 @@ func (u *UserState) Exports() []ExportFile {
 	for _, e := range all {
 		if name := u.exportNetName(e.net); name != "" {
 			e.ID = exportID(e.net, e.start)
-			e.Name = name + time.Unix(e.start, 0).Format("-20060102-150405") + ".zip"
+			e.Name = name + "-" + e.stamp + ".zip"
 			out = append(out, e.ExportFile)
 		}
 	}
@@ -137,15 +141,20 @@ func (u *UserState) sendExports(failed bool) {
 
 // PrepareExport starts building a ZIP of one of the user's networks (0 = of
 // all), unless that's already going on. It goes on without any browser open;
-// they're told when it's done.
-func (u *UserState) PrepareExport(net int64) error {
+// they're told when it's done. tz is the browser's time zone ("Europe/Paris").
+func (u *UserState) PrepareExport(net int64, tz string) error {
 	if u.exportNetName(net) == "" {
 		return errors.New("no such network")
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc = time.Local
 	}
 	m, usr := u.m, u.user()
 	k := exportKey{usr.ID, net}
 	ctx, cancel := context.WithCancel(context.Background())
-	job := &exportJob{cancel, time.Now().Unix()}
+	now := time.Now().In(loc)
+	job := &exportJob{cancel, now.Unix(), now.Format("20060102-150405")}
 	m.exportMu.Lock()
 	if m.exports[k] != nil {
 		m.exportMu.Unlock()
@@ -163,7 +172,7 @@ func (u *UserState) PrepareExport(net int64) error {
 		tmp, err := "", ctx.Err()
 		select {
 		case m.exportSlots <- struct{}{}: // a few at a time on the whole server
-			tmp, err = m.buildExport(ctx, k)
+			tmp, err = m.buildExport(ctx, k, loc)
 			<-m.exportSlots
 		case <-ctx.Done():
 			err = ctx.Err()
@@ -178,7 +187,7 @@ func (u *UserState) PrepareExport(net int64) error {
 		}
 		delete(m.exports, k)
 		if err == nil {
-			path := m.exportPath(k, job.start)
+			path := m.exportPath(k, job.start, job.stamp)
 			if err = os.Rename(tmp, path); err == nil {
 				for _, f := range exportFiles(m.exportDir()) { // the one it replaces
 					if f.exportKey == k && f.path != path {
@@ -201,7 +210,7 @@ func (u *UserState) PrepareExport(net int64) error {
 
 // buildExport writes the ZIP to a temporary file and returns its path
 // ("" when there's none to remove).
-func (m *Manager) buildExport(ctx context.Context, k exportKey) (string, error) {
+func (m *Manager) buildExport(ctx context.Context, k exportKey, loc *time.Location) (string, error) {
 	dir := m.exportDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -210,14 +219,14 @@ func (m *Manager) buildExport(ctx context.Context, k exportKey) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	err = m.writeExport(ctx, f, dir, k)
+	err = m.writeExport(ctx, f, dir, k, loc)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	return f.Name(), err
 }
 
-func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k exportKey) error {
+func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k exportKey, loc *time.Location) error {
 	nets, err := m.store.Networks(ctx, k.user)
 	if err != nil {
 		return err
@@ -228,7 +237,7 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 		}
 		return nil
 	}
-	now := time.Now()
+	now := time.Now().In(loc)
 	z := zip.NewWriter(w)
 	netNames := exportNames{}
 	for _, n := range nets {
@@ -261,7 +270,8 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 	return z.Close()
 }
 
-// eachLogLine calls f with every line of a buffer up to until, oldest first,
+// eachLogLine calls f with every line of a buffer up to until (whose time
+// zone the lines get), oldest first,
 // and room before every batch. Ignored lines are left out, as
 // in the text logs.
 func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Time, room func() error, f func(string) error) error {
@@ -287,7 +297,7 @@ func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Ti
 			if body == "" {
 				continue
 			}
-			stamp := time.UnixMilli(msg.Time).Format("2006-01-02 15:04:05 ")
+			stamp := time.UnixMilli(msg.Time).In(until.Location()).Format("2006-01-02 15:04:05 ")
 			if err := f(stamp + strings.ReplaceAll(body, "\n", "\n"+stamp+"| ") + "\n"); err != nil {
 				return err
 			}
@@ -407,8 +417,9 @@ func exportFiles(dir string) []exportFile {
 	var out []exportFile
 	for _, e := range ents {
 		name, ok := strings.CutSuffix(e.Name(), ".zip")
+		name, stamp, _ := strings.Cut(name, "_")
 		part := strings.Split(name, "-")
-		if !ok || len(part) != 3 {
+		if !ok || stamp == "" || len(part) != 3 {
 			continue
 		}
 		var n [3]int64
@@ -419,7 +430,7 @@ func exportFiles(dir string) []exportFile {
 			}
 		}
 		if err == nil {
-			out = append(out, exportFile{exportKey{n[0], n[1]}, n[2], filepath.Join(dir, e.Name())})
+			out = append(out, exportFile{exportKey{n[0], n[1]}, n[2], stamp, filepath.Join(dir, e.Name())})
 		}
 	}
 	return out
@@ -443,7 +454,7 @@ func (m *Manager) StartExports(ctx context.Context) {
 	left, _ := filepath.Glob(filepath.Join(m.exportDir(), "*.tmp"))
 	old, _ := filepath.Glob(filepath.Join(m.exportDir(), "*.zip"))
 	for _, p := range old { // named "<user id>.zip" for a short while in 0.2.3's development
-		if !strings.Contains(filepath.Base(p), "-") {
+		if !strings.Contains(filepath.Base(p), "_") {
 			left = append(left, p)
 		}
 	}

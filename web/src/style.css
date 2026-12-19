@@ -664,6 +664,8 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .export-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .export-buttons a.btn { text-decoration: none; }
 .export-files { margin-top: 12px; }
+.modal > .export-dialog { outline: none; max-height: 85vh; overflow-y: auto; }
+.export-dialog .export-files p { margin: 10px 0 0; }
 .export-files .session { flex-wrap: wrap; }
 .export-files b { overflow-wrap: anywhere; }
 .purge-form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }

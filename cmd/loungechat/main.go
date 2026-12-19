@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // users' time zones, where the system has none
 
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/term"

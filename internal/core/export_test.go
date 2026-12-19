@@ -81,7 +81,7 @@ func (r *exportRig) wait(t *testing.T, u *UserState) []ExportFile {
 func prepare(t *testing.T, u *UserState, nets ...int64) {
 	t.Helper()
 	for _, n := range nets {
-		if err := u.PrepareExport(n); err != nil {
+		if err := u.PrepareExport(n, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -207,7 +207,7 @@ func TestExportNetwork(t *testing.T) {
 	r := newExportRig(t)
 	alice := r.u["alice"]
 	one, two := r.netID(alice, "alice Net #c"), r.netID(alice, "alice net #c")
-	if err := alice.PrepareExport(r.netID(r.u["bob"], "bob Net #c")); err == nil {
+	if err := alice.PrepareExport(r.netID(r.u["bob"], "bob Net #c"), ""); err == nil {
 		t.Error("alice prepared bob's network")
 	}
 	prepare(t, alice, one, two, 0, one)
@@ -240,7 +240,7 @@ func TestExportNetwork(t *testing.T) {
 	k := exportKey{alice.User.ID, one}
 	for _, f := range exportFiles(r.m.exportDir()) {
 		if f.exportKey == k {
-			if err := os.Rename(f.path, r.m.exportPath(k, f.start-100)); err != nil {
+			if err := os.Rename(f.path, r.m.exportPath(k, f.start-100, f.stamp)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -265,6 +265,47 @@ func TestExportNetwork(t *testing.T) {
 	}
 	if got := names(alice.Exports()); got != "Net net" {
 		t.Errorf("after Delete: %s", got)
+	}
+}
+
+// The names and lines are in the user's time zone, with daylight saving.
+func TestExportTimeZone(t *testing.T) {
+	r := newExportRig(t)
+	alice := r.u["alice"]
+	r.say(r.bufs["alice Net #c"], time.Date(2025, 7, 1, 12, 0, 0, 0, time.UTC).UnixMilli(), "summer")
+	for tz, want := range map[string][2]string{
+		"America/New_York": {"2023-11-14 17:13:20 ", "2025-07-01 08:00:00 "},
+		"Asia/Kolkata":     {"2023-11-15 03:43:20 ", "2025-07-01 17:30:00 "},
+		"../../etc/passwd": {time.UnixMilli(1700000000000).Format("2006-01-02 15:04:05 "), ""}, // the server's
+	} {
+		if err := alice.PrepareExport(r.netID(alice, "alice Net #c"), tz); err != nil {
+			t.Fatal(err)
+		}
+		e := r.wait(t, alice)[0]
+		f, name, err := alice.OpenExport(e.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loc, err := time.LoadLocation(tz); err == nil {
+			at, err := time.ParseInLocation("Net-20060102-150405.zip", name, loc)
+			if err != nil || time.Since(at).Abs() > time.Minute {
+				t.Errorf("%s: %s", tz, name)
+			}
+		}
+		z, err := zip.NewReader(f, e.Size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rc, err := z.File[0].Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		f.Close()
+		l := strings.Split(string(b), "\n")
+		if !strings.HasPrefix(l[0], want[0]) || !strings.HasPrefix(l[1], want[1]) {
+			t.Errorf("%s: %q", tz, l)
+		}
 	}
 }
 

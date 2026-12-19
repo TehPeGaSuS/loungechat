@@ -845,7 +845,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		case "export_start":
-			opErr = us.PrepareExport(m.ID) // 0 = every network
+			opErr = us.PrepareExport(m.ID, m.Text) // 0 = every network; Text: time zone
 		case "export_delete":
 			opErr = us.DeleteExport(m.Text)
 		case "export_info":

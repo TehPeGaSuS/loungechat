@@ -37,6 +37,7 @@ const P = {
 	more: "M12 5h.01M12 12h.01M12 19h.01",
 	send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
 	up: "M12 19V5M5 12l7-7 7 7",
+	download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
 	down: "M12 5v14M19 12l-7 7-7-7",
 	terminal: "M4 17l6-6-6-6M12 19h8",
 	// connection shields (Lucide, ISC licence)

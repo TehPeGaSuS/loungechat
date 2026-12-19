@@ -122,11 +122,12 @@ shortcuts, every command and the version.
 
 ### Downloading your logs
 
-In **Settings → Account → Download my logs**, pick a network or
-**All**, and LoungeChat prepares a ZIP of the history it has stored, with a
+**Download logs…** in a network's menu prepares its logs, or those of all your
+networks; **Settings → Account → Download my logs** does the same for any
+network you pick. You get a ZIP of the history it has stored, with a
 folder per network and a file per channel and conversation. You can close the
 page meanwhile, or prepare several. Preparing the same choice again replaces
-its old ZIP.
+its old ZIP. Dates and times are in your browser's time zone.
 
 A ZIP stays there for 24 hours, or an hour after you've downloaded it, unless
 you delete it sooner. It also goes at once if you delete history it may

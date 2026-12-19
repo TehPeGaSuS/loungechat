@@ -24,6 +24,7 @@ import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
 import { BanListDialog } from "./banlist.jsx";
+import { ExportDialog } from "./export.jsx";
 import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
@@ -1473,6 +1474,7 @@ function App() {
 			<ConfirmDialog />
 			<WhoisDialog />
 			<BanListDialog />
+			<ExportDialog />
 			<ReactPicker />
 			<SelectText />
 			<PMWindow />

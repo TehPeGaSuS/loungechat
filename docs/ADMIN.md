@@ -169,8 +169,8 @@ within this server's limits.
 ## Log downloads
 
 Everyone can download their own stored history: a ZIP of one
-network or of all of them, from **Settings → Account → Download my logs**.
-Admins can't download other people's.
+network or of all of them, from the network's menu
+or **Settings → Account → Download my logs**. Admins can't download other people's.
 
 ZIPs are built in the background in `<uploads dir>/exports` (also with
 uploads turned off), readable only by LoungeChat's OS user and never behind a

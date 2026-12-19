@@ -2,7 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
-- Download your logs: Settings → Account → Download my logs prepares a ZIP of one network or of everything stored, in the background. Only you can download it, while signed in, and it's deleted an hour after that, after 24 hours, or when you press Delete.
+- Download your logs: "Download logs…" in a network's menu, or Settings → Account → Download my logs, prepares a ZIP of one network or of everything stored, in the background. Only you can download it, while signed in, and it's deleted an hour after that, after 24 hours, or when you press Delete.
 - "Mark network as read" and "Mark all as read" in the network menu, when something is unread (IRCCloud style).
 - The channel menu shows the channel's modes at the bottom, explaining those that mean the same on every network (IRCCloud style).
 - The lines you sent in each channel (Up/Down in the message box) survive a reload: the last 20 per channel are kept in this browser, until you sign out. Lines that may hold a password or a channel key are never saved. Guests' lines are only kept while the page is open.

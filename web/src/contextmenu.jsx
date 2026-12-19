@@ -9,6 +9,7 @@ import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
 import { openRaw } from "./rawlog.jsx";
 import { avatarURL } from "./avatars.jsx";
+import { exportWindow } from "./export.jsx";
 import { formatIRC } from "./format.jsx";
 import { t, tx } from "./i18n.js";
 import { settings, setSetting } from "./settings.jsx";
@@ -208,7 +209,7 @@ const input = (bufferId, text) => {
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
 export function channelMenu(buf, net) {
-	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
+	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Download logs…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
 		t("Connect"), t("Cancel connecting"), t("Disconnect"), t("Remove"), t("Pin to top"), t("Unpin")]);
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
@@ -228,6 +229,7 @@ export function channelMenu(buf, net) {
 			{ label: t("Blocked users…"), icon: "list", action: () => (pmWindow.value = net.id) },
 			{ label: t("Ignored users…"), icon: "ignore", action: () => (ignoreWindow.value = net.id) },
 			{ label: t("Raw buffer"), icon: "terminal", action: () => openRaw(net.id) },
+			{ label: t("Download logs…"), icon: "download", action: () => (exportWindow.value = { net: net.id }) },
 			net.connected
 				? { label: t("Disconnect"), icon: "disconnect", action: () => input(buf.id, "/disconnect") }
 				: net.active
@@ -253,7 +255,7 @@ export function channelMenu(buf, net) {
 			t("Are you sure you want to clear history for {name}? This cannot be undone.", { name: buf.name }), t("Clear history"),
 			() => send({ type: "history_clear", bufferId: buf.id })) });
 	}
-		if (buf.kind !== "server") {
+	if (buf.kind !== "server") {
 		items.push({ label: buf.pinned ? t("Unpin") : t("Pin to top"), icon: "pin", action: () => send({ type: "pin", bufferId: buf.id, muted: !buf.pinned }) });
 	}
 	items.push({ label: { server: buf.muted ? t("Unmute network") : t("Mute network"), channel: buf.muted ? t("Unmute channel") : t("Mute channel"), query: buf.muted ? t("Unmute conversation") : t("Mute conversation") }[buf.kind], icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });

@@ -1,4 +1,9 @@
 {
+	"Download logs…": "Transferir registos…",
+	"Download logs": "Transferir registos",
+	"Which logs do you want to download?": "Que registos pretende transferir?",
+	"This network ({name})": "Esta rede ({name})",
+	"All networks": "Todas as redes",
 	"Each file is deleted an hour after you download it.": "Cada ficheiro é eliminado uma hora depois de o transferir.",
 	"Download my logs": "Transferir os meus registos",
 	"A ZIP file with your stored history: one text file per channel and conversation.": "Um ficheiro ZIP com o seu histórico guardado: um ficheiro de texto por canal e conversa.",
