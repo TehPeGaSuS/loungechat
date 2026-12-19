@@ -692,6 +692,7 @@
 	"Sent as {cmd} only when SASL isn't available or fails.": "Sent as {cmd} only when SASL isn't available or fails.",
 	"Sent to other hosts": "Sent to other hosts",
 	"Server": "Server",
+	"Server notice mask: {mask}": "Server notice mask: {mask}",
 	"Services password": "Services password",
 	"session error": "session error",
 	"Sessions": "Sessions",

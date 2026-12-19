@@ -469,6 +469,7 @@ class Guest {
 				this.add(b || this.buffers.get("*"), { time: ts, type: "status", text: b ? t("Channel URL: {url}", { url: last }) : p(1) + " " + last });
 				return;
 			}
+			case "008": this.add(srv, { time: ts, type: "status", text: t("Server notice mask: {mask}", { mask: p(1) }) }); return;
 			case "221": this.add(srv, { time: ts, type: "status", text: t("Your user modes: {modes}", { modes: m.params.slice(1).join(" ") }) }); return;
 			case "324": { // see internal/core/chanmodes.go
 				const k = fold(p(1)), at = this.modesTo.get(k), b = this.buffers.get(k);

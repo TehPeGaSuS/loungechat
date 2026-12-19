@@ -1321,6 +1321,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		um := msgL("status", "Your user modes: {modes}", "modes", strings.Join(m.Params[min(1, len(m.Params)):], " "))
 		um.Time = t
 		n.addMsg(srv, um)
+	case "008": // RPL_SNOMASK <me> <mask> :Server notice mask
+		sm := msgL("status", "Server notice mask: {mask}", "mask", m.Param(1))
+		sm.Time = t
+		n.addMsg(srv, sm)
 	case "324": // RPL_CHANNELMODEIS
 		if n.modesLine(m) {
 			return

@@ -17,7 +17,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
-- `/umode` and `/mode <your nick>` answer "Your user modes: +iwx" in the server tab, instead of only the letters.
+- `/umode` and `/mode <your nick>` answer "Your user modes: +iwx" in the server tab, instead of only the letters. For IRC operators, the line after it reads "Server notice mask: +bcdf".
 - Closing a private conversation, or a channel you are no longer in, asks first, like leaving a channel does; the question now says that the history is deleted too. `/close` still closes at once.
 - Switching channels keeps your place: a channel left scrolled up opens at the same line again, with the button to jump to the bottom, instead of always at the newest message (IRCCloud style).
 - User list grouped by rank: the whole group is softly coloured, with a stripe down its left edge, instead of only its title. Nicks in the list are plain, and muted when away, instead of each having its own colour (IRCCloud style).

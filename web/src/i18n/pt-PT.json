@@ -1,4 +1,5 @@
 {
+	"Server notice mask: {mask}": "Máscara de avisos do servidor: {mask}",
 	"Mark network as read": "Marcar rede como lida",
 	"Mark all as read": "Marcar tudo como lido",
 	"Your user modes: {modes}": "Os seus modos de utilizador: {modes}",
