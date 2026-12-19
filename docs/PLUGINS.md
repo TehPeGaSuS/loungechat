@@ -79,6 +79,10 @@ the rest are listed as `refused` in the `registered` reply and in the log.
 Line `type`s: `message action notice join part quit kick nick topic mode
 motd status error ctcp`.
 
+A `join` has the `user@host` as its `text`, plus `account` (when logged in) and
+`realname` on networks with `extended-join`:
+`"msg":{…,"type":"join","nick":"bob","text":"b@h","account":"Bob","realname":"Bob B"}`.
+
 Requests that need an answer carry an `id`; answer with
 `{"type":"reply","id":"…", …}`:
 

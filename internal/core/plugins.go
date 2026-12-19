@@ -423,15 +423,26 @@ func (n *NetConn) pluginLine(b *bufState, m *store.Message) {
 	if m.Type == "plugin" || m.Ignored != "" || m.Type == "blocked" {
 		return
 	}
-	if m.Type == "join" { // plugins get the user@host only, as before
-		c := *m
-		c.Text, _, _ = strings.Cut(m.Text, "\x1f")
-		m = &c
-	}
 	for _, p := range n.u.activePluginsOn(n, "events") {
 		p.write(map[string]any{"type": "event", "event": "line", "user": n.u.User.Username,
-			"network": netJSON(n), "buffer": bufJSON(b), "msg": m})
+			"network": netJSON(n), "buffer": bufJSON(b), "msg": lineMsg(m)})
 	}
+}
+
+// lineMsg is a line as plugins get it: a join's account and real name (see
+// joinText) have fields of their own, its text is the user@host.
+func lineMsg(m *store.Message) any {
+	f := strings.SplitN(m.Text, "\x1f", 3)
+	if m.Type != "join" || len(f) < 3 {
+		return m
+	}
+	c := *m
+	c.Text = f[0]
+	return struct {
+		*store.Message
+		Account  string `json:"account,omitempty"`
+		Realname string `json:"realname,omitempty"`
+	}{&c, f[1], f[2]}
 }
 
 // pluginRaw sends a raw upstream line to "raw" plugins. Caller holds n.mu.
