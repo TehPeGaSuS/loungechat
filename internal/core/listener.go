@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/text/encoding/charmap"
 	"gopkg.in/irc.v4"
 )
 
@@ -44,7 +45,7 @@ const listenerName = "loungechat"
 // is bound to a network, all are offered; cap-notify clients get CAP DEL
 // for the missing ones once it is, and CAP NEW/DEL when they change).
 var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
-	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker", extISupport}
+	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker", extISupport, preAway}
 var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
 	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor"}
 
@@ -141,6 +142,8 @@ type Down struct {
 	mon    map[string]string // its MONITOR list, folded nick -> nick (under n.mu)
 	splits map[string]bool   // netsplit batches it's in the middle of (under n.mu)
 
+	absent  bool   // it said AWAY *, see preaway.go
+	awayMsg string // AWAY before registration
 	mu      sync.Mutex
 	isSeq   int            // batch references of sendISupport
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
@@ -365,7 +368,8 @@ func (m *Manager) serveDown(c net.Conn) {
 		if len(line) > 8191 {
 			line = line[:8191]
 		}
-		msg, err := irc.ParseMessage(line)
+		// we announce UTF8ONLY; anything else is repaired, as from the network
+		msg, err := irc.ParseMessage(fixUTF8(line, charmap.Windows1252))
 		if err != nil {
 			continue
 		}
@@ -501,6 +505,10 @@ func (d *Down) handle(m *irc.Message) bool {
 	case "ISUPPORT":
 		d.isupportCmd()
 		return true
+	case "AWAY":
+		if d.awayCmd(m) {
+			return true
+		}
 	}
 	if d.n != nil {
 		switch m.Command {
@@ -537,6 +545,10 @@ func (d *Down) register(m *irc.Message) bool {
 		d.bouncer(m)
 	case "ISUPPORT":
 		d.isupportCmd()
+	case "AWAY":
+		if !d.awayCmd(m) {
+			d.numeric("451", "You have not registered")
+		}
 	case "PING":
 		d.send("PONG :%s", m.Trailing())
 	case "QUIT":
@@ -792,6 +804,9 @@ func (d *Down) welcome() bool {
 		return true
 	}
 	d.attach()
+	if d.awayMsg != "" {
+		d.n.send("AWAY :" + ircSafe(d.awayMsg))
+	}
 	return true
 }
 
@@ -893,8 +908,7 @@ func (d *Down) attach() {
 	}
 	n.downs[d] = true
 	d.syncCaps(n.caps, srv) // CAP DEL what this network lacks
-	d.away = true
-	n.u.ircClient(1)
+	d.count(!d.absent)
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
 }
 

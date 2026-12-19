@@ -56,7 +56,7 @@ export function WhoisDialog() {
 				{(w.realname || w.account) && <section><h3>{t("Name")}</h3><p>{formatIRC(w.realname || who)}{w.account && <span class="muted"> {t("(authed as {account})", { account: w.account })}</span>}</p></section>}
 				{w.user && <section><h3>{t("User mask")}</h3><p>{w.user}@{w.host}</p></section>}
 				{w.server && <section><h3>{t("IRC server")}</h3><p>{w.server}{w.serverInfo && <span class="muted"> ({w.serverInfo})</span>}</p></section>}
-				{w.away && <section><h3>{t("Away")}</h3><p>{formatIRC(w.away)}</p></section>}
+				{w.away && <section><h3>{t("Away")}</h3><p>{w.away === "*" ? t("No reason given") : formatIRC(w.away)}</p></section>}
 				{(w.bot || w.secure || w.oper || w.lines?.length) && (
 					<section class="whois-facts">
 						{w.bot && <p>{net ? t("{nick} is a bot on {network}", { nick: who, network: net.name }) : t("{nick} is a bot", { nick: who })}</p>}

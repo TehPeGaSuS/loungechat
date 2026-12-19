@@ -28,7 +28,7 @@ func TestSASLWhenServicesReturn(t *testing.T) {
 	feed(":s CAP me NEW :sasl=PLAIN")
 	want("no account set")
 	n.cfg.SASLUser, n.cfg.SASLPass = "acct", "pw"
-	feed(":s CAP me NEW :sasl=SCRAM-SHA-256")
+	feed(":s CAP me NEW :sasl=SCRAM-SHA-512")
 	want("no mechanism of ours")
 	feed(":s CAP me NEW :sasl=EXTERNAL,PLAIN")
 	want("back", "CAP_REQ_:sasl")

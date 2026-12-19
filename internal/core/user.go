@@ -220,6 +220,7 @@ type UserState struct {
 	avatar   *string                    // own avatar URL, cached (nil = not loaded)
 	awayMu   sync.Mutex                 // serialises auto-away decisions + sends (never held with n.mu)
 	awaySet  map[*NetConn]bool          // networks auto-away marked away (under awayMu)
+	alone    time.Time                  // since when nobody is attached (under mu)
 	awayT    *time.Timer                // pending auto-away after the grace period (under mu)
 	focused  map[*Client]time.Time      // windows that reported focus, and when
 	rawSubs  map[*Client]map[int64]bool // raw log windows open, by network
@@ -270,6 +271,9 @@ func (u *UserState) Detach(c *Client) {
 	delete(u.focused, c)
 	u.dropRaw(c)
 	last := was && len(u.clients)+u.ircN == 0
+	if last {
+		u.alone = time.Now()
+	}
 	u.mu.Unlock()
 	c.close()
 	if last {
@@ -730,7 +734,7 @@ func (m *Manager) load(usr store.User) (*UserState, error) {
 	if u := m.users[usr.ID]; u != nil {
 		return u, nil
 	}
-	u := &UserState{m: m, User: usr, clients: map[*Client]struct{}{}, networks: map[int64]*NetConn{}}
+	u := &UserState{m: m, User: usr, alone: time.Now(), clients: map[*Client]struct{}{}, networks: map[int64]*NetConn{}}
 	u.loadSettings()
 	nets, err := m.store.Networks(context.Background(), usr.ID)
 	if err != nil {

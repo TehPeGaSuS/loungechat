@@ -23,9 +23,17 @@ func (n *NetConn) noteISupport(toks []string) {
 			n.isupport = append(n.isupport, tok)
 		}
 		if name == k {
+			if name == "UTF8ONLY" && !n.utf8Only {
+				n.setUTF8Only(true)
+				if n.cfg.EncodeOut {
+					n.addMsg(n.buffers["*"], msgL("status", "This network only accepts UTF-8: your messages are sent in it, not in the encoding chosen in the network's settings."))
+				}
+			}
 			continue
 		}
 		switch name { // taken back
+		case "UTF8ONLY":
+			n.setUTF8Only(false)
 		case "BOT":
 			n.botMode = 0
 		case "CHATHISTORY":
@@ -44,17 +52,17 @@ func (n *NetConn) noteISupport(toks []string) {
 func downTokens(toks []string) []string {
 	return slices.DeleteFunc(slices.Clone(toks), func(t string) bool {
 		k, _, _ := strings.Cut(strings.TrimPrefix(t, "-"), "=")
-		return k == "CHATHISTORY" || k == "MSGREFTYPES"
+		return k == "CHATHISTORY" || k == "MSGREFTYPES" || k == "UTF8ONLY"
 	})
 }
 
 // allTokens is the whole list for a client on this network. Caller holds n.mu.
 func (n *NetConn) allTokens() []string {
-	return append(downTokens(n.isupport), "BOUNCER_NETID="+strconv.FormatInt(n.cfg.ID, 10), "CHATHISTORY="+strconv.Itoa(downHistoryMax), "MSGREFTYPES=timestamp,msgid")
+	return append(downTokens(n.isupport), "BOUNCER_NETID="+strconv.FormatInt(n.cfg.ID, 10), "CHATHISTORY="+strconv.Itoa(downHistoryMax), "MSGREFTYPES=timestamp,msgid", "UTF8ONLY")
 }
 
 // controlTokens is the list for a connection without a network.
-var controlTokens = []string{"CASEMAPPING=ascii", "BOUNCER_NETID="}
+var controlTokens = []string{"CASEMAPPING=ascii", "BOUNCER_NETID=", "UTF8ONLY"}
 
 // sendISupport sends tokens as 005 lines, in a batch to clients with
 // draft/extended-isupport.

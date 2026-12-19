@@ -78,7 +78,14 @@ type encCfg struct {
 // setEnc records the network's encoding settings for the reader and writer
 // (lock-free: writes happen with n.mu held).
 func (n *NetConn) setEnc(name string, out bool) {
-	n.enc.Store(&encCfg{cm: charmapFor(name), out: out})
+	n.enc.Store(&encCfg{cm: charmapFor(name), out: out && !n.utf8Only})
+}
+
+// setUTF8Only follows ISUPPORT UTF8ONLY: nothing but UTF-8 may be sent,
+// whatever the network's settings say. Caller holds n.mu.
+func (n *NetConn) setUTF8Only(on bool) {
+	n.utf8Only = on
+	n.setEnc(n.cfg.Encoding, n.cfg.EncodeOut)
 }
 
 func (n *NetConn) charmap() *charmap.Charmap {

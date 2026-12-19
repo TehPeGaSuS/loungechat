@@ -70,6 +70,9 @@ func whoisText(m *irc.Message) string {
 		}
 	case "301":
 		text = "is away: " + last
+		if last == "*" { // draft/pre-away: no reason given
+			text = "is away"
+		}
 	case "318", "369":
 		text = last
 	case "401", "402": // 402: WHOIS nick nick for a nick that's gone

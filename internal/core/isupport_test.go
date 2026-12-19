@@ -40,7 +40,7 @@ func TestISupportChanges(t *testing.T) {
 	early := mk("batch", extISupport)
 	early.nick = ""
 	early.isupportCmd()
-	if got := read(early); !strings.Contains(got, "@batch=is1 :loungechat 005 * CASEMAPPING=ascii BOUNCER_NETID= :are") {
+	if got := read(early); !strings.Contains(got, "@batch=is1 :loungechat 005 * CASEMAPPING=ascii BOUNCER_NETID= UTF8ONLY :are") {
 		t.Errorf("before: %q", got)
 	}
 	plain.n = n

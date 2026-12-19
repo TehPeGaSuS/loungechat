@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"crypto/tls"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log"
@@ -26,7 +25,7 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
 	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
-	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport}
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport, preAway}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -97,9 +96,14 @@ type NetConn struct {
 	bansTo       map[string]*banReq   // folded channel → /banlist waiting for its replies
 
 	// authentication / nick upkeep, reset per connection
-	hasCert     bool                 // a client certificate went out with the TLS handshake
-	saslMech    string               // EXTERNAL | PLAIN | ""
-	saslPlain   bool                 // PLAIN is available as a fallback
+	hasCert     bool     // a client certificate went out with the TLS handshake
+	saslMech    string   // EXTERNAL | SCRAM-SHA-256 | PLAIN | ""
+	saslNext    []string // what to try next, see startSASL
+	saslIn      string   // a long AUTHENTICATE, so far
+	saslAbort   bool     // we stopped it ourselves
+	scram       *scram
+	preAwaySent bool                 // marked away before registration, see preaway.go
+	utf8Only    bool                 // ISUPPORT UTF8ONLY
 	saslOK      bool                 // logged in through SASL
 	nsAlias     string               // services alias in use for IDENTIFY ("NS", then "NICKSERV")
 	monitor     bool                 // ISUPPORT MONITOR
@@ -423,7 +427,8 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
-	n.hasCert, n.saslMech, n.saslPlain, n.saslOK, n.nsAlias, n.monitor, n.keepOff, n.wantNick = cert != nil, "", false, false, "", false, false, ""
+	n.hasCert, n.saslMech, n.saslNext, n.saslOK, n.nsAlias, n.monitor, n.keepOff, n.wantNick = cert != nil, "", nil, false, "", false, false, ""
+	n.preAwaySent = false
 	n.pmReplied = map[string]bool{}
 	n.whoisTo = map[string]whoisReq{}
 	n.bansTo = nil
@@ -870,16 +875,7 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "CAP":
 		n.handleCap(m)
 	case "AUTHENTICATE":
-		if m.Param(0) == "+" {
-			if n.saslMech == "EXTERNAL" {
-				n.conn.Write("AUTHENTICATE +")
-			} else {
-				payload := base64.StdEncoding.EncodeToString([]byte(n.cfg.SASLUser + "\x00" + n.cfg.SASLUser + "\x00" + n.cfg.SASLPass))
-				for _, part := range saslParts(payload) {
-					n.conn.Write("AUTHENTICATE " + part)
-				}
-			}
-		}
+		n.saslStep(m.Param(0))
 	case "900":
 		n.saslOK = true
 		n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: m.Trailing()})
@@ -891,14 +887,11 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Command == "903" {
 			n.saslOK = true
 		}
-		if (m.Command == "904" || m.Command == "905") && n.saslMech == "EXTERNAL" && n.saslPlain {
-			// certificate not accepted: try the password
-			n.saslMech = "PLAIN"
-			n.conn.Write("AUTHENTICATE PLAIN")
-			return
+		if (m.Command == "904" || m.Command == "905" || m.Command == "906" && n.saslAbort) && n.startSASL() {
+			return // certificate not accepted, or no SCRAM for this account
 		}
 		if !n.connected {
-			n.conn.Write("CAP END")
+			n.capEnd()
 		}
 	case "001":
 		n.nick = m.Param(0)
@@ -915,6 +908,8 @@ func (n *NetConn) handle(m *irc.Message) {
 			go n.u.m.store.SetLastIP(context.Background(), id, ip)
 		}
 		n.isupport = nil
+		n.setUTF8Only(false) // unless the new list has it
+		away := n.preAwaySent
 		if m.Prefix != nil {
 			n.servName = m.Prefix.Name
 		}
@@ -922,6 +917,10 @@ func (n *NetConn) handle(m *irc.Message) {
 		// a new connection isn't away; with nobody attached, auto-away after
 		// the grace period (after a restart the browsers are still reconnecting)
 		go func(u *UserState) {
+			if away {
+				u.awayFromStart(n)
+				return
+			}
 			u.awayForgetNet(n)
 			if u.highlightRules().away != "" && !u.hasClients() {
 				u.awaySoon()
@@ -1742,7 +1741,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		if len(req) > 0 {
 			n.conn.Writef("CAP REQ :%s", strings.Join(req, " "))
 		} else if !n.connected {
-			n.conn.Write("CAP END")
+			n.capEnd()
 		}
 	case "ACK":
 		sasl := false
@@ -1759,19 +1758,17 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		if n.connected {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP ACK: " + m.Trailing()})
 			n.syncDownCaps()
-			if sasl && n.saslMech != "" && !n.saslOK { // services are back
-				n.conn.Write("AUTHENTICATE " + n.saslMech)
+			if sasl && !n.saslOK { // services are back
+				n.startSASL()
 			}
 			return
 		}
-		if sasl && n.saslMech != "" {
-			n.conn.Write("AUTHENTICATE " + n.saslMech)
-		} else {
-			n.conn.Write("CAP END")
+		if !sasl || !n.startSASL() {
+			n.capEnd()
 		}
 	case "NAK":
 		if !n.connected {
-			n.conn.Write("CAP END")
+			n.capEnd()
 		} else {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NAK: " + m.Trailing()})
 		}
@@ -1813,14 +1810,19 @@ func (n *NetConn) handleCap(m *irc.Message) {
 // it doesn't say); false = it can't be done. Caller holds n.mu.
 func (n *NetConn) pickSASL(mechs string) bool {
 	has := func(m string) bool { return mechs == "" || slices.Contains(strings.Split(mechs, ","), m) }
-	n.saslMech, n.saslPlain = "", n.cfg.SASLUser != "" && has("PLAIN")
-	switch {
-	case n.hasCert && has("EXTERNAL"):
-		n.saslMech = "EXTERNAL"
-	case n.saslPlain:
-		n.saslMech = "PLAIN"
+	n.saslNext = nil
+	if n.hasCert && has("EXTERNAL") {
+		n.saslNext = append(n.saslNext, "EXTERNAL")
 	}
-	return n.saslMech != ""
+	if n.cfg.SASLUser != "" {
+		if mechs != "" && has("SCRAM-SHA-256") {
+			n.saslNext = append(n.saslNext, "SCRAM-SHA-256")
+		}
+		if has("PLAIN") { // also where an account has no SCRAM password yet
+			n.saslNext = append(n.saslNext, "PLAIN")
+		}
+	}
+	return len(n.saslNext) > 0
 }
 
 // saslParts cuts an AUTHENTICATE payload into the 400 bytes a line may have;

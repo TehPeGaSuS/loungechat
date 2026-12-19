@@ -1,5 +1,9 @@
 {
 	"Netsplit": "Netsplit",
+	"SASL: the server couldn't prove that it knows your password, so the login was stopped.": "SASL: o servidor não conseguiu provar que conhece a sua palavra-passe, por isso a autenticação foi interrompida.",
+	"This network only accepts UTF-8: your messages are sent in it, not in the encoding chosen in the network's settings.": "Esta rede só aceita UTF-8: as suas mensagens são enviadas nessa codificação e não na que foi escolhida nas definições da rede.",
+	"No reason given": "Sem motivo indicado",
+	"{nick} is away": "{nick} está ausente",
 	"STS policy": "Política STS",
 	"This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.": "Esta rede pediu que as ligações sejam feitas apenas por TLS, para já até {date}. O LoungeChat cumpre esse pedido, independentemente do que estiver definido aqui.",
 	"Clear STS policy for this network": "Limpar a política STS desta rede",

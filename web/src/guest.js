@@ -3,6 +3,7 @@
 // (netCfg.relay: networks without WebSocket; the server adds WEBIRC), and turns it into the same events the bouncer sends, so the rest of
 // the UI works unchanged. Nothing is kept once the tab closes.
 import { MultiIn, joinLines, multiChunks, multiLimits, splitLine } from "./multiline.js";
+import { Scram, canScram } from "./scram.js";
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
 import { t, getLanguage, fmtDateTime } from "./i18n.js";
@@ -316,15 +317,13 @@ class Guest {
 				return;
 			}
 			case "AUTHENTICATE":
-				if (p(0) === "+") {
-					const s = btoa(unescape(encodeURIComponent(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`)));
-					for (let i = 0; i <= s.length; i += 400) this.raw("AUTHENTICATE " + (s.slice(i, i + 400) || "+"));
-				}
+				this.saslStep(p(0));
 				return;
 			case "901": this.loggedIn = false; this.status(last); return;
 			case "900": case "903": case "904": case "905": case "906": case "907":
 				this.status(last, m.command === "904" || m.command === "905" ? "error" : "status");
 				if (m.command === "900" || m.command === "903") this.loggedIn = true;
+				if ((m.command === "904" || m.command === "905" || (m.command === "906" && this.saslAbort)) && this.startSASL()) return; // no SCRAM for this account
 				if (m.command !== "900" && !this.connected) this.raw("CAP END");
 				return;
 			case "001":
@@ -640,7 +639,7 @@ class Guest {
 				if ((m.command === "401" || m.command === "402") && !this.whoisTo) { this.add(srv, { time: ts, type: "error", text: m.params.slice(1).join(" ") }); return; }
 				if (m.command === "301" && !this.whoisTo) { // away reply to a message
 					const q = this.buffers.get(fold(p(1)));
-					this.add(q || srv, { time: ts, type: "status", text: t("{nick} is away: {message}", { nick: p(1), message: last }) });
+					this.add(q || srv, { time: ts, type: "status", text: last === "*" ? t("{nick} is away", { nick: p(1) }) : t("{nick} is away: {message}", { nick: p(1), message: last }) });
 					return;
 				}
 				let text = m.command === "311" ? `(${p(2)}@${p(3)}): ${last}` : m.params.slice(2).join(" ");
@@ -731,23 +730,58 @@ class Guest {
 			const all = [...this.ls, ...last.split(" ")];
 			this.ls = [];
 			this.noteMulti(all);
+			this.pickSASL(all.find((c) => /^sasl(=|$)/.test(c)));
 			const req = all.map((c) => c.split("=")[0]).filter((c) => WANTED.includes(c) && (c !== "sasl" || this.sasl));
 			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
 		} else if (sub === "ACK") {
 			for (const c of last.split(" ").filter(Boolean)) c.startsWith("-") ? this.caps.delete(c.slice(1)) : this.caps.add(c);
 			if (this.connected) {
-				if (this.sasl && !this.loggedIn && last.split(" ").includes("sasl")) this.raw("AUTHENTICATE PLAIN"); // services are back
+				if (!this.loggedIn && last.split(" ").includes("sasl")) this.startSASL(); // services are back
 				return;
 			}
-			if (this.caps.has("sasl") && this.sasl) this.raw("AUTHENTICATE PLAIN");
-			else this.raw("CAP END");
+			if (!this.caps.has("sasl") || !this.startSASL()) this.raw("CAP END");
 		} else if (sub === "NAK" && !this.connected) this.raw("CAP END");
 		else if (sub === "NEW") {
 			const caps = last.split(" "), sasl = caps.find((c) => /^sasl(=|$)/.test(c));
 			this.noteMulti(caps); // other limits, once the server knows us longer
-			if (sasl && this.sasl && !this.loggedIn && (!sasl.includes("=") || sasl.slice(5).split(",").includes("PLAIN"))) this.raw("CAP REQ :sasl");
+			if (!this.loggedIn && this.pickSASL(sasl)) this.raw("CAP REQ :sasl");
 		}
 		else if (sub === "DEL") for (const c of last.split(" ")) this.caps.delete(c);
+	}
+
+	// see internal/core/scram.go
+	pickSASL(cap) {
+		const mechs = cap?.includes("=") ? cap.slice(5).split(",") : ["PLAIN"];
+		this.saslNext = !cap || !this.sasl ? [] : ["SCRAM-SHA-256", "PLAIN"].filter((x) => mechs.includes(x) && (x === "PLAIN" || canScram()));
+		return this.saslNext.length > 0;
+	}
+
+	startSASL() {
+		const mech = this.saslNext?.shift();
+		if (!mech) return false;
+		this.saslIn = "";
+		this.saslAbort = false;
+		this.scram = mech === "PLAIN" ? null : new Scram(this.sasl.user, this.sasl.pass);
+		this.raw("AUTHENTICATE " + mech);
+		return true;
+	}
+
+	async saslStep(part) {
+		const reply = (x) => { const s = btoa(unescape(encodeURIComponent(x))); for (let i = 0; i <= s.length; i += 400) this.raw("AUTHENTICATE " + (s.slice(i, i + 400) || "+")); };
+		if (!this.scram) { if (part === "+" && this.sasl && !this.saslAbort) reply(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`); return; }
+		if (part !== "+") this.saslIn += part;
+		if (part.length === 400 && this.saslIn.length < 8000) return; // more to come
+		const s = this.saslIn;
+		this.saslIn = "";
+		try { reply(await this.scram.next(atob(s))); } catch (e) {
+			if (e.impostor) {
+				this.saslNext = [];
+				this.status(t("SASL: the server couldn't prove that it knows your password, so the login was stopped."), "error");
+			}
+			this.scram = null;
+			this.saslAbort = true;
+			this.raw("AUTHENTICATE *");
+		}
 	}
 
 	noteMulti(caps) {

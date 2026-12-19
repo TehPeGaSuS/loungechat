@@ -28,7 +28,8 @@ is such a hook. Set the domain, user, group and folder at the top, put it in
 
 LoungeChat offers its own capabilities to every client (`server-time`,
 `message-tags`, `echo-message`, `batch`, `cap-notify`, `sasl`,
-`soju.im/bouncer-networks`, `draft/chathistory`, `draft/read-marker`), and
+`soju.im/bouncer-networks`, `draft/chathistory`, `draft/read-marker`,
+`draft/extended-isupport`, `draft/pre-away`), and
 relays the network's own: `away-notify`, `account-notify`, `account-tag`,
 `extended-join`, `chghost`, `invite-notify`, `setname`, `multi-prefix`,
 `userhost-in-names`, `standard-replies` and `extended-monitor` are offered

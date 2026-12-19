@@ -233,6 +233,9 @@ func (u *UserState) ircClient(delta int) {
 	before := len(u.clients)+u.ircN > 0
 	u.ircN += delta
 	after := len(u.clients)+u.ircN > 0
+	if before && !after {
+		u.alone = time.Now()
+	}
 	u.mu.Unlock()
 	if before != after {
 		if after {
