@@ -814,6 +814,6 @@ func (u *UserState) SendTyping(bufferID int64, state string) {
 	name := b.Name
 	n.mu.Unlock()
 	if ok {
-		n.send("@+typing=" + state + " TAGMSG " + name)
+		n.send("@+typing=" + state + n.quietTag(b) + " TAGMSG " + name)
 	}
 }

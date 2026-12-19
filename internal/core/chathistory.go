@@ -20,6 +20,7 @@ type batchInfo struct {
 	target  string
 	touched map[*bufState]int // new lines stored per buffer
 	multi   *multiIn          // draft/multiline: what came so far
+	asked   *labelReq         // labeled-response: what it answers
 }
 
 func (n *NetConn) hasChathistory() bool {
@@ -95,10 +96,10 @@ func (n *NetConn) RequestOlder(b *bufState) bool {
 }
 
 // handleBatch processes BATCH +ref/-ref. Caller holds n.mu.
-func (n *NetConn) handleBatch(m *irc.Message) {
+func (n *NetConn) handleBatch(m *irc.Message, ask *labelReq) {
 	ref := m.Param(0)
 	if strings.HasPrefix(ref, "+") {
-		bi := &batchInfo{typ: m.Param(1), touched: map[*bufState]int{}}
+		bi := &batchInfo{typ: m.Param(1), touched: map[*bufState]int{}, asked: ask}
 		if len(m.Params) > 2 {
 			bi.target = m.Params[2]
 		}

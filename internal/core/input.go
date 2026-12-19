@@ -43,7 +43,7 @@ func (u *UserState) Input(bufferID int64, text, replyTo string) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	return n.sayReply(b.Name, "PRIVMSG", "message", strings.Join(lines, "\n"), replyTo)
+	return n.sayReply(b, b.Name, "PRIVMSG", "message", strings.Join(lines, "\n"), replyTo)
 }
 
 // maxPayload leaves room for ":nick!user@host PRIVMSG target :" within 512 bytes.
@@ -70,9 +70,9 @@ func splitText(text string, limit int) []string {
 }
 
 // say sends PRIVMSG/NOTICE (type "action" wraps CTCP ACTION) and records it
-// locally unless the server echoes it back.
-func (n *NetConn) say(target, verb, typ, text string) error {
-	return n.sayReply(target, verb, typ, text, "")
+// locally unless the server echoes it back. from is the tab it was typed in.
+func (n *NetConn) say(from *bufState, target, verb, typ, text string) error {
+	return n.sayReply(from, target, verb, typ, text, "")
 }
 
 // replyTag is the msgid a message answers (+draft/reply or +reply), or "".
@@ -83,14 +83,17 @@ func replyTag(tags irc.Tags) string {
 	return tags["+reply"]
 }
 
-func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
+func (n *NetConn) sayReply(from *bufState, target, verb, typ, text, replyTo string) error {
 	limit := n.maxPayload(target)
-	tag := ""
+	var tags []string
 	n.mu.Lock()
 	if replyTo != "" && n.caps["message-tags"] && !strings.ContainsAny(replyTo, " ;\\\r\n") {
-		tag = "@+draft/reply=" + replyTo + " "
+		tags = append(tags, "+draft/reply="+replyTo)
 	} else {
 		replyTo = ""
+	}
+	if c := n.buffers[fold(strings.TrimLeft(target, n.prefixSym))]; c != nil {
+		from = c // errors are shown where it was meant to go
 	}
 	maxLines, maxBytes := n.multiLimits()
 	n.mu.Unlock()
@@ -99,7 +102,7 @@ func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 		limit -= 9
 		text = strings.ReplaceAll(text, "\n", " ")
 	} else if maxLines > 0 && (len(text) > limit || strings.Contains(text, "\n")) && !strings.Contains("\n"+text, "\n\x01") {
-		return n.sendMulti(target, verb, text, replyTo, limit, maxLines, maxBytes, func(s string) { n.showSent(target, typ, s, replyTo) })
+		return n.sendMulti(from, target, verb, text, tags, limit, maxLines, maxBytes, func(s string) { n.showSent(target, typ, s, replyTo) })
 	}
 	var parts []string
 	for _, line := range strings.Split(text, "\n") {
@@ -112,7 +115,7 @@ func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 		if typ == "action" {
 			payload = "\x01ACTION " + part + "\x01"
 		}
-		if err := n.send(tag + verb + " " + target + " :" + payload); err != nil {
+		if err := n.send(n.labelTags(from, verb, tags) + verb + " " + target + " :" + payload); err != nil {
 			return err
 		}
 		n.showSent(target, typ, part, replyTo)
@@ -155,7 +158,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if b.Kind == "server" {
 			return fmt.Errorf("/me needs a channel or query")
 		}
-		return n.say(b.Name, "PRIVMSG", "action", args)
+		return n.say(b, b.Name, "PRIVMSG", "action", args)
 	case "ignore":
 		return n.ignoreCmd(true, args)
 	case "unignore":
@@ -176,12 +179,12 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if rest == "" {
 			return nil
 		}
-		return n.say(first, "PRIVMSG", "message", rest)
+		return n.say(b, first, "PRIVMSG", "message", rest)
 	case "notice":
 		if err := needArgs("<target> <message>"); err != nil {
 			return err
 		}
-		return n.say(first, "NOTICE", "notice", rest)
+		return n.say(b, first, "NOTICE", "notice", rest)
 	case "join", "j":
 		if args == "" && b.Kind == "channel" {
 			args = b.Name
@@ -201,9 +204,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			ch.ChanKey = rest
 			n.u.m.store.SetBufferJoined(bgCtx, ch.ID, ch.Joined, rest)
 			n.mu.Unlock()
-			return n.send("JOIN " + first + " " + rest)
+			return n.ask(b, "JOIN "+first+" "+rest)
 		}
-		return n.send("JOIN " + first)
+		return n.ask(b, "JOIN "+first)
 	case "part", "leave":
 		target, msg := b.Name, args
 		if n.isChannel(first) {
@@ -212,7 +215,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if !n.isChannel(target) {
 			return fmt.Errorf("not a channel")
 		}
-		return n.send(n.u.partCmd(target, msg))
+		return n.ask(b, n.u.partCmd(target, msg))
 	case "close":
 		return n.u.CloseBuffer(b.ID)
 	case "topic":
@@ -226,12 +229,12 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			n.mu.Lock()
 			n.topicAsk(name, b)
 			n.mu.Unlock()
-			return n.send("TOPIC " + name)
+			return n.ask(b, "TOPIC "+name)
 		}
 		if args == "-clear" { // WeeChat's /topic -clear
 			args = ""
 		}
-		return n.send("TOPIC " + name + " :" + args)
+		return n.ask(b, "TOPIC "+name+" :"+args)
 	case "nick":
 		if err := needArgs("<newnick>"); err != nil {
 			return err
@@ -240,12 +243,12 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		n.keepOff = true // the user picks their nick now; keepnick stands down
 		n.wantNick = first
 		n.mu.Unlock()
-		return n.send("NICK " + first)
+		return n.ask(b, "NICK "+first)
 	case "kick":
 		if err := needArgs("<nick> [reason]"); err != nil {
 			return err
 		}
-		return n.send("KICK " + b.Name + " " + first + " :" + rest)
+		return n.ask(b, "KICK "+b.Name+" "+first+" :"+rest)
 	case "ban", "unban", "kickban", "kb":
 		ch := b.Name
 		if n.isChannel(first) { // /ban #chan nick
@@ -257,7 +260,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if first == "" {
 			if cmd == "ban" { // the ban list window, like /banlist
 				n.askBans(ch, b.ID)
-				return n.send("MODE " + ch + " +b")
+				return n.ask(b, "MODE "+ch+" +b")
 			}
 			return fmt.Errorf("usage: /%s [#channel] <nick|mask>", cmd)
 		}
@@ -267,14 +270,14 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		switch cmd {
 		case "unban":
-			return n.send("MODE " + ch + " -b " + mask)
+			return n.ask(b, "MODE "+ch+" -b "+mask)
 		case "ban":
-			return n.send("MODE " + ch + " +b " + mask)
+			return n.ask(b, "MODE "+ch+" +b "+mask)
 		}
-		if err := n.send("MODE " + ch + " +b " + mask); err != nil {
+		if err := n.ask(b, "MODE "+ch+" +b "+mask); err != nil {
 			return err
 		}
-		return n.send("KICK " + ch + " " + first + " :" + rest)
+		return n.ask(b, "KICK "+ch+" "+first+" :"+rest)
 	case "cycle":
 		ch, msg := b.Name, args
 		if n.isChannel(first) {
@@ -288,10 +291,10 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			key = " " + c.ChanKey
 		}
 		n.mu.Unlock()
-		if err := n.send(n.u.partCmd(ch, msg)); err != nil {
+		if err := n.ask(b, n.u.partCmd(ch, msg)); err != nil {
 			return err
 		}
-		return n.send("JOIN " + ch + key)
+		return n.ask(b, "JOIN "+ch+key)
 	case "names":
 		ch := b.Name
 		if n.isChannel(first) {
@@ -307,13 +310,13 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		n.namesTo[fold(ch)] = to
 		delete(n.namesList, fold(ch))
 		n.mu.Unlock()
-		return n.send("NAMES " + ch)
+		return n.ask(b, "NAMES "+ch)
 	case "mode":
 		if args == "" || (!n.isChannel(first) && first != n.nick && b.Kind == "channel") {
 			args = strings.TrimSpace(b.Name + " " + args)
 		}
 		n.modeAsk(args, b)
-		return n.send("MODE " + args)
+		return n.ask(b, "MODE "+args)
 	case "cap": // WeeChat-style: /cap = enabled list; /cap ls|list|req <caps>|ack|end
 		f := strings.Fields(args)
 		if len(f) == 0 { // like WeeChat: what we know, no server round trip
@@ -332,21 +335,21 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		sub := strings.ToUpper(f[0])
 		switch sub {
 		case "LS":
-			return n.send("CAP LS 302")
+			return n.ask(b, "CAP LS 302")
 		case "LIST", "END":
-			return n.send("CAP " + sub)
+			return n.ask(b, "CAP "+sub)
 		case "REQ", "ACK":
 			if len(f) < 2 {
 				return needArgs(strings.ToLower(sub) + " <capability…>")
 			}
-			return n.send("CAP " + sub + " :" + strings.Join(f[1:], " "))
+			return n.ask(b, "CAP "+sub+" :"+strings.Join(f[1:], " "))
 		}
 		return fmt.Errorf("usage: /cap [ls|list|req <capability…>|end]")
 	case "umode": // your own user modes: /mode <your nick> …
 		n.mu.Lock()
 		me := n.nick
 		n.mu.Unlock()
-		return n.send(strings.TrimSpace("MODE " + me + " " + args))
+		return n.ask(b, strings.TrimSpace("MODE "+me+" "+args))
 	case "op", "deop", "voice", "devoice":
 		if err := needArgs("<nick> [nick…]"); err != nil {
 			return err
@@ -359,15 +362,15 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if strings.HasSuffix(cmd, "voice") {
 			letter = "v"
 		}
-		return n.send("MODE " + b.Name + " " + sign + strings.Repeat(letter, len(nicks)) + " " + strings.Join(nicks, " "))
+		return n.ask(b, "MODE "+b.Name+" "+sign+strings.Repeat(letter, len(nicks))+" "+strings.Join(nicks, " "))
 	case "banlist":
 		if b.Kind != "channel" {
 			return fmt.Errorf("/banlist needs a channel")
 		}
 		n.askBans(b.Name, b.ID)
-		return n.send("MODE " + b.Name + " +b")
+		return n.ask(b, "MODE "+b.Name+" +b")
 	case "list":
-		return n.send(strings.TrimSpace("LIST " + args))
+		return n.ask(b, strings.TrimSpace("LIST "+args))
 	case "invite":
 		if err := needArgs("<nick> [#channel]"); err != nil {
 			return err
@@ -376,7 +379,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if ch == "" {
 			ch = b.Name
 		}
-		return n.send("INVITE " + first + " " + ch)
+		return n.ask(b, "INVITE "+first+" "+ch)
 	case "whois", "wi", "wii":
 		if first == "" && b.Kind == "query" {
 			first = b.Name // in a query: the other person
@@ -402,19 +405,19 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			n.mu.Unlock()
 		}
 		if cmd == "wii" {
-			return n.send("WHOIS " + first + " " + first) // asks their server: idle and sign-on time
+			return n.ask(b, "WHOIS "+first+" "+first) // asks their server: idle and sign-on time
 		}
-		return n.send("WHOIS " + first)
+		return n.ask(b, "WHOIS "+first)
 	case "away", "back":
 		if args == "" || cmd == "back" { // /back: HexChat's
-			return n.send("AWAY")
+			return n.ask(b, "AWAY")
 		}
-		return n.send("AWAY :" + args)
+		return n.ask(b, "AWAY :"+args)
 	case "ctcp":
 		if err := needArgs("<nick> <command> [args]"); err != nil {
 			return err
 		}
-		return n.send("PRIVMSG " + first + " :\x01" + strings.ToUpper(rest) + "\x01")
+		return n.ask(b, "PRIVMSG "+first+" :\x01"+strings.ToUpper(rest)+"\x01")
 	case "quote", "raw":
 		if err := needArgs("<raw IRC line>"); err != nil {
 			return err
@@ -426,7 +429,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		} else if len(f) == 2 && strings.EqualFold(f[0], "MODE") {
 			n.modeAsk(f[1], b)
 		}
-		return n.send(args)
+		return n.ask(b, args)
 	case "connect":
 		if !n.running() {
 			if ip := n.u.LastIP(); ip != "" { // refresh the WEBIRC address
@@ -451,9 +454,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		// Unknown command: pass through as raw IRC (e.g. /ns, /cs aliases on many ircds).
 		if args == "" {
-			return n.send(strings.ToUpper(cmd))
+			return n.ask(b, strings.ToUpper(cmd))
 		}
-		return n.send(strings.ToUpper(cmd) + " " + args)
+		return n.ask(b, strings.ToUpper(cmd)+" "+args)
 	}
 }
 

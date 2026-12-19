@@ -155,7 +155,7 @@ func TestMultilineOut(t *testing.T) {
 	if err := n.u.Input(b.ID, "one\n\nthree\n", "r1"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := next(), []string{"@+draft/reply=r1 BATCH +lc1 draft/multiline #c", "@batch=lc1 PRIVMSG #c :one", "@batch=lc1 PRIVMSG #c :", "@batch=lc1 PRIVMSG #c :three", "BATCH -lc1"}; !reflect.DeepEqual(got, want) {
+	if got, want := next(), []string{"@+draft/reply=r1 BATCH +lc1 draft/multiline #c", "@batch=lc1 PRIVMSG #c :one", "@batch=lc1 PRIVMSG #c :", "@batch=lc1 PRIVMSG #c :three", "BATCH -lc1", "PING :lcml-lc1"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("%q", got)
 	}
 	n.u.Input(b.ID, "just one", "")
@@ -196,6 +196,25 @@ func TestMultilineOut(t *testing.T) {
 	}
 	if errs != 1 || len(q) != 0 || len(n.multiOut) != 0 {
 		t.Errorf("%d errors, %d sent", errs, len(q))
+	}
+
+	// dropped without a word (UnrealIRCd, +m): the PING after it tells
+	n.u.Input(b.ID, "1\n2", "")
+	var ping string
+	for _, l := range next() {
+		if tok, ok := strings.CutPrefix(l, "PING :"); ok {
+			ping = tok
+		}
+	}
+	feed(":s PONG s :" + ping)
+	lost := 0
+	for _, l := range msgs() {
+		if strings.Contains(l.Text, "wasn't delivered") {
+			lost++
+		}
+	}
+	if ping == "" || lost != 1 || len(n.multiOut) != 0 {
+		t.Errorf("ping %q, %d errors", ping, lost)
 	}
 
 	// no multiline on this server: one by one, without blank lines

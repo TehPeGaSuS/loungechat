@@ -9,7 +9,11 @@ import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
-	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline"];
+	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response"];
+// see internal/core/labels.go
+const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
+const QUIET = {}; // label of a typing notification: errors aren't shown
+const SERVER_TAB = ["001", "002", "003", "004", "005", "008", "221", "305", "306", "321", "322", "323"];
 const fold = (s) => (s || "").toLowerCase();
 const strip = (s) => s.replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-fA-F]{6}(,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/g, "");
 
@@ -64,6 +68,9 @@ class Guest {
 		this.multiMax = null; // { lines, bytes } the server takes in one message
 		this.multiOut = []; // { target, lines } sent, not echoed yet
 		this.multiSeq = 0;
+		this.labels = new Map(); // label -> the tab it was typed in
+		this.labelBatch = new Map(); // batch reference -> the same
+		this.labelSeq = 0;
 		this.ls = [];
 		this.prefixes = "ov";
 		this.prefixSym = "@+";
@@ -245,15 +252,20 @@ class Guest {
 		return (has(this.nick) || has(s.highlights)) && !has(s.highlightExceptions);
 	}
 
+	multiDone(is) { const i = this.multiOut.findIndex(is); if (i >= 0) this.multiOut.splice(i, 1); }
+
 	handle(m) {
 		const whole = this.multiIn.feed(m);
 		if (whole === null) return; // the rest of a multiline message is still to come
 		if (whole) m = whole;
 		const from = m.prefix?.name || "";
 		const self = fold(from) === fold(this.nick);
-		if (whole && self) { const i = this.multiOut.findIndex((x) => fold(x.target) === fold(m.params[0])); if (i >= 0) this.multiOut.splice(i, 1); }
+		if (whole && self) this.multiDone((x) => fold(x.target) === fold(m.params[0]));
+		else if (/^4\d\d$/.test(m.command)) this.multiDone((x) => x.label ? x.label === m.tags.label : fold(x.target) === fold(m.params[1] || "")); // refused, with a reason
 		const ts = m.tags.time ? Date.parse(m.tags.time) || Date.now() : Date.now();
-		const srv = this.buffers.get("*");
+		const tab = this.replyTab(m);
+		if (tab === QUIET) return;
+		const srv = tab || this.buffers.get("*");
 		// IRCv3 oper-tag: messages from IRC operators carry draft/oper
 		if (from && ("draft/oper" in m.tags || "oper" in m.tags) && !(this.opers ||= new Set()).has(fold(from))) {
 			this.opers.add(fold(from));
@@ -266,6 +278,13 @@ class Guest {
 		switch (m.command) {
 			case "PING": this.raw("PONG :" + last); return;
 			case "CAP": return this.cap(m);
+			case "PONG": {
+				const i = this.multiOut.findIndex((x) => "lcml-" + x.ref === last);
+				if (i < 0) return;
+				const { target } = this.multiOut.splice(i, 1)[0];
+				this.add(this.buffers.get(fold(target)) || srv, { type: "error", text: t("Your message to {target} wasn't delivered: the server refused it without giving a reason.", { target }) });
+				return;
+			}
 			case "AUTHENTICATE":
 				if (p(0) === "+") this.raw("AUTHENTICATE " + btoa(unescape(encodeURIComponent(`${this.sasl.user}\0${this.sasl.user}\0${this.sasl.pass}`))));
 				return;
@@ -302,7 +321,7 @@ class Guest {
 					this.nick = (this.wantNick ??= this.nick).slice(0, 6) + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
 					this.raw("NICK " + this.nick);
 				}
-				this.status(m.params.slice(1).join(" "), "error");
+				this.add(srv, { type: "error", text: m.params.slice(1).join(" ") });
 				return;
 			case "AWAY": {
 				const k = fold(from);
@@ -325,6 +344,7 @@ class Guest {
 				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: ts, type: "status", nick: from, highlight: true, text: t("{nick} invited you to {channel}", { nick: from, channel: p(1) }) });
 				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", nick: from, text: t("{nick} invited {target} to {channel}", { nick: from, target: p(0), channel: p(1) }) }); }
 				return;
+			case "ACK": return; // labeled-response: done, nothing to say
 			case "BATCH": return; // lines inside batches (history playback) are shown as they come, with their own time
 			case "NICK": {
 				const nn = p(0);
@@ -545,14 +565,14 @@ class Guest {
 					const b = i >= 0 && this.buffers.get(fold(this.multiOut.splice(i, 1)[0].target));
 					if (b) { this.add(b, { time: ts, type: "error", text: m.params.join(" ") }); return; }
 				}
-				this.status(m.params.slice(2).join(" "), m.command === "FAIL" ? "error" : "status"); return;
+				this.add(srv, { time: ts, type: m.command === "FAIL" ? "error" : "status", text: m.params.slice(2).join(" ") }); return;
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276": case "344": case "569": case "401": case "402":
 				if (m.command === "311") this.setRealname(p(1), last);
 				if (m.command === "313") deliver({ type: "oper", networkId: NET, nick: p(1), connected: true });
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
-				if ((m.command === "401" || m.command === "402") && !this.whoisTo) { this.status(last, "error"); return; }
+				if ((m.command === "401" || m.command === "402") && !this.whoisTo) { this.add(srv, { time: ts, type: "error", text: m.params.slice(1).join(" ") }); return; }
 				if (m.command === "301" && !this.whoisTo) { // away reply to a message
 					const q = this.buffers.get(fold(p(1)));
 					this.add(q || srv, { time: ts, type: "status", text: t("{nick} is away: {message}", { nick: p(1), message: last }) });
@@ -663,11 +683,48 @@ class Guest {
 		if (c) this.multiMax = multiLimits(c.slice(16));
 	}
 
-	// sendText says something of any length; shown gets each message's text
-	sendText(target, verb, text, replyTo, shown) {
+	label(b, command) {
+		if (!b || b.kind === "server" || NO_LABEL.includes(command.toUpperCase()) || !["labeled-response", "batch", "message-tags"].every((c) => this.caps.has(c))) return "";
+		const l = "g" + ++this.labelSeq;
+		this.labels.set(l, b);
+		if (this.labels.size > 200) this.labels.delete(this.labels.keys().next().value);
+		return "label=" + l;
+	}
+
+	quietTag(b) {
+		const l = this.label(b, "");
+		if (l) this.labels.set(l.slice(6), QUIET);
+		return l && ";" + l;
+	}
+
+	// ask sends a command typed in b
+	ask(b, line) {
+		const l = /^[@:]/.test(line) ? "" : this.label(b, line.split(" ")[0]);
+		this.raw((l && "@" + l + " ") + line);
+	}
+
+	// replyTab is where to show a reply to something typed, undefined = the server tab
+	replyTab(m) {
+		const l = m.tags.label;
+		if (l && this.labels.get(l) === QUIET) { this.labels.delete(l); return /^4|^FAIL$/.test(m.command) ? QUIET : undefined; }
+		const b = l ? this.labels.get(l) : this.labelBatch.get(m.tags.batch);
+		this.labels.delete(l);
+		const ref = m.params[0] || "";
+		if (m.command === "BATCH") { if (ref[0] === "+") { if (b) this.labelBatch.set(ref.slice(1), b); } else this.labelBatch.delete(ref.slice(1)); }
+		if (!b || !this.buffers.has(fold(b.name)) || !/^(\d{3}|FAIL|WARN|NOTE)$/.test(m.command) || SERVER_TAB.includes(m.command)) return undefined;
+		if (/^[0-3]/.test(m.command) && this.isChannel(m.params[1] || "") && !this.buffers.get(fold(m.params[1]))?.joined) return undefined;
+		return b;
+	}
+
+	// sendText says something of any length, typed in tab b; shown gets each message's text
+	sendText(b, target, verb, text, replyTo, shown) {
 		const limit = Math.max(100, 512 - 2 - new TextEncoder().encode(target + this.nick).length - 10 - 76);
-		const tag = replyTo && this.caps.has("message-tags") ? `+draft/reply=${tagVal(replyTo)}` : "";
-		const single = (line) => this.raw(`${tag && "@" + tag + " "}${verb} ${target} :${line}`);
+		const tab = this.buffers.get(fold(target)) || b; // errors are shown where it was meant to go
+		const tags = () => {
+			const l = [this.label(tab, verb), replyTo && this.caps.has("message-tags") ? `+draft/reply=${tagVal(replyTo)}` : ""].filter(Boolean).join(";");
+			return l && "@" + l + " ";
+		};
+		const single = (line) => this.raw(`${tags()}${verb} ${target} :${line}`);
 		if (!(this.multiMax && ["draft/multiline", "batch", "message-tags"].every((c) => this.caps.has(c)))) {
 			for (const line of text.split("\n")) if (line) for (const part of splitLine(line, limit)) { single(part); shown(part); }
 			return;
@@ -676,10 +733,12 @@ class Guest {
 			if (chunk.length === 1) single(chunk[0].text);
 			else {
 				const ref = "g" + ++this.multiSeq;
-				this.raw(`${tag && "@" + tag + " "}BATCH +${ref} draft/multiline ${target}`);
+				const head = tags(), label = head.match(/label=([^; ]+)/)?.[1];
+				this.raw(`${head}BATCH +${ref} draft/multiline ${target}`);
 				for (const l of chunk) this.raw(`@batch=${ref}${l.concat ? ";draft/multiline-concat" : ""} ${verb} ${target} :${l.text}`);
 				this.raw("BATCH -" + ref);
-				if (this.caps.has("echo-message")) this.multiOut = [...this.multiOut.slice(-49), { target, lines: chunk.length }];
+				if (this.caps.has("echo-message")) this.raw("PING :lcml-" + ref); // see multiLost in internal/core/multiline.go
+				if (this.caps.has("echo-message")) this.multiOut = [...this.multiOut.slice(-49), { target, lines: chunk.length, ref, label }];
 			}
 			shown(joinLines(chunk));
 		}
@@ -698,7 +757,7 @@ class Guest {
 			}
 			case "read": if (b) b.lastRead = o.msgId; break;
 			case "typing":
-				if (b && b.kind !== "server" && this.caps.has("message-tags") && settings.value.shareTyping !== false) this.raw(`@+typing=${o.text} TAGMSG ${b.name}`);
+				if (b && b.kind !== "server" && this.caps.has("message-tags") && settings.value.shareTyping !== false) this.raw(`@+typing=${o.text}${this.quietTag(b)} TAGMSG ${b.name}`);
 				break;
 			case "react":
 				if (b && this.caps.has("message-tags")) {
@@ -747,7 +806,7 @@ class Guest {
 	}
 
 	say(b, text, replyTo) {
-		this.sendText(b.name, "PRIVMSG", text, replyTo, (line) => {
+		this.sendText(b, b.name, "PRIVMSG", text, replyTo, (line) => {
 			if (!this.caps.has("echo-message")) this.add(b, { type: "message", nick: this.nick, text: line, self: true, replyTo });
 		});
 	}
@@ -775,7 +834,7 @@ class Guest {
 		switch (cmd) {
 			case "me":
 				if (!here) return;
-				this.raw(`PRIVMSG ${here} :\x01ACTION ${args}\x01`);
+				this.ask(b, `PRIVMSG ${here} :\x01ACTION ${args}\x01`);
 				echo(here, "action", args);
 				return;
 			case "msg": case "query": case "q": {
@@ -784,17 +843,17 @@ class Guest {
 				const msg = a.slice(1).join(" ");
 				const qb = this.isChannel(target) || statusChan(target) ? null : this.buffer(target, "query");
 				if (qb && cmd !== "msg") setActive(qb.id);
-				if (msg) this.sendText(target, "PRIVMSG", msg, "", (line) => echo(target, "message", line));
+				if (msg) this.sendText(b, target, "PRIVMSG", msg, "", (line) => echo(target, "message", line));
 				return;
 			}
-			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.sendText(a[0], "NOTICE", msg, "", (line) => echo(a[0], "notice", line)); } return;
+			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.sendText(b, a[0], "NOTICE", msg, "", (line) => echo(a[0], "notice", line)); } return;
 			case "join": case "j":
 				if (!a[0]) return;
 				this.pendingSwitch = fold(a[0].split(",")[0]);
-				this.raw("JOIN " + args);
+				this.ask(b, "JOIN " + args);
 				return;
 			case "part": case "leave":
-				if (here && b.kind === "channel") { const why = args || settings.value.partMessage?.trim(); this.raw(`PART ${here}${why ? " :" + why : ""}`); }
+				if (here && b.kind === "channel") { const why = args || settings.value.partMessage?.trim(); this.ask(b, `PART ${here}${why ? " :" + why : ""}`); }
 				return;
 			case "close": this.close(b); return;
 			case "topic": {
@@ -802,50 +861,50 @@ class Guest {
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; txt = args.slice(a[0].length).trim(); } // /topic #chan [text]
 				if (!ch) return;
 				if (!txt) this.topicTo.set(fold(ch), this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*")); // not in it: the server tab
-				this.raw(txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
+				this.ask(b, txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
 				return;
 			}
 				return;
 			case "op": case "deop": case "voice": case "devoice": {
 				if (!here || !a.length) return;
 				const c = { op: "+o", deop: "-o", voice: "+v", devoice: "-v" }[cmd];
-				this.raw(`MODE ${here} ${c[0]}${c[1].repeat(a.length)} ${a.join(" ")}`);
+				this.ask(b, `MODE ${here} ${c[0]}${c[1].repeat(a.length)} ${a.join(" ")}`);
 				return;
 			}
 			case "names": {
 				const ch = a[0] && this.isChannel(a[0]) ? a[0] : b.kind === "channel" ? here : "";
 				if (!ch) return;
 				this.namesTo.set(fold(ch), { to: this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*"), list: [] });
-				this.raw("NAMES " + ch);
+				this.ask(b, "NAMES " + ch);
 				return;
 			}
 			case "cycle": {
 				let ch = here, why = args;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); } else if (b.kind !== "channel") return;
 				why ||= settings.value.partMessage?.trim();
-				this.raw(`PART ${ch}${why ? " :" + why : ""}`);
-				this.raw("JOIN " + ch);
+				this.ask(b, `PART ${ch}${why ? " :" + why : ""}`);
+				this.ask(b, "JOIN " + ch);
 				return;
 			}
 			case "ban": case "unban": case "kickban": case "kb": {
 				let ch = here, w = a;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; w = a.slice(1); } else if (b.kind !== "channel") return;
-				if (!w[0]) { if (cmd === "ban") { this.bansTo = { key: fold(ch), buf: b, at: Date.now(), bans: [] }; this.raw(`MODE ${ch} +b`); } return; } // the ban list window
+				if (!w[0]) { if (cmd === "ban") { this.bansTo = { key: fold(ch), buf: b, at: Date.now(), bans: [] }; this.ask(b, `MODE ${ch} +b`); } return; } // the ban list window
 				const uh = this.hosts.get(fold(w[0]));
 				const mask = /[!@*?:~$]/.test(w[0]) ? w[0] : uh ? "*!*@" + uh.split("@")[1] : w[0] + "!*@*"; // a nick: *!*@host when known
-				this.raw(`MODE ${ch} ${cmd === "unban" ? "-b" : "+b"} ${mask}`);
-				if (cmd === "kickban" || cmd === "kb") this.raw(`KICK ${ch} ${w[0]} :${w.slice(1).join(" ")}`);
+				this.ask(b, `MODE ${ch} ${cmd === "unban" ? "-b" : "+b"} ${mask}`);
+				if (cmd === "kickban" || cmd === "kb") this.ask(b, `KICK ${ch} ${w[0]} :${w.slice(1).join(" ")}`);
 				return;
 			}
-			case "kick": if (here && a[0]) this.raw(`KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
-			case "invite": if (here && a[0]) this.raw(`INVITE ${a[0]} ${here}`); return;
+			case "kick": if (here && a[0]) this.ask(b, `KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
+			case "invite": if (here && a[0]) this.ask(b, `INVITE ${a[0]} ${here}`); return;
 			case "mode": { // as on the server: the channel's name can be left out
 				const line = !args || (b.kind === "channel" && !this.isChannel(a[0]) && a[0] !== this.nick) ? (b.name + " " + args).trim() : args;
 				this.modeAsk(line, b);
-				this.raw("MODE " + line);
+				this.ask(b, "MODE " + line);
 				return;
 			}
-			case "umode": this.raw(("MODE " + this.nick + " " + args).trim()); return; // your own user modes
+			case "umode": this.ask(b, ("MODE " + this.nick + " " + args).trim()); return; // your own user modes
 			case "whois": case "wi": case "wii": {
 				const nick = a[0] || (b.kind === "query" ? b.name : "");
 				if (!nick) return;
@@ -854,25 +913,25 @@ class Guest {
 				this.whoisTo = mode === "query" ? { buf: this.buffer(nick, "query") }
 					: mode === "server" ? { buf: this.buffers.get("*"), info: { nick } }
 					: { info: { nick }, only: true };
-				this.raw(cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
+				this.ask(b, cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
 				return;
 			}
-			case "nick": if (a[0]) this.raw("NICK " + a[0]); return;
-			case "away": this.raw(args ? "AWAY :" + args : "AWAY"); return;
-			case "back": this.raw("AWAY"); return; // HexChat's
-			case "ctcp": if (a[0] && a[1]) this.raw(`PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
-			case "quote": case "raw": if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.raw(args); return;
+			case "nick": if (a[0]) this.ask(b, "NICK " + a[0]); return;
+			case "away": this.ask(b, args ? "AWAY :" + args : "AWAY"); return;
+			case "back": this.ask(b, "AWAY"); return; // HexChat's
+			case "ctcp": if (a[0] && a[1]) this.ask(b, `PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
+			case "quote": case "raw": if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.ask(b, args); return;
 			case "banlist":
 				if (!here) return;
 				this.bansTo = { key: fold(here), buf: b, at: Date.now(), bans: [] };
-				this.raw(`MODE ${here} +b`);
+				this.ask(b, `MODE ${here} +b`);
 				return;
-			case "list": this.raw("LIST " + args); return;
+			case "list": this.ask(b, "LIST " + args); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
-			case "quit": case "disconnect": this.raw("QUIT :" + (args || settings.value.quitMessage?.trim() || "Leaving")); return;
+			case "quit": case "disconnect": this.ask(b, "QUIT :" + (args || settings.value.quitMessage?.trim() || "Leaving")); return;
 			default:
-				this.raw(cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
+				this.ask(b, cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
 		}
 	}
 }

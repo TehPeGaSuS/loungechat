@@ -37,6 +37,8 @@ type multiSent struct {
 	target string
 	lines  int
 	at     time.Time
+	ref    string
+	label  string // "" = the server has no labeled-response
 }
 
 // multiline collects multiline batches. done = m was part of one; whole is
@@ -258,14 +260,11 @@ func multiChunks(text string, limit, maxLines, maxBytes int) [][]multiLine {
 
 // sendMulti sends text as multiline messages within these limits. shown is
 // called with the text of each one (to show it when the server doesn't echo).
-func (n *NetConn) sendMulti(target, verb, text, replyTo string, limit, maxLines, maxBytes int, shown func(string)) error {
+func (n *NetConn) sendMulti(from *bufState, target, verb, text string, tags []string, limit, maxLines, maxBytes int, shown func(string)) error {
 	safe := strings.NewReplacer("\r", "", "\n", " ", "\x00", "")
 	target = safe.Replace(target)
 	for _, chunk := range multiChunks(text, limit, maxLines, maxBytes) {
-		tag := ""
-		if replyTo != "" {
-			tag = "@+draft/reply=" + replyTo + " "
-		}
+		tag := n.labelTags(from, verb, tags)
 		var whole strings.Builder
 		for i, l := range chunk {
 			if i > 0 && !l.concat {
@@ -280,11 +279,12 @@ func (n *NetConn) sendMulti(target, verb, text, replyTo string, limit, maxLines,
 			n.mu.Lock()
 			n.multiSeq++
 			ref := "lc" + strconv.Itoa(n.multiSeq)
-			if n.caps["echo-message"] {
+			echo := n.caps["echo-message"]
+			if echo {
 				if len(n.multiOut) >= 50 {
 					n.multiOut = n.multiOut[1:]
 				}
-				n.multiOut = append(n.multiOut, multiSent{target, len(chunk), time.Now()})
+				n.multiOut = append(n.multiOut, multiSent{target, len(chunk), time.Now(), ref, labelOf(tag)})
 			}
 			n.mu.Unlock()
 			lines = append(lines, tag+"BATCH +"+ref+" draft/multiline "+target)
@@ -296,6 +296,9 @@ func (n *NetConn) sendMulti(target, verb, text, replyTo string, limit, maxLines,
 				lines = append(lines, "@batch="+ref+c+" "+verb+" "+target+" :"+safe.Replace(l.text))
 			}
 			lines = append(lines, "BATCH -"+ref)
+			if echo { // see multiLost
+				lines = append(lines, "PING :"+multiPing+ref)
+			}
 		}
 		if err := n.queue(strings.Join(lines, "\n")); err != nil {
 			return err
@@ -310,6 +313,51 @@ func (n *NetConn) multiEchoed(target string) {
 	for i, s := range n.multiOut {
 		if fold(s.target) == fold(target) {
 			n.multiOut = append(n.multiOut[:i:i], n.multiOut[i+1:]...)
+			return
+		}
+	}
+}
+
+// multiRefused: an error numeric came. It's about the message with its label,
+// or without labels, one to the same target. Caller holds n.mu.
+func (n *NetConn) multiRefused(m *irc.Message) {
+	for i, s := range n.multiOut {
+		if s.label != "" && s.label == m.Tags["label"] || s.label == "" && fold(s.target) == fold(m.Param(1)) {
+			n.multiOut = append(n.multiOut[:i:i], n.multiOut[i+1:]...)
+			return
+		}
+	}
+}
+
+// labelOf finds the label in what labelTags returned.
+func labelOf(tags string) string {
+	_, l, _ := strings.Cut(tags, "label=")
+	if i := strings.IndexAny(l, "; "); i >= 0 {
+		l = l[:i]
+	}
+	return l
+}
+
+// multiPing starts the PING sent after each multiline message.
+const multiPing = "lcml-"
+
+// multiLost handles the answer to that PING. Servers handle our lines in
+// order, so a message that was neither echoed nor refused by then is lost:
+// UnrealIRCd says nothing when the channel's modes or bans refuse it.
+// Caller holds n.mu.
+func (n *NetConn) multiLost(token string) {
+	ref, ok := strings.CutPrefix(token, multiPing)
+	if !ok {
+		return
+	}
+	for i, s := range n.multiOut {
+		if s.ref == ref {
+			n.multiOut = append(n.multiOut[:i:i], n.multiOut[i+1:]...)
+			b := n.buffers[fold(strings.TrimLeft(s.target, n.prefixSym))]
+			if b == nil {
+				b = n.buffers["*"]
+			}
+			n.addMsg(b, msgL("error", "Your message to {target} wasn't delivered: the server refused it without giving a reason.", "target", s.target))
 			return
 		}
 	}

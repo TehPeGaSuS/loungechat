@@ -26,7 +26,7 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
 	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
-	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline"}
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response"}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -75,6 +75,8 @@ type NetConn struct {
 	batches      map[string]*batchInfo
 	multiNow     *multiMsg            // the multiline message being handled
 	multiSeq     int                  // reference of the last one we sent
+	labels       map[string]*labelReq // what was typed and not answered yet, see labels.go
+	labelSeq     int
 	multiOut     []multiSent          // sent, not echoed yet
 	gapAsked     map[*bufState]bool   // gap fill requested this connection
 	remoteDone   map[*bufState]bool   // server has nothing older
@@ -388,7 +390,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.caps = map[string]bool{}
 	n.nick = n.cfg.Nick
 	n.batches = map[string]*batchInfo{}
-	n.multiOut = nil
+	n.multiOut, n.labels = nil, nil
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
@@ -683,6 +685,16 @@ func (n *NetConn) handle(m *irc.Message) {
 	if self && n.multiNow != nil {
 		n.multiEchoed(m.Param(0))
 	}
+	if len(m.Command) == 3 && m.Command[0] == '4' && len(n.multiOut) > 0 { // refused, and said so
+		n.multiRefused(m)
+	}
+	ask := n.asked(m)
+	if ask != nil && ask.quiet && (m.Command[0] == '4' || m.Command == "FAIL") {
+		return
+	}
+	if tab := n.replyTab(m, ask); tab != nil {
+		srv = tab // a reply to something typed there
+	}
 	n.noteHost(m.Prefix)
 	if _, ok := m.Tags["draft/oper"]; ok && from != "" { // IRCv3 oper-tag
 		n.setOper(from, true)
@@ -794,7 +806,9 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.addMsg(b, im)
 		}
 	case "BATCH":
-		n.handleBatch(m)
+		n.handleBatch(m, ask)
+	case "ACK": // labeled-response: done, nothing to say
+		n.dropDown = true
 	case "CHATHISTORY":
 		if m.Param(0) == "TARGETS" {
 			n.handleTargets(m)
@@ -816,6 +830,7 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "PING":
 		n.conn.Writef("PONG :%s", m.Trailing())
 	case "PONG": // answers to our keepalive PING; nothing to show
+		n.multiLost(m.Trailing())
 		if !strings.HasPrefix(m.Trailing(), "lc") { // n.mu is held: no statusL here
 			n.addMsg(srv, &store.Message{Time: t, Type: "status", Text: strings.Join(m.Params, " ")})
 		}

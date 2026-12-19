@@ -744,7 +744,7 @@ func (p *pluginProc) act(msg *pluginMsg) (map[string]any, error) {
 		if msg.Action {
 			typ = "action"
 		}
-		return nil, n.say(b.Name, verb, typ, cleanLine(msg.Text))
+		return nil, n.say(b, b.Name, verb, typ, cleanLine(msg.Text))
 	case "print":
 		n, b := u.findBuffer(msg.Buffer)
 		if b == nil {
