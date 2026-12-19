@@ -140,7 +140,8 @@ deleted isn't in it, and guests have none.
 
 ## Writing
 
-- **Enter** sends, **Shift+Enter** adds a line, **Tab** completes nicks,
+- **Enter** sends, **Shift+Enter** adds a line (several lines go out as one
+  message on networks with IRCv3 multiline, else one by one), **Tab** completes nicks,
   **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query. **Alt+↑/↓** go to the previous/next one in the
   sidebar.
 - **Autocomplete:** typing `/` at the start suggests commands with their

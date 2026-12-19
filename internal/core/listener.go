@@ -955,6 +955,8 @@ func (d *Down) upstream(m *irc.Message) bool {
 		n.keepOff = true
 		n.wantNick = m.Param(0)
 		n.mu.Unlock()
+	case "BATCH":
+		return true // multiline isn't offered to clients
 	case "USER", "PASS", "AUTHENTICATE":
 		d.numeric("462", "You may not reregister")
 		return true
@@ -1010,6 +1012,12 @@ func (n *NetConn) forwardDown(m *irc.Message) {
 			return // LoungeChat's own gap fill
 		}
 	}
+	for _, l := range n.singleLines(m) {
+		n.forwardLine(l)
+	}
+}
+
+func (n *NetConn) forwardLine(m *irc.Message) {
 	self := m.Prefix != nil && fold(m.Prefix.Name) == fold(n.nick)
 	for d := range n.downs {
 		if self && (m.Command == "PRIVMSG" || m.Command == "NOTICE") && !d.hasCap("echo-message") {

@@ -19,6 +19,7 @@ type batchInfo struct {
 	typ     string
 	target  string
 	touched map[*bufState]int // new lines stored per buffer
+	multi   *multiIn          // draft/multiline: what came so far
 }
 
 func (n *NetConn) hasChathistory() bool {

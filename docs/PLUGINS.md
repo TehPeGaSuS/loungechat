@@ -56,8 +56,8 @@ plugins) under a dedicated account, container or systemd unit with
 | `commands` | registers `/commands` |
 | `send` | `send` (a raw IRC line) and `say` (a message or action in a buffer) |
 | `print` | `print` local lines into a buffer (20 per 10 s per user) |
-| `filter_in` | rewrite or drop incoming PRIVMSG/NOTICE (300 ms budget) |
-| `filter_out` | rewrite or drop text the user sends (2 s budget) |
+| `filter_in` | rewrite or drop incoming PRIVMSG/NOTICE (300 ms budget); a multiline message comes whole, with `\n` in its text |
+| `filter_out` | rewrite or drop text the user sends (2 s budget); called once per line |
 | `storage` | a per-user key/value store (5 MiB per user and plugin) |
 | `http` | pages under `/plugins/<name>/` |
 

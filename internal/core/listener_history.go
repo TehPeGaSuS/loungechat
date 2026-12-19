@@ -38,25 +38,23 @@ func (d *Down) parseRef(b *bufState, ref string) (int64, bool) {
 	return 0, false
 }
 
-// histLine renders a stored line as IRC for this client.
-func (d *Down) histLine(n *NetConn, b *bufState, m store.Message, batch string) string {
+// histLines renders a stored message as IRC for this client: one line, or
+// more for a multiline one.
+func (d *Down) histLines(n *NetConn, b *bufState, m store.Message, batch string) []string {
 	nick := n.nick
 	if !m.Self {
 		nick = m.Nick
 	}
 	if nick == "" {
-		return ""
+		return nil
 	}
 	target := b.Name
 	if b.Kind == "query" && !m.Self {
 		target = n.nick
 	}
-	cmd, text := "PRIVMSG", m.Text
-	switch m.Type {
-	case "notice":
+	cmd := "PRIVMSG"
+	if m.Type == "notice" {
 		cmd = "NOTICE"
-	case "action":
-		text = "\x01ACTION " + text + "\x01"
 	}
 	prefix := nick
 	if uh := n.hosts[fold(nick)]; uh != "" {
@@ -76,8 +74,19 @@ func (d *Down) histLine(n *NetConn, b *bufState, m store.Message, batch string) 
 	if batch != "" {
 		tags["batch"] = batch
 	}
-	msg := &irc.Message{Tags: tags, Prefix: irc.ParsePrefix(prefix), Command: cmd, Params: []string{target, text}}
-	return msg.String()
+	texts := []string{m.Text}
+	if strings.Contains(m.Text, "\n") || len(m.Text) > 450 {
+		texts = plainLines(m.Text)
+	}
+	var out []string
+	for i, text := range texts {
+		if m.Type == "action" {
+			text = "\x01ACTION " + text + "\x01"
+		}
+		msg := &irc.Message{Tags: partTags(tags, i == 0), Prefix: irc.ParsePrefix(prefix), Command: cmd, Params: []string{target, text}}
+		out = append(out, msg.String())
+	}
+	return out
 }
 
 func (d *Down) fail(cmd, code, ctx, text string) {
@@ -186,7 +195,7 @@ func (d *Down) chathistory(m *irc.Message) {
 	d.send(":%s BATCH +%s chathistory %s", d.servName(), ref, target)
 	n.mu.Lock()
 	for _, msg := range msgs {
-		if l := d.histLine(n, b, msg, ref); l != "" {
+		for _, l := range d.histLines(n, b, msg, ref) {
 			d.sendRaw(l)
 		}
 	}
@@ -264,7 +273,7 @@ func (d *Down) replayUnread(n *NetConn, b *bufState) {
 		}
 	}
 	for _, msg := range msgs {
-		if l := d.histLine(n, b, msg, ""); l != "" {
+		for _, l := range d.histLines(n, b, msg, "") {
 			d.sendRaw(l)
 		}
 	}

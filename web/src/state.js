@@ -610,7 +610,7 @@ function notify(buf, msg) {
 	// below, which reads like a network name.
 	const { net } = findBuffer(buf.id);
 	if (net) title += ` (${net.name})`;
-	popup(title, stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), `lc-${buf.id}`, () => setActive(buf.id));
+	popup(title, stripIRC(msg.text).replace(/[\x00-\x09\x0b-\x1f]/g, ""), `lc-${buf.id}`, () => setActive(buf.id));
 }
 
 // popup shows a browser notification, if they're on.

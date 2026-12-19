@@ -240,7 +240,7 @@ func stripCodes(s string) string {
 				}
 			}
 			i = j - 1
-		case c < 0x20:
+		case c < 0x20 && c != '\n':
 		default:
 			b.WriteByte(c)
 		}

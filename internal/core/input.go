@@ -34,16 +34,16 @@ func (u *UserState) Input(bufferID int64, text, replyTo string) error {
 	if b.Kind == "server" {
 		return fmt.Errorf("can't send messages to the server buffer; use /quote for raw commands")
 	}
+	var lines []string
 	for _, line := range strings.Split(text, "\n") {
-		line, drop := u.filterOut(n, b.Name, line)
-		if drop {
-			continue
-		}
-		if err := n.sayReply(b.Name, "PRIVMSG", "message", line, replyTo); err != nil {
-			return err
+		if line, drop := u.filterOut(n, b.Name, line); !drop {
+			lines = append(lines, line)
 		}
 	}
-	return nil
+	if len(lines) == 0 {
+		return nil
+	}
+	return n.sayReply(b.Name, "PRIVMSG", "message", strings.Join(lines, "\n"), replyTo)
 }
 
 // maxPayload leaves room for ":nick!user@host PRIVMSG target :" within 512 bytes.
@@ -92,11 +92,22 @@ func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 	} else {
 		replyTo = ""
 	}
+	maxLines, maxBytes := n.multiLimits()
 	n.mu.Unlock()
+	text = strings.ReplaceAll(text, "\r", "")
 	if typ == "action" {
 		limit -= 9
+		text = strings.ReplaceAll(text, "\n", " ")
+	} else if maxLines > 0 && (len(text) > limit || strings.Contains(text, "\n")) && !strings.Contains("\n"+text, "\n\x01") {
+		return n.sendMulti(target, verb, text, replyTo, limit, maxLines, maxBytes, func(s string) { n.showSent(target, typ, s, replyTo) })
 	}
-	for _, part := range splitText(text, limit) {
+	var parts []string
+	for _, line := range strings.Split(text, "\n") {
+		if line != "" {
+			parts = append(parts, splitText(line, limit)...)
+		}
+	}
+	for _, part := range parts {
 		payload := part
 		if typ == "action" {
 			payload = "\x01ACTION " + part + "\x01"
@@ -104,25 +115,31 @@ func (n *NetConn) sayReply(target, verb, typ, text, replyTo string) error {
 		if err := n.send(tag + verb + " " + target + " :" + payload); err != nil {
 			return err
 		}
-		n.mu.Lock()
-		if !n.caps["echo-message"] {
-			kind, name, tgt := "query", target, ""
-			if ch := strings.TrimLeft(target, n.prefixSym); ch != target && n.isChannel(ch) {
-				kind, name, tgt = "channel", ch, target // @#chan (STATUSMSG): its channel, marked
-			} else if n.isChannel(target) {
-				kind = "channel"
-			}
-			var b *bufState
-			if kind == "query" && strings.ContainsAny(target, ".*") { // e.g. a server mask; show in server buffer
-				b = n.buffers["*"]
-			} else {
-				b = n.getBuffer(name, kind)
-			}
-			n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: part, Self: true, ReplyTo: replyTo, Target: tgt})
-		}
-		n.mu.Unlock()
+		n.showSent(target, typ, part, replyTo)
 	}
 	return nil
+}
+
+// showSent records what we said to target, unless the server echoes it back.
+func (n *NetConn) showSent(target, typ, text, replyTo string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.caps["echo-message"] {
+		return
+	}
+	kind, name, tgt := "query", target, ""
+	if ch := strings.TrimLeft(target, n.prefixSym); ch != target && n.isChannel(ch) {
+		kind, name, tgt = "channel", ch, target // @#chan (STATUSMSG): its channel, marked
+	} else if n.isChannel(target) {
+		kind = "channel"
+	}
+	var b *bufState
+	if kind == "query" && strings.ContainsAny(target, ".*") { // e.g. a server mask; show in server buffer
+		b = n.buffers["*"]
+	} else {
+		b = n.getBuffer(name, kind)
+	}
+	n.addMsg(b, &store.Message{Type: typ, Nick: n.nick, Text: text, Self: true, ReplyTo: replyTo, Target: tgt})
 }
 
 func (n *NetConn) command(b *bufState, cmd, args string) error {

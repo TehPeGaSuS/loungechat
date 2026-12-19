@@ -123,7 +123,7 @@ export function PasteDialog() {
 			setBusy(false);
 		}
 	};
-	const asLines = () => { send({ type: "input", bufferId: p.bufferId, text: p.text }); p.onDone?.(); close(); };
+	const asLines = () => { send({ type: "input", bufferId: p.bufferId, text: p.text }); p.onLines?.(); p.onDone?.(); close(); };
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
 			<form class="paste-dialog" onSubmit={(e) => { e.preventDefault(); asFile(); }}>

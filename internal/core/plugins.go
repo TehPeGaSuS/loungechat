@@ -438,9 +438,11 @@ func (n *NetConn) pluginRaw(m *irc.Message) {
 	if len(ps) == 0 {
 		return
 	}
-	line := m.String()
-	for _, p := range ps {
-		p.write(map[string]any{"type": "event", "event": "raw", "user": n.u.User.Username, "network": netJSON(n), "line": line})
+	for _, l := range n.singleLines(m) {
+		line := l.String()
+		for _, p := range ps {
+			p.write(map[string]any{"type": "event", "event": "raw", "user": n.u.User.Username, "network": netJSON(n), "line": line})
+		}
 	}
 }
 
@@ -494,7 +496,16 @@ func (n *NetConn) filterIn(m *irc.Message, target string) (drop bool) {
 		}
 		if t, ok := r["text"]; ok {
 			if s := jsonStr(t); s != "" {
-				m.Params[len(m.Params)-1] = cleanLine(s)
+				if n.multiNow != nil { // may have line breaks
+					ls := strings.Split(s, "\n")
+					for i := range ls {
+						ls[i] = cleanLine(ls[i])
+					}
+					s = strings.Trim(strings.Join(ls, "\n"), "\n")
+				} else {
+					s = cleanLine(s)
+				}
+				m.Params[len(m.Params)-1] = s
 			}
 		}
 	}

@@ -26,7 +26,7 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	"echo-message", "extended-join", "account-notify", "cap-notify", "userhost-in-names", "sasl",
 	"draft/metadata", "draft/metadata-notify-2", "draft/oper-tag", "oper-tag",
 	// offered to attached IRC clients, so asked for here too
-	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor"}
+	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline"}
 
 // chanUser is one member of a channel.
 type chanUser struct {
@@ -73,6 +73,9 @@ type NetConn struct {
 	outq         chan string
 	chLimit      int // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
 	batches      map[string]*batchInfo
+	multiNow     *multiMsg            // the multiline message being handled
+	multiSeq     int                  // reference of the last one we sent
+	multiOut     []multiSent          // sent, not echoed yet
 	gapAsked     map[*bufState]bool   // gap fill requested this connection
 	remoteDone   map[*bufState]bool   // server has nothing older
 	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
@@ -385,6 +388,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.caps = map[string]bool{}
 	n.nick = n.cfg.Nick
 	n.batches = map[string]*batchInfo{}
+	n.multiOut = nil
 	n.gapAsked = map[*bufState]bool{}
 	n.remoteDone = map[*bufState]bool{}
 	n.olderPending = map[string]bool{}
@@ -507,18 +511,7 @@ func (n *NetConn) session(ctx context.Context) error {
 func (n *NetConn) send(line string) error {
 	// one call = one IRC line, whoever built it
 	line = strings.NewReplacer("\r", "", "\n", " ", "\x00", "").Replace(line)
-	n.mu.Lock()
-	q := n.outq
-	n.mu.Unlock()
-	if q == nil {
-		return fmt.Errorf("not connected")
-	}
-	select {
-	case q <- line:
-		return nil
-	default:
-		return fmt.Errorf("send queue full, slow down")
-	}
+	return n.queue(line)
 }
 
 // Pacing: a short burst, then about one line per second, which keeps us
@@ -536,11 +529,17 @@ func (n *NetConn) sendLoop(ctx context.Context, c *irc.Conn, q chan string) {
 		case <-ctx.Done():
 			return
 		case line := <-q:
-			if err := lim.Wait(ctx); err != nil {
+			lines := strings.Split(line, "\n") // several: a multiline message
+			if err := lim.WaitN(ctx, min(len(lines), sendBurst)); err != nil {
 				return
 			}
 			n.mu.Lock()
-			err := c.Write(line)
+			var err error
+			for _, l := range lines {
+				if err = c.Write(l); err != nil {
+					break
+				}
+			}
 			n.mu.Unlock()
 			if err != nil {
 				return
@@ -668,6 +667,12 @@ func (n *NetConn) handle(m *irc.Message) {
 			log.Printf("network %d: dropped bad line %q: %v", n.cfg.ID, m.String(), r)
 		}
 	}()
+	if whole, done := n.multiline(m); whole != nil {
+		m = whole // all of its lines, as one message
+		defer func() { n.multiNow = nil }()
+	} else if done {
+		return
+	}
 	from := ""
 	if m.Prefix != nil {
 		from = m.Prefix.Name
@@ -675,6 +680,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	self := fold(from) == fold(n.nick)
 	t := msgTime(m)
 	srv := n.buffers["*"]
+	if self && n.multiNow != nil {
+		n.multiEchoed(m.Param(0))
+	}
 	n.noteHost(m.Prefix)
 	if _, ok := m.Tags["draft/oper"]; ok && from != "" { // IRCv3 oper-tag
 		n.setOper(from, true)
@@ -798,7 +806,13 @@ func (n *NetConn) handle(m *irc.Message) {
 			}
 			return // e.g. not allowed for this target; not worth a status line
 		}
-		n.addMsg(srv, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params, " ")})
+		b := srv
+		if m.Param(0) == "BATCH" && strings.HasPrefix(m.Param(1), "MULTILINE_") {
+			if to := n.multiFailed(m); to != nil {
+				b = to
+			}
+		}
+		n.addMsg(b, &store.Message{Time: t, Type: "error", Text: strings.Join(m.Params, " ")})
 	case "PING":
 		n.conn.Writef("PONG :%s", m.Trailing())
 	case "PONG": // answers to our keepalive PING; nothing to show

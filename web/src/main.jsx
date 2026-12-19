@@ -984,7 +984,8 @@ function Input({ bufferId, nicks, nick, channels }) {
 		if (!text.trim()) return;
 		const lines = text.split("\n").length;
 		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && !text.startsWith("/")) {
-			pastePrompt.value = { bufferId, text, onDone: clear };
+			const h = histRef.current;
+			pastePrompt.value = { bufferId, text, onDone: clear, onLines: () => addInput(h, text) };
 			return;
 		}
 		const jm = /^\/j(?:oin)?\s+(\S+)/i.exec(text);
