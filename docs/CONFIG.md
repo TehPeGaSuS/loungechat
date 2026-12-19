@@ -139,6 +139,8 @@ upload_ttl = "24h"         # guest files are deleted after this
 upload_max_mb = 10         # largest guest file
 upload_quota_mb = 50       # per IP (IPv6: per /64) per upload_ttl
 relay_max_per_ip = 3       # relayed connections one IP may have open
+ident = "hash"             # a code made from each guest's IP, or a fixed word
+                           # for all, e.g. "guest" (see Idents below)
 
 # One block per network; a dropdown when there are several.
 
@@ -188,7 +190,7 @@ block with `websocket { type text; }`), allow your site
 is valid for the host name (Let's Encrypt is fine). `tls`, `tls_insecure` and
 `shared_ip` are ignored here.
 
-**Idents:** every guest's ident is `g` and 8 characters made from their IP, like
+**Idents:** by default (`ident = "hash"`) every guest's ident is `g` and 8 characters made from their IP, like
 `g3k7x2ab9`, the same each time they connect, so ops can recognise or ban one
 guest: `/mode #chan +b *!*g3k7x2ab9@*`. For IPv6 it covers their whole `/64`.
 It doesn't reveal the IP (it's hashed with a secret kept in the database).
@@ -197,6 +199,21 @@ be followed from one network to another, where cloaks hide their host.
 People behind one IPv4 address, like a school, share an ident. Relayed guests
 can't change it. On direct networks the guest's browser sends it, so someone
 determined could fake it: ban by host there.
+
+To keep anything made from the IP out of the ident, set `ident` in `[public]`
+to a word, e.g. `ident = "guest"` (up to 10 letters, digits, `-` and `_`; not
+`lc7` or `uid7`, which look like a user's). Every guest then has that ident:
+
+- ops can no longer tell guests apart by it, and banning it
+  (`*!guest@*`) bans all guests, so they have to ban by host;
+- the network still sees each guest's IP as before, through WEBIRC or because
+  the browser connects directly. This setting only changes the ident;
+- networks with `shared_ip = true` and no `[[webirc]]` block keep the code,
+  and the log says so: all guests have the server's IP there, so it's the only
+  way to ban just one;
+- bans already set on a guest's code stop matching.
+
+It's applied by a reload, to guests who connect from then on.
 
 [Who connects to the IRC network](#who-connects-to-the-irc-network) compares
 the two. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.

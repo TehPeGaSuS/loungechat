@@ -88,6 +88,17 @@ tls = true
 #upload_quota_mb = 50        # per IP, per upload_ttl
 #relay_max_per_ip = 3        # relayed connections one IP may have open
 #
+# What guests have as ident, the part before the @ in nick!ident@host:
+#  - "hash" (default): a code made from each guest's IP, like g3k7x2ab9. It's
+#    the same every time they connect, so ops can recognise or ban one guest
+#    even after a nick change. The IP can't be read from it.
+#  - any other word, e.g. "guest": the same ident for everyone, so nothing in
+#    it comes from their IP. Ops then ban guests by host: banning the ident
+#    (*!guest@*) hits all of them. Up to 10 letters, digits, - and _.
+# Networks with shared_ip = true and no [[webirc]] block always use the code:
+# guests all have this server's IP there, so it's the only way to ban just one.
+#ident = "hash"
+#
 # Relayed network: LoungeChat connects, over normal IRC. Works with any
 # network that gives you a WEBIRC block. Also needs:
 #  - a [[webirc]] block with the same host (further down), so the network

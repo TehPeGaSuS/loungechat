@@ -35,7 +35,11 @@ const (
 // the server's IP. The hash is keyed because all IPv4 addresses can be tried
 // in seconds. Relayed guests can't change it (see guestLine), so they can't
 // pose as an account's lc<id>; on direct connections the browser sends it.
+// With [public] ident set to a word, it's that word instead.
 func (m *Manager) GuestIdent(ip, host string) string {
+	if w := m.cfg.Now().GuestWord(host); w != "" {
+		return w
+	}
 	if a, err := netip.ParseAddr(ip); err == nil {
 		a = a.Unmap().WithZone("")
 		ip = a.String()

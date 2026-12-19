@@ -2,6 +2,7 @@ LoungeChat 0.2.3 (unreleased)
 =============================
 
 ### Enhancements:
+- `[public] ident`: guests can have a fixed ident, e.g. `"guest"`, instead of the code made from their IP (still the default). Networks with `shared_ip` and no `[[webirc]]` block keep the code, so ops can ban one guest.
 - STS: when a network asks to be reached only over TLS, LoungeChat switches to it and remembers, also if TLS is off in the network's settings. The policy can be cleared there. LoungeChat's own IRC listener can ask the same of its clients (`sts` in `[listener]`).
 - What the network supports can change while connected: LoungeChat follows it and tells attached IRC apps, which can also ask for the list (IRCv3 `draft/extended-isupport`).
 - Private conversations show when the other person is away or offline, also without a channel in common, on networks with `MONITOR`. Attached IRC apps have `MONITOR` lists of their own.

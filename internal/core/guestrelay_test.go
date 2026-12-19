@@ -81,6 +81,17 @@ func TestGuestIdent(t *testing.T) {
 	}
 }
 
+func TestGuestIdentWord(t *testing.T) {
+	conf := &config.Config{Public: config.Public{Ident: "guest"}, WebIRC: []config.WebIRC{{Host: "irc.example.org"}}}
+	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), conf)
+	for host, word := range map[string]bool{"irc.example.org": true, "wss://irc.example.net": true, "irc.shared.example": false} {
+		a, b := m.GuestIdent("203.0.113.7", host), m.GuestIdent("203.0.113.8", host)
+		if (a == "guest") != word || (a == b) != word {
+			t.Errorf("%s: %q %q", host, a, b)
+		}
+	}
+}
+
 func TestGuestRelay(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

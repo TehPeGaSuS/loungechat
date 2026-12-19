@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -192,8 +193,12 @@ type Public struct {
 	// UploadQuotaMB is what one IP may upload per UploadTTL.
 	UploadQuotaMB int64 `toml:"upload_quota_mb"`
 	// RelayMaxPerIP is how many relayed connections one IP may have open.
-	RelayMaxPerIP int             `toml:"relay_max_per_ip"`
-	Networks      []PublicNetwork `toml:"networks"`
+	RelayMaxPerIP int `toml:"relay_max_per_ip"`
+	// Ident is what guests connect with: "hash" (default), a code made from
+	// each one's IP, or a fixed word for all of them. Networks with
+	// shared_ip and no [[webirc]] block always get the code.
+	Ident    string          `toml:"ident"`
+	Networks []PublicNetwork `toml:"networks"`
 }
 
 // PublicNetwork is a network guests can pick. With a ws:// or wss:// URL as
@@ -238,6 +243,20 @@ func (c *Config) LockedNetwork(name string) *LockedNetwork {
 		}
 	}
 	return nil
+}
+
+var (
+	guestIdentRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,9}$`)
+	userIdentRe  = regexp.MustCompile(`(?i)^(lc|uid|sid)\d+$`)
+)
+
+// GuestWord is the fixed ident guests use on a network of
+// [[public.networks]], "" = the code made from their IP.
+func (c *Config) GuestWord(host string) string {
+	if c.Public.Ident == "hash" || !strings.Contains(host, "://") && c.WebIRCFor(host) == nil {
+		return "" // everyone has this server's IP there: the code is all ops can ban
+	}
+	return c.Public.Ident
 }
 
 // checkPublicNetwork validates one [[public.networks]] entry and decides how
@@ -318,7 +337,7 @@ func Load(path string) (*Config, error) {
 	c.Upstream.PingInterval = Duration{90 * time.Second}
 	c.Logs.Dir = "logs"
 	c.Private.Enabled = true
-	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3}
+	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
@@ -374,12 +393,24 @@ func Load(path string) (*Config, error) {
 		if len(c.Public.Networks) == 0 {
 			return nil, fmt.Errorf("[public] is enabled but no [[public.networks]] is listed")
 		}
+		if c.Public.Ident == "" {
+			c.Public.Ident = "hash"
+		}
+		if !guestIdentRe.MatchString(c.Public.Ident) {
+			return nil, fmt.Errorf(`public.ident must be "hash" or a word of up to 10 letters, digits, - and _, got %q`, c.Public.Ident)
+		}
+		if userIdentRe.MatchString(c.Public.Ident) {
+			return nil, fmt.Errorf("public.ident can't be %q: it looks like a LoungeChat or IRCCloud user's ident, which avatars are found by", c.Public.Ident)
+		}
 		if c.Public.RelayMaxPerIP <= 0 {
 			return nil, fmt.Errorf("public.relay_max_per_ip must be more than 0")
 		}
 		for i := range c.Public.Networks {
 			if err := c.checkPublicNetwork(i); err != nil {
 				return nil, fmt.Errorf("public.networks #%d: %w", i+1, err)
+			}
+			if n := c.Public.Networks[i]; c.Public.Ident != "hash" && c.GuestWord(n.Host) == "" {
+				log.Printf("public.networks #%d (%s): guests keep the ident made from their IP: with shared_ip and no [[webirc]] block, ops have nothing else to ban one guest by", i+1, n.Host)
 			}
 		}
 	}

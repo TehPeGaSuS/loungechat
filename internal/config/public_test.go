@@ -7,6 +7,22 @@ import (
 	"testing"
 )
 
+func TestPublicIdent(t *testing.T) {
+	for v, want := range map[string]string{"": "hash", `ident=""`: "hash", `ident="hash"`: "hash", `ident="guest"`: "guest", `ident="web-chat_1"`: "web-chat_1",
+		`ident="lc7"`: "!", `ident="UID12"`: "!", `ident="two words"`: "!", `ident="elevenchars"`: "!", `ident="-x"`: "!"} {
+		p := filepath.Join(t.TempDir(), "c.toml")
+		os.WriteFile(p, []byte("[public]\nenabled=true\n"+v+"\n[[public.networks]]\nhost=\"wss://irc.example.org\"\n"), 0o600)
+		got, err := Load(p)
+		if want == "!" {
+			if err == nil || !strings.Contains(err.Error(), "public.ident") {
+				t.Errorf("%s: error %v", v, err)
+			}
+		} else if err != nil || got.Public.Ident != want {
+			t.Errorf("%s: %v %+v", v, err, got)
+		}
+	}
+}
+
 func TestPublicNetworks(t *testing.T) {
 	const webirc = "\n[[webirc]]\nhost=\"irc.example.org\"\npassword=\"x\"\n"
 	for _, c := range []struct{ net, extra, url, addr, err string }{
