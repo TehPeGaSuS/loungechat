@@ -177,7 +177,6 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /api/logs/zip/{id}", s.logsZip)
-	mux.HandleFunc("GET /api/logs/{buffer}", s.logsOne)
 	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
 	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
 	mux.HandleFunc("POST /api/admin/avatar/{id}", s.avatarAdmin)

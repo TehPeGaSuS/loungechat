@@ -2,7 +2,6 @@ package core
 
 import (
 	"archive/zip"
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -18,9 +17,8 @@ import (
 	"loungechat/internal/store"
 )
 
-// Log export: a user's stored history as text files. One channel or query is
-// written straight to the browser (WriteLog). A network, or everything, is a
-// ZIP built in the background as
+// Log export: a user's stored history as text files, of one network or of
+// everything, in a ZIP built in the background as
 //
 //	<uploads dir>/exports/<user id>-<network id, 0 = all>-<unix time>.zip
 //
@@ -264,15 +262,13 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 }
 
 // eachLogLine calls f with every line of a buffer up to until, oldest first,
-// and (if not nil) room before every batch. Ignored lines are left out, as
+// and room before every batch. Ignored lines are left out, as
 // in the text logs.
 func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Time, room func() error, f func(string) error) error {
 	t, id, end := int64(-1<<62), int64(0), until.UnixMilli()
 	for {
-		if room != nil {
-			if err := room(); err != nil {
-				return err
-			}
+		if err := room(); err != nil {
+			return err
 		}
 		msgs, err := m.store.MessagesAfter(ctx, bufferID, t, id, exportBatch)
 		if err != nil {
@@ -300,32 +296,6 @@ func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Ti
 			return nil
 		}
 	}
-}
-
-// LogName is the file name for one of the user's buffers, without the
-// extension; "" = not theirs.
-func (u *UserState) LogName(bufferID int64) string {
-	_, b := u.findBuffer(bufferID)
-	if b == nil {
-		return ""
-	}
-	return exportName(logFileName(b.Buffer))
-}
-
-// WriteLog writes one of the user's buffers as text.
-func (u *UserState) WriteLog(ctx context.Context, w io.Writer, bufferID int64) error {
-	if _, b := u.findBuffer(bufferID); b == nil {
-		return errors.New("no such buffer")
-	}
-	bw := bufio.NewWriterSize(w, 32<<10)
-	err := u.m.eachLogLine(ctx, bufferID, time.Now(), nil, func(line string) error {
-		_, err := bw.WriteString(line)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	return bw.Flush()
 }
 
 // findExport is the user's finished ZIP with that ID, nil if it's gone.

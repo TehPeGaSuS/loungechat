@@ -8,16 +8,6 @@ import { t, fmtDateTime } from "./i18n.js";
 
 export const exportInfo = signal(null); // { files: [{ id, name, ready, size, expires }], failed }
 
-// downloadLog saves one channel or query as a text file.
-export function downloadLog(bufferId) {
-	const a = document.createElement("a");
-	a.href = "/api/logs/" + bufferId;
-	a.download = "";
-	document.body.append(a);
-	a.click();
-	a.remove();
-}
-
 export function ExportSettings() {
 	const [net, setNet] = useState(0); // 0 = all
 	const { files = [], failed } = exportInfo.value || {};

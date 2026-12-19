@@ -2,7 +2,6 @@ package core
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -338,22 +337,6 @@ func TestExportDropped(t *testing.T) {
 		if ents, _ := os.ReadDir(r.m.exportDir()); len(ents) != 0 {
 			t.Errorf("full disk: %v left", ents)
 		}
-	}
-}
-
-func TestWriteLogOwnOnly(t *testing.T) {
-	r := newExportRig(t)
-	id := r.bufs["alice Net a/b"]
-	var b bytes.Buffer
-	if err := r.u["alice"].WriteLog(context.Background(), &b, id); err != nil || !strings.HasSuffix(b.String(), "<nick> alice in Net a/b\n") {
-		t.Errorf("own: %v %q", err, b.String())
-	}
-	if n := r.u["alice"].LogName(id); n != "a_b" {
-		t.Errorf("name %q", n)
-	}
-	b.Reset()
-	if err := r.u["bob"].WriteLog(context.Background(), &b, id); err == nil || b.Len() != 0 || r.u["bob"].LogName(id) != "" {
-		t.Errorf("bob got alice's log: %q", b.String())
 	}
 }
 

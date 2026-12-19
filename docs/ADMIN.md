@@ -168,8 +168,8 @@ within this server's limits.
 
 ## Log downloads
 
-Everyone can download their own stored history: one channel or query from its
-menu, or a ZIP of one network or all of them from **Settings → Account → Download my logs**.
+Everyone can download their own stored history: a ZIP of one
+network or of all of them, from **Settings → Account → Download my logs**.
 Admins can't download other people's.
 
 ZIPs are built in the background in `<uploads dir>/exports` (also with

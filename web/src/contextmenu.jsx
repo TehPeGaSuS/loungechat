@@ -9,7 +9,6 @@ import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
 import { openRaw } from "./rawlog.jsx";
 import { avatarURL } from "./avatars.jsx";
-import { downloadLog } from "./export.jsx";
 import { formatIRC } from "./format.jsx";
 import { t, tx } from "./i18n.js";
 import { settings, setSetting } from "./settings.jsx";
@@ -250,7 +249,6 @@ export function channelMenu(buf, net) {
 		items.push({ label: t("User information"), icon: "info", action: () => { setActive(buf.id); input(buf.id, "/wii " + buf.name); } });
 	}
 	if (buf.kind !== "server") {
-		if (!guestMode) items.push({ label: t("Download logs…"), icon: "download", action: () => downloadLog(buf.id) }); // guests: nothing stored
 		items.push({ label: t("Clear history"), icon: "trash", action: () => confirmDialog(t("Clear history"),
 			t("Are you sure you want to clear history for {name}? This cannot be undone.", { name: buf.name }), t("Clear history"),
 			() => send({ type: "history_clear", bufferId: buf.id })) });
