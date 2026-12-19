@@ -470,6 +470,12 @@ type Listener struct {
 	ListenTLS string `toml:"listen_tls"`
 	TLSCert   string `toml:"tls_cert"`
 	TLSKey    string `toml:"tls_key"`
+	// STS announces IRCv3 Strict Transport Security: clients then only use
+	// TLS, for this long after each connection. "0s" takes it back; not set =
+	// not announced. STSPort is the TLS port clients reach, if it isn't
+	// ListenTLS's (port forwarding).
+	STS     *Duration `toml:"sts"`
+	STSPort int       `toml:"sts_port"`
 }
 
 type Identd struct {

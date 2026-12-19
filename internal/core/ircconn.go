@@ -65,13 +65,13 @@ type NetConn struct {
 	prefixes     string // mode chars, e.g. "ov"
 	prefixSym    string // symbols, e.g. "@+"
 	chanTypes    string
-	failed       bool     // the last connection or attempt ended in an error
-	botMode      byte     // ISUPPORT BOT=<mode> (user mode marking bots), 0 if none
-	icon         string   // the network's icon (ISUPPORT draft/ICON)
-	lsCaps       []string // accumulated CAP LS entries
-	serverCaps   []string // what the server offered at connect (for /cap)
-	outq         chan string
-	chLimit      int // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
+	failed       bool        // the last connection or attempt ended in an error
+	botMode      byte        // ISUPPORT BOT=<mode> (user mode marking bots), 0 if none
+	icon         string      // the network's icon (ISUPPORT draft/ICON)
+	lsCaps       []string    // accumulated CAP LS entries
+	serverCaps   []string    // what the server offered at connect (for /cap)
+	outq         chan string // user-originated lines, paced by the send queue
+	chLimit      int         // ISUPPORT CHATHISTORY (0 = unlimited/unknown)
 	batches      map[string]*batchInfo
 	multiNow     *multiMsg            // the multiline message being handled
 	multiSeq     int                  // reference of the last one we sent
@@ -79,11 +79,16 @@ type NetConn struct {
 	splitOut     map[string]splitGone // who left in a netsplit, see netsplit.go
 	monitoring   map[string]string    // folded nicks on the network's MONITOR list: "on", "off", "" = not said yet
 	monLimit     int                  // ISUPPORT MONITOR=<limit>, 0 = none
+	stsUpgrade   int                  // next connection: TLS on this port, see sts.go
+	stsPort      int                  // port of a TLS connection with a verified certificate, 0 = not one
+	tlsNow       bool                 // this connection is encrypted
+	tlsShown     bool                 // what the browsers were told of it
+	stsHinted    bool                 // said why a plain connection is refused
 	labelSeq     int
 	multiOut     []multiSent          // sent, not echoed yet
 	gapAsked     map[*bufState]bool   // gap fill requested this connection
 	remoteDone   map[*bufState]bool   // server has nothing older
-	olderPending map[string]bool      // BEFORE requests in flight, by folded target          // user-originated lines, paced by the send queue
+	olderPending map[string]bool      // BEFORE requests in flight, by folded target
 	buffers      map[string]*bufState // key: casefolded name ("*" = server buffer)
 	byID         map[int64]*bufState
 	whoisTo      map[string]whoisReq  // folded nick → buffer the /whois was typed in
@@ -283,6 +288,15 @@ func (n *NetConn) loop(ctx context.Context) {
 		if quitting && err != nil {
 			err = nil // the server closing after our QUIT: a plain "Disconnected"
 		}
+		n.mu.Lock()
+		upgrade := n.stsUpgrade > 0 && !quitting && ctx.Err() == nil
+		if upgrade {
+			n.conn = nil
+		}
+		n.mu.Unlock()
+		if upgrade {
+			continue // at once, with TLS
+		}
 		n.setDisconnected(err)
 		if ctx.Err() != nil || quitting {
 			return
@@ -340,6 +354,7 @@ func (n *NetConn) setDisconnected(err error) {
 func (n *NetConn) session(ctx context.Context) error {
 	n.mu.Lock()
 	cfg := *n.cfg
+	enforced := n.stsSession(&cfg)
 	n.mu.Unlock()
 	dial, from, err := n.u.m.dialer(n.u.user(), cfg)
 	if err != nil {
@@ -371,9 +386,17 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.tries++
 	if err != nil {
 		n.forgetIP(pref)
+		n.mu.Lock()
+		hint := enforced && cfg.STSUntil > 0 && !n.stsHinted && ctx.Err() == nil
+		n.stsHinted = n.stsHinted || hint
+		n.mu.Unlock()
+		if hint {
+			n.statusL("This network asked to be reached only over TLS (STS) until {date}, so LoungeChat won't connect without it. If its TLS no longer works, clear the STS policy in the network's settings.", "date", time.UnixMilli(cfg.STSUntil).Format("2006-01-02"))
+		}
 		return err
 	}
 	defer raw.Close()
+	defer n.stsExtend()
 	n.mu.Lock()
 	n.connIP, n.welcomed = addrIP(addr), false
 	n.mu.Unlock()
@@ -880,7 +903,11 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "001":
 		n.nick = m.Param(0)
 		n.connected = true
-		n.welcomed = true
+		n.welcomed, n.stsHinted = true, false
+		if n.tlsNow != n.cfg.TLS || n.tlsShown != n.tlsNow {
+			n.tlsShown = n.tlsNow
+			go n.u.networkUpdated(n) // the padlock
+		}
 		n.setLive(true)
 		if n.connIP != "" && n.connIP != n.lastIP {
 			n.lastIP = n.connIP
@@ -1692,6 +1719,11 @@ func (n *NetConn) handleCap(m *irc.Message) {
 		all := append(n.lsCaps, strings.Fields(m.Trailing())...)
 		n.lsCaps = nil
 		n.serverCaps = all
+		if n.stsCap(all) {
+			n.addMsg(n.buffers["*"], msgL("status", "The network asks for a secure connection (STS): reconnecting with TLS on port {port}…", "port", strconv.Itoa(n.stsUpgrade)))
+			n.raw.Close()
+			return
+		}
 		var req []string
 		for _, c := range all {
 			name, val, _ := strings.Cut(c, "=")
@@ -1744,6 +1776,7 @@ func (n *NetConn) handleCap(m *irc.Message) {
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NAK: " + m.Trailing()})
 		}
 	case "NEW":
+		n.stsCap(strings.Fields(m.Trailing()))
 		if n.connected { // during registration it's part of the setup, not news
 			n.addMsg(n.buffers["*"], &store.Message{Time: msgTime(m), Type: "status", Text: "CAP NEW: " + m.Trailing()})
 		}

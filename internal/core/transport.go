@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -144,6 +145,9 @@ func (t *wsTransport) SetReadDeadline(d time.Time) error {
 func (t *wsTransport) SetDeadline(d time.Time) error { return t.SetReadDeadline(d) }
 
 // dialTransport connects to a network over TCP, TLS or WebSocket.
+// rootCAs verifies servers' certificates; nil = the system's (tests set it).
+var rootCAs *x509.CertPool
+
 func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial dialFunc, cert *tls.Certificate, insecure bool, asked *atomic.Bool, try int, pref string) (transport, string, error) {
 	if isWebSocketURL(host) {
 		host = wsWithPort(host, port)
@@ -154,7 +158,7 @@ func dialTransport(ctx context.Context, host string, port int, useTLS bool, dial
 	if err != nil || !useTLS {
 		return c, addr, err
 	}
-	tlsCfg := &tls.Config{ServerName: host, InsecureSkipVerify: insecure}
+	tlsCfg := &tls.Config{ServerName: host, InsecureSkipVerify: insecure, RootCAs: rootCAs}
 	setClientCert(tlsCfg, cert, asked)
 	tc := tls.Client(c, tlsCfg)
 	hctx, cancel := context.WithTimeout(ctx, 20*time.Second)

@@ -145,7 +145,7 @@ func (n *NetConn) info() NetworkInfo {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	ni := NetworkInfo{Network: *n.cfg, Connected: n.connected, Active: n.active, Failed: n.failed, CurrentNick: n.nick,
-		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://"), PrefixModes: n.prefixes, PrefixSyms: n.prefixSym, ChanTypes: n.chanTypes}
+		Secure: n.cfg.TLS || strings.HasPrefix(n.cfg.Host, "wss://") || n.connected && n.tlsNow, PrefixModes: n.prefixes, PrefixSyms: n.prefixSym, ChanTypes: n.chanTypes}
 	ni.HasServicesPass = n.cfg.ServicesPass != ""
 	ni.HasServerPass = n.cfg.ServerPass != ""
 	if n.connected {
@@ -469,6 +469,7 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 // address, kept for WEBIRC.
 func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	cfg.UserID = u.User.ID
+	cfg.STSPort, cfg.STSDuration, cfg.STSUntil = 0, 0, 0
 	cfg.ClientIP = clientIP
 	cfg.Enabled = true
 	if err := u.m.applyLock(cfg); err != nil { // first: a locked network fills in the host
@@ -547,6 +548,10 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	}
 	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
 		return err
+	}
+	if !strings.EqualFold(cfg.Host, old.Host) && cfg.STSUntil > 0 { // the old server's policy
+		cfg.STSPort, cfg.STSDuration, cfg.STSUntil = 0, 0, 0
+		_ = u.m.store.SetSTS(context.Background(), &cfg)
 	}
 	// server and SASL passwords are only sent when connecting: a change is
 	// used next time, no reconnect needed

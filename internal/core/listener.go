@@ -201,6 +201,8 @@ func (m *Manager) RunListener(ctx context.Context) error {
 		}
 		log.Printf("IRC listener on %s (TLS)", cfg.ListenTLS)
 		lns = append(lns, ln)
+	} else if cfg.STS != nil {
+		log.Printf("IRC listener: sts is ignored without listen_tls")
 	}
 	if len(lns) == 0 {
 		return nil
@@ -684,6 +686,9 @@ func (d *Down) capCmd(m *irc.Message) {
 			if set[c] {
 				l = append(l, c)
 			}
+		}
+		if sts := d.stsValue(); sts != "" && v >= 302 {
+			l = append(l, sts)
 		}
 		d.send(":%s CAP %s LS :%s", d.servName(), d.curNick(), strings.Join(l, " "))
 	case "LIST":

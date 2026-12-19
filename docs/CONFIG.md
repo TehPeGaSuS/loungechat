@@ -379,6 +379,8 @@ Lets IRC clients attach to LoungeChat. See [IRC-CLIENTS.md](IRC-CLIENTS.md).
 | `listen` | `""` | Plain-text address, e.g. `"127.0.0.1:6667"`. Empty = off. |
 | `listen_tls` | `""` | TLS address, e.g. `":6697"`. Needs both files below. |
 | `tls_cert`, `tls_key` | `""` | PEM files. Re-read when they change, so certbot renewals need no restart. |
+| `sts` | not set | Asks IRC clients to only use TLS (IRCv3 STS), for this long after each connection, e.g. `"30d"`. Needs `listen_tls` with a certificate clients accept: they then refuse to connect without it. To stop, set `"0s"` until everyone has connected once, then remove it. |
+| `sts_port` | port of `listen_tls` | The TLS port clients reach, when it's forwarded from another one. |
 
 ## `[[webirc]]`
 

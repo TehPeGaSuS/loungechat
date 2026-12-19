@@ -17,7 +17,7 @@ import { Icon } from "./icons.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, expectQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
-import { t, tn, tx, lineText, getLanguage, fmtDateTime } from "./i18n.js";
+import { t, tn, tx, lineText, getLanguage, fmtDate, fmtDateTime } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
 import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
@@ -1135,6 +1135,20 @@ function Input({ bufferId, nicks, nick, channels }) {
 
 // CertBox: generate / upload (ZNC .pem) / remove a client certificate.
 // The private key never comes back to the browser, only fingerprints.
+// the network's STS policy (internal/core/sts.go), if it has one
+function StsBox({ net }) {
+	tick.value;
+	if (!(net.stsUntil > Date.now())) return null;
+	return (
+		<div class="connect-row sts-box"><label>{t("STS policy")}</label>
+			<div class="stack">
+				<p class="hint">{t("This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.", { date: fmtDate(net.stsUntil) })}</p>
+				<div class="inline"><button type="button" class="btn btn-small btn-plain" title={t("If the network still asks for it, it's set again the next time you connect.")} onClick={() => send({ type: "network_sts_clear", networkId: net.id })}>{t("Clear STS policy for this network")}</button></div>
+			</div>
+		</div>
+	);
+}
+
 function CertBox({ net }) {
 	tick.value;
 	const fileRef = useRef();
@@ -1269,6 +1283,7 @@ function NetworkForm({ net, onClose }) {
 					</div>
 				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
+				{net && <StsBox net={net} />}
 				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} netId={net?.id} /></div>
 						</section>
 						<section hidden={pane !== "identity"}>

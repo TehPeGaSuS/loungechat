@@ -288,6 +288,10 @@ var migrations = []string{
 	// whether to also send in it
 	`ALTER TABLE networks ADD COLUMN encoding TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE networks ADD COLUMN encode_out BOOLEAN NOT NULL DEFAULT FALSE`,
+	// IRCv3 STS policy: TLS port, duration (seconds), end (unix ms); 0 = none
+	`ALTER TABLE networks ADD COLUMN sts_port INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE networks ADD COLUMN sts_duration BIGINT NOT NULL DEFAULT 0;
+	 ALTER TABLE networks ADD COLUMN sts_until BIGINT NOT NULL DEFAULT 0`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -514,6 +518,10 @@ type Network struct {
 	// EncodeOut also sends in it instead of UTF-8.
 	Encoding  string `json:"encoding"`
 	EncodeOut bool   `json:"encodeOut"`
+	// The network's STS policy (SetSTS): only TLS, on STSPort, until STSUntil.
+	STSPort     int   `json:"-"`
+	STSDuration int64 `json:"-"`
+	STSUntil    int64 `json:"stsUntil"`
 	// IRCCloudAvatars: unused since 0.2.1 development (now a user setting);
 	// the column stays so existing databases keep working.
 	IRCCloudAvatars bool `json:"-"`
@@ -521,11 +529,11 @@ type Network struct {
 	Position int `json:"-"`
 }
 
-const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars, position, encoding, encode_out`
+const networkCols = `id, user_id, name, host, port, tls, nick, username, realname, server_pass, sasl_user, sasl_pass, enabled, client_ip, client_host, bind_ip, perform, services_pass, client_cert, auto_rejoin, join_delay, pm_block, pm_allow, pm_reply, pm_reply_off, tls_insecure, irccloud_avatars, position, encoding, encode_out, sts_port, sts_duration, sts_until`
 
 func scanNetwork(sc interface{ Scan(...any) error }) (*Network, error) {
 	n := &Network{}
-	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure, &n.IRCCloudAvatars, &n.Position, &n.Encoding, &n.EncodeOut)
+	err := sc.Scan(&n.ID, &n.UserID, &n.Name, &n.Host, &n.Port, &n.TLS, &n.Nick, &n.Username, &n.Realname, &n.ServerPass, &n.SASLUser, &n.SASLPass, &n.Enabled, &n.ClientIP, &n.ClientHost, &n.BindIP, &n.Perform, &n.ServicesPass, &n.ClientCert, &n.AutoRejoin, &n.JoinDelay, &n.PMBlock, &n.PMAllow, &n.PMReply, &n.PMReplyOff, &n.TLSInsecure, &n.IRCCloudAvatars, &n.Position, &n.Encoding, &n.EncodeOut, &n.STSPort, &n.STSDuration, &n.STSUntil)
 	return n, err
 }
 
@@ -1769,6 +1777,11 @@ func (s *Store) LastIP(ctx context.Context, id int64) string {
 	var ip string
 	_ = s.queryRow(ctx, `SELECT last_ip FROM networks WHERE id=?`, id).Scan(&ip)
 	return ip
+}
+
+func (s *Store) SetSTS(ctx context.Context, n *Network) error {
+	_, err := s.exec(ctx, `UPDATE networks SET sts_port=?, sts_duration=?, sts_until=? WHERE id=?`, n.STSPort, n.STSDuration, n.STSUntil, n.ID)
+	return err
 }
 
 func (s *Store) SetLastIP(ctx context.Context, id int64, ip string) error {

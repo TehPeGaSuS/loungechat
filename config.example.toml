@@ -262,6 +262,8 @@ listen = ""                  # e.g. "127.0.0.1:6667"; empty = off
 listen_tls = ""              # e.g. ":6697"
 tls_cert = ""                # re-read when it changes (certbot renewals just work)
 tls_key = ""
+# sts = "30d"                # ask clients to only use TLS from now on, see docs/CONFIG.md
+# sts_port = 6697            # if clients reach listen_tls on another port
 
 
 # WEBIRC: tell the network each user's real IP instead of LoungeChat's. Used
