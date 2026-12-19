@@ -3,19 +3,30 @@
 // dialog from a network's menu.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
-import { send, state, activeId, findBuffer } from "./state.js";
+import { send, state, activeId, findBuffer, popup } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { size } from "./purge.jsx";
 import { t, fmtDateTime } from "./i18n.js";
 
-export const exportInfo = signal(null); // { files: [{ id, name, ready, size, expires }], failed }
+export const exportInfo = signal(null); // { files: [{ id, name, ready, size, expires }], failed, done }
 
-export const exportWindow = signal(null); // dialog: { net: id }, 0 = of the open channel
+export const exportWindow = signal(null); // dialog: { net: id }, 0 = of the open channel; { ready: file id } = "your logs are ready"
+
+export function onExport(x) {
+	exportInfo.value = x;
+	const f = x.done && x.files.find((y) => y.id === x.done);
+	if (!f) return;
+	// looking at the list already: the file just appeared there
+	if (document.hasFocus() && document.querySelector(".export-files")) return;
+	if (!exportWindow.value) exportWindow.value = { ready: f.id };
+	if (!document.hasFocus()) popup(t("Your logs are ready to download"), f.name, "lc-logs", () => {});
+}
 
 const prepare = (net) => send({ type: "export_start", networkId: net, text: Intl.DateTimeFormat().resolvedOptions().timeZone || "" });
 
-function ExportFiles() {
-	const { files = [], failed } = exportInfo.value || {};
+function ExportFiles({ only }) {
+	const { files: all = [], failed } = exportInfo.value || {};
+	const files = only ? all.filter((f) => f.id === only) : all;
 	const next = Math.min(...files.filter((f) => f.ready).map((f) => f.expires));
 	useEffect(() => { send({ type: "export_info" }); }, []);
 	useEffect(() => { // gone by then: don't keep offering it
@@ -62,22 +73,33 @@ export function ExportSettings() {
 
 export function ExportDialog() {
 	const w = exportWindow.value;
-	if (!w) return null;
+	const gone = w?.ready && !exportInfo.value?.files.some((f) => f.id === w.ready); // deleted, here or elsewhere
+	useEffect(() => { if (gone) exportWindow.value = null; }, [gone]);
+	useEffect(() => { // also while the message box has the focus
+		if (!w) return;
+		const esc = (e) => e.key === "Escape" && (exportWindow.value = null);
+		addEventListener("keydown", esc);
+		return () => removeEventListener("keydown", esc);
+	}, [w]);
+	if (!w || gone) return null;
+	const title = w.ready ? t("Your logs are ready to download") : t("Download logs");
+	// it opens by itself when they're ready: never take the focus from someone typing
+	const focus = (el) => el && !el.contains(document.activeElement) && !(w.ready && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) && el.focus();
 	const net = state.networks.find((n) => n.id === w.net) || findBuffer(activeId.value).net;
 	const close = () => (exportWindow.value = null);
 	return (
-		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<div class="pm-dialog export-dialog" role="dialog" aria-label={t("Download logs")} tabIndex={-1} ref={(el) => el && !el.contains(document.activeElement) && el.focus()}>
+		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()}>
+			<div class="pm-dialog export-dialog" role="dialog" aria-label={title} tabIndex={-1} ref={focus}>
 				<div class="pm-head">
-					<h2>{t("Download logs")}</h2>
+					<h2>{title}</h2>
 					<button class="hdr-btn" onClick={close} aria-label={t("Close")}><Icon name="close" size={18} /></button>
 				</div>
-				<p>{t("Which logs do you want to download?")}</p>
-				<div class="export-buttons">
+				{!w.ready && <p>{t("Which logs do you want to download?")}</p>}
+				{!w.ready && <div class="export-buttons">
 					{net && <button class="btn btn-small" onClick={() => prepare(net.id)}>{t("This network ({name})", { name: net.name })}</button>}
 					<button class="btn btn-small" onClick={() => prepare(0)}>{t("All networks")}</button>
-				</div>
-				<ExportFiles />
+				</div>}
+				<ExportFiles only={w.ready} />
 			</div>
 		</div>
 	);

@@ -309,6 +309,37 @@ func TestExportTimeZone(t *testing.T) {
 	}
 }
 
+// A push tells about a finished ZIP, not about a cancelled one.
+func TestExportPush(t *testing.T) {
+	r := newExportRig(t)
+	alice := r.u["alice"]
+	q := make(chan pushPayload, 4)
+	alice.mu.Lock()
+	alice.pushQ = q
+	alice.mu.Unlock()
+	prepare(t, alice, 0)
+	l := r.wait(t, alice)
+	select {
+	case p := <-q:
+		if !p.Logs || p.Body != l[0].Name {
+			t.Errorf("%+v", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no push")
+	}
+	r.m.exportSlots <- struct{}{}
+	r.m.exportSlots <- struct{}{}
+	prepare(t, alice, 0)
+	r.m.dropExports(alice.User.ID, 0)
+	<-r.m.exportSlots
+	<-r.m.exportSlots
+	select {
+	case p := <-q:
+		t.Errorf("cancelled, but %+v", p)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
 func TestExportDropped(t *testing.T) {
 	r := newExportRig(t)
 	alice, bob := r.u["alice"], r.u["bob"]

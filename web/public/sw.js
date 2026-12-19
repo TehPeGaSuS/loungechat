@@ -55,31 +55,39 @@ async function soundOff() {
 	return !!r && (await r.text()) === "off";
 }
 
+// the title of "your logs are ready" in the user's language, kept by pwa.jsx
+async function logsTitle(d) {
+	const r = d.logs && await (await caches.open(PREFS)).match("/logs-ready");
+	return r ? r.text() : "";
+}
+
 self.addEventListener("push", (e) => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch { d = { title: "LoungeChat", body: e.data?.text() || "" }; }
-	e.waitUntil(soundOff().then((off) => off || pagePlaysSound()).catch(() => false).then((silent) => self.registration.showNotification(d.title || "LoungeChat", {
+	const title = logsTitle(d).catch(() => "");
+	e.waitUntil(soundOff().then((off) => off || pagePlaysSound()).catch(() => false).then(async (silent) => self.registration.showNotification(await title || d.title || "LoungeChat", {
 		silent, // sound turned off, or an open window plays ours
 		body: d.body || "",
 		tag: d.tag,
 		renotify: true,
 		icon: "/icon-192.png",
 		badge: "/badge-96.png", // white silhouette; Android masks it
-		data: { bufferId: d.bufferId },
+		data: { bufferId: d.bufferId, logs: d.logs },
 	})));
 });
 
 self.addEventListener("notificationclick", (e) => {
 	e.notification.close();
-	const id = e.notification.data?.bufferId;
+	const id = e.notification.data?.bufferId, logs = e.notification.data?.logs;
 	e.waitUntil((async () => {
 		const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 		const win = wins.find((w) => new URL(w.url).origin === location.origin);
 		if (win) {
 			await win.focus();
-			if (id) win.postMessage({ type: "open-buffer", bufferId: id });
+			if (logs) win.postMessage({ type: "open-logs" });
+			else if (id) win.postMessage({ type: "open-buffer", bufferId: id });
 			return;
 		}
-		await self.clients.openWindow(id ? `/?buffer=${id}` : "/");
+		await self.clients.openWindow(logs ? "/?logs" : id ? `/?buffer=${id}` : "/");
 	})());
 });

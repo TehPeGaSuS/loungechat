@@ -12,7 +12,7 @@ import { pluginList } from "./plugins.jsx";
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
 import { remoteUploads, myUploads, allUploads } from "./uploadhosts.jsx";
 import { onPurge, purging, purgeMsg } from "./purge.jsx";
-import { exportInfo } from "./export.jsx";
+import { onExport } from "./export.jsx";
 import { t } from "./i18n.js";
 
 // All mutable client state lives in plain objects; `tick` is bumped after
@@ -449,7 +449,7 @@ function handle(ev) {
 			allUploads.value = ev.adminUploads || [];
 			break;
 		case "export":
-			exportInfo.value = ev.export;
+			onExport(ev.export);
 			break;
 		case "purge":
 			onPurge(ev.purge);
@@ -610,8 +610,14 @@ function notify(buf, msg) {
 	// below, which reads like a network name.
 	const { net } = findBuffer(buf.id);
 	if (net) title += ` (${net.name})`;
-	const n = new Notification(title, { body: stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), tag: `lc-${buf.id}`, silent: true }); // only our own sound, if it's on
-	n.onclick = () => { window.focus(); setActive(buf.id); n.close(); };
+	popup(title, stripIRC(msg.text).replace(/[\x00-\x1f]/g, ""), `lc-${buf.id}`, () => setActive(buf.id));
+}
+
+// popup shows a browser notification, if they're on.
+export function popup(title, body, tag, onClick) {
+	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
+	const n = new Notification(title, { body, tag, silent: true }); // only our own sound, if it's on
+	n.onclick = () => { window.focus(); onClick(); n.close(); };
 	const secs = Number(settings.value.notificationTimeout ?? 10);
 	if (secs > 0) setTimeout(() => n.close(), secs * 1000);
 }

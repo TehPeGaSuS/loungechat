@@ -41,6 +41,7 @@ var exportMinFree uint64 = 256 << 20
 type ExportInfo struct {
 	Files  []ExportFile `json:"files"`
 	Failed bool         `json:"failed,omitempty"` // one couldn't be made just now
+	Done   string       `json:"done,omitempty"`   // ID of the one that just got ready
 }
 
 type ExportFile struct {
@@ -131,12 +132,12 @@ func (u *UserState) Exports() []ExportFile {
 }
 
 // SendExports tells the user's browsers about their ZIPs.
-func (u *UserState) SendExports() { u.sendExports(false) }
+func (u *UserState) SendExports() { u.sendExports(false, "") }
 
-func (u *UserState) sendExports(failed bool) {
+func (u *UserState) sendExports(failed bool, done string) {
 	u.m.exportSend.Lock() // an older list must not arrive after a newer one
 	defer u.m.exportSend.Unlock()
-	u.broadcast(Event{Type: "export", Export: &ExportInfo{Files: u.Exports(), Failed: failed}})
+	u.broadcast(Event{Type: "export", Export: &ExportInfo{Files: u.Exports(), Failed: failed, Done: done}})
 }
 
 // PrepareExport starts building a ZIP of one of the user's networks (0 = of
@@ -203,7 +204,13 @@ func (u *UserState) PrepareExport(net int64, tz string) error {
 			}
 			log.Printf("export: %s: %v", usr.Username, err)
 		}
-		u.sendExports(err != nil)
+		if err != nil {
+			u.sendExports(true, "")
+			return
+		}
+		u.sendExports(false, exportID(k.net, job.start))
+		// for when no LoungeChat is open or focused; the service worker has the title in the user's language
+		u.queuePush(pushPayload{Title: "Your logs are ready to download", Body: u.exportNetName(net) + "-" + job.stamp + ".zip", Tag: "lc-logs", Logs: true})
 	}()
 	return nil
 }

@@ -129,6 +129,10 @@ folder per network and a file per channel and conversation. You can close the
 page meanwhile, or prepare several. Preparing the same choice again replaces
 its old ZIP. Dates and times are in your browser's time zone.
 
+When a ZIP is ready, LoungeChat shows it in a dialog. If you're not looking
+at LoungeChat you also get a browser notification, or a push notification
+on devices that have them on (**Settings → Notifications**).
+
 A ZIP stays there for 24 hours, or an hour after you've downloaded it, unless
 you delete it sooner. It also goes at once if you delete history it may
 contain. Only you can download it, while signed in. History that was already
