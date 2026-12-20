@@ -21,7 +21,7 @@
 	"No reason given": "Sem motivo indicado",
 	"{nick} is away": "{nick} está ausente",
 	"STS policy": "Política STS",
-	"This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.": "Esta rede pediu que as ligações sejam feitas apenas por TLS, para já até {date}. O LoungeChat cumpre esse pedido, independentemente do que estiver definido aqui.",
+	"This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here, and always checks the server's certificate, even with \"Skip server certificate verification\" on.": "Esta rede pediu que as ligações sejam feitas apenas por TLS, para já até {date}. O LoungeChat cumpre esse pedido, independentemente do que estiver definido aqui, e verifica sempre o certificado do servidor, mesmo com a opção \"Ignorar a verificação do certificado do servidor\" ativada.",
 	"Clear STS policy for this network": "Limpar a política STS desta rede",
 	"If the network still asks for it, it's set again the next time you connect.": "Se a rede continuar a pedi-la, volta a ser aplicada na próxima ligação.",
 	"The network asks for a secure connection (STS): reconnecting with TLS on port {port}…": "A rede pede uma ligação segura (STS): a ligar novamente com TLS na porta {port}…",

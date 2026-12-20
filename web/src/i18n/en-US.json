@@ -832,7 +832,7 @@
 	"This is the server buffer: join a channel or /msg someone to talk.": "This is the server buffer: join a channel or /msg someone to talk.",
 	"This network ({name})": "This network ({name})",
 	"This network asked to be reached only over TLS (STS) until {date}, so LoungeChat won't connect without it. If its TLS no longer works, clear the STS policy in the network's settings.": "This network asked to be reached only over TLS (STS) until {date}, so LoungeChat won't connect without it. If its TLS no longer works, clear the STS policy in the network's settings.",
-	"This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.": "This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.",
+	"This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here, and always checks the server's certificate, even with \"Skip server certificate verification\" on.": "This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here, and always checks the server's certificate, even with \"Skip server certificate verification\" on.",
 	"This network only accepts UTF-8: your messages are sent in it, not in the encoding chosen in the network's settings.": "This network only accepts UTF-8: your messages are sent in it, not in the encoding chosen in the network's settings.",
 	"This server (built-in)": "This server (built-in)",
 	"This server has no NS or NICKSERV command, so the services password wasn't sent. Use SASL or a client certificate instead.": "This server has no NS or NICKSERV command, so the services password wasn't sent. Use SASL or a client certificate instead.",

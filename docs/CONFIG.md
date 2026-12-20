@@ -184,6 +184,9 @@ WEBIRC block. It works, at a price: every guest has the server's IP, so
 Ops can still ban one guest by ident, see below. A `[[webirc]]` block is always
 better when you can get one.
 
+If a relayed network with `tls = false` asks for TLS (IRCv3 STS), the log says so
+once, with the port to use. Nothing is switched by itself.
+
 **Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
 block with `websocket { type text; }`), allow your site
 (`set::websocket::allowed-origins`) and, with `wss://`, have a certificate that

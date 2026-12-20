@@ -30,6 +30,7 @@ LoungeChat 0.2.3 (unreleased)
 * On an instance served over plain HTTP, LoungeChat now says why notifications, push and installing as an app are missing, instead of failing silently: a note in Settings → Notifications (with the switch turned off), a one-time notice for admins, and a warning in the server log at startup when the web UI is reachable from other machines without HTTPS.
 
 ### Changes:
+- The log says when a guest network set to `tls = false` asks for TLS (STS).
 - `/query nick` goes to the conversation it opens, as in WeeChat.
 - Joins show the person's account and real name when the network sends them: `nick [account] (real name) (user@host) joined`. Text logs too.
 - Replies and errors to what you type show up in the tab you typed it in, on networks with `labeled-response`: `/mode #channel +b`, "Cannot send to channel" and so on. Other networks work as before.

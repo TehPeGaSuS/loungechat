@@ -21,6 +21,7 @@ import (
 	"loungechat/internal/config"
 
 	"github.com/coder/websocket"
+	"gopkg.in/irc.v4"
 )
 
 // Close codes the guest page turns into a (translated) message.
@@ -159,6 +160,9 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 	sc := bufio.NewScanner(raw) // network → browser
 	sc.Buffer(make([]byte, 0, 4096), 64*1024)
 	for sc.Scan() {
+		if !n.UseTLS() {
+			m.guestSTS(n, sc.Text())
+		}
 		wctx, wc := context.WithTimeout(ctx, 30*time.Second)
 		// browsers drop the connection on a text frame that isn't UTF-8
 		err := ws.Write(wctx, websocket.MessageText, []byte(strings.ToValidUTF8(strings.TrimRight(sc.Text(), "\r"), "�")))
@@ -168,6 +172,27 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 		}
 	}
 	ws.Close(websocket.StatusNormalClosure, "")
+}
+
+// guestSTS tells the admin, once per network, that a guest network set to
+// tls = false asks for TLS (sts.go). Nothing is switched: the config decides.
+func (m *Manager) guestSTS(n *config.PublicNetwork, line string) {
+	if !strings.Contains(line, "sts=") {
+		return
+	}
+	msg, err := irc.ParseMessage(strings.TrimRight(line, "\r"))
+	if err != nil || msg.Command != "CAP" || msg.Param(1) != "LS" && msg.Param(1) != "NEW" {
+		return
+	}
+	for _, c := range strings.Fields(msg.Trailing()) {
+		if v, ok := strings.CutPrefix(c, "sts="); ok {
+			if port, _ := parseSTS(v); port > 0 {
+				if _, told := m.guestSTSTold.LoadOrStore(fmt.Sprintf("%s:%d", n.Host, n.Port), true); !told {
+					log.Printf("public network %s (%s): it asks for TLS on port %d (STS); consider tls = true and port = %d", n.Name, n.Host, port, port)
+				}
+			}
+		}
+	}
 }
 
 // guestLine checks one line from a guest's browser and returns it with its

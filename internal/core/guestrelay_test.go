@@ -2,11 +2,14 @@ package core
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -89,6 +92,26 @@ func TestGuestIdentWord(t *testing.T) {
 		if (a == "guest") != word || (a == b) != word {
 			t.Errorf("%s: %q %q", host, a, b)
 		}
+	}
+}
+
+func TestGuestSTSLog(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	m := &Manager{}
+	n := &config.PublicNetwork{Name: "Ex", Host: "irc.example.org", Port: 6667}
+	for _, l := range []string{":s NOTICE * :sts=port=1", ":s CAP * LS :batch sts=duration=5", ":s CAP * LS :batch"} {
+		m.guestSTS(n, l)
+	}
+	if out.Len() > 0 {
+		t.Errorf("logged: %s", out.String())
+	}
+	for range 3 {
+		m.guestSTS(n, ":s CAP * LS * :batch sts=port=6697,duration=5 sasl\r")
+	}
+	if s := out.String(); strings.Count(s, "\n") != 1 || !strings.Contains(s, "port = 6697") {
+		t.Errorf("want one line: %q", s)
 	}
 }
 

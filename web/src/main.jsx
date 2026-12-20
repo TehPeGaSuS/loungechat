@@ -1143,7 +1143,7 @@ function StsBox({ net }) {
 	return (
 		<div class="connect-row sts-box"><label>{t("STS policy")}</label>
 			<div class="stack">
-				<p class="hint">{t("This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here.", { date: fmtDate(net.stsUntil) })}</p>
+				<p class="hint">{t("This network asked to be reached only over TLS, until {date} for now. LoungeChat does so whatever is set here, and always checks the server's certificate, even with \"Skip server certificate verification\" on.", { date: fmtDate(net.stsUntil) })}</p>
 				<div class="inline"><button type="button" class="btn btn-small btn-plain" title={t("If the network still asks for it, it's set again the next time you connect.")} onClick={() => send({ type: "network_sts_clear", networkId: net.id })}>{t("Clear STS policy for this network")}</button></div>
 			</div>
 		</div>

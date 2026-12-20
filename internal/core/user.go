@@ -681,6 +681,7 @@ type Manager struct {
 	users               map[int64]*UserState
 	poolsP              atomic.Pointer[[]netip.Prefix] // [upstream] user_ip (swapped on reload)
 	ident               *identTable
+	guestSTSTold        sync.Map                 // guest networks guestSTS has logged
 	guestTry            atomic.Uint32            // rotates server addresses for GuestRelay
 	guestSecret         []byte                   // see guestKey
 	textlog             atomic.Pointer[textLog]  // [logs] text (nil = off; swapped on reload)
