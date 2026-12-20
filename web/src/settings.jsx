@@ -37,7 +37,7 @@ export const DEFAULTS = {
 	realnames: true, // Extended layout: real name beside the nick, IRCCloud style
 	funText: true, // "comic sans" in Comic Sans
 	chatFont: "default", // "default" | "mono": messages, user list and input
-	fontSize: 14, // px: messages, user list and input
+	fontSize: 14, // px of a message (--fs); --fk scales all other text with it
 	avatarShape: "round", // "round" | "square"
 	groupUsers: true, // user list grouped by rank, IRCCloud style
 	markdownCode: true, // `inline` and ```blocks``` shown as code, IRCCloud style
@@ -84,6 +84,7 @@ function applyLocal(s) {
 	applyTheme(s.theme);
 	document.documentElement.dataset.font = s.chatFont === "mono" ? "mono" : "default";
 	document.documentElement.style.setProperty("--fs", (Number(s.fontSize) || 14) + "px");
+	document.documentElement.style.setProperty("--fk", String((Number(s.fontSize) || 14) / 14)); // style.css: calc(13px * var(--fk, 1))
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
 	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
 	document.documentElement.dataset.layout = s.layout === "extended" ? "extended" : "compact";
@@ -254,7 +255,7 @@ function Appearance() {
 					<button key={v} class={(Number(s.fontSize) || 14) === v ? "selected" : ""} onClick={() => setSetting("fontSize", v)}>{v}</button>
 				))}
 			</div>
-			<p class="setting-desc">{t("Messages, user list and input, in pixels (14 is the default).")}</p>
+			<p class="setting-desc">{t("Changes all text: messages have this size in pixels, everything else in proportion (14 is the default).")}</p>
 			<h2>{t("User list")}</h2>
 			<Toggle k="collapseThreads" label={t("Collapse threads")} desc={t("Replies are shown only in their thread; the original message shows how many replies it has and who wrote them.")} />
 			<Toggle k="funText" label={t("Fun text effects")} desc={t("Small jokes, like “comic sans” shown in Comic Sans.")} />

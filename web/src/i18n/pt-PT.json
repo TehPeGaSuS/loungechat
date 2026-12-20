@@ -1,5 +1,6 @@
 {
 	"Netsplit": "Netsplit",
+	"Changes all text: messages have this size in pixels, everything else in proportion (14 is the default).": "Altera todo o texto: as mensagens ficam com este tamanho em píxeis e o resto muda em proporção (14 é a predefinição).",
 	"This network asks for TLS (STS), but its certificate isn't valid. To connect anyway, turn on TLS and \"Skip server certificate verification\" in the network's settings, with port {port}.": "Esta rede pede TLS (STS), mas o certificado não é válido. Para se ligar mesmo assim, ative o TLS e a opção \"Ignorar a verificação do certificado do servidor\" nas definições da rede, com a porta {port}.",
 	"Register an account…": "Registar uma conta…",
 	"Register an account on {network}": "Registar uma conta na rede {network}",
@@ -473,7 +474,6 @@
 	"Message layout": "Disposição das mensagens",
 	"Message… (/help for commands)": "Mensagem… (/help para os comandos)",
 	"Messages": "Mensagens",
-	"Messages, user list and input, in pixels (14 is the default).": "Mensagens, lista de utilizadores e caixa de texto, em píxeis (14 é a predefinição).",
 	"missing network": "falta a rede",
 	"Monospace": "Monoespaçado",
 	"Mute channel": "Silenciar canal",
