@@ -1,6 +1,9 @@
 LoungeChat 0.2.4 (unreleased)
 =============================
 
+### Changes:
+- Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.
+
 LoungeChat 0.2.3
 ================
 

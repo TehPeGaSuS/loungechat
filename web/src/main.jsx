@@ -1272,6 +1272,7 @@ function NetworkForm({ net, onClose }) {
 						const tls = e.currentTarget.form?.elements.tls, p = e.currentTarget.value;
 						if (tls && !tls.disabled) { if (p === "6697" || p === "443") tls.checked = true; else if (p === "6667") tls.checked = false; }
 					}} /></div>
+				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				<div class="connect-row"><label /><label class="tls"><input name="tls" type="checkbox" defaultChecked={defaults.tls}
 					disabled={!!wsScheme} checked={wsScheme ? wsScheme === "wss" : undefined} /> {t("Use secure connection (TLS)")}</label></div>
 				<div class="connect-row"><label /><label class="tls" title={t("For servers with a self-signed or otherwise invalid certificate. The connection is still encrypted, but anyone in the middle could impersonate the server.")}><input name="tlsInsecure" type="checkbox" defaultChecked={defaults.tlsInsecure} /> {t("Skip server certificate verification")}</label></div>
@@ -1282,7 +1283,6 @@ function NetworkForm({ net, onClose }) {
 							<p class="hint">{t("For lines that aren't UTF-8, from old clients using their local character set. UTF-8 is always read as UTF-8.")}</p>
 							<label class="tls"><input name="encodeOut" type="checkbox" defaultChecked={defaults.encodeOut} /> {t("Also send in this encoding (only for networks where everyone uses it)")}</label></div>
 					</div>
-				<div class="connect-row"><label /><p class="hint">{tx("For WebSocket, enter {a} or {b} ({c} is unencrypted), without a port: the port goes in the Port box.", { a: <code>wss://host</code>, b: <code>wss://host/path</code>, c: <code>ws://</code> })}</p></div>
 				</>}
 				{net && <StsBox net={net} />}
 				<div class="connect-row"><label>{t("Password")}</label><PassField name="serverPass" saved={net?.hasServerPass} netId={net?.id} /></div>
