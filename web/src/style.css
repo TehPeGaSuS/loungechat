@@ -757,7 +757,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 
 /* Monospace font option (Settings > Appearance) */
 html[data-font="mono"] .messages, html[data-font="mono"] .userlist .names, html[data-font="mono"] .chat-input textarea,
-html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
+html[data-font="mono"] .chat-input .input-nick { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: calc(var(--fs, 14px) - .5px); }
 
 /* ---------- Extended layout ---------- */
 /* desktop: same columns as everything else; the header and the lines sit

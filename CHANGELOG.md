@@ -9,6 +9,7 @@ LoungeChat 0.2.4 (unreleased)
 ### Fixes:
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
 - An avatar that arrived or changed while its owner was already on screen only showed after a reload, e.g. for the people in a channel you had just joined. The same for a changed real name in the Extended layout.
+- With the Monospace chat font, the font size setting only changed the messages; the user list and the message box follow it now too.
 - The "join a channel" form and the topic box took the focus back every time something changed on screen, e.g. while you typed the channel's password.
 
 LoungeChat 0.2.3
