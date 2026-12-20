@@ -259,9 +259,11 @@ function copyLines(e, msgs) {
 // lines from one person; the lines themselves sit underneath.
 // Realname: the sender's real name beside the nick (Extended layout only,
 // as IRCCloud does), plain text, skipped when it only repeats the nick.
-function Realname({ nick }) {
+// name is a prop so that a change redraws it (see Line about people)
+const realnameOf = (nick) => lineNet?.realnames?.[nick?.toLowerCase()] || "";
+function Realname({ nick, name }) {
 	if (settings.value.realnames === false || !nick) return null;
-	const r = stripIRC(lineNet?.realnames?.[nick.toLowerCase()] || "").trim();
+	const r = stripIRC(name).trim();
 	if (!r || r.toLowerCase() === nick.toLowerCase()) return null;
 	return <span class="realname" title={r}>{r}</span>;
 }
@@ -280,7 +282,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
 			<div class="ext-col">
-				{!cont && !act && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} /></div>}
+				{!cont && !act && <div class="ext-head"><Avatar net={lineNet} nick={m.nick} size={18} /><Rank nick={m.nick} />{nick}<Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /><Realname nick={m.nick} name={realnameOf(m.nick)} /></div>}
 				<span class="text"><StatusTo m={m} />{act ? <><span class="ext-act"><Avatar net={lineNet} nick={m.nick} size={16} /> — <span><Rank nick={m.nick} /><span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span></span><Oper nick={m.nick} net={lineNet} /><Bot nick={m.nick} /></span> {fmt(m.text)}</> : fmt(m.text)}</span>
 				{!m.ignored && <Previews msg={m} onLoad={onPreviewLoad} />}
 				<Reactions m={m} bufferId={m.bufferId} />

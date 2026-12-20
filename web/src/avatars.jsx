@@ -11,7 +11,9 @@ import { t } from "./i18n.js";
 export const myAvatar = signal("");
 export const avatarLocked = signal(false); // an admin set it; no uploading or removing
 const failed = new Set();
-const failedTick = signal(0);
+// counts changes to net.avatars and failed: those change in place, and an
+// <Avatar> whose props stay the same only redraws for a signal it read
+const avatarTick = signal(0);
 
 // The picture to show: metadata (or our own), else the IRCCloud one; a
 // picture that failed to load gives way to the IRCCloud one.
@@ -49,7 +51,7 @@ export function avatarSrc(url) {
 export function Avatar({ net, nick, size = 20 }) {
 	if (!settings.value.avatars) return null;
 	nick ||= "?"; // lines without a sender
-	failedTick.value; // subscribe: re-render when a picture fails
+	avatarTick.value; // subscribe: re-render when a picture arrives, changes or fails
 	const src = avatarURL(net, nick);
 	const style = { width: size + "px", height: size + "px" };
 	if (src) {
@@ -59,8 +61,8 @@ export function Avatar({ net, nick, size = 20 }) {
 		return <img class="avatar" src={src} alt="" loading="lazy" style={style} referrerpolicy="no-referrer"
 			onError={() => { // a hiccup (proxy timeout, host briefly down) isn't for ever: try again later
 				if (failed.has(raw)) return;
-				failed.add(raw); failedTick.value++;
-				setTimeout(() => { failed.delete(raw); failedTick.value++; }, 60000);
+				failed.add(raw); avatarTick.value++;
+				setTimeout(() => { failed.delete(raw); avatarTick.value++; }, 60000);
 			}} />;
 	}
 	return <span class="avatar initial" style={{ ...style, background: avatarColour(nick), fontSize: Math.round(size * 0.55) + "px" }}>{initial(nick)}</span>;
@@ -79,6 +81,7 @@ export function applyAvatarEvent(ev) {
 	net.cloudAvatars ??= {};
 	if (ev.fallback) net.cloudAvatars[k] = ev.fallback;
 	else delete net.cloudAvatars[k];
+	avatarTick.value++;
 }
 
 export function AvatarSettings() {
