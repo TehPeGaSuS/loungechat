@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { send, state } from "./state.js";
 import { t, tx } from "./i18n.js";
+import { PasswordInput } from "./password.jsx";
 
 export const pluginList = signal(null);
 
@@ -89,7 +90,7 @@ function PluginCard({ p }) {
 								input = <textarea class="input" rows="3" value={v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
 								break;
 							case "password":
-								input = <input class="input" type="password" autocomplete="off" placeholder={v === "\u0000set" ? t("(saved; type to replace)") : ""} value={v === "\u0000set" ? "" : v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
+								input = <PasswordInput autocomplete="off" placeholder={v === "\u0000set" ? t("(saved; type to replace)") : ""} value={v === "\u0000set" ? "" : v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;
 								break;
 							default:
 								input = <input class="input" value={v ?? ""} onInput={(e) => set(s.key, e.currentTarget.value)} />;

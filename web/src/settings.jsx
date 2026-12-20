@@ -7,6 +7,7 @@ import { send, state, guestMode } from "./state.js";
 import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
+import { PasswordInput } from "./password.jsx";
 import { THEMES, applyTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
 import { serverCfg } from "./upload.jsx";
@@ -432,9 +433,9 @@ function Account() {
 			<AvatarSettings />
 			<h2>{t("Change password")}</h2>
 			<form class="password-form" onSubmit={submit}>
-				<input class="input" name="old" type="password" placeholder={t("Enter current password")} autocomplete="current-password" required />
-				<input class="input" name="new" type="password" placeholder={t("Enter desired new password")} autocomplete="new-password" minLength="8" required />
-				<input class="input" name="verify" type="password" placeholder={t("Repeat new password")} autocomplete="new-password" minLength="8" required />
+				<PasswordInput name="old" placeholder={t("Enter current password")} autocomplete="current-password" required />
+				<PasswordInput name="new" placeholder={t("Enter desired new password")} autocomplete="new-password" minLength="8" required />
+				<PasswordInput name="verify" placeholder={t("Repeat new password")} autocomplete="new-password" minLength="8" required />
 				{accountMsg.value && <p class={accountMsg.value.error ? "err" : "ok"}>{accountMsg.value.error || accountMsg.value.ok}</p>}
 				<div><button class="btn">{t("Change password")}</button></div>
 			</form>

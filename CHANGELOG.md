@@ -4,9 +4,11 @@ LoungeChat 0.2.4 (unreleased)
 ### Changes:
 - Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.
 - When a network asks for TLS (STS) but its certificate isn't valid, the server tab says how to connect anyway.
+- Every password box has an eye inside it to show or hide what's typed, and long passwords slide sideways (caret, swipe or mouse wheel).
 
 ### Fixes:
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
+- The "join a channel" form and the topic box took the focus back every time something changed on screen, e.g. while you typed the channel's password.
 
 LoungeChat 0.2.3
 ================

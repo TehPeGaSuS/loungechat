@@ -7,6 +7,7 @@ import { send, state } from "./state.js";
 import { settings, setSetting } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { confirmDialog } from "./contextmenu.jsx";
+import { PasswordInput } from "./password.jsx";
 import { t, tn, getLanguage, fmtDate, fmtDateTime } from "./i18n.js";
 
 export const remoteUploads = signal(null);
@@ -60,7 +61,7 @@ export function UploadSettings() {
 				<label class="setting-text">
 					<strong>{t("Download password")}</strong>
 					<small>{t("People need it to open your files (empty = none).")}</small>
-					<input class="input" type="password" autocomplete="new-password" value={opts.password || ""} onInput={(e) => setOpt("password", e.target.value)} />
+					<PasswordInput autocomplete="new-password" value={opts.password || ""} onInput={(e) => setOpt("password", e.target.value)} />
 				</label>
 			)}
 			{p?.fields.includes("one_time") && (

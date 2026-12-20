@@ -146,9 +146,15 @@ a { color: var(--accent); }
 .btn-small { padding: 5px 12px; font-size: 13px; }
 .btn-plain { background: transparent; color: var(--fg); border: 1px solid var(--input-border); }
 .pass-field { display: flex; align-items: center; gap: 6px; }
-.pass-field .input { flex: 1; min-width: 0; }
-.pass-field .btn-icon { background: none; border: 0; padding: 4px; color: var(--muted); cursor: pointer; display: inline-flex; }
-.pass-field .btn-icon:hover { color: var(--fg); }
+/* a password box with the eye inside it; its text slides under the eye */
+.pass-box { position: relative; display: flex; align-items: center; min-width: 0; }
+.pass-box > input { flex: 1; width: 100%; min-width: 0; }
+span.pass-box > input { padding-right: 36px; }
+.pass-box > input::-ms-reveal { display: none; } /* Edge has an eye of its own */
+.pass-eye { position: absolute; right: 2px; top: 0; bottom: 0; width: 32px; display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius); }
+.pass-eye:hover { color: var(--fg); }
+.pass-eye:disabled { opacity: .45; cursor: default; }
+.pass-field .pass-box, .connect-row > .pass-field { flex: 1; min-width: 0; }
 .pass-field .btn-small { white-space: nowrap; }
 .input {
 	background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius);
@@ -247,6 +253,8 @@ body.menu-open #sidebar { display: flex; }
 .join-form { padding: 4px 18px 10px; display: flex; flex-direction: column; gap: 6px; }
 .join-form input { width: 100%; border-radius: var(--radius); padding: 6px 10px; font-size: 14px; border: 1px solid transparent; background: var(--sidebar-input-bg); color: var(--sidebar-strong); outline: none; }
 .join-form input:focus { border-color: color-mix(in srgb, var(--sidebar-strong) 35%, transparent); }
+.join-form .pass-eye { color: var(--sidebar-fg); }
+.join-form .pass-eye:hover { color: var(--sidebar-strong); }
 .join-form .btn { align-self: flex-end; }
 
 #footer { display: flex; justify-content: center; gap: 4px; padding: 6px; border-top: 1px solid color-mix(in srgb, var(--sidebar-strong) 8%, transparent); }
@@ -431,7 +439,8 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .setting-toggle span, .setting-text { display: flex; flex-direction: column; gap: 2px; }
 .setting-toggle small, .setting-text small { color: var(--muted); font-size: 13px; }
 .setting-text { padding: 8px 0; }
-.setting-text .input { margin-top: 6px; }
+.setting-text .input, .setting-text .pass-box { margin-top: 6px; }
+.setting-text .pass-box .input { margin-top: 0; }
 .setting-text textarea.input { font: 13px/1.45 ui-monospace, monospace; resize: vertical; }
 .setting-row { padding: 0 0 6px 28px; }
 .setting-row:has(> .segmented) { display: flex; align-items: center; gap: 12px; }
@@ -572,6 +581,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .btn.danger { color: var(--danger); }
 .admin-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .addr-field { display: flex; gap: 6px; align-items: center; }
+.addr-field .pass-box { flex: 1; max-width: 340px; }
 .addr-field .input { flex: 1; min-width: 0; max-width: 340px; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; }
 .admin-nets { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .admin-nets th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
@@ -581,7 +591,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .admin-nets .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
 .admin-nets .dot.on { background: var(--accent); }
 .admin-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.admin-add .input { width: 180px; }
+.admin-add .input, .admin-add .pass-box { width: 180px; }
 .check { display: inline-flex; gap: 6px; align-items: center; }
 @media (max-width: 768px) { .admin-nets thead { display: none; } .admin-nets tr { display: flex; flex-direction: column; } .admin-nets td { border: 0; padding: 3px 0; } }
 
@@ -672,7 +682,6 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .register-dialog { outline: none; max-height: 90vh; overflow-y: auto; }
 .register-dialog label { display: grid; gap: 4px; margin: 0 0 12px; font-weight: 600; font-size: 14px; }
 .register-dialog label .input { width: 100%; font-weight: 400; }
-.register-dialog label .pass-field .input { flex: 1; min-width: 0; }
 .register-dialog .hint { margin: -6px 0 12px; }
 .register-dialog .err { margin: 0 0 12px; color: var(--danger); }
 .modal > .export-dialog { outline: none; max-height: 85vh; overflow-y: auto; }

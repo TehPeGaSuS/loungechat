@@ -2,6 +2,7 @@ import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode, moveNetwork } from "./state.js";
 import { Icon } from "./icons.jsx";
+import { PasswordInput } from "./password.jsx";
 import { t } from "./i18n.js";
 import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmenu.jsx";
 import { rawOpen, RawItem } from "./rawlog.jsx";
@@ -76,6 +77,9 @@ function Item({ net, buf, active, onPick, filtering }) {
 	);
 }
 
+// not an inline ref: that one runs again on every redraw and would steal the focus back
+const focusSoon = (el) => el && setTimeout(() => el.focus());
+
 function JoinChannel({ net }) {
 	const close = () => (ui.value = { ...ui.value, joinFor: null });
 	const serverBuf = net.buffers.find((b) => b.kind === "server");
@@ -91,8 +95,8 @@ function JoinChannel({ net }) {
 	return (
 		<form class="join-form" autocomplete="off" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && close()}>
 			<input name="channel" placeholder={t("Channel")} pattern="[^\s]+" maxLength="200" required autofocus
-				ref={(el) => el && setTimeout(() => el.focus())} title={t("The channel name may not contain spaces")} />
-			<input name="key" type="password" placeholder={t("Password (optional)")} pattern="[^\s]+" maxLength="200" autocomplete="new-password" />
+				ref={focusSoon} title={t("The channel name may not contain spaces")} />
+			<PasswordInput class="" name="key" placeholder={t("Password (optional)")} pattern="[^\s]+" maxLength="200" autocomplete="new-password" />
 			<button class="btn btn-small">{t("Join")}</button>
 		</form>
 	);

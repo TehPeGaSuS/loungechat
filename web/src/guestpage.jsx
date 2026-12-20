@@ -7,6 +7,7 @@ import { ThemePicker } from "./theme.jsx";
 import { setSetting } from "./settings.jsx";
 import { startGuest } from "./guest.js";
 import { t, tn } from "./i18n.js";
+import { PasswordInput } from "./password.jsx";
 
 const randomNick = (pat, seed) => {
 	let x = Math.floor(seed * 1e9);
@@ -53,7 +54,7 @@ export function GuestStart() {
 			<label class="check"><input type="checkbox" checked={account} onChange={(e) => { setAccount(e.target.checked); if (e.target.checked) setTimeout(() => document.querySelector('.login [name="saslPass"]')?.focus()); }} /> {t("I have an account")}</label>
 			{account && <>
 				<input class="input" name="saslUser" placeholder={t("Account ({nick})", { nick: nickNow.trim() || t("your nick") })} title={t("Leave empty to use your nick")} autocomplete="username" />
-				<input class="input" name="saslPass" type="password" placeholder={t("Password")} autocomplete="current-password" required />
+				<PasswordInput name="saslPass" placeholder={t("Password")} autocomplete="current-password" required />
 			</>}
 			<button class="btn">{net ? t("Connect to {network}", { network: net.name }) : t("Connect")}</button>
 			<p class="login-text">{net?.relay ? t("You'll chat on {network} through this server.", { network: net.name }) : t("You'll chat on {network} directly from your browser.", { network: net?.name || t("the network") })} {pc.uploads ? tn(pc.uploadHours, "Nothing is saved on this server, and files you send are removed after {n} hour.", "Nothing is saved on this server, and files you send are removed after {n} hours.") : t("Nothing is saved on this server.")}</p>

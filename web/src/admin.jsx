@@ -7,6 +7,7 @@ import { send, state } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
 import { avatarSrc } from "./avatars.jsx";
 import { t } from "./i18n.js";
+import { PasswordInput } from "./password.jsx";
 
 export const adminInfo = signal(null);
 
@@ -28,7 +29,7 @@ function PasswordReset({ user, onDone }) {
 	const [pw, setPw] = useState("");
 	return (
 		<form class="addr-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_set_password", userId: user.id, password: pw }); onDone(); }}>
-			<input class="input" type="password" autocomplete="new-password" placeholder={t("New password for {user}", { user: user.username })} value={pw}
+			<PasswordInput autocomplete="new-password" placeholder={t("New password for {user}", { user: user.username })} value={pw}
 				onInput={(e) => setPw(e.currentTarget.value)} autofocus />
 			<button class="btn btn-small" disabled={pw.length < 8}>{t("Set")}</button>
 			<button type="button" class="btn btn-small btn-plain" onClick={onDone}>{t("Cancel")}</button>
@@ -112,7 +113,7 @@ function AddUser() {
 			setOpen(false);
 		}}>
 			<input class="input" name="username" placeholder={t("Username")} required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,31}" autocomplete="off" autofocus />
-			<input class="input" name="password" type="password" placeholder={t("Password (min. 6)")} minLength={6} required autocomplete="new-password" />
+			<PasswordInput name="password" placeholder={t("Password (min. 6)")} minLength={6} required autocomplete="new-password" />
 			<label class="check"><input type="checkbox" name="admin" /> {t("Admin")}</label>
 			<button class="btn">{t("Create")}</button>
 			<button type="button" class="btn btn-plain" onClick={() => setOpen(false)}>{t("Cancel")}</button>

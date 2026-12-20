@@ -14,6 +14,7 @@ import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
+import { PasswordInput } from "./password.jsx";
 import { Sidebar } from "./sidebar.jsx";
 import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inlineChannelMenu, consumePendingQuery, expectJoin, expectQuery, ui } from "./contextmenu.jsx";
 import "./style.css";
@@ -49,7 +50,7 @@ function Login() {
 		<div class="login-page"><form class="login" onSubmit={submit}>
 			<Logo tag="h1" class="login-logo" />
 			<input class="input" name="username" placeholder={t("Username")} autocomplete="username" required autofocus />
-			<input class="input" name="password" type="password" placeholder={t("Password")} autocomplete="current-password" required />
+			<PasswordInput name="password" placeholder={t("Password")} autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
 			<button class="btn" disabled={busy}>{t("Log in")}</button>
 			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
@@ -1182,7 +1183,6 @@ const NET_PANES = [["connection", t("Connection")], ["identity", t("Identity")],
 // password box: the eye shows what's typed or, for a saved password, fetches
 // and shows it (sent only on that click); [Clear password] removes a saved one
 function PassField({ name, saved, netId }) {
-	const [show, setShow] = useState(false);
 	const [clear, setClear] = useState(false);
 	const [wanted, setWanted] = useState(false);
 	const box = useRef();
@@ -1190,17 +1190,14 @@ function PassField({ name, saved, netId }) {
 	useEffect(() => {
 		if (wanted && secret !== undefined && box.current && !box.current.value) box.current.value = secret;
 	}, [wanted, secret]);
-	const toggle = () => {
-		if (!show && saved && !clear && !box.current.value) { const { [netId]: _, ...rest } = netSecrets.value; netSecrets.value = rest; setWanted(true); send({ type: "network_secret", networkId: netId }); }
-		setShow(!show);
+	const toggle = (show) => {
+		if (show && saved && !clear && !box.current.value) { const { [netId]: _, ...rest } = netSecrets.value; netSecrets.value = rest; setWanted(true); send({ type: "network_secret", networkId: netId }); }
 	};
 	return (
 		<div class="pass-field">
-			<input ref={box} class="input" name={name} type={show ? "text" : "password"} autocomplete="new-password" disabled={clear}
+			<PasswordInput inputRef={box} onToggle={toggle} name={name} autocomplete="new-password" disabled={clear}
 				placeholder={clear ? t("(will be removed)") : saved ? t("(unchanged)") : ""} />
 			{clear && <input type="hidden" name={name} value={"\u0000clear"} />}
-			<button type="button" class="btn-icon" title={show ? t("Hide password") : t("Show password")} aria-label={show ? t("Hide password") : t("Show password")}
-				onClick={toggle}><Icon name={show ? "eyeOff" : "eye"} /></button>
 			{saved && <button type="button" class="btn btn-small btn-plain" onClick={() => { if (!clear) box.current.value = ""; setClear(!clear); }}>{clear ? t("Keep password") : t("Clear password")}</button>}
 		</div>
 	);
@@ -1339,6 +1336,9 @@ function NetworkForm({ net, onClose }) {
 	);
 }
 
+// not an inline ref: that one runs again on every redraw and would steal the focus back
+const focusSoon = (el) => el && setTimeout(() => el.focus());
+
 function Topic({ buf }) {
 	const editing = ui.value.editTopic === buf.id;
 	const [open, setOpen] = useState(null); // buffer id whose topic is shown in full
@@ -1346,7 +1346,7 @@ function Topic({ buf }) {
 	if (editing) {
 		return (
 			<input class="topic-input" defaultValue={buf.topic || ""} placeholder={t("Set channel topic")} autofocus
-				ref={(el) => el && setTimeout(() => el.focus())}
+				ref={focusSoon}
 				onKeyDown={(e) => {
 					if (e.key === "Enter") { send({ type: "input", bufferId: buf.id, text: `/topic ${buf.name} ${e.target.value.trim() ? e.target.value : "-clear"}` }); stop(); }
 					else if (e.key === "Escape") stop();

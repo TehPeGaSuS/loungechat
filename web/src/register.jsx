@@ -3,9 +3,9 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { send, state, tick, guestMode } from "./state.js";
-import { Icon } from "./icons.jsx";
 import { formatIRC } from "./format.jsx";
 import { t } from "./i18n.js";
+import { PasswordInput } from "./password.jsx";
 
 export const regWindow = signal(null); // { net: id }
 export const regReply = signal(null); // { networkId, step: code | done | error, account, text }
@@ -23,7 +23,6 @@ function Dialog({ netId }) {
 	const [error, setError] = useState("");
 	const [done, setDone] = useState(null);
 	const [hint, setHint] = useState(""); // the network's words on where the code went
-	const [show, setShow] = useState(false);
 	const asked = useRef(false);
 	const reply = regReply.value;
 	const close = () => (regWindow.value = null);
@@ -76,8 +75,7 @@ function Dialog({ netId }) {
 						<label>{t("Account name")}<input class="input" name="account" defaultValue={net.currentNick} disabled={!r?.custom} required spellcheck={false} autocomplete="username" /></label>
 						{!r?.custom && <p class="hint">{t("On this network it's your current nick. To use another, change your nick first.")}</p>}
 						<label>{r?.email ? t("Email") : t("Email (optional)")}<input class="input" name="email" type="email" required={!!r?.email} autocomplete="email" /></label>
-						<label>{t("Password")}<span class="pass-field"><input class="input" name="password" type={show ? "text" : "password"} required minLength={r?.min || undefined} maxLength={r?.max || 300} autocomplete="new-password" />
-							<button type="button" class="btn-icon" title={show ? t("Hide password") : t("Show password")} aria-label={show ? t("Hide password") : t("Show password")} onClick={() => setShow(!show)}><Icon name={show ? "eyeOff" : "eye"} /></button></span></label>
+						<label>{t("Password")}<PasswordInput name="password" required minLength={r?.min || undefined} maxLength={r?.max || 300} autocomplete="new-password" /></label>
 					</>}
 					{error && <p class="err" role="alert">{formatIRC(error)}</p>}
 					<div class="actions">
