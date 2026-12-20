@@ -3,6 +3,7 @@ LoungeChat 0.2.4 (unreleased)
 
 ### Changes:
 - Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.
+- When a network asks for TLS (STS) but its certificate isn't valid, the server tab says how to connect anyway.
 
 LoungeChat 0.2.3
 ================

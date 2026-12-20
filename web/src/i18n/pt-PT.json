@@ -1,5 +1,6 @@
 {
 	"Netsplit": "Netsplit",
+	"This network asks for TLS (STS), but its certificate isn't valid. To connect anyway, turn on TLS and \"Skip server certificate verification\" in the network's settings, with port {port}.": "Esta rede pede TLS (STS), mas o certificado não é válido. Para se ligar mesmo assim, ative o TLS e a opção \"Ignorar a verificação do certificado do servidor\" nas definições da rede, com a porta {port}.",
 	"Register an account…": "Registar uma conta…",
 	"Register an account on {network}": "Registar uma conta na rede {network}",
 	"Account name": "Nome da conta",

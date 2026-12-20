@@ -394,10 +394,14 @@ func (n *NetConn) session(ctx context.Context) error {
 	if err != nil {
 		n.forgetIP(pref)
 		n.mu.Lock()
-		hint := enforced && cfg.STSUntil > 0 && !n.stsHinted && ctx.Err() == nil
+		policy := cfg.STSUntil > time.Now().UnixMilli()
+		var badCert *tls.CertificateVerificationError
+		hint := enforced && (policy || errors.As(err, &badCert)) && !n.stsHinted && ctx.Err() == nil
 		n.stsHinted = n.stsHinted || hint
 		n.mu.Unlock()
-		if hint {
+		if hint && !policy {
+			n.statusL("This network asks for TLS (STS), but its certificate isn't valid. To connect anyway, turn on TLS and \"Skip server certificate verification\" in the network's settings, with port {port}.", "port", strconv.Itoa(cfg.Port))
+		} else if hint {
 			n.statusL("This network asked to be reached only over TLS (STS) until {date}, so LoungeChat won't connect without it. If its TLS no longer works, clear the STS policy in the network's settings.", "date", time.UnixMilli(cfg.STSUntil).Format("2006-01-02"))
 		}
 		return err
