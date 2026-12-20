@@ -1,5 +1,5 @@
-LoungeChat 0.2.3 (unreleased)
-=============================
+LoungeChat 0.2.3
+================
 
 ### Enhancements:
 - "Register an account…" in a network's menu, on networks with IRCv3 `draft/account-registration` (e.g. Ergo): name, email and password in a window, and the code if the network sends one. The account is saved in the network's settings. Guests and attached IRC apps can register too.

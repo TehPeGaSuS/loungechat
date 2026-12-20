@@ -19,7 +19,7 @@ ZNC's modules, in one small Go binary.
 - **Plugins** in any language, as separate processes with permissions the
   admin grants, limited per user and per network.
 
-About 24k lines of Go and Preact; the browser downloads ~92 KB gzipped.
+About 28k lines of Go and Preact; the browser downloads ~100 KB gzipped.
 
 ## Quick start
 
