@@ -102,7 +102,8 @@ type pushPayload struct {
 	Body     string `json:"body"`
 	BufferID int64  `json:"bufferId"`
 	Tag      string `json:"tag"`
-	Logs     bool   `json:"logs,omitempty"` // a log ZIP is ready, see export.go
+	Logs     bool   `json:"logs,omitempty"`   // a log ZIP is ready, see export.go
+	Failed   bool   `json:"failed,omitempty"` // or couldn't be made
 }
 
 // pushClient only reaches public addresses on 443 (checked on the resolved

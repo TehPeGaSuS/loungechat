@@ -57,7 +57,7 @@ async function soundOff() {
 
 // the title of "your logs are ready" in the user's language, kept by pwa.jsx
 async function logsTitle(d) {
-	const r = d.logs && await (await caches.open(PREFS)).match("/logs-ready");
+	const r = d.logs && await (await caches.open(PREFS)).match(d.failed ? "/logs-failed" : "/logs-ready");
 	return r ? r.text() : "";
 }
 
@@ -72,7 +72,7 @@ self.addEventListener("push", (e) => {
 		renotify: true,
 		icon: "/icon-192.png",
 		badge: "/badge-96.png", // white silhouette; Android masks it
-		data: { bufferId: d.bufferId, logs: d.logs },
+		data: { bufferId: d.bufferId, logs: d.logs, failed: d.failed },
 	})));
 });
 
@@ -84,10 +84,10 @@ self.addEventListener("notificationclick", (e) => {
 		const win = wins.find((w) => new URL(w.url).origin === location.origin);
 		if (win) {
 			await win.focus();
-			if (logs) win.postMessage({ type: "open-logs" });
+			if (logs) win.postMessage({ type: "open-logs", failed: !!e.notification.data.failed });
 			else if (id) win.postMessage({ type: "open-buffer", bufferId: id });
 			return;
 		}
-		await self.clients.openWindow(logs ? "/?logs" : id ? `/?buffer=${id}` : "/");
+		await self.clients.openWindow(logs ? (e.notification.data.failed ? "/?logs=failed" : "/?logs") : id ? `/?buffer=${id}` : "/");
 	})());
 });

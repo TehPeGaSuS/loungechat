@@ -376,6 +376,12 @@ class Guest {
 				if (!ours) this.add(srv, { time: ts, type: "status", text: m.params.slice(1).join(" ") });
 				return;
 			}
+			case "305": case "306": {
+				const a = this.awayAsked, to = a && Date.now() - a.at < 30000 && this.buffers.get(fold(a.key));
+				this.awayAsked = null;
+				this.add(to || srv, { time: ts, type: to ? "status" : m.command === "306" ? "away" : "back", text: last });
+				return;
+			}
 			case "AWAY": {
 				const k = fold(from);
 				p(0) ? this.away.add(k) : this.away.delete(k);
@@ -1071,8 +1077,9 @@ class Guest {
 				return;
 			}
 			case "nick": if (a[0]) this.ask(b, "NICK " + a[0]); return;
-			case "away": this.ask(b, args ? "AWAY :" + args : "AWAY"); return;
-			case "back": this.ask(b, "AWAY"); return; // HexChat's
+			case "away": case "back":
+				this.awayAsked = { key: b.kind === "server" ? "*" : b.name, at: Date.now() };
+				this.ask(b, args && cmd === "away" ? "AWAY :" + args : "AWAY"); return; // HexChat's
 			case "ctcp": if (a[0] && a[1]) this.ask(b, `PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
 			case "quote": case "raw": if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.ask(b, args); return;
 			case "banlist":

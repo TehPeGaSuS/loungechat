@@ -105,6 +105,7 @@ type NetConn struct {
 	preAwaySent bool                 // marked away before registration, see preaway.go
 	reg         *regReq              // account being registered, see register.go
 	regShown    string               // what the browsers know of regInfo
+	awayAsked   labelReq             // /away or /back typed, its answer goes to that tab
 	utf8Only    bool                 // ISUPPORT UTF8ONLY
 	saslOK      bool                 // logged in through SASL
 	nsAlias     string               // services alias in use for IDENTIFY ("NS", then "NICKSERV")
@@ -817,7 +818,12 @@ func (n *NetConn) handle(m *irc.Message) {
 		if m.Command == "306" {
 			typ = "away"
 		}
-		n.addMsg(srv, &store.Message{Time: t, Type: typ, Text: m.Trailing()})
+		to := srv
+		if b := n.byID[n.awayAsked.buf]; b != nil && time.Since(n.awayAsked.at) < 30*time.Second {
+			to, typ = b, "status" // asked for: in view, not condensed
+		}
+		n.awayAsked = labelReq{}
+		n.addMsg(to, &store.Message{Time: t, Type: typ, Text: m.Trailing()})
 	case "ACCOUNT": // account-notify: "alice is now logged in as alice" / "alice logged out"
 		n.notePerson(from, "", m.Param(0), true)
 		acct := m.Param(0)

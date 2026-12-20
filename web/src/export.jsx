@@ -10,22 +10,35 @@ import { t, fmtDateTime } from "./i18n.js";
 
 export const exportInfo = signal(null); // { files: [{ id, name, ready, size, expires }], failed, done }
 
-export const exportWindow = signal(null); // dialog: { net: id }, 0 = of the open channel; { ready: file id } = "your logs are ready"
+export const exportWindow = signal(null); // dialog: { net: id }, 0 = of the open channel; { ready: file id } = "your logs are ready"; failed: one just couldn't be made
+
+const exportFailed = signal(false);
+// from a push notification
+export function openLogs(failed) {
+	if (failed) exportFailed.value = true;
+	exportWindow.value = { net: 0 };
+}
 
 export function onExport(x) {
 	exportInfo.value = x;
+	if (x.failed) exportFailed.value = true; // until the next try
 	const f = x.done && x.files.find((y) => y.id === x.done);
-	if (!f) return;
+	if (!f && !x.failed) return;
 	// looking at the list already: the file just appeared there
 	if (document.hasFocus() && document.querySelector(".export-files")) return;
-	if (!exportWindow.value) exportWindow.value = { ready: f.id };
-	if (!document.hasFocus()) popup(t("Your logs are ready to download"), f.name, "lc-logs", () => {});
+	if (x.failed) exportWindow.value = { net: 0, ...exportWindow.value, ready: 0, failed: true };
+	else if (!exportWindow.value) exportWindow.value = { ready: f.id };
+	if (!document.hasFocus()) popup(f ? t("Your logs are ready to download") : t("Couldn't prepare your logs. Try again later."), f?.name || "", "lc-logs", () => {});
 }
 
-const prepare = (net) => send({ type: "export_start", networkId: net, text: Intl.DateTimeFormat().resolvedOptions().timeZone || "" });
+const prepare = (net) => {
+	exportFailed.value = false;
+	if (exportWindow.value?.failed) exportWindow.value = { ...exportWindow.value, failed: false };
+	send({ type: "export_start", networkId: net, text: Intl.DateTimeFormat().resolvedOptions().timeZone || "" });
+};
 
 function ExportFiles({ only }) {
-	const { files: all = [], failed } = exportInfo.value || {};
+	const { files: all = [] } = exportInfo.value || {};
 	const files = only ? all.filter((f) => f.id === only) : all;
 	const next = Math.min(...files.filter((f) => f.ready).map((f) => f.expires));
 	useEffect(() => { send({ type: "export_info" }); }, []);
@@ -36,7 +49,7 @@ function ExportFiles({ only }) {
 	}, [next]);
 	return (
 		<div class="export-files">
-			{failed && <p class="err">{t("Couldn't prepare your logs. Try again later.")}</p>}
+			{!only && exportFailed.value && <p class="err">{t("Couldn't prepare your logs. Try again later.")}</p>}
 			{files.map((f) => (
 				<div key={f.id} class="session">
 					<div><b>{f.name}</b>
@@ -84,7 +97,7 @@ export function ExportDialog() {
 	if (!w || gone) return null;
 	const title = w.ready ? t("Your logs are ready to download") : t("Download logs");
 	// it opens by itself when they're ready: never take the focus from someone typing
-	const focus = (el) => el && !el.contains(document.activeElement) && !(w.ready && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) && el.focus();
+	const focus = (el) => el && !el.contains(document.activeElement) && !((w.ready || w.failed) && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) && el.focus();
 	const net = state.networks.find((n) => n.id === w.net) || findBuffer(activeId.value).net;
 	const close = () => (exportWindow.value = null);
 	return (

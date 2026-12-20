@@ -47,6 +47,8 @@ LoungeChat 0.2.3 (unreleased)
 * "Select text" in a message's menu is now only offered on touch screens, where a long-press opens LoungeChat's menu. On desktop, select text by dragging as usual.
 
 ### Fixes:
+- `/away` and `/back` show the network's answer in the tab where you typed them; being back was only counted in a condensed line of the server tab.
+- When your logs can't be prepared, you're told as when they're ready: a window, a browser notification or a push. The error used to vanish as soon as the window opened.
 - Getting your nick back as soon as it's free now works on networks with `MONITOR` when whoever has it isn't in a channel with you.
 - SASL passwords of about 290 characters or more work now.
 - Attached IRC apps that ask for capabilities the old way (`CAP LS` without a version) are offered `sasl` as they expect it.

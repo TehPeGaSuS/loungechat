@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { send, activeId, setActive, wsOpen } from "./state.js";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
-import { exportWindow } from "./export.jsx";
+import { openLogs } from "./export.jsx";
 import { t } from "./i18n.js";
 
 const swOK = "serviceWorker" in navigator;
@@ -15,7 +15,7 @@ export function initPWA() {
 	// a notification click asks an open window to switch buffer
 	if (swOK) navigator.serviceWorker.addEventListener("message", (e) => {
 		if (e.data?.type === "open-buffer") setActive(e.data.bufferId);
-		if (e.data?.type === "open-logs") exportWindow.value = { net: 0 };
+		if (e.data?.type === "open-logs") openLogs(e.data.failed);
 		if (e.data?.type === "plays-sound") e.ports[0]?.postMessage(!!settings.value.notification && wsOpen());
 	});
 	// "sound off" where the service worker can read it, for push with no window open
@@ -27,7 +27,8 @@ export function initPWA() {
 			caches.open("lc-prefs").then((c) => c.put("/sound", new Response(was ? "on" : "off"))).catch(() => {});
 		});
 	}
-	if (new URLSearchParams(location.search).has("logs")) { exportWindow.value = { net: 0 }; history.replaceState(null, "", "/"); }
+	const logs = new URLSearchParams(location.search).get("logs");
+	if (logs !== null) { openLogs(logs === "failed"); history.replaceState(null, "", "/"); }
 	const q = new URLSearchParams(location.search).get("buffer");
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
 	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });
@@ -38,7 +39,7 @@ export function initPWA() {
 	return () => { // call on (re)connect
 		report();
 		// this push's title comes from here, as the server doesn't know the language
-		if (swOK && window.caches) caches.open("lc-prefs").then((c) => c.put("/logs-ready", new Response(t("Your logs are ready to download")))).catch(() => {});
+		if (swOK && window.caches) caches.open("lc-prefs").then((c) => Promise.all([c.put("/logs-ready", new Response(t("Your logs are ready to download"))), c.put("/logs-failed", new Response(t("Couldn't prepare your logs. Try again later.")))])).catch(() => {});
 	};
 }
 

@@ -206,6 +206,7 @@ func (u *UserState) PrepareExport(net int64, tz string) error {
 		}
 		if err != nil {
 			u.sendExports(true, "")
+			u.queuePush(pushPayload{Title: "Couldn't prepare your logs. Try again later.", Body: u.exportNetName(net), Tag: "lc-logs", Logs: true, Failed: true})
 			return
 		}
 		u.sendExports(false, exportID(k.net, job.start))

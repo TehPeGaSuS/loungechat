@@ -409,6 +409,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		return n.ask(b, "WHOIS "+first)
 	case "away", "back":
+		n.mu.Lock()
+		n.awayAsked = labelReq{buf: b.ID, at: time.Now()}
+		n.mu.Unlock()
 		if args == "" || cmd == "back" { // /back: HexChat's
 			return n.ask(b, "AWAY")
 		}
