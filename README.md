@@ -1,4 +1,8 @@
 # LoungeChat
+> [!IMPORTANT]
+> **LoungeChat is developed with AI assistance** (Claude). Every change is reviewed and tested by a human on real networks before it is released, but if that is a deal-breaker for you, The Lounge is a great choice.
+>
+> **LoungeChat is not affiliated with or endorsed by The Lounge, IRCCloud, soju or ZNC.** Please report LoungeChat problems here, not in their channels or issue trackers.
 
 A self-hosted IRC client for the browser that is also a bouncer. Think
 TheLounge's interface, soju's always-on connections and IRCv3 support, and
