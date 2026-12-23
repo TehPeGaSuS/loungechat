@@ -1135,3 +1135,6 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 		.ignored-marker { padding-left: 22px; }
 	}
 }
+
+/* show what was typed: no ">=" → "≥" or "=>" → "⇒" (JetBrains Mono, Fira Code…) */
+html, input, textarea, select, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0, "dlig" 0; }
