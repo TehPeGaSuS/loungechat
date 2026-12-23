@@ -1,6 +1,9 @@
 LoungeChat 0.2.4 (unreleased)
 =============================
 
+### Enhancements:
+- Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
+
 ### Changes:
 - Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.
 - When a network asks for TLS (STS) but its certificate isn't valid, the server tab says how to connect anyway.
@@ -11,6 +14,7 @@ LoungeChat 0.2.4 (unreleased)
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
 - An avatar that arrived or changed while its owner was already on screen only showed after a reload, e.g. for the people in a channel you had just joined. The same for a changed real name in the Extended layout.
 - With the Monospace chat font, the font size setting only changed the messages; the user list and the message box follow it now too.
+- A plugin that crashed while a program it had started was still running was never restarted. Stopping a plugin now stops the programs it started too, and LoungeChat stops its plugins when it shuts down.
 - The "join a channel" form and the topic box took the focus back every time something changed on screen, e.g. while you typed the channel's password.
 
 LoungeChat 0.2.3

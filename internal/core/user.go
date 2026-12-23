@@ -693,7 +693,9 @@ type Manager struct {
 	lst                 listenerRun              // the IRC listener (restarted on reload)
 	live                sync.Map                 // "server\x00folded nick" → user id, for every connected network
 
-	plugins map[string]*pluginProc
+	plugMu     sync.RWMutex // guards plugins
+	plugins    map[string]*pluginProc
+	plugReload sync.Mutex // one plugin sync at a time
 }
 
 func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
@@ -806,6 +808,7 @@ func (m *Manager) Shutdown() {
 	case <-done:
 	case <-time.After(time.Until(deadline)):
 	}
+	m.StopPlugins()
 	if tl := m.textlog.Load(); tl != nil { // the "Disconnected" lines just written, too
 		tl.close(max(time.Until(deadline), time.Second))
 	}

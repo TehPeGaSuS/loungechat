@@ -3,7 +3,9 @@
 Plugins are separate programs, in any language, that talk to LoungeChat with
 **one JSON object per line** on stdin (from LoungeChat) and stdout (to it).
 stderr goes to LoungeChat's log. A crashed plugin is restarted, with a
-growing delay up to a minute.
+growing delay up to a minute. To stop a plugin (removed or changed in the
+config, or LoungeChat shutting down), LoungeChat sends `SIGTERM` to it and
+everything it started, and `SIGKILL` 3 seconds later.
 
 The admin installs a plugin and decides what it may do. Users then **Load**
 it for themselves in *Settings → Plugins*, or the admin marks it **Global**:

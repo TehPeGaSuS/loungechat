@@ -18,10 +18,12 @@ config kept. The log lists what changed: `reload: applied listener, public`.
   clients stay), `[public]` and `[private]` (guest mode on/off, networks,
   limits), `[uploads]` limits and TTL, `[retention]`, `[logs]`, `[branding]`,
   `[history]`, `[previews]`, `[slap]`, `[networks]`, `[default_network]`,
-  `[[webirc]]`, `[upstream]` (from the next connection).
+  `[[webirc]]`, `[upstream]` (from the next connection), `[[plugin]]`
+  (added plugins start, removed ones stop, changed ones restart, the others
+  keep running; users' settings and stored data stay).
 - Restart needed (the log says so): `listen`, `[database]`,
-  `secure_cookies`, `trust_proxy`, `[identd]`, `[[plugin]]`, and turning
-  uploads on/off or moving `uploads.dir`.
+  `secure_cookies`, `trust_proxy`, `[identd]`, and turning uploads on/off
+  or moving `uploads.dir`.
 
 What admins change in the web interface (users, admin rights, outgoing
 addresses, Global plugins) never needs either.

@@ -233,6 +233,11 @@ command = ["python3", "/opt/loungechat/plugins/dice.py"]
 scopes = ["commands", "send", "print", "events", "storage", "http"]
 ```
 
+Adding, removing or changing a `[[plugin]]` block takes effect on a reload
+(`systemctl reload loungechat`), without dropping anyone's IRC connections.
+Users' settings and stored data stay, also if a plugin is removed and added
+back later.
+
 In **Settings → Plugins** admins switch each plugin between **Global** (on
 for everyone, users can't unload it) and **Per user** (each user loads it).
 Users can limit any plugin, Global ones included, to some of their

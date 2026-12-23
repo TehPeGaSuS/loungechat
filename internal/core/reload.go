@@ -15,11 +15,13 @@ import (
 
 // Sections of config.toml that a reload (SIGHUP) applies while running.
 // Everything else (listen, database, secure_cookies, trust_proxy, identd,
-// plugins, uploads enabled/dir) only changes on a restart.
+// uploads enabled/dir) only changes on a restart. Plugins are applied by
+// syncPlugins: added ones start, removed ones stop, changed ones restart.
 var liveSections = map[string]bool{
 	"History": true, "Retention": true, "Logs": true, "Branding": true, "Uploads": true,
 	"Previews": true, "Slap": true, "WebIRC": true, "Upstream": true, "Listener": true,
 	"Networks": true, "Public": true, "Private": true, "DefaultNetwork": true,
+	"Plugins": true,
 }
 
 const textLogDrain = 5 * time.Second
@@ -84,6 +86,7 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 		}
 		applied = append(applied, key)
 	}
+	pluginsChanged := !reflect.DeepEqual(old.Plugins, nc.Plugins)
 	logsChanged := old.Logs != nc.Logs
 	listenerChanged := !reflect.DeepEqual(old.Listener, nc.Listener)
 	privateOff := old.Private.Enabled && !nc.Private.Enabled
@@ -110,6 +113,17 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 	}
 	if listenerChanged {
 		m.StartListener()
+	}
+	if pluginsChanged {
+		added, removed, restarted := m.syncPlugins()
+		for _, l := range []struct {
+			what  string
+			names []string
+		}{{"started", added}, {"stopped", removed}, {"restarted", restarted}} {
+			if len(l.names) > 0 {
+				log.Printf("reload: plugins %s: %s", l.what, strings.Join(l.names, ", "))
+			}
+		}
 	}
 	if privateOff {
 		m.stopUsers()

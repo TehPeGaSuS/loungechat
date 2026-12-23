@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"loungechat/internal/i18n"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -75,30 +77,171 @@ type pluginProc struct {
 	slowTil time.Time // filter_in skipped until then after a timeout
 	global  bool      // config's global, overridden by the admin in the web UI
 	pending map[string]chan map[string]json.RawMessage
-	seq     atomic.Int64
-	dropped atomic.Int64
+	proc    *os.Process   // the running process, nil between runs
+	out     io.Closer     // its stdout
+	stop    chan struct{} // closed by shutdown: don't restart
+	exited  chan struct{} // closed when supervise returns
+
+	stopOnce sync.Once
+	seq      atomic.Int64
+	dropped  atomic.Int64
 }
 
 // ---------- process management ----------
 
-func (m *Manager) startPlugins() {
-	m.plugins = map[string]*pluginProc{}
+func (m *Manager) startPlugins() { m.syncPlugins() }
+
+// plugin returns a running (or starting) plugin by name, or nil.
+func (m *Manager) plugin(name string) *pluginProc {
+	m.plugMu.RLock()
+	defer m.plugMu.RUnlock()
+	return m.plugins[name]
+}
+
+// syncPlugins makes the running plugins match the config: new ones start,
+// removed ones stop, and changed ones restart. Unchanged plugins keep
+// running untouched. Users' opt-in, settings and storage are in the
+// database under the plugin's name, so they're there again after a restart.
+func (m *Manager) syncPlugins() (added, removed, restarted []string) {
+	m.plugReload.Lock()
+	defer m.plugReload.Unlock()
 	globals, _ := m.store.PluginGlobals(context.Background())
+	want := map[string]config.Plugin{}
 	for _, c := range m.cfg.Now().Plugins {
 		if !pluginNameRe.MatchString(c.Name) || len(c.Command) == 0 {
 			log.Printf("plugin %q: needs a name (a-z, 0-9, _ -) and a command; skipped", c.Name)
 			continue
 		}
-		if m.plugins[c.Name] != nil {
+		if _, dup := want[c.Name]; dup {
 			log.Printf("plugin %q: duplicate name; skipped", c.Name)
 			continue
 		}
-		p := &pluginProc{m: m, cfg: c, global: c.Global, pending: map[string]chan map[string]json.RawMessage{}}
+		want[c.Name] = c
+	}
+	m.plugMu.Lock()
+	old := m.plugins
+	next := make(map[string]*pluginProc, len(want))
+	var stop, start []*pluginProc
+	for name, c := range want {
+		if p := old[name]; p != nil {
+			if reflect.DeepEqual(p.cfg, c) {
+				next[name] = p
+				continue
+			}
+			stop = append(stop, p)
+			restarted = append(restarted, name)
+		} else {
+			added = append(added, name)
+		}
+		p := newPluginProc(m, c)
 		if g, ok := globals[c.Name]; ok {
 			p.global = g
 		}
-		m.plugins[c.Name] = p
+		next[name] = p
+		start = append(start, p)
+	}
+	for name, p := range old {
+		if _, ok := want[name]; !ok {
+			stop = append(stop, p)
+			removed = append(removed, name)
+		}
+	}
+	m.plugins = next
+	m.plugMu.Unlock()
+	stopAll(stop) // the old copy is gone before the new one starts
+	for _, p := range start {
 		go p.supervise()
+	}
+	sort.Strings(added)
+	sort.Strings(removed)
+	sort.Strings(restarted)
+	if old != nil && len(added)+len(removed)+len(restarted) > 0 {
+		m.refreshPluginLists()
+	}
+	return added, removed, restarted
+}
+
+// StopPlugins stops every plugin (shutdown).
+func (m *Manager) StopPlugins() {
+	m.plugReload.Lock()
+	defer m.plugReload.Unlock()
+	m.plugMu.Lock()
+	var all []*pluginProc
+	for _, p := range m.plugins {
+		all = append(all, p)
+	}
+	m.plugins = map[string]*pluginProc{}
+	m.plugMu.Unlock()
+	stopAll(all)
+}
+
+func stopAll(ps []*pluginProc) {
+	var wg sync.WaitGroup
+	for _, p := range ps {
+		wg.Add(1)
+		go func() { defer wg.Done(); p.shutdown(3 * time.Second) }()
+	}
+	wg.Wait()
+}
+
+// refreshPluginLists sends every user a fresh plugin list (open Settings
+// panes and the command list follow).
+func (m *Manager) refreshPluginLists() {
+	m.mu.Lock()
+	users := make([]*UserState, 0, len(m.users))
+	for _, u := range m.users {
+		users = append(users, u)
+	}
+	m.mu.Unlock()
+	for _, u := range users {
+		if ev := u.PluginList(); ev != nil {
+			u.broadcast(*ev)
+		}
+	}
+}
+
+func newPluginProc(m *Manager, c config.Plugin) *pluginProc {
+	return &pluginProc{m: m, cfg: c, global: c.Global, pending: map[string]chan map[string]json.RawMessage{},
+		stop: make(chan struct{}), exited: make(chan struct{})}
+}
+
+func (p *pluginProc) stopped() bool {
+	select {
+	case <-p.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// shutdown stops the plugin for good: SIGTERM to its process group, then
+// SIGKILL after grace, and waits for supervise to end.
+func (p *pluginProc) shutdown(grace time.Duration) {
+	p.stopOnce.Do(func() { close(p.stop) })
+	p.mu.Lock()
+	proc := p.proc
+	p.mu.Unlock()
+	if proc != nil {
+		signalGroup(proc, false)
+	}
+	select {
+	case <-p.exited:
+		return
+	case <-time.After(grace):
+	}
+	p.mu.Lock()
+	proc, out := p.proc, p.out
+	p.mu.Unlock()
+	if proc != nil {
+		signalGroup(proc, true)
+	}
+	if out != nil {
+		out.Close() // a child that left the group can't keep us reading
+	}
+	select {
+	case <-p.exited:
+	case <-time.After(grace):
+		p.logf("didn't stop in time")
 	}
 }
 
@@ -107,22 +250,32 @@ func (p *pluginProc) logf(format string, a ...any) {
 }
 
 func (p *pluginProc) supervise() {
+	defer close(p.exited)
 	backoff := time.Second
-	for {
+	for !p.stopped() {
 		start := time.Now()
 		err := p.run()
 		p.mu.Lock()
-		p.running = false
+		p.running, p.proc, p.out = false, nil, nil
 		for id, ch := range p.pending {
 			close(ch)
 			delete(p.pending, id)
 		}
 		p.mu.Unlock()
+		if p.stopped() {
+			p.logf("stopped")
+			return
+		}
 		if time.Since(start) > time.Minute {
 			backoff = time.Second
 		}
 		p.logf("exited (%v); restarting in %s", err, backoff)
-		time.Sleep(backoff)
+		select {
+		case <-time.After(backoff):
+		case <-p.stop:
+			p.logf("stopped")
+			return
+		}
 		backoff = min(backoff*2, time.Minute)
 	}
 }
@@ -147,15 +300,24 @@ func (p *pluginProc) run() error {
 	if err != nil {
 		return err
 	}
+	setProcGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	in := make(chan []byte, 4096)
 	p.mu.Lock()
+	p.proc, p.out = cmd.Process, stdout
 	p.in, p.running = in, true
 	p.granted = map[string]bool{}
 	p.reg = pluginReg{}
 	p.mu.Unlock()
+	if p.stopped() { // shutdown came while starting
+		signalGroup(cmd.Process, true)
+	}
+	// Wait closes stdout when the plugin exits, so a child it left behind
+	// holding stdout open doesn't keep us reading (and it gets killed below)
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
 	done := make(chan struct{})
 	go func() { // writer
 		w := bufio.NewWriter(stdin)
@@ -165,7 +327,7 @@ func (p *pluginProc) run() error {
 				w.Write(b)
 				w.WriteByte('\n')
 				if len(in) == 0 && w.Flush() != nil {
-					cmd.Process.Kill()
+					signalGroup(cmd.Process, true)
 					return
 				}
 			case <-done:
@@ -186,8 +348,8 @@ func (p *pluginProc) run() error {
 		line, err := readLimited(r, 1<<20)
 		if err != nil {
 			close(done)
-			cmd.Process.Kill()
-			cmd.Wait()
+			signalGroup(cmd.Process, true)
+			<-waited
 			return err
 		}
 		p.dispatch(line)
@@ -296,7 +458,7 @@ func (u *UserState) pluginState(name string) (bool, map[string]any) {
 	}
 	row, touched := u.pluginRows[name]
 	u.mu.Unlock()
-	p := u.m.plugins[name]
+	p := u.m.plugin(name)
 	if p == nil {
 		return false, nil
 	}
@@ -367,13 +529,10 @@ func (u *UserState) activePluginsOn(n *NetConn, scope string) []*pluginProc {
 }
 
 func (u *UserState) activePlugins(scope string) []*pluginProc {
-	if len(u.m.plugins) == 0 {
-		return nil
-	}
 	var out []*pluginProc
 	for _, name := range u.m.pluginNames() {
-		p := u.m.plugins[name]
-		if !p.has(scope) {
+		p := u.m.plugin(name)
+		if p == nil || !p.has(scope) {
 			continue
 		}
 		if on, _ := u.pluginState(name); on {
@@ -384,6 +543,8 @@ func (u *UserState) activePlugins(scope string) []*pluginProc {
 }
 
 func (m *Manager) pluginNames() []string {
+	m.plugMu.RLock()
+	defer m.plugMu.RUnlock()
 	names := make([]string, 0, len(m.plugins))
 	for n := range m.plugins {
 		names = append(names, n)
@@ -878,7 +1039,10 @@ type PluginInfo struct {
 func (u *UserState) PluginList() *Event {
 	out := []PluginInfo{}
 	for _, name := range u.m.pluginNames() {
-		p := u.m.plugins[name]
+		p := u.m.plugin(name)
+		if p == nil { // removed meanwhile
+			continue
+		}
 		on, vals := u.pluginState(name)
 		p.mu.Lock()
 		info := PluginInfo{Name: name, Description: p.reg.Description, Version: p.reg.Version, Running: p.running,
@@ -908,7 +1072,7 @@ func (u *UserState) PluginList() *Event {
 
 // SetPlugin stores a user's opt-in and settings and tells the plugin.
 func (u *UserState) SetPlugin(name string, enabled bool, settings map[string]any, networks []int64) error {
-	p := u.m.plugins[name]
+	p := u.m.plugin(name)
 	if p == nil {
 		return errors.New(i18n.T("no such plugin"))
 	}
@@ -988,7 +1152,7 @@ type PluginHTTPResponse struct {
 
 // PluginHTTP forwards a request to a plugin's pages. u may be nil (public).
 func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query string, body []byte) (*PluginHTTPResponse, error) {
-	p := m.plugins[name]
+	p := m.plugin(name)
 	if p == nil || !p.has("http") {
 		return nil, errors.New(i18n.T("not found"))
 	}
@@ -1026,7 +1190,7 @@ func (m *Manager) PluginHTTP(name string, u *UserState, method, path, query stri
 // SetPluginGlobal switches a plugin between Global (on for everyone) and
 // per user. Admin only; checked by the caller.
 func (m *Manager) SetPluginGlobal(name string, global bool) error {
-	p := m.plugins[name]
+	p := m.plugin(name)
 	if p == nil {
 		return errors.New(i18n.T("no such plugin"))
 	}
