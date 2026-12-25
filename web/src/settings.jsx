@@ -397,8 +397,8 @@ function General() {
 			<Toggle k="autoAway" label={t("Set me away when I'm not connected")} desc={t("Marks you away on every network while no browser or IRC client is attached, and back when one connects.")} />
 			<Text k="awayMessage" label={t("Away message")} desc={t("Used while you're away (empty = “Away”)")} placeholder={t("Away")} disabled={!settings.value.autoAway} />
 			<h2>{t("Leaving")}</h2>
-			<Text k="partMessage" label={t("Part message")} desc={t("Reason shown when you leave a channel without giving one (empty = none)")} placeholder={t("No reason")} />
-			<Text k="quitMessage" label={t("Quit message")} desc={t("Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = “LoungeChat”)")} placeholder="LoungeChat" />
+			<Text k="partMessage" label={t("Part message")} desc={t("Reason shown when you leave a channel without giving one (empty = the server's default)")} placeholder={serverCfg.value.brand?.part || t("No reason")} />
+			<Text k="quitMessage" label={t("Quit message")} desc={t("Reason shown when you quit a network: /quit, /disconnect, removing it, or this server restarting (empty = the server's default)")} placeholder={serverCfg.value.brand?.quit || serverCfg.value.brand?.name || "LoungeChat"} />
 		</>
 	);
 }

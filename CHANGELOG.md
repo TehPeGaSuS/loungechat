@@ -7,12 +7,14 @@ LoungeChat 0.2.4 (unreleased)
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - A new dark theme, Teal.
 - `[branding] default_theme` sets the theme for people who haven't picked one.
+- `[branding] quit_message` and `part_message`: what others on IRC see when a user without their own message leaves. The default quit message uses `[branding] name` instead of LoungeChat.
 - Users can delete their own account in Settings → Account, with their password. `[private] delete_account = false` turns it off.
 - `[branding] login_text` can have links: `[here](https://example.com)` or just the address.
 - How many networks each user may have, like ZNC's `MaxNetworks`: `[networks] max_per_user` for everyone, and another number per user in Settings → Users. At the limit, users can't add networks but can delete one to add another. With `lock`, they can only pick from the allowed list.
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
 ### Changes:
+- With both `logo` and `name` set under `[branding]`, both are shown; the logo used to replace the name.
 - `config.example.toml` and docs/CONFIG.md are in a new order, by topic. No option changed its name; your config keeps working as it is.
 - With `[upstream] user_ip` pools, users only connect from their pool address: `strict_pools` is on by default now. With just an IPv6 pool, connections could go out over IPv4 from the server's own address. If your config has `strict_pools = false` from the example file, remove that line.
 - Settings → Users shows the address each connected network really uses, not the planned one.

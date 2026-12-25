@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"loungechat/internal/config"
 	"regexp"
 	"strings"
 	"time"
@@ -51,19 +52,34 @@ func (u *UserState) partCmd(channel, reason string) string {
 		u.mu.Unlock()
 	}
 	if reason == "" {
+		reason = oneLine(u.branding().PartMessage)
+	}
+	if reason == "" {
 		return "PART " + channel
 	}
 	return "PART " + channel + " :" + reason
 }
 
-// quitReason is the user's quit message, or else def.
+func (u *UserState) branding() config.Branding {
+	if u.m == nil || u.m.cfg == nil {
+		return config.Branding{}
+	}
+	return u.m.cfg.Now().Branding
+}
+
+// quitReason is the user's quit message, or the server's, or else def,
+// where {name} is the configured name.
 func (u *UserState) quitReason(def string) string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.rules.quitMsg != "" {
 		return u.rules.quitMsg
 	}
-	return def
+	b := u.branding()
+	if s := oneLine(b.QuitMessage); s != "" {
+		return s
+	}
+	return strings.ReplaceAll(def, "{name}", oneLine(b.DisplayName()))
 }
 
 // wordsRegexp builds a case-insensitive whole-word matcher for a

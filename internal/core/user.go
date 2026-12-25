@@ -828,7 +828,7 @@ func (m *Manager) stopUsers() {
 	m.mu.Unlock()
 	for _, u := range users {
 		for _, n := range u.netList() {
-			go n.stop(u.quitReason("LoungeChat shutting down"))
+			go n.stop(u.quitReason("{name} shutting down"))
 		}
 		u.mu.Lock()
 		for c := range u.clients {
@@ -849,7 +849,7 @@ func (m *Manager) Shutdown() {
 	for _, u := range users {
 		for _, n := range u.netList() {
 			wg.Add(1)
-			go func() { defer wg.Done(); n.stop(u.quitReason("LoungeChat shutting down")) }()
+			go func() { defer wg.Done(); n.stop(u.quitReason("{name} shutting down")) }()
 		}
 	}
 	done := make(chan struct{})

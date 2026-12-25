@@ -441,12 +441,24 @@ func Load(path string) (*Config, error) {
 // Branding replaces LoungeChat's name and pictures in the web interface.
 type Branding struct {
 	Name       string `toml:"name"`        // page title, login, sidebar, installed app
-	Logo       string `toml:"logo"`        // image file shown instead of the name (login + sidebar)
+	Logo       string `toml:"logo"`        // image file shown before the name (login + sidebar)
 	Icon       string `toml:"icon"`        // square image: favicon, app icon, notifications
 	LoginText  string `toml:"login_text"`  // short text under the login form
 	ThemeColor string `toml:"theme_color"` // browser/app bar colour, e.g. "#2b3a46"
 	// DefaultTheme is what people see until they pick a theme ("" = auto).
 	DefaultTheme string `toml:"default_theme"`
+	// What others on IRC see when a user who has no message of their own
+	// leaves a network or a channel ("" = the name; no reason).
+	QuitMessage string `toml:"quit_message"`
+	PartMessage string `toml:"part_message"`
+}
+
+// DisplayName is the configured name, or LoungeChat.
+func (b Branding) DisplayName() string {
+	if n := strings.TrimSpace(b.Name); n != "" {
+		return n
+	}
+	return "LoungeChat"
 }
 
 // Themes are the values of default_theme: the ids in web/src/theme.jsx.

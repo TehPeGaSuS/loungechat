@@ -59,12 +59,7 @@ func (f *brandFile) serve(w http.ResponseWriter, r *http.Request) {
 	w.Write(f.data)
 }
 
-func (s *Server) brandName() string {
-	if n := strings.TrimSpace(s.cfg.Now().Branding.Name); n != "" {
-		return n
-	}
-	return "LoungeChat"
-}
+func (s *Server) brandName() string { return s.cfg.Now().Branding.DisplayName() }
 
 func (s *Server) themeColour() string {
 	if colourRe.MatchString(s.cfg.Now().Branding.ThemeColor) {
@@ -94,7 +89,8 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) brandConfig() map[string]any {
-	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Now().Branding.Name) != "", "themeColor": s.themeColour(), "theme": s.cfg.Now().Branding.DefaultTheme}
+	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Now().Branding.Name) != "", "themeColor": s.themeColour(), "theme": s.cfg.Now().Branding.DefaultTheme,
+		"quit": strings.TrimSpace(s.cfg.Now().Branding.QuitMessage), "part": strings.TrimSpace(s.cfg.Now().Branding.PartMessage)}
 	if s.brandLogo != nil {
 		b["logo"] = fmt.Sprintf("/branding/logo?v=%d", len(s.brandLogo.data))
 	}

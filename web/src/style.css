@@ -767,8 +767,11 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .chat-input .color-btn:hover, .chat-input .color-btn.active { color: var(--fg); background: var(--subtle); }
 
 /* branding */
+.brand-img { display: flex; align-items: center; gap: .4em; }
+.brand-img span { min-width: 0; overflow-wrap: anywhere; }
+.login-logo.brand-img { justify-content: center; flex-wrap: wrap; }
 .brand-img img { display: block; max-height: 32px; max-width: 180px; object-fit: contain; }
-.login-logo.brand-img img { max-height: 64px; max-width: 260px; margin: 0 auto; }
+.login-logo.brand-img img { max-height: 64px; max-width: 260px; }
 .login-text { overflow-wrap: anywhere; margin: 8px 0 0; font-size: calc(13px * var(--fk, 1)); color: var(--muted); text-align: center; white-space: pre-line; }
 
 /* Monospace font option (Settings > Appearance) */

@@ -50,11 +50,13 @@ The schema is created and migrated automatically on start.
 | Key | Default | |
 |---|---|---|
 | `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
-| `logo` | `""` | Image file shown instead of the name on the login page and in the sidebar. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
+| `logo` | `""` | Image file shown before `name` on the login page and in the sidebar. If the picture already has the name in it, leave `name` out. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
 | `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
 | `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
 | `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
 | `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
+| `quit_message` | `""` | What others on IRC see when a user leaves a network: `/quit`, removing it, or this server restarting. Empty = `name` (`name` and "shutting down" on a restart). Users can set their own in Settings → General. |
+| `part_message` | `""` | The same for leaving a channel. Empty = no reason. |
 
 `login_text` can have links, which open in a new tab: `[text](https://…)`, or
 just the address. Only `http://` and `https://` work, and HTML is shown as

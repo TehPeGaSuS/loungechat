@@ -446,7 +446,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		return nil
 	case "disconnect", "quit":
 		if args == "" {
-			args = n.u.quitReason("LoungeChat")
+			args = n.u.quitReason("{name}")
 		}
 		n.setEnabled(false) // stays disconnected after a restart, until /connect
 		go n.stop(args)

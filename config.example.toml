@@ -58,7 +58,7 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 # Your own name and pictures instead of LoungeChat's (default: LoungeChat's).
 # The values below are examples.
 #name = "ACME Chat"            # page title, login, sidebar, installed app
-#logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
+#logo = "/etc/loungechat/logo.png"   # shown before the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
 #icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon, header icon
 # Under the login form. Links: [text](https://...). For several lines use
 # three quotes: """first line
@@ -67,6 +67,10 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 #theme_color = "#2b3a46"
 #default_theme = "teal"        # until people pick one: auto, lounge, lounge-dark, light, dark,
                               # teal, cloud, cloud-dawn/-ash/-dusk/-emerald/-orchid/-rust/-sand/-tropic
+# What others on IRC see when someone leaves a network or a channel (and when
+# this server restarts), unless the user set their own in Settings → General.
+#quit_message = "ACME Chat"    # (default: the name, "… shutting down" on a restart)
+#part_message = "Bye"          # (default: no reason)
 
 
 # ---------------------------------------------------------------------------

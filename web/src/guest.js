@@ -6,6 +6,10 @@ import { MultiIn, joinLines, multiChunks, multiLimits, splitLine } from "./multi
 import { Scram, canScram } from "./scram.js";
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
+import { brand } from "./brand.jsx";
+
+const partMsg = () => settings.value.partMessage?.trim() || brand().part || "";
+const quitMsg = () => settings.value.quitMessage?.trim() || brand().quit || "Leaving";
 import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
 const NET = 1;
@@ -957,7 +961,7 @@ class Guest {
 
 	close(b) {
 		if (b.kind === "server") return;
-		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name + (settings.value.partMessage?.trim() ? " :" + settings.value.partMessage.trim() : ""));
+		if (b.kind === "channel" && b.joined) this.raw("PART " + b.name + (partMsg() ? " :" + partMsg() : ""));
 		this.buffers.delete(fold(b.name));
 		this.msgs.delete(b.id);
 		this.users.delete(b.id);
@@ -1013,7 +1017,7 @@ class Guest {
 				this.ask(b, "JOIN " + args);
 				return;
 			case "part": case "leave":
-				if (here && b.kind === "channel") { const why = args || settings.value.partMessage?.trim(); this.ask(b, `PART ${here}${why ? " :" + why : ""}`); }
+				if (here && b.kind === "channel") { const why = args || partMsg(); this.ask(b, `PART ${here}${why ? " :" + why : ""}`); }
 				return;
 			case "close": this.close(b); return;
 			case "topic": {
@@ -1041,7 +1045,7 @@ class Guest {
 			case "cycle": {
 				let ch = here, why = args;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); } else if (b.kind !== "channel") return;
-				why ||= settings.value.partMessage?.trim();
+				why ||= partMsg();
 				this.ask(b, `PART ${ch}${why ? " :" + why : ""}`);
 				this.ask(b, "JOIN " + ch);
 				return;
@@ -1090,7 +1094,7 @@ class Guest {
 			case "list": this.ask(b, "LIST " + args); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
-			case "quit": case "disconnect": this.ask(b, "QUIT :" + (args || settings.value.quitMessage?.trim() || "Leaving")); return;
+			case "quit": case "disconnect": this.ask(b, "QUIT :" + (args || quitMsg())); return;
 			default:
 				this.ask(b, cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
 		}
@@ -1104,7 +1108,7 @@ export function startGuest(opts) {
 	setTransport(g);
 	auth.value = "loggedIn";
 	g.start();
-	window.addEventListener("beforeunload", () => g?.raw("QUIT :" + (settings.value.quitMessage?.trim() || "Leaving")));
+	window.addEventListener("beforeunload", () => g?.raw("QUIT :" + quitMsg()));
 }
 export const guestActive = () => !!g;
 export { getHistory, activeId };

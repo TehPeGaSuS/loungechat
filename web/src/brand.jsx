@@ -3,10 +3,11 @@ import { serverCfg } from "./upload.jsx";
 
 export const brand = () => serverCfg.value.brand || { name: "LoungeChat" };
 
-// Logo shows the configured picture, the configured name, or LoungeChat's own.
+// Logo shows the configured picture and name, or LoungeChat's own. A picture
+// without a configured name stands alone (it may have the name in it).
 export function Logo({ tag: Tag = "span", class: cls = "logo" }) {
 	const b = brand();
-	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.name} /></Tag>;
+	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.custom ? "" : b.name} />{b.custom && <span>{b.name}</span>}</Tag>;
 	// [icon] Name, as TheLounge does: the admin's icon, or LoungeChat's when none is set
 	if (b.custom) return <Tag class={cls}><img class="logo-icon" src={b.icon || "/favicon.svg"} alt="" />{b.name}</Tag>;
 	return <Tag class={cls}><img class="logo-icon" src="/favicon.svg" alt="" />Lounge<b>Chat</b></Tag>;
