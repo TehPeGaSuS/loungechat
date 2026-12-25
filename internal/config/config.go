@@ -337,6 +337,7 @@ func Load(path string) (*Config, error) {
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
 	c.Retention.KeepLines = 200
+	c.Upstream.StrictPools = true
 	c.Upstream.PingInterval = Duration{90 * time.Second}
 	c.Logs.Dir = "logs"
 	c.Private.Enabled = true
@@ -484,8 +485,8 @@ type Upstream struct {
 	// addresses. Off by default: otherwise any user could make the server
 	// talk to internal services (Redis, SMTP, cloud metadata…).
 	AllowPrivate bool `toml:"allow_private"`
-	// StrictPools: when a pool has no range for an address family, refuse
-	// that family instead of using the server's own address.
+	// StrictPools (the default): with pools, refuse an address family they
+	// don't cover instead of using the server's own address.
 	StrictPools bool `toml:"strict_pools"`
 	// PingInterval: after this long without a line from the server,
 	// LoungeChat sends PING; no answer within the same time = disconnect.

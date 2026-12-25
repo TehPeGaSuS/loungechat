@@ -96,10 +96,12 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 			for _, n := range us.netList() {
 				n.mu.Lock()
 				cfg := *n.cfg
-				conn := n.connected
+				conn, local := n.connected, n.localIP
 				n.mu.Unlock()
 				an := AdminNetwork{ID: cfg.ID, Name: cfg.Name, Host: cfg.Host, Connected: conn, BindIP: cfg.BindIP}
-				if pl, err := m.planFor(usr, cfg); err == nil {
+				if conn && local != "" { // the real one, not the plan
+					an.Effective = local
+				} else if pl, err := m.planFor(usr, cfg); err == nil {
 					an.Effective = pl.desc
 				} else {
 					an.Effective = "error: " + err.Error()

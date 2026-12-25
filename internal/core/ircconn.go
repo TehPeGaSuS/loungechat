@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"loungechat/internal/i18n"
+	"net"
 	"regexp"
 	"slices"
 	"strconv"
@@ -119,6 +120,7 @@ type NetConn struct {
 	lastIP      string               // server address that last sent a welcome ("" = none)
 	lastIPRead  bool                 // lastIP loaded from the database
 	connIP      string               // address of the current connection
+	localIP     string               // our own address on it
 	welcomed    bool                 // the current connection got 001
 	routes      []*route             // attached clients' queries waiting for replies
 	cloud       map[string]string    // folded nick → IRCCloud avatar URL (from the ident)
@@ -389,7 +391,15 @@ func (n *NetConn) session(ctx context.Context) error {
 	}
 	pref := n.lastIP
 	n.mu.Unlock()
-	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, dial, cert, cfg.TLSInsecure, &asked, n.tries, pref)
+	local := ""
+	track := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err == nil {
+			local, _, _ = net.SplitHostPort(c.LocalAddr().String())
+		}
+		return c, err
+	}
+	raw, addr, err := dialTransport(ctx, cfg.Host, cfg.Port, cfg.TLS, track, cert, cfg.TLSInsecure, &asked, n.tries, pref)
 	n.tries++
 	if err != nil {
 		n.forgetIP(pref)
@@ -409,7 +419,7 @@ func (n *NetConn) session(ctx context.Context) error {
 	defer raw.Close()
 	defer n.stsExtend()
 	n.mu.Lock()
-	n.connIP, n.welcomed = addrIP(addr), false
+	n.connIP, n.localIP, n.welcomed = addrIP(addr), local, false
 	n.mu.Unlock()
 	defer func() { // no welcome from the saved address: rotate from now on
 		n.mu.Lock()

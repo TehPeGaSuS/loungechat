@@ -298,6 +298,8 @@ func disconnectMsg(err error) *store.Message {
 		return msgL("status", from, "address", addr)
 	}
 	switch {
+	case errors.Is(err, errNoFamily):
+		return msgL("status", "Can't connect: your outgoing address and this server's address aren't of the same type (IPv4 or IPv6)")
 	case errors.Is(err, net.ErrClosed):
 		return pick("Disconnected (closed by LoungeChat)", "Disconnected (closed by LoungeChat) from {address}")
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
@@ -347,7 +349,9 @@ func dialRotating(ctx context.Context, dial dialFunc, host string, port int, try
 		if err == nil {
 			return c, net.JoinHostPort(host, itoa(port)) + " (" + ip + ")", nil
 		}
-		last = err
+		if last == nil || !errors.Is(err, errNoFamily) { // rather say why the others failed
+			last = err
+		}
 		if ctx.Err() != nil {
 			break
 		}

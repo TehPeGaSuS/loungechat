@@ -1,5 +1,6 @@
 {
 	"Netsplit": "Netsplit",
+	"Can't connect: your outgoing address and this server's address aren't of the same type (IPv4 or IPv6)": "Não é possível ligar: o seu endereço de saída e o endereço deste servidor não são do mesmo tipo (IPv4 ou IPv6)",
 	"Suspended": "Suspensa",
 	"Unsuspend": "Reativar",
 	"Suspend user": "Suspender utilizador",
@@ -523,7 +524,6 @@
 	"Nick changed away from {nick}; not reclaiming it again until the next reconnect": "O nick deixou de ser {nick}; não será recuperado até à próxima ligação",
 	"nick or nick!user@host (*, ? allowed)": "nick ou nick!user@host (* e ? permitidos)",
 	"Nicks or masks whose channel messages never highlight you, such as bots. * matches anything. Private messages still notify. You can also add someone from their nick menu.": "Nicks ou máscaras cujas mensagens nos canais nunca o destacam, como bots. * corresponde a qualquer texto. As mensagens privadas continuam a notificar. Também pode adicionar alguém a partir do menu do respetivo nick.",
-	"no bind address for this address family": "sem endereço de ligação para esta família de endereços",
 	"No certificate. Generate one, or upload the {pem} you used with ZNC: certificate and unencrypted key concatenated in one file, in either order.": "Não existe certificado. Gere um ou carregue o ficheiro {pem} que utilizou com a ZNC: o certificado e a chave não encriptada concatenados num único ficheiro, em qualquer ordem.",
 	"no expiry": "sem expiração",
 	"No highlights yet. Mentions of your nick and your highlight words show up here.": "Ainda sem menções. As menções do seu nick e das suas palavras de destaque aparecem aqui.",

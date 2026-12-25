@@ -92,9 +92,13 @@ The same is available in **Settings → Users**, where changes apply
 immediately (the affected networks reconnect). The CLI needs a restart.
 Users never see or change their addresses.
 
-A pinned address never falls back to the server's own address: a user
-pinned to IPv6 can't connect to an IPv4-only server. With pools, set
-`strict_pools = true` for the same behaviour.
+Neither pools nor pins fall back to the server's own address: with only an
+IPv6 pool, users always connect over IPv6 and can't reach a network that only
+has IPv4. For such networks add an IPv4 pool, pin an IPv4 address on that
+network, or set `strict_pools = false`: then those connections use the
+server's own IPv4 address, also on networks that have both.
+
+**Settings → Users** shows the address each connected network really uses.
 
 ### Making the addresses usable
 

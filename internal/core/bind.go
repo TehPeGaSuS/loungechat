@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"loungechat/internal/i18n"
 	"loungechat/internal/preview"
 	"math/big"
 	"net"
@@ -105,7 +104,7 @@ func (m *Manager) planFor(u store.User, n store.Network) (*bindPlan, error) {
 	return pl, nil
 }
 
-var errNoFamily = errors.New(i18n.T("no bind address for this address family"))
+var errNoFamily = errors.New("no outgoing address of this family")
 
 // control binds the socket to the planned address for its family.
 func (pl *bindPlan) control(network, address string, rc syscall.RawConn) error {
@@ -124,6 +123,11 @@ func (pl *bindPlan) control(network, address string, rc syscall.RawConn) error {
 		a, strict = pl.v6, pl.strict6
 	}
 	if !a.IsValid() {
+		if pl.strictPools {
+			if ap, err := netip.ParseAddrPort(address); err == nil && ap.Addr().Unmap().IsLoopback() {
+				return nil // an ircd on this host: no address to give away
+			}
+		}
 		if strict || pl.strict4 || pl.strict6 || pl.strictPools {
 			// the admin pinned an address of the other family: don't leak
 			// the server's own address

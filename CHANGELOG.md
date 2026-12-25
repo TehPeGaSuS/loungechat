@@ -9,6 +9,8 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
 ### Changes:
+- With `[upstream] user_ip` pools, users only connect from their pool address: `strict_pools` is on by default now. With just an IPv6 pool, connections could go out over IPv4 from the server's own address. If your config has `strict_pools = false` from the example file, remove that line.
+- Settings → Users shows the address each connected network really uses, not the planned one.
 - Usernames are lower case now: `Bob` and `bob` are the same account, and capitals don't matter when logging in. Existing names are changed at the first start.
 - Deleting a user or removing a network also deletes their plain-text logs (`[logs] text`).
 - Old messages are deleted every 12 hours instead of every hour (one log line twice a day instead of up to 24). `[retention] interval` changes it, e.g. `"1h"`.
