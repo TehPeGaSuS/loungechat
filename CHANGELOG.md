@@ -4,6 +4,8 @@ LoungeChat 0.2.4 (unreleased)
 ### Enhancements:
 - Settings → Users: admins can suspend an account, with a reason, and lift it again. The user is disconnected everywhere and can't log in; nothing is deleted.
 - Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
+- `[private] remove_never_used` and `remove_inactive` delete accounts that never logged in, or that nobody used for a while, e.g. `"90d"`. Off by default; admins and suspended accounts are never removed.
+- Settings → Users shows when each account was last used.
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - A new dark theme, Teal.
 - `[branding] default_theme` sets the theme for people who haven't picked one.

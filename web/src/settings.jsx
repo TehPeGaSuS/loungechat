@@ -15,6 +15,7 @@ import { serverCfg } from "./upload.jsx";
 import { AvatarSettings } from "./avatars.jsx";
 import { PushSettings } from "./pwa.jsx";
 import { LANGUAGES, getLanguage, setLanguage, t, tn, tx, fmtDate } from "./i18n.js";
+import { ago } from "./ago.js";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -403,13 +404,6 @@ function General() {
 	);
 }
 
-const ago = (ms) => {
-	const s = Math.round((Date.now() - ms) / 1000);
-	if (s < 60) return t("just now");
-	if (s < 3600) return t("{n} min ago", { n: Math.round(s / 60) });
-	if (s < 86400) return t("{n} h ago", { n: Math.round(s / 3600) });
-	return fmtDate(ms);
-};
 const browser = (ua) => {
 	const b = /Firefox\/[\d]+|Edg\/[\d]+|OPR\/[\d]+|Chrome\/[\d]+|Version\/[\d]+.*Safari|node/i.exec(ua)?.[0]?.replace(/\/.*Safari/, " Safari") || t("Unknown browser");
 	const os = /Windows|Android|iPhone|iPad|Mac OS X|Linux|CrOS/.exec(ua)?.[0]?.replace("Mac OS X", "macOS") || "";

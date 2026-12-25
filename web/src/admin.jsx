@@ -7,6 +7,7 @@ import { send, state } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
 import { avatarSrc } from "./avatars.jsx";
 import { t, fmtDateTime } from "./i18n.js";
+import { ago } from "./ago.js";
 import { PasswordInput } from "./password.jsx";
 
 export const adminInfo = signal(null);
@@ -86,7 +87,8 @@ function UserCard({ u, me, def }) {
 				{u.admin && <span class="pill">{t("Admin")}</span>}
 				{u.username === me && <span class="pill pill-muted">{t("You")}</span>}
 				{u.suspendedAt > 0 && <span class="pill warn">{t("Suspended")}</span>}
-				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}</small>
+				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}
+					{!u.online && u.lastUsed >= 0 && " · " + (u.lastUsed ? t("last used {when}", { when: ago(u.lastUsed) }) : t("never logged in"))}</small>
 				<span class="spacer" />
 				{u.username !== me && <button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_set_admin", userId: u.id, admin: !u.admin })}>{u.admin ? t("Revoke admin") : t("Make admin")}</button>}
 				<AdminAvatarUpload u={u} />

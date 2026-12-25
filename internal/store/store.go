@@ -309,6 +309,11 @@ var migrations = []string{
 	// usernames are lower case; pairs like "Bob" and "bob" stay as they are
 	`UPDATE users SET username = LOWER(username) WHERE username <> LOWER(username)
 	 AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> users.id AND LOWER(o.username) = LOWER(users.username))`,
+	// when accounts were last used, see unused.go
+	`ALTER TABLE users ADD COLUMN last_used BIGINT NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN idle_from BIGINT NOT NULL DEFAULT 0;
+	 UPDATE users SET last_used = COALESCE((SELECT MAX(last_seen) FROM sessions WHERE sessions.user_id = users.id), -1);
+	 CREATE TABLE server_state (last_run BIGINT NOT NULL)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -365,6 +370,9 @@ type User struct {
 
 	SuspendedAt   int64  // suspended by an admin since (unix ms); 0 = not suspended
 	SuspendReason string // shown to them when they log in
+
+	LastUsed int64 // unix ms; 0 = never, -1 = not known
+	IdleFrom int64 // see unused.go
 }
 
 // ErrUserExists: the name is taken, maybe with other capitals.
@@ -379,8 +387,9 @@ func (s *Store) CreateUser(ctx context.Context, username, hash string, admin boo
 		return 0, err
 	}
 	var id int64
-	err := s.queryRow(ctx, `INSERT INTO users (username, password_hash, admin, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
-		username, hash, admin, nowMs()).Scan(&id)
+	now := nowMs()
+	err := s.queryRow(ctx, `INSERT INTO users (username, password_hash, admin, created_at, idle_from) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		username, hash, admin, now, now).Scan(&id)
 	return id, err
 }
 
@@ -389,7 +398,7 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.exec(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, u.ID)
+	_, err = s.exec(ctx, `UPDATE users SET password_hash = ?, idle_from = ? WHERE id = ?`, hash, nowMs(), u.ID)
 	return err
 }
 
@@ -397,9 +406,9 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 // "bob", the exact name wins.
 func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason, last_used, idle_from FROM users
 		WHERE username = ? OR LOWER(username) = ? ORDER BY CASE WHEN username = ? THEN 0 ELSE 1 END, id LIMIT 1`, username, strings.ToLower(username), username).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason)
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason, &u.LastUsed, &u.IdleFrom)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -407,7 +416,7 @@ func (s *Store) UserByName(ctx context.Context, username string) (*User, error) 
 }
 
 func (s *Store) Users(ctx context.Context) ([]User, error) {
-	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users ORDER BY id`)
+	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason, last_used, idle_from FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +424,7 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason, &u.LastUsed, &u.IdleFrom); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
@@ -479,7 +488,7 @@ func (s *Store) SetSettings(ctx context.Context, userID int64, v string) error {
 }
 
 func (s *Store) SetPasswordByID(ctx context.Context, userID int64, hash string) error {
-	_, err := s.exec(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
+	_, err := s.exec(ctx, `UPDATE users SET password_hash = ?, idle_from = ? WHERE id = ?`, hash, nowMs(), userID)
 	return err
 }
 
@@ -1098,8 +1107,8 @@ func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip stri
 
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason, last_used, idle_from FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason, &u.LastUsed, &u.IdleFrom)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1107,13 +1116,13 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 }
 
 func (s *Store) SetAdmin(ctx context.Context, userID int64, admin bool) error {
-	_, err := s.exec(ctx, `UPDATE users SET admin = ? WHERE id = ?`, admin, userID)
+	_, err := s.exec(ctx, `UPDATE users SET admin = ?, idle_from = ? WHERE id = ?`, admin, nowMs(), userID)
 	return err
 }
 
 // SetSuspended suspends a user since at (unix ms), or lifts it (at = 0).
 func (s *Store) SetSuspended(ctx context.Context, userID, at int64, reason string) error {
-	_, err := s.exec(ctx, `UPDATE users SET suspended_at = ?, suspend_reason = ? WHERE id = ?`, at, reason, userID)
+	_, err := s.exec(ctx, `UPDATE users SET suspended_at = ?, suspend_reason = ?, idle_from = ? WHERE id = ?`, at, reason, nowMs(), userID)
 	return err
 }
 

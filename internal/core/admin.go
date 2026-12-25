@@ -37,7 +37,8 @@ type AdminUser struct {
 	MaxNets  int                  `json:"maxNetworks"` // -1 = server default, 0 = no limit
 	SuspAt   int64                `json:"suspendedAt"` // unix ms, 0 = not suspended
 	SuspWhy  string               `json:"suspendReason"`
-	Blocked  []store.NetworkBlock `json:"blocked"` // networks they can't add
+	LastUsed int64                `json:"lastUsed"` // unix ms, 0 = never, -1 = not known
+	Blocked  []store.NetworkBlock `json:"blocked"`  // networks they can't add
 	Networks []AdminNetwork       `json:"networks"`
 }
 
@@ -67,7 +68,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		info.Identd = m.cfg.Now().Identd.Listen
 	}
 	for _, usr := range users {
-		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, Networks: []AdminNetwork{}}
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, LastUsed: usr.LastUsed, Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
 		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
 		if au.Blocked, err = m.store.NetworkBlocks(context.Background(), usr.ID); err != nil {
@@ -268,21 +269,30 @@ func (m *Manager) SetMaxNetworks(userID int64, n int) error {
 
 // DeleteUser disconnects everything of a user and removes them.
 func (m *Manager) DeleteUser(userID int64) error {
+	_, err := m.deleteUser(userID, nil)
+	return err
+}
+
+// deleteUser with a check only deletes when it still says yes.
+func (m *Manager) deleteUser(userID int64, check func(*store.User) bool) (bool, error) {
 	m.adminMu.Lock()
 	defer m.adminMu.Unlock()
 	ctx := context.Background()
 	usr, err := m.store.UserByID(ctx, userID)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if check != nil && !check(usr) {
+		return false, nil
 	}
 	if usr.Admin && usr.SuspendedAt == 0 {
 		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
-			return errors.New(i18n.T("can't delete the last admin"))
+			return false, errors.New(i18n.T("can't delete the last admin"))
 		}
 	}
 	if usr.SuspendedAt == 0 { // so they can't be loaded again meanwhile
 		if err := m.store.SetSuspended(ctx, userID, time.Now().UnixMilli(), ""); err != nil {
-			return err
+			return false, err
 		}
 	}
 	m.unload(userID, "This account was removed")
@@ -290,8 +300,8 @@ func (m *Manager) DeleteUser(userID int64) error {
 		m.dropExports(userID, 0)
 	}
 	if err := m.store.DeleteUser(ctx, userID); err != nil {
-		return err
+		return false, err
 	}
 	m.dropTextLogs(userID, usr.Username, "")
-	return nil
+	return true, nil
 }

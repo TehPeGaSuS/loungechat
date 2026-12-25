@@ -649,6 +649,7 @@ func (d *Down) checkLogin(login, pw string) bool {
 	if err != nil || !us.addDown(d) {
 		return false
 	}
+	us.markUsed()
 	d.u, d.authed, d.login = us, true, u.Username
 	return true
 }

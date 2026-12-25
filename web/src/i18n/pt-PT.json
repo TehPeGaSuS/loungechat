@@ -1,5 +1,7 @@
 {
 	"Netsplit": "Netsplit",
+	"last used {when}": "usado pela última vez: {when}",
+	"never logged in": "nunca iniciou sessão",
 	"Delete my account": "Apagar a minha conta",
 	"Delete your account {user} with all its networks and history? This cannot be undone.": "Apagar a sua conta {user} com todas as redes e o histórico? Esta ação não pode ser anulada.",
 	"Deletes your account, networks, history and files on this server for good. Download your logs first if you want to keep them.": "Apaga definitivamente a sua conta, as redes, o histórico e os ficheiros neste servidor. Se quiser guardar os seus registos, descarregue-os primeiro.",

@@ -177,6 +177,10 @@ type Config struct {
 		Enabled bool `toml:"enabled"`
 		// DeleteAccount lets users delete their own account (default on).
 		DeleteAccount bool `toml:"delete_account"`
+		// RemoveNeverUsed deletes accounts that never logged in for this
+		// long, RemoveInactive those not used for this long (0 = off).
+		RemoveNeverUsed Duration `toml:"remove_never_used"`
+		RemoveInactive  Duration `toml:"remove_inactive"`
 	} `toml:"private"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
@@ -387,6 +391,11 @@ func Load(path string) (*Config, error) {
 	}
 	if !c.Public.Enabled && !c.Private.Enabled {
 		return nil, fmt.Errorf("[public] and [private] are both disabled: nothing to serve")
+	}
+	for name, d := range map[string]Duration{"remove_never_used": c.Private.RemoveNeverUsed, "remove_inactive": c.Private.RemoveInactive} {
+		if d.Duration != 0 && d.Duration < 24*time.Hour { // a typo would delete everyone
+			return nil, fmt.Errorf(`private.%s must be at least a day, e.g. "30d" (or "0" = off)`, name)
+		}
 	}
 	if c.Public.Enabled && c.Public.Uploads {
 		if c.Public.UploadTTL.Duration <= 0 {

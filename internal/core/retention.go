@@ -25,7 +25,8 @@ func shortDuration(d time.Duration) string {
 
 // RunRetention prunes old history at start and then every [retention]
 // interval (read each time, so a reload applies it), and expired
-// third-party upload records and orphaned avatar files every tick.
+// third-party upload records, orphaned avatar files and unused accounts
+// every tick.
 func (m *Manager) RunRetention(ctx context.Context, tick time.Duration, avatarDir string) {
 	var lastMessages time.Time
 	for {
@@ -34,6 +35,7 @@ func (m *Manager) RunRetention(ctx context.Context, tick time.Duration, avatarDi
 		if messages {
 			lastMessages = now
 		}
+		m.removeUnused(ctx, now)
 		m.retentionPass(ctx, avatarDir, messages)
 		select {
 		case <-ctx.Done():

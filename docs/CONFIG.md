@@ -125,6 +125,8 @@ enabled = true             # false: guest chat only: logins, sessions and the
                            # IRC listener refused, no account networks run
 delete_account = true      # users can delete their own account, with their
                            # password; false: only admins can
+remove_never_used = "7d"   # delete accounts that never logged in (default "0", off)
+remove_inactive = "90d"    # delete accounts not used for this long (default "0", off)
 
 [public]
 enabled = true
@@ -181,6 +183,22 @@ better when you can get one.
 
 If a relayed network with `tls = false` asks for TLS (IRCv3 STS), the log says so
 once, with the port to use. Nothing is switched by itself.
+
+**Unused accounts:** `remove_never_used` and `remove_inactive` delete an
+account with its networks, history, uploads records and text logs, as Settings
+→ Users → Delete does. There's no warning first, so tell your users. "Used"
+means LoungeChat was open in a browser, or an IRC app was connected to it; that
+LoungeChat stays connected to IRC for them doesn't count. Checked at start and
+every hour, and each removal is in the server's log.
+
+- Admins and suspended accounts are never removed.
+- Accounts that existed before you updated to 0.2.4 start counting at the first
+  start with it, and count as inactive, not as never logged in.
+- Time when the server was off for more than a day doesn't count.
+- Lifting a suspension, taking away admin or setting a new password starts the
+  count again.
+
+Settings → Users shows when each account was last used, also with both off.
 
 **Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
 block with `websocket { type text; }`), allow your site

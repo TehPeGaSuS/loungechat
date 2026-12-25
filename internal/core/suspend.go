@@ -117,6 +117,7 @@ func (u *UserState) dropDown(d *Down) {
 	u.mu.Lock()
 	delete(u.downs, d)
 	u.mu.Unlock()
+	u.markUsed()
 }
 
 // WatchUsers takes users off the server that were deleted from outside,

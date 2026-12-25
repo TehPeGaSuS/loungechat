@@ -92,6 +92,10 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 [private]
 enabled = true               # false = guest chat only, nobody can log in
 delete_account = true        # users can delete their own account (Settings → Account)
+# Delete accounts nobody uses, with their history (never admins or suspended
+# accounts). At least a day each; default: "0", off.
+# remove_never_used = "7d"   # never logged in since the account was created
+# remove_inactive = "90d"    # not opened in a browser or IRC app for this long
 
 
 # /private: what the "Connect to a network" form is pre-filled with. Users
