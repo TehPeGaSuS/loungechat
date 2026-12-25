@@ -1,7 +1,7 @@
 // /public start page: pick a nick (and network), optionally log in with
 // SASL, then connect to the network (directly or through the server).
 import { useState } from "preact/hooks";
-import { Logo, brand } from "./brand.jsx";
+import { Logo, LoginText, brand } from "./brand.jsx";
 import { serverCfg } from "./upload.jsx";
 import { ThemePicker } from "./theme.jsx";
 import { setSetting } from "./settings.jsx";
@@ -58,7 +58,7 @@ export function GuestStart() {
 			</>}
 			<button class="btn">{net ? t("Connect to {network}", { network: net.name }) : t("Connect")}</button>
 			<p class="login-text">{net?.relay ? t("You'll chat on {network} through this server.", { network: net.name }) : t("You'll chat on {network} directly from your browser.", { network: net?.name || t("the network") })} {pc.uploads ? tn(pc.uploadHours, "Nothing is saved on this server, and files you send are removed after {n} hour.", "Nothing is saved on this server, and files you send are removed after {n} hours.") : t("Nothing is saved on this server.")}</p>
-			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
+			<LoginText />
 			{serverCfg.value.private && <p class="login-text"><a href="/private">{t("Log in with a {name} account", { name: brand().name })}</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>

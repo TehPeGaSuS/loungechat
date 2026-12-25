@@ -11,7 +11,7 @@ import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
 import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
-import { Logo, brand, applyBrand } from "./brand.jsx";
+import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
@@ -53,7 +53,7 @@ function Login() {
 			<PasswordInput name="password" placeholder={t("Password")} autocomplete="current-password" required />
 			{err && <p class="err">{err}</p>}
 			<button class="btn" disabled={busy}>{t("Log in")}</button>
-			{brand().loginText && <p class="login-text">{brand().loginText}</p>}
+			<LoginText />
 			{serverCfg.value.public && <p class="login-text"><a href="/public">{t("Chat as a guest")}</a></p>}
 			<ThemePicker label onPick={(v) => setSetting("theme", v)} />
 		</form></div>

@@ -202,7 +202,10 @@ fallback = true              # when a third-party host fails, store the file her
 #name = "ACME Chat"            # page title, login, sidebar, installed app
 #logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
 #icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon, header icon
-#login_text = "Ask an admin for an account."
+# Under the login form. Links: [text](https://...). For several lines use
+# three quotes: """first line
+# second line"""
+#login_text = "Ask an admin for an account. Click [here](https://example.com) for more details."
 #theme_color = "#2b3a46"
 
 [retention]

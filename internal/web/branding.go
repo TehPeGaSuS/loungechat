@@ -103,7 +103,7 @@ func (s *Server) brandConfig() map[string]any {
 	}
 	if t := strings.TrimSpace(s.cfg.Now().Branding.LoginText); t != "" {
 		if len(t) > 1000 {
-			t = t[:1000]
+			t = strings.ToValidUTF8(t[:1000], "") // not half a letter
 		}
 		b["loginText"] = t
 	}
