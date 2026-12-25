@@ -205,10 +205,10 @@ func (m *Manager) CreateUser(name, hash string, admin bool) error {
 	if !ValidUsername(name) {
 		return errors.New(i18n.T("usernames are 1-32 letters, digits, '.', '_' or '-'"))
 	}
-	if _, err := m.store.UserByName(context.Background(), name); err == nil {
+	id, err := m.store.CreateUser(context.Background(), name, hash, admin)
+	if errors.Is(err, store.ErrUserExists) {
 		return errors.New(i18n.T("that username is taken"))
 	}
-	id, err := m.store.CreateUser(context.Background(), name, hash, admin)
 	if err != nil {
 		return err
 	}

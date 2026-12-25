@@ -33,10 +33,11 @@ func TestPurgeOwnOnly(t *testing.T) {
 		return filepath.Join(cfg.Logs.Dir, pathPart(name), "net", "#c", old.Format("2006-01-02")+".log")
 	}
 	for i, name := range []string{"alice", "bob", "Bob"} {
-		id, err := st.CreateUser(ctx, name, "x", false)
+		id, err := st.CreateUser(ctx, fmt.Sprint("user", i), "x", false)
 		if err != nil {
 			t.Fatal(err)
 		}
+		oldName(t, filepath.Join(dir, "t.db"), id, name)
 		n := &store.Network{UserID: id, Name: "net", Host: "h", Port: 1}
 		if err := st.CreateNetwork(ctx, n); err != nil {
 			t.Fatal(err)

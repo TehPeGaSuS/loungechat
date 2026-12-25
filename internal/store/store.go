@@ -306,6 +306,9 @@ var migrations = []string{
 		host TEXT NOT NULL,
 		UNIQUE (user_id, host)
 	)`,
+	// usernames are lower case; pairs like "Bob" and "bob" stay as they are
+	`UPDATE users SET username = LOWER(username) WHERE username <> LOWER(username)
+	 AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> users.id AND LOWER(o.username) = LOWER(users.username))`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -364,7 +367,17 @@ type User struct {
 	SuspendReason string // shown to them when they log in
 }
 
+// ErrUserExists: the name is taken, maybe with other capitals.
+var ErrUserExists = errors.New("that username is taken")
+
+// CreateUser stores the name in lower case: "Bob" and "bob" are one account.
 func (s *Store) CreateUser(ctx context.Context, username, hash string, admin bool) (int64, error) {
+	username = strings.ToLower(username)
+	if _, err := s.UserByName(ctx, username); err == nil {
+		return 0, ErrUserExists
+	} else if !errors.Is(err, ErrNotFound) {
+		return 0, err
+	}
 	var id int64
 	err := s.queryRow(ctx, `INSERT INTO users (username, password_hash, admin, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
 		username, hash, admin, nowMs()).Scan(&id)
@@ -372,19 +385,20 @@ func (s *Store) CreateUser(ctx context.Context, username, hash string, admin boo
 }
 
 func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
-	r, err := s.exec(ctx, `UPDATE users SET password_hash = ? WHERE username = ?`, hash, username)
+	u, err := s.UserByName(ctx, username)
 	if err != nil {
 		return err
 	}
-	if n, _ := r.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	_, err = s.exec(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, u.ID)
+	return err
 }
 
+// UserByName ignores capitals. Where an old server still has both "Bob" and
+// "bob", the exact name wins.
 func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users WHERE username = ?`, username).
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users
+		WHERE username = ? OR LOWER(username) = ? ORDER BY CASE WHEN username = ? THEN 0 ELSE 1 END, id LIMIT 1`, username, strings.ToLower(username), username).
 		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -1057,20 +1071,22 @@ func (s *Store) DeleteUpload(ctx context.Context, token string) error {
 
 // SetUserBindIP sets a user's outgoing address ("" clears it). Admin only.
 func (s *Store) SetUserBindIP(ctx context.Context, username, ip string) error {
-	r, err := s.exec(ctx, `UPDATE users SET bind_ip = ? WHERE username = ?`, ip, username)
+	u, err := s.UserByName(ctx, username)
 	if err != nil {
 		return err
 	}
-	if n, _ := r.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	_, err = s.exec(ctx, `UPDATE users SET bind_ip = ? WHERE id = ?`, ip, u.ID)
+	return err
 }
 
 // SetNetworkBindIP sets the outgoing address of one of a user's networks
 // (matched by name, case-insensitively). Admin only.
 func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip string) error {
-	r, err := s.exec(ctx, `UPDATE networks SET bind_ip = ? WHERE LOWER(name) = LOWER(?) AND user_id = (SELECT id FROM users WHERE username = ?)`, ip, network, username)
+	u, err := s.UserByName(ctx, username)
+	if err != nil {
+		return err
+	}
+	r, err := s.exec(ctx, `UPDATE networks SET bind_ip = ? WHERE LOWER(name) = LOWER(?) AND user_id = ?`, ip, network, u.ID)
 	if err != nil {
 		return err
 	}

@@ -34,7 +34,9 @@ func TestDropTextLogs(t *testing.T) {
 		}
 	}
 	port, joined, _ := fakeIRC(t)
-	alice, bob, bob2, dan := mk("alice", false), mk("Bob", false), mk("bob", false), mk("dan", false)
+	alice, bob, bob2, dan := mk("alice", false), mk("bobby", false), mk("bob", false), mk("dan", false)
+	oldName(t, m.cfg.Now().Database.DSN, bob, "Bob")
+	m.loaded(bob).User.Username = "Bob"
 	for _, id := range []int64{alice, bob, dan} {
 		if err := add(id, "127.0.0.1", port); err != nil { // "Net"
 			t.Fatal(err)

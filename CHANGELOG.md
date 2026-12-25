@@ -9,6 +9,7 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
 ### Changes:
+- Usernames are lower case now: `Bob` and `bob` are the same account, and capitals don't matter when logging in. Existing names are changed at the first start.
 - Deleting a user or removing a network also deletes their plain-text logs (`[logs] text`).
 - Old messages are deleted every 12 hours instead of every hour (one log line twice a day instead of up to 24). `[retention] interval` changes it, e.g. `"1h"`.
 - Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.

@@ -92,7 +92,7 @@ func main() {
 		if _, err := st.CreateUser(context.Background(), args[1], hash, admin); err != nil {
 			log.Fatalf("adduser: %v", err)
 		}
-		fmt.Printf("user %s created\n", args[1])
+		fmt.Printf("user %s created\n", strings.ToLower(args[1]))
 	case "passwd":
 		if len(args) < 2 {
 			usage()

@@ -3,6 +3,7 @@ package core
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -96,11 +97,26 @@ func ircApp(t *testing.T, m *Manager, login, pw string) (*bufio.Reader, string) 
 	}
 }
 
+// oldName gives an account a name with capitals, as old servers have next
+// to the lower-case one.
+func oldName(t *testing.T, db string, id int64, name string) {
+	t.Helper()
+	c, err := sql.Open("sqlite", "file:"+db+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.Exec(`UPDATE users SET username = ? WHERE id = ?`, name, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func suspendSetup(t *testing.T) (*Manager, func(name string, admin bool) int64, func(id int64, host string, port int) error) {
 	cfg := &config.Config{}
 	cfg.Private.Enabled = true
 	cfg.Upstream.AllowPrivate = true
-	m := guestManager(t, filepath.Join(t.TempDir(), "t.db"), cfg)
+	cfg.Database.DSN = filepath.Join(t.TempDir(), "t.db")
+	m := guestManager(t, cfg.Database.DSN, cfg)
 	hash, _ := bcrypt.GenerateFromPassword([]byte("password1"), bcrypt.MinCost)
 	ctx := context.Background()
 	mk := func(name string, admin bool) int64 {

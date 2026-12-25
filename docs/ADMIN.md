@@ -14,6 +14,12 @@ loungechat admin alice on|off       # the last admin can't be demoted
 loungechat deluser alice            # asks for the name again; -yes skips that
 ```
 
+Usernames are lower case, and capitals don't matter when logging in: `Bob`
+and `bob` are the same account. When updating from 0.2.3 or older, existing
+names are changed to lower case at the first start. If two accounts differ
+only in capitals, both keep their exact names and keep working, until you
+delete one of them.
+
 Or in the web interface: **Settings → Users** (admins only). There you can
 add and delete users, grant or revoke admin rights, reset passwords, set
 outgoing addresses, and manage avatars: set or remove a user's picture,
@@ -43,8 +49,7 @@ All in **Settings → Users**, for handling abuse:
   and history for good. A running server notices `deluser` within a few
   seconds and disconnects the user. Plain-text logs
   (`[logs] text`) are deleted too, for a removed network and for a deleted
-  account. The exceptions: two accounts whose names only differ in upper and
-  lower case share their files, so those stay until the last one is deleted,
+  account. The exceptions: old accounts whose names only differ in capitals share their files, so those stay until the last one is deleted,
   and a network's files from before it was renamed go with the account.
   Suspend instead if you still need the logs for an abuse report.
 
