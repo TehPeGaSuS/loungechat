@@ -444,6 +444,21 @@ type Retention struct {
 	// The newest KeepLines lines of every buffer are kept regardless of age,
 	// so quiet channels don't end up empty.
 	KeepLines int `toml:"keep_lines"`
+	// How often old messages are deleted (default 12h; under a minute
+	// counts as the default). Upload records and avatar files are checked
+	// hourly whatever this is.
+	Interval Duration `toml:"interval"`
+}
+
+// RetentionDefaultInterval is used when [retention] interval isn't set.
+const RetentionDefaultInterval = 12 * time.Hour
+
+// MessageInterval is how often old messages are deleted.
+func (r Retention) MessageInterval() time.Duration {
+	if r.Interval.Duration < time.Minute {
+		return RetentionDefaultInterval
+	}
+	return r.Interval.Duration
 }
 
 // Logs: plain-text copies of every account's chat, on the server's disk

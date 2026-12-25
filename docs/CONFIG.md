@@ -297,14 +297,15 @@ images only (no scripts).
 
 ## `[retention]`
 
-An hourly job (and one at start) cleans up:
+A job at start, and then every `interval`, deletes old messages:
 
 | Key | Default | |
 |---|---|---|
 | `messages` | `"0"` (keep forever) | Delete chat history older than this, e.g. `"180d"`. Ignored lines follow the same rule. |
 | `keep_lines` | `200` | Always keep the newest lines of every buffer, whatever their age, so quiet channels don't end up empty. `0` = no exception. |
+| `interval` | `"12h"` | How often old messages are deleted, e.g. `"1h"`. Messages can stay up to this long past `messages`. Applied by a reload. |
 
-The same job forgets third-party uploads whose expiry has passed and removes
+Every hour, LoungeChat also forgets third-party uploads whose expiry has passed and removes
 avatar files no user uses any more. Files uploaded to this server expire with
 `uploads.ttl`. Deleting is done in small batches; SQLite doesn't shrink the
 file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat

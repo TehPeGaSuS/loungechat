@@ -203,12 +203,14 @@ fallback = true              # when a third-party host fails, store the file her
 #theme_color = "#2b3a46"
 
 [retention]
-# Chat history older than this is deleted, hourly
-# (default: "0" = keep forever).
+# Chat history older than this is deleted, at start and then every
+# `interval` (default: "0" = keep forever).
 #messages = "180d"           # e.g. about six months
 # ...except the newest lines of every channel/query, whatever their age,
 # so quiet channels keep some context (default: 200; 0 = no exception).
 #keep_lines = 200
+# How often old messages are deleted (default: "12h").
+#interval = "12h"
 # (Uploaded files expire with [uploads] ttl.)
 
 [logs]

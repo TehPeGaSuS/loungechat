@@ -23,22 +23,29 @@ func shortDuration(d time.Duration) string {
 	return d.String()
 }
 
-// RunRetention prunes old history, expired third-party upload records and
-// orphaned avatar files, at start and then every interval.
-func (m *Manager) RunRetention(ctx context.Context, interval time.Duration, avatarDir string) {
+// RunRetention prunes old history at start and then every [retention]
+// interval (read each time, so a reload applies it), and expired
+// third-party upload records and orphaned avatar files every tick.
+func (m *Manager) RunRetention(ctx context.Context, tick time.Duration, avatarDir string) {
+	var lastMessages time.Time
 	for {
-		m.retentionPass(ctx, avatarDir)
+		now := time.Now()
+		messages := lastMessages.IsZero() || now.Sub(lastMessages) >= m.cfg.Now().Retention.MessageInterval()-time.Minute
+		if messages {
+			lastMessages = now
+		}
+		m.retentionPass(ctx, avatarDir, messages)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(interval):
+		case <-time.After(min(tick, m.cfg.Now().Retention.MessageInterval())):
 		}
 	}
 }
 
-func (m *Manager) retentionPass(ctx context.Context, avatarDir string) {
+func (m *Manager) retentionPass(ctx context.Context, avatarDir string, messages bool) {
 	r := m.cfg.Now().Retention
-	if r.Messages.Duration > 0 {
+	if messages && r.Messages.Duration > 0 {
 		cut := time.Now().Add(-r.Messages.Duration).UnixMilli()
 		start := time.Now()
 		n, err := m.store.PruneMessages(ctx, 0, cut, max(r.KeepLines, 0))

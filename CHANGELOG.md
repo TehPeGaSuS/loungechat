@@ -5,6 +5,7 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
 ### Changes:
+- Old messages are deleted every 12 hours instead of every hour (one log line twice a day instead of up to 24). `[retention] interval` changes it, e.g. `"1h"`.
 - Network settings: the note about WebSocket addresses is right under the Server and Port boxes it explains, instead of below the encoding.
 - When a network asks for TLS (STS) but its certificate isn't valid, the server tab says how to connect anyway.
 - Every password box has an eye inside it to show or hide what's typed, and long passwords slide sideways (caret, swipe or mouse wheel).
