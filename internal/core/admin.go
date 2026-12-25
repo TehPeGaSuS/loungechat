@@ -38,15 +38,18 @@ type AdminUser struct {
 	SuspAt   int64                `json:"suspendedAt"` // unix ms, 0 = not suspended
 	SuspWhy  string               `json:"suspendReason"`
 	LastUsed int64                `json:"lastUsed"` // unix ms, 0 = never, -1 = not known
-	Blocked  []store.NetworkBlock `json:"blocked"`  // networks they can't add
+	Note     string               `json:"note"`
+	Blocked  []store.NetworkBlock `json:"blocked"` // networks they can't add
 	Networks []AdminNetwork       `json:"networks"`
 }
 
 type AdminInfo struct {
-	Users   []AdminUser `json:"users"`
-	Pools   []string    `json:"pools"`
-	Identd  string      `json:"identd"`      // listen address, "" when off
-	MaxNets int         `json:"maxNetworks"` // [networks] max_per_user (0 = no limit)
+	Users     []AdminUser    `json:"users"`
+	Pools     []string       `json:"pools"`
+	Identd    string         `json:"identd"`              // listen address, "" when off
+	MaxNets   int            `json:"maxNetworks"`         // [networks] max_per_user (0 = no limit)
+	Invites   []store.Invite `json:"invites"`             // links not used yet
+	NewInvite string         `json:"newInvite,omitempty"` // token of the link just created
 }
 
 func (u *UserState) user() store.User {
@@ -61,6 +64,9 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		return AdminInfo{}, err
 	}
 	info := AdminInfo{Users: []AdminUser{}, MaxNets: max(m.cfg.Now().Networks.MaxPerUser, 0)}
+	if info.Invites, err = m.store.OpenInvites(context.Background()); err != nil {
+		return AdminInfo{}, err
+	}
 	for _, p := range m.pools() {
 		info.Pools = append(info.Pools, p.String())
 	}
@@ -68,7 +74,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		info.Identd = m.cfg.Now().Identd.Listen
 	}
 	for _, usr := range users {
-		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, LastUsed: usr.LastUsed, Networks: []AdminNetwork{}}
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, LastUsed: usr.LastUsed, Note: usr.Note, Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
 		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
 		if au.Blocked, err = m.store.NetworkBlocks(context.Background(), usr.ID); err != nil {
@@ -204,13 +210,18 @@ var validUsername = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
 func ValidUsername(s string) bool { return validUsername.MatchString(s) }
 
+var (
+	errBadUsername = errors.New(i18n.T("usernames are 1-32 letters, digits, '.', '_' or '-'"))
+	errNameTaken   = errors.New(i18n.T("that username is taken"))
+)
+
 func (m *Manager) CreateUser(name, hash string, admin bool) error {
 	if !ValidUsername(name) {
-		return errors.New(i18n.T("usernames are 1-32 letters, digits, '.', '_' or '-'"))
+		return errBadUsername
 	}
 	id, err := m.store.CreateUser(context.Background(), name, hash, admin)
 	if errors.Is(err, store.ErrUserExists) {
-		return errors.New(i18n.T("that username is taken"))
+		return errNameTaken
 	}
 	if err != nil {
 		return err

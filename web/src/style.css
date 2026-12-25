@@ -1162,6 +1162,12 @@ html, input, textarea, select, button { font-variant-ligatures: none; font-featu
 .addr-field .input.max-nets { flex: 0 0 auto; width: calc(170px * var(--fk, 1)); }
 .admin-suspended { margin: 0; padding: 8px 12px; border-radius: 6px; background: color-mix(in srgb, #e6a23c 18%, transparent); font-size: calc(13.5px * var(--fk, 1)); overflow-wrap: anywhere; }
 .admin-blocked { list-style: none; margin: 0; padding: 0; font-size: calc(13.5px * var(--fk, 1)); }
+.admin-invites { margin-top: 8px; }
+.admin-add .invite-note { width: 280px; max-width: 100%; }
+.admin-add .check .input { width: auto; }
+.invite-new { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--accent); border-radius: var(--radius); font-size: calc(14px * var(--fk, 1)); }
+.invite-new p { margin: 0 0 8px; }
+.invite-who { overflow-wrap: anywhere; }
 .admin-blocked li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .confirm-field { display: block; margin: 12px 0 16px; font-size: calc(13.5px * var(--fk, 1)); }
 .confirm-field .input { display: block; width: 100%; margin-top: 4px; }

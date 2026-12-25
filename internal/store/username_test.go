@@ -48,16 +48,8 @@ func TestUsernameCase(t *testing.T) {
 	}
 
 	// a database from before: Carol alone, and the pair Bob/bob
-	last := len(migrations) - 2
-	for _, q := range []string{`ALTER TABLE users DROP COLUMN last_used`, `ALTER TABLE users DROP COLUMN idle_from`, `DROP TABLE server_state`} {
-		if _, err := s.exec(ctx, q); err != nil {
-			t.Fatal(err)
-		}
-	}
+	undoMigrations(t, s, 3)
 	if _, err := s.exec(ctx, `INSERT INTO users (username, password_hash, created_at) VALUES ('Carol', 'c', 1), ('Bob', 'B', 1), ('bob', 'b', 1)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.exec(ctx, `UPDATE schema_version SET version = ?`, last); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()

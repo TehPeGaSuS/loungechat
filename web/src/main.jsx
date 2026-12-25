@@ -33,6 +33,7 @@ import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestStart } from "./guestpage.jsx";
+import { InvitePage, invitePage } from "./invite.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
 function Login() {
@@ -1444,6 +1445,7 @@ function App() {
 
 	useEffect(applyBrand, [serverCfg.value]);
 	if (auth.value === "unknown") return null;
+	if (invitePage) return <InvitePage loggedIn={auth.value === "loggedIn"} />;
 	if (auth.value === "loggedOut") return guestMode ? <GuestStart /> : <Login />;
 
 	const { net, buf } = findBuffer(activeId.value);

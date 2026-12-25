@@ -136,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/account/delete", s.deleteAccount)
+	mux.HandleFunc("POST /api/invite", s.invite)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
 	if s.cfg.Now().Slap.Enabled {
@@ -322,8 +323,8 @@ func (s *Server) Handler() http.Handler {
 			}
 			http.Redirect(w, r, to, http.StatusFound)
 			return
-		case p == "/public" || p == "/private":
-			if (p == "/public" && !s.cfg.Now().Public.Enabled) || (p == "/private" && !s.cfg.Now().Private.Enabled) {
+		case p == "/public" || p == "/private" || p == "/invite":
+			if (p == "/public" && !s.cfg.Now().Public.Enabled) || (p != "/public" && !s.cfg.Now().Private.Enabled) {
 				http.Redirect(w, r, "/", http.StatusFound)
 				return
 			}
@@ -478,6 +479,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": core.ErrSuspended.Error(), "reason": u.SuspendReason})
 		return
 	}
+	s.startSession(w, r, u, ip)
+}
+
+// startSession logs the browser in.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.User, ip string) {
 	buf := make([]byte, 32)
 	rand.Read(buf)
 	token := base64.RawURLEncoding.EncodeToString(buf)
@@ -596,7 +602,8 @@ type clientMsg struct {
 	Password string `json:"password"`
 	Admin    bool   `json:"admin"`
 	IP       string `json:"ip"`
-	Max      int    `json:"max"` // admin_max_networks: -1 = server default
+	Max      int    `json:"max"` // admin_max_networks: -1 = server default; admin_invite_add: days
+	InviteID int64  `json:"inviteId"`
 	// network_cert
 	PEM      string `json:"pem"`
 	Generate bool   `json:"generate"`
@@ -975,7 +982,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				ev = us.PluginList()
 			}
 		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks",
-			"admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
+			"admin_invite_add", "admin_invite_revoke", "admin_note", "admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
@@ -1163,6 +1170,7 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 	if err != nil || !actor.Admin {
 		return nil, errors.New(i18n.T("admins only"))
 	}
+	newInvite := ""
 	switch m.Type {
 	case "admin_user_add":
 		if len(m.Password) < 8 {
@@ -1241,6 +1249,21 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		if err := s.mgr.SetNetworkBindIP(m.ID, strings.TrimSpace(m.IP)); err != nil {
 			return nil, err
 		}
+	case "admin_note":
+		if err := s.mgr.SetNote(m.UserID, m.Note); err != nil {
+			return nil, err
+		}
+	case "admin_invite_revoke":
+		if err := s.st.RevokeInvite(ctx, m.InviteID); err != nil {
+			return nil, err
+		}
+	case "admin_invite_add":
+		token, err := s.mgr.CreateInvite(m.Note, m.Max)
+		if err != nil {
+			return nil, err
+		}
+		log.Printf("invite link created by %s", actor.Username)
+		newInvite = token
 	case "admin_suspend":
 		if m.UserID == actorID {
 			return nil, errors.New(i18n.T("you can't suspend your own account"))
@@ -1272,6 +1295,7 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 	if err != nil {
 		return nil, err
 	}
+	info.NewInvite = newInvite
 	return &core.Event{Type: "admin", Admin: &info}, nil
 }
 

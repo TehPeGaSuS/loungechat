@@ -67,6 +67,9 @@ func (m *Manager) retentionPass(ctx context.Context, avatarDir string, messages 
 	} else if n > 0 {
 		log.Printf("retention: forgot %d expired third-party upload(s)", n)
 	}
+	if err := m.store.PruneInvites(ctx, time.Now().Add(-30*24*time.Hour)); err != nil {
+		log.Printf("retention: invites: %v", err)
+	}
 	if avatarDir != "" {
 		m.pruneAvatars(ctx, avatarDir)
 	}

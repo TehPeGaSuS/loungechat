@@ -29,6 +29,20 @@ safe one, then lock it. Avatars are always uploads stored on this server,
 never links to other sites. Admin rights are checked on every action, so revoking
 them takes effect immediately. Admins can't remove their own admin rights.
 
+### Invite links
+
+**Invite someone…** in **Settings → Users** makes a link for one person. They
+open it, choose their own username and password, and are logged in, so you
+never know their password. A link works once and for 1 to 30 days. **Revoke**
+cancels one that wasn't used.
+
+The link is shown only when you create it: the database has just a hash of it.
+The code comes after the `#`, which browsers don't send, so it isn't in your
+proxy's log either. Anyone who gets the link can use it, so send it privately.
+
+What you write in "Who it's for", e.g. `Libera / alice`, becomes the account's
+**Note**. Only admins see notes, and you can change them any time.
+
 ### Suspending, removing networks, deleting
 
 All in **Settings → Users**, for handling abuse:

@@ -6,6 +6,8 @@ LoungeChat 0.2.4 (unreleased)
 - Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
 - `[private] remove_never_used` and `remove_inactive` delete accounts that never logged in, or that nobody used for a while, e.g. `"90d"`. Off by default; admins and suspended accounts are never removed.
 - Settings → Users shows when each account was last used.
+- Invite links: "Invite someone…" in Settings → Users makes a link that creates one account, valid for 1 to 30 days. The person picks their own username and password. Unused links can be revoked.
+- Settings → Users: a note per account that only admins see. An invite's note goes to the account made with it.
 - `[branding] name_accent`: the part of your name shown in the theme's accent colour, like "Chat" in the LoungeChat logo.
 - `[branding] welcome_message`: the first line IRC apps get when they connect. Without it, they see `[branding] name` instead of LoungeChat.
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.

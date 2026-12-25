@@ -672,7 +672,7 @@ export async function boot() {
 	const r = await fetch("/api/me").catch(() => null);
 	if (r && r.ok) {
 		auth.value = "loggedIn";
-		connect();
+		if (location.pathname !== "/invite") connect(); // that page only says so
 	} else {
 		auth.value = "loggedOut";
 	}

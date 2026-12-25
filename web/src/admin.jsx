@@ -9,6 +9,8 @@ import { avatarSrc } from "./avatars.jsx";
 import { t, tn, fmtDateTime } from "./i18n.js";
 import { ago } from "./ago.js";
 import { PasswordInput } from "./password.jsx";
+import { inviteLink } from "./invite.jsx";
+import { copyText } from "./format.jsx";
 
 export const adminInfo = signal(null);
 
@@ -109,6 +111,8 @@ function UserCard({ u, me, def }) {
 			{pwOpen && <PasswordReset user={u} onDone={() => setPwOpen(false)} />}
 			<label class="admin-check"><input type="checkbox" checked={!!u.avatarLocked} onChange={(e) => send({ type: "admin_avatar_lock", userId: u.id, enabled: e.currentTarget.checked })} />
 				{t("Lock avatar")} <small class="muted">{t("they can't upload or remove it; you still can")}</small></label>
+			<label class="admin-label">{t("Note")}</label>
+			<NoteField u={u} />
 			<label class="admin-label">{t("Networks allowed")}</label>
 			<MaxNetworksField u={u} def={def} />
 			<label class="admin-label">{t("Outgoing address")}</label>
@@ -160,6 +164,54 @@ function AddUser() {
 	);
 }
 
+// Invites: links that let one person create their account. The link itself is
+// only known right after creating it.
+function Invites({ info }) {
+	const [open, setOpen] = useState(false);
+	const [copied, setCopied] = useState(false);
+	const [link, setLink] = useState(""); // stays while other things on the page change
+	useEffect(() => { if (info.newInvite) setLink(inviteLink(info.newInvite)); }, [info.newInvite]);
+	return (
+		<div class="admin-invites">
+			{open ? <form class="admin-add" onSubmit={(e) => {
+				e.preventDefault();
+				const f = new FormData(e.currentTarget);
+				setCopied(false);
+				send({ type: "admin_invite_add", note: f.get("note"), max: Number(f.get("days")) });
+				setOpen(false);
+			}}>
+				<input class="input invite-note" name="note" maxLength={300} placeholder={t("Who it's for (only admins see it)")} aria-label={t("Who it's for (only admins see it)")} autocomplete="off" autofocus />
+				<label class="check">{t("Valid for")} <select class="input" name="days">{[1, 3, 7, 30].map((n) => <option value={n} selected={n === 7}>{tn(n, "{n} day", "{n} days")}</option>)}</select></label>
+				<button class="btn">{t("Create link")}</button>
+				<button type="button" class="btn btn-plain" onClick={() => setOpen(false)}>{t("Cancel")}</button>
+			</form> : <button class="btn" onClick={() => setOpen(true)}>{t("Invite someone…")}</button>}
+			{link && <div class="invite-new">
+				<p>{t("Send this link to the person. It creates one account, and you can't see it again later.")}</p>
+				<div class="addr-field"><input class="input" readOnly value={link} aria-label={t("Invite link")} onFocus={(e) => e.currentTarget.select()} />
+					<button class="btn btn-small" onClick={() => { copyText(link); setCopied(true); }}>{copied ? t("Copied") : t("Copy")}</button></div>
+			</div>}
+			{info.invites?.length > 0 && <>
+				<label class="admin-label">{t("Invite links not used yet")}</label>
+				<ul class="admin-blocked">
+					{info.invites.map((i) => <li key={i.id}><span class="invite-who">{i.note || t("no note")}</span> <small class="muted">{t("valid until {date}", { date: fmtDateTime(i.expiresAt) })}</small>
+						<button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_invite_revoke", inviteId: i.id })}>{t("Revoke")}</button></li>)}
+				</ul>
+			</>}
+		</div>
+	);
+}
+
+function NoteField({ u }) {
+	const [v, setV] = useState(u.note);
+	useEffect(() => setV(u.note), [u.note]);
+	return (
+		<form class="addr-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_note", userId: u.id, note: v }); }}>
+			<input class="input" value={v} maxLength={300} autocomplete="off" placeholder={t("only admins see it")} aria-label={t("Note")} onInput={(e) => setV(e.currentTarget.value)} />
+			<button class="btn btn-small" disabled={v.trim() === u.note}>{t("Save")}</button>
+		</form>
+	);
+}
+
 export function Users() {
 	useEffect(() => send({ type: "admin_info" }), []);
 	const info = adminInfo.value;
@@ -173,6 +225,7 @@ export function Users() {
 				{" "}{t("Changes reconnect the affected networks.")}
 			</p>
 			<AddUser />
+			<Invites info={info} />
 			{info.users.map((u) => <UserCard key={u.id} u={u} me={state.username} def={info.maxNetworks} />)}
 		</>
 	);
