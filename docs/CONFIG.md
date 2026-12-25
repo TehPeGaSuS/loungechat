@@ -45,6 +45,31 @@ addresses, Global plugins) never needs either.
 
 The schema is created and migrated automatically on start.
 
+## `[branding]`
+
+| Key | Default | |
+|---|---|---|
+| `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
+| `logo` | `""` | Image file shown instead of the name on the login page and in the sidebar. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
+| `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
+| `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
+| `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
+| `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
+
+`login_text` can have links, which open in a new tab: `[text](https://…)`, or
+just the address. Only `http://` and `https://` work, and HTML is shown as
+plain text. For several lines, use three quotes:
+
+```toml
+login_text = """
+Ask an admin for an account.
+Click [here](https://example.com) for more details.
+"""
+```
+
+Files are read at start; restart after changing them. SVGs are served as
+images only (no scripts).
+
 ## Who connects to the IRC network
 
 Two things are easy to mix up: the **mode** (accounts or guests) and the
@@ -75,55 +100,6 @@ When a direct connection fails, the guest's browser doesn't say why, so
 LoungeChat checks the network itself and tells the guest: an invalid
 certificate (with a link to accept it), a site that isn't allowed, or no
 answer.
-
-## `[default_network]`
-
-Pre-fills the "Connect to a network" form.
-
-| Key | Default |
-|---|---|
-| `name` | `"Libera.Chat"` |
-| `host` | `"irc.libera.chat"` (a `ws://` or `wss://` URL means IRC over WebSocket) |
-| `port` | `6697` |
-| `tls` | `true` |
-
-## `[networks]`
-
-Locks users to a list of networks. Off by default: users connect anywhere.
-
-```toml
-[networks]
-lock = true
-
-[[networks.allowed]]
-name = "PTirc"
-host = "irc.ptirc.org"     # or a ws:// / wss:// URL
-port = 6697                # default 6697 with TLS, 6667 without
-tls = true
-# tls_insecure = true      # accept a self-signed certificate (also for wss:// hosts)
-```
-
-With `lock` on, the network form offers these networks in a dropdown; the
-server, port and TLS settings are always taken from here, whatever the
-browser sends. Users still set their nick, username, real name, passwords,
-SASL, client certificate and perform. A network already saved that isn't on
-the list (matched by name) doesn't connect and says so in its server buffer;
-one that is uses the server listed here, so moving a network to another
-server only needs a config change and a restart. `[default_network]` is
-ignored while locked.
-
-**How many networks** each user may have, like ZNC's `MaxNetworks`:
-
-```toml
-[networks]
-max_per_user = 1   # default 0 = no limit
-```
-
-Admins can set another number per user in *Settings → Users* ("Networks
-allowed"; empty = this default, `0` = no limit). At the limit, users can't
-add networks but can delete one to add another. Lowering a limit never
-removes networks a user already has. Works with or without `lock`, and a
-reload applies it.
 
 ## `[public]` and `[private]`
 
@@ -244,6 +220,105 @@ bouncer they have no search, highlights list, push, PM blocker or ignore
 list. Their previews, avatar pictures and uploads go through this server
 with per-IP rate limits, so their IP isn't shown to the linked sites.
 
+## `[default_network]`
+
+Pre-fills the "Connect to a network" form.
+
+| Key | Default |
+|---|---|
+| `name` | `"Libera.Chat"` |
+| `host` | `"irc.libera.chat"` (a `ws://` or `wss://` URL means IRC over WebSocket) |
+| `port` | `6697` |
+| `tls` | `true` |
+
+## `[networks]`
+
+Locks users to a list of networks. Off by default: users connect anywhere.
+
+```toml
+[networks]
+lock = true
+
+[[networks.allowed]]
+name = "PTirc"
+host = "irc.ptirc.org"     # or a ws:// / wss:// URL
+port = 6697                # default 6697 with TLS, 6667 without
+tls = true
+# tls_insecure = true      # accept a self-signed certificate (also for wss:// hosts)
+```
+
+With `lock` on, the network form offers these networks in a dropdown; the
+server, port and TLS settings are always taken from here, whatever the
+browser sends. Users still set their nick, username, real name, passwords,
+SASL, client certificate and perform. A network already saved that isn't on
+the list (matched by name) doesn't connect and says so in its server buffer;
+one that is uses the server listed here, so moving a network to another
+server only needs a config change and a restart. `[default_network]` is
+ignored while locked.
+
+**How many networks** each user may have, like ZNC's `MaxNetworks`:
+
+```toml
+[networks]
+max_per_user = 1   # default 0 = no limit
+```
+
+Admins can set another number per user in *Settings → Users* ("Networks
+allowed"; empty = this default, `0` = no limit). At the limit, users can't
+add networks but can delete one to add another. Lowering a limit never
+removes networks a user already has. Works with or without `lock`, and a
+reload applies it.
+
+## `[upstream]`
+
+Outgoing connections to IRC servers.
+
+| Key | Default | |
+|---|---|---|
+| `user_ip` | `[]` | Pools, at most one per address family, e.g. `["2001:db8:1::/64", "192.0.2.16/28"]`. Each user connects from base + user ID. See [ADMIN.md](ADMIN.md#outgoing-addresses). |
+| `freebind` | `false` | Bind pool addresses that aren't configured locally (`IP_FREEBIND`). Not needed when the prefix is routed to `lo`. |
+| `strict_pools` | `true` | With pools, users only connect from their pool address: with just an IPv6 pool, never over IPv4. `false` uses the server's own address for a family the pools don't cover, e.g. for networks without IPv6. Servers on the same host (loopback) always work. |
+| `ping_interval` | `"90s"` | After this long without a line from the server, LoungeChat sends `PING`; no reply within as long again means the connection is dead and it reconnects. Shorter finds dead links sooner; at least `15s`. Applies on reload. |
+| `allow_private` | `false` | Let users connect to loopback, LAN, link-local and similar addresses. Off, so users can't make the server talk to internal services. Turn on for an ircd on the same host or LAN. |
+
+Addresses pinned by an admin always win over pools, and never fall back to
+the server's own address.
+
+## `[identd]`
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `false` | RFC 1413 ident: answers with the login name (10 characters at most). |
+| `listen` | `"127.0.0.1:1133"` | Use `:113` to run standalone (needs `CAP_NET_BIND_SERVICE`), or keep the default behind oidentd. |
+| `ident` | `"username"` | `"id"` connects every user as `lc<user id>` (e.g. `lc7`), in identd replies and the USER line, so it works without identd too. Like IRCCloud's `uid<n>`: anyone seeing the ident can show the user's avatar from `https://<this instance>/avatar-redirect/<id>`, which redirects to their profile picture (404 if none). LoungeChat itself shows it only when the nick on that server is that user of this instance right now, so someone else using the ident (or another instance's `lc1`) can't take a user's picture; `/avatar-redirect/<id>?network=<public network name>&nick=<nick>` does the same check for guests. With `"id"` the network's Username is not sent, so log in to a bouncer (ZNC, soju) with **SASL** (account `user/network` plus the password); ZNC needs its `saslplainauth` module, loaded by default. A server password (`user/network:password`) is untested with bouncers. |
+
+## `[[webirc]]`
+
+One block per IRC server that trusts LoungeChat with WEBIRC, so the server
+sees each browser user's IP and hostname instead of LoungeChat's. Used for
+accounts (`/private`) and for relayed guests (`/public`).
+
+| Key | |
+|---|---|
+| `host` | The network's host, exactly as in the network form or `[[public.networks]]`; for a `wss://` address, only the host part. |
+| `password` | The WEBIRC password from the ircd's config. |
+| `gateway` | Gateway name sent to the ircd (default `loungechat`). |
+
+The ircd needs a matching block for LoungeChat's IP, e.g. UnrealIRCd's
+`webirc { mask …; password …; }` or InspIRCd's `<cgihost type="webirc">`.
+
+## `[listener]`
+
+Lets IRC clients attach to LoungeChat. See [IRC-CLIENTS.md](IRC-CLIENTS.md).
+
+| Key | Default | |
+|---|---|---|
+| `listen` | `""` | Plain-text address, e.g. `"127.0.0.1:6667"`. Empty = off. |
+| `listen_tls` | `""` | TLS address, e.g. `":6697"`. Needs both files below. |
+| `tls_cert`, `tls_key` | `""` | PEM files. Re-read when they change, so certbot renewals need no restart. |
+| `sts` | not set | Asks IRC clients to only use TLS (IRCv3 STS), for this long after each connection, e.g. `"30d"`. Needs `listen_tls` with a certificate clients accept: they then refuse to connect without it. To stop, set `"0s"` until everyone has connected once, then remove it. |
+| `sts_port` | port of `listen_tls` | The TLS port clients reach, when it's forwarded from another one. |
+
 ## `[history]`
 
 | Key | Default | |
@@ -252,6 +327,47 @@ with per-IP rate limits, so their IP isn't shown to the linked sites.
 | `page_lines` | `200` | Lines per "load older" request. |
 
 How long history is kept is set in [`[retention]`](#retention).
+
+## `[retention]`
+
+A job at start, and then every `interval`, deletes old messages:
+
+| Key | Default | |
+|---|---|---|
+| `messages` | `"0"` (keep forever) | Delete chat history older than this, e.g. `"180d"`. Ignored lines follow the same rule. |
+| `keep_lines` | `200` | Always keep the newest lines of every buffer, whatever their age, so quiet channels don't end up empty. `0` = no exception. |
+| `interval` | `"12h"` | How often old messages are deleted, e.g. `"1h"`. Messages can stay up to this long past `messages`. Applied by a reload. |
+
+Every hour, LoungeChat also forgets third-party uploads whose expiry has passed and removes
+avatar files no user uses any more. Files uploaded to this server expire with
+`uploads.ttl`. Deleting is done in small batches; SQLite doesn't shrink the
+file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat
+stopped) after a big first cleanup if you want the space back. To clean up
+once, or preview an age first, use [`loungechat purge`](ADMIN.md#deleting-old-history).
+
+## `[logs]`
+
+Plain-text copies of every account's chat on the server's disk, like
+TheLounge's `text` message storage. Off by default.
+
+| Key | Default | |
+|---|---|---|
+| `text` | `false` | Also write channels, queries and server buffers to text files. |
+| `dir` | `"logs"` | Where (relative to LoungeChat's working directory). |
+
+Files are `<dir>/<account>/<network>/<channel or nick>/YYYY-MM-DD.log`, one
+per day in the server's time zone; names are lower case, and server buffers
+go in `-server`. Lines look like `22:57:25 <@nick> text` (the date is the
+file's name; `@`, `+`… is the nick's channel prefix, as IRCCloud copies lines),
+`* nick action`, `-nick- notice` and `*** nick [account] (real name) (user@host) joined`, with
+IRC formatting removed. Guests (`/public`) and ignored lines are never
+written. Lines fetched later through `CHATHISTORY` (missed while
+disconnected) go into the file of their own day, after what's already there.
+
+The logs are write-only: scrollback and search still come from the database,
+and `[retention]` doesn't touch them. They're readable only by LoungeChat's
+OS user (`0700` directories, `0600` files). To delete old ones, use
+[`loungechat purge`](ADMIN.md#deleting-old-history).
 
 ## `[uploads]`
 
@@ -297,72 +413,6 @@ Per type:
 Timeouts: 10 s to connect, 30 s for the host to start answering after the
 file is sent, 10 min overall.
 
-## `[branding]`
-
-| Key | Default | |
-|---|---|---|
-| `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
-| `logo` | `""` | Image file shown instead of the name on the login page and in the sidebar. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
-| `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
-| `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
-| `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
-| `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
-
-`login_text` can have links, which open in a new tab: `[text](https://…)`, or
-just the address. Only `http://` and `https://` work, and HTML is shown as
-plain text. For several lines, use three quotes:
-
-```toml
-login_text = """
-Ask an admin for an account.
-Click [here](https://example.com) for more details.
-"""
-```
-
-Files are read at start; restart after changing them. SVGs are served as
-images only (no scripts).
-
-## `[retention]`
-
-A job at start, and then every `interval`, deletes old messages:
-
-| Key | Default | |
-|---|---|---|
-| `messages` | `"0"` (keep forever) | Delete chat history older than this, e.g. `"180d"`. Ignored lines follow the same rule. |
-| `keep_lines` | `200` | Always keep the newest lines of every buffer, whatever their age, so quiet channels don't end up empty. `0` = no exception. |
-| `interval` | `"12h"` | How often old messages are deleted, e.g. `"1h"`. Messages can stay up to this long past `messages`. Applied by a reload. |
-
-Every hour, LoungeChat also forgets third-party uploads whose expiry has passed and removes
-avatar files no user uses any more. Files uploaded to this server expire with
-`uploads.ttl`. Deleting is done in small batches; SQLite doesn't shrink the
-file by itself, so run `sqlite3 loungechat.db VACUUM` (with LoungeChat
-stopped) after a big first cleanup if you want the space back. To clean up
-once, or preview an age first, use [`loungechat purge`](ADMIN.md#deleting-old-history).
-
-## `[logs]`
-
-Plain-text copies of every account's chat on the server's disk, like
-TheLounge's `text` message storage. Off by default.
-
-| Key | Default | |
-|---|---|---|
-| `text` | `false` | Also write channels, queries and server buffers to text files. |
-| `dir` | `"logs"` | Where (relative to LoungeChat's working directory). |
-
-Files are `<dir>/<account>/<network>/<channel or nick>/YYYY-MM-DD.log`, one
-per day in the server's time zone; names are lower case, and server buffers
-go in `-server`. Lines look like `22:57:25 <@nick> text` (the date is the
-file's name; `@`, `+`… is the nick's channel prefix, as IRCCloud copies lines),
-`* nick action`, `-nick- notice` and `*** nick [account] (real name) (user@host) joined`, with
-IRC formatting removed. Guests (`/public`) and ignored lines are never
-written. Lines fetched later through `CHATHISTORY` (missed while
-disconnected) go into the file of their own day, after what's already there.
-
-The logs are write-only: scrollback and search still come from the database,
-and `[retention]` doesn't touch them. They're readable only by LoungeChat's
-OS user (`0700` directories, `0600` files). To delete old ones, use
-[`loungechat purge`](ADMIN.md#deleting-old-history).
-
 ## `[previews]`
 
 | Key | Default | |
@@ -396,56 +446,6 @@ Also available: `{me}` (your nick), `{network}` and `{randnick}` (someone else
 in the channel). Phrases that can't be filled in are skipped, like `{channel}`
 in a private conversation. The phrases are sent as written, so write them in
 your community's language.
-
-## `[upstream]`
-
-Outgoing connections to IRC servers.
-
-| Key | Default | |
-|---|---|---|
-| `user_ip` | `[]` | Pools, at most one per address family, e.g. `["2001:db8:1::/64", "192.0.2.16/28"]`. Each user connects from base + user ID. See [ADMIN.md](ADMIN.md#outgoing-addresses). |
-| `freebind` | `false` | Bind pool addresses that aren't configured locally (`IP_FREEBIND`). Not needed when the prefix is routed to `lo`. |
-| `strict_pools` | `true` | With pools, users only connect from their pool address: with just an IPv6 pool, never over IPv4. `false` uses the server's own address for a family the pools don't cover, e.g. for networks without IPv6. Servers on the same host (loopback) always work. |
-| `ping_interval` | `"90s"` | After this long without a line from the server, LoungeChat sends `PING`; no reply within as long again means the connection is dead and it reconnects. Shorter finds dead links sooner; at least `15s`. Applies on reload. |
-| `allow_private` | `false` | Let users connect to loopback, LAN, link-local and similar addresses. Off, so users can't make the server talk to internal services. Turn on for an ircd on the same host or LAN. |
-
-Addresses pinned by an admin always win over pools, and never fall back to
-the server's own address.
-
-## `[identd]`
-
-| Key | Default | |
-|---|---|---|
-| `enabled` | `false` | RFC 1413 ident: answers with the login name (10 characters at most). |
-| `listen` | `"127.0.0.1:1133"` | Use `:113` to run standalone (needs `CAP_NET_BIND_SERVICE`), or keep the default behind oidentd. |
-| `ident` | `"username"` | `"id"` connects every user as `lc<user id>` (e.g. `lc7`), in identd replies and the USER line, so it works without identd too. Like IRCCloud's `uid<n>`: anyone seeing the ident can show the user's avatar from `https://<this instance>/avatar-redirect/<id>`, which redirects to their profile picture (404 if none). LoungeChat itself shows it only when the nick on that server is that user of this instance right now, so someone else using the ident (or another instance's `lc1`) can't take a user's picture; `/avatar-redirect/<id>?network=<public network name>&nick=<nick>` does the same check for guests. With `"id"` the network's Username is not sent, so log in to a bouncer (ZNC, soju) with **SASL** (account `user/network` plus the password); ZNC needs its `saslplainauth` module, loaded by default. A server password (`user/network:password`) is untested with bouncers. |
-
-## `[listener]`
-
-Lets IRC clients attach to LoungeChat. See [IRC-CLIENTS.md](IRC-CLIENTS.md).
-
-| Key | Default | |
-|---|---|---|
-| `listen` | `""` | Plain-text address, e.g. `"127.0.0.1:6667"`. Empty = off. |
-| `listen_tls` | `""` | TLS address, e.g. `":6697"`. Needs both files below. |
-| `tls_cert`, `tls_key` | `""` | PEM files. Re-read when they change, so certbot renewals need no restart. |
-| `sts` | not set | Asks IRC clients to only use TLS (IRCv3 STS), for this long after each connection, e.g. `"30d"`. Needs `listen_tls` with a certificate clients accept: they then refuse to connect without it. To stop, set `"0s"` until everyone has connected once, then remove it. |
-| `sts_port` | port of `listen_tls` | The TLS port clients reach, when it's forwarded from another one. |
-
-## `[[webirc]]`
-
-One block per IRC server that trusts LoungeChat with WEBIRC, so the server
-sees each browser user's IP and hostname instead of LoungeChat's. Used for
-accounts (`/private`) and for relayed guests (`/public`).
-
-| Key | |
-|---|---|
-| `host` | The network's host, exactly as in the network form or `[[public.networks]]`; for a `wss://` address, only the host part. |
-| `password` | The WEBIRC password from the ircd's config. |
-| `gateway` | Gateway name sent to the ircd (default `loungechat`). |
-
-The ircd needs a matching block for LoungeChat's IP, e.g. UnrealIRCd's
-`webirc { mask …; password …; }` or InspIRCd's `<cgihost type="webirc">`.
 
 ## `[[plugin]]`
 

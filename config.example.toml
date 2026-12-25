@@ -13,9 +13,23 @@
 #  - A [section] line starts a group: every key below it belongs to it,
 #    until the next [section]. So top-level keys (listen, secure_cookies,
 #    trust_proxy) must come before the first [section].
-#  - Restart LoungeChat after editing. At startup it logs
-#    'unknown key "…" ignored' for anything it doesn't know: check its log
-#    for typos.
+#  - After editing, reload (systemctl reload loungechat) or restart. Its log
+#    says what needs a restart, and 'unknown key "…" ignored' for typos.
+#
+# In this file:
+#  1. Web server and database   listen, secure_cookies, trust_proxy, [database]
+#  2. Look                      [branding]
+#  3. Accounts and guests       [private] [default_network] [networks] [public]
+#  4. Connecting to networks    [upstream] [identd] [[webirc]]
+#  5. IRC apps                  [listener]
+#  6. History                   [history] [retention] [logs]
+#  7. Files and links           [uploads] [previews]
+#  8. Extras                    [slap] [[plugin]]
+
+
+# ---------------------------------------------------------------------------
+# 1. Web server and database
+# ---------------------------------------------------------------------------
 
 # Address of the web interface. Keep it on 127.0.0.1 behind a reverse proxy.
 listen = "127.0.0.1:9000"
@@ -37,8 +51,28 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 
 
 # ---------------------------------------------------------------------------
-# Networks
-#
+# 2. Look
+# ---------------------------------------------------------------------------
+
+[branding]
+# Your own name and pictures instead of LoungeChat's (default: LoungeChat's).
+# The values below are examples.
+#name = "ACME Chat"            # page title, login, sidebar, installed app
+#logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
+#icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon, header icon
+# Under the login form. Links: [text](https://...). For several lines use
+# three quotes: """first line
+# second line"""
+#login_text = "Ask an admin for an account. Click [here](https://example.com) for more details."
+#theme_color = "#2b3a46"
+#default_theme = "teal"        # until people pick one: auto, lounge, lounge-dark, light, dark,
+                              # teal, cloud, cloud-dawn/-ash/-dusk/-emerald/-orchid/-rust/-sand/-tropic
+
+
+# ---------------------------------------------------------------------------
+# 3. Accounts and guests
+# ---------------------------------------------------------------------------
+
 # LoungeChat has two modes:
 #   /private  accounts: LoungeChat stays connected and keeps the history.
 #   /public   guests: no account, nothing kept. Off until you enable it.
@@ -49,11 +83,12 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 #   /public, host = "wss://irc.…" browser --------------> network  (direct)
 # Certificates, IP addresses and WEBIRC depend on that: see "Who connects to
 # the IRC network" in docs/CONFIG.md.
-# ---------------------------------------------------------------------------
+
 
 [private]
 enabled = true               # false = guest chat only, nobody can log in
 delete_account = true        # users can delete their own account (Settings → Account)
+
 
 # /private: what the "Connect to a network" form is pre-filled with. Users
 # can still change it and add any other network, unless you lock them below.
@@ -63,6 +98,7 @@ name = "Libera.Chat"
 host = "irc.libera.chat"     # or a ws:// / wss:// URL for IRC over WebSocket
 port = 6697
 tls = true
+
 
 # /private: only allow the networks you list. Users pick one from a dropdown
 # and can't change its server, port or TLS. Without lock = true the list is
@@ -80,6 +116,7 @@ tls = true
 #port = 6697
 #tls = true
 #tls_insecure = false        # true = accept a self-signed certificate (also for wss://)
+
 
 # /public: the guest webchat. Remove the # to use it, and list at least one
 # network.
@@ -137,6 +174,76 @@ tls = true
 #channels = ["#unreal-support"]
 
 
+# ---------------------------------------------------------------------------
+# 4. Connecting to networks
+# ---------------------------------------------------------------------------
+
+# Outgoing connections to IRC servers.
+[upstream]
+# Per-user source addresses: each user connects from base + user ID in the
+# pool of the matching family (user 7 → 2001:db8:1::7). Addresses pinned by
+# an admin (CLI `setip` or Settings → Users) win over the pool.
+user_ip = []                 # e.g. ["2001:db8:1::/64", "192.0.2.16/28"]
+# Bind pool addresses that aren't local yet (IP_FREEBIND). Not needed when
+# the prefix is routed to lo: ip -6 route add local 2001:db8:1::/64 dev lo
+freebind = false
+# With pools, users only connect from their pool address: with just an IPv6
+# pool, never over IPv4. false = use the server's own address for a family the
+# pools don't cover (for networks without IPv6).
+strict_pools = true
+# Let users connect to loopback/LAN/link-local addresses (e.g. an ircd on
+# the same host). Off: otherwise any user could make the server talk to
+# internal services.
+allow_private = false
+# Send PING after this long without anything from the server; no reply in
+# as long again = reconnect. Applies to every network ("15s" at least).
+ping_interval = "90s"
+
+
+# RFC 1413 ident for LoungeChat's IRC connections: answers with the login
+# name (10 characters at most). Standalone on :113, or behind oidentd:
+#   user <loungechat-unix-user> { default { force forward 127.0.0.1 1133 } }
+[identd]
+enabled = false
+listen = "127.0.0.1:1133"
+# "id": connect as lc<user id> so others can show your avatar from
+# /avatar-redirect/<id> (IRCCloud-style); "username" (default) uses the login
+# ident = "username"
+
+
+# WEBIRC: tell the network each user's real IP instead of LoungeChat's. Used
+# for /private users and relayed /public guests (direct guests already connect
+# from their own IP). The network's admin must add a matching block for
+# LoungeChat's IP, with the same password. One block per network. Behind a
+# reverse proxy, set trust_proxy = true too.
+# UnrealIRCd: proxy webirc { type webirc; match { ip 192.0.2.1; } password "secret"; }
+# [[webirc]]
+# host = "irc.example.org"     # same host as the network (without wss://)
+# password = "secret"
+# gateway = "loungechat"       # name the network sees for this gateway
+
+
+# ---------------------------------------------------------------------------
+# 5. IRC apps
+# ---------------------------------------------------------------------------
+
+# IRC clients (WeeChat, Goguma, irssi…) can attach to LoungeChat.
+# Log in with SASL PLAIN as user/network (add @device to tell devices
+# apart), or PASS user/network:password. Without /network, clients with
+# soju.im/bouncer-networks get every network. See docs/IRC-CLIENTS.md.
+[listener]
+listen = ""                  # e.g. "127.0.0.1:6667"; empty = off
+listen_tls = ""              # e.g. ":6697"
+tls_cert = ""                # re-read when it changes (certbot renewals just work)
+tls_key = ""
+# sts = "30d"                # ask clients to only use TLS from now on, see docs/CONFIG.md
+# sts_port = 6697            # if clients reach listen_tls on another port
+
+
+# ---------------------------------------------------------------------------
+# 6. History
+# ---------------------------------------------------------------------------
+
 [history]
 # Lines per buffer sent to the browser on login/reconnect; older lines load
 # from the database as you scroll up. 0 = load a buffer when it's opened.
@@ -144,6 +251,30 @@ initial_lines = 100
 # Lines per "load older" request.
 page_lines = 200
 
+
+[retention]
+# Chat history older than this is deleted, at start and then every
+# `interval` (default: "0" = keep forever).
+#messages = "180d"           # e.g. about six months
+# ...except the newest lines of every channel/query, whatever their age,
+# so quiet channels keep some context (default: 200; 0 = no exception).
+#keep_lines = 200
+# How often old messages are deleted (default: "12h").
+#interval = "12h"
+# (Uploaded files expire with [uploads] ttl.)
+
+
+[logs]
+# Also write every account's chat to plain-text files, one per channel/query
+# per day: <dir>/<account>/<network>/<channel>/YYYY-MM-DD.log. Write-only;
+# history and search still come from the database. Guests are never logged.
+#text = true                 # (default: false)
+#dir = "logs"                # (default: "logs", next to where LoungeChat runs)
+
+
+# ---------------------------------------------------------------------------
+# 7. Files and links
+# ---------------------------------------------------------------------------
 
 [uploads]
 enabled = true
@@ -197,43 +328,15 @@ fallback = true              # when a third-party host fails, store the file her
 # response = "json:data.url"   # or "text", or "regex:(https://\\S+)"
 
 
-[branding]
-# Your own name and pictures instead of LoungeChat's (default: LoungeChat's).
-# The values below are examples.
-#name = "ACME Chat"            # page title, login, sidebar, installed app
-#logo = "/etc/loungechat/logo.png"   # shown instead of the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
-#icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon, header icon
-# Under the login form. Links: [text](https://...). For several lines use
-# three quotes: """first line
-# second line"""
-#login_text = "Ask an admin for an account. Click [here](https://example.com) for more details."
-#theme_color = "#2b3a46"
-#default_theme = "teal"        # until people pick one: auto, lounge, lounge-dark, light, dark,
-                              # teal, cloud, cloud-dawn/-ash/-dusk/-emerald/-orchid/-rust/-sand/-tropic
-
-[retention]
-# Chat history older than this is deleted, at start and then every
-# `interval` (default: "0" = keep forever).
-#messages = "180d"           # e.g. about six months
-# ...except the newest lines of every channel/query, whatever their age,
-# so quiet channels keep some context (default: 200; 0 = no exception).
-#keep_lines = 200
-# How often old messages are deleted (default: "12h").
-#interval = "12h"
-# (Uploaded files expire with [uploads] ttl.)
-
-[logs]
-# Also write every account's chat to plain-text files, one per channel/query
-# per day: <dir>/<account>/<network>/<channel>/YYYY-MM-DD.log. Write-only;
-# history and search still come from the database. Guests are never logged.
-#text = true                 # (default: false)
-#dir = "logs"                # (default: "logs", next to where LoungeChat runs)
-
 [previews]
 # Server-side link previews and media proxy: browsers never contact the
 # linked sites. Avatars always use their own image-only proxy.
 enabled = true
 
+
+# ---------------------------------------------------------------------------
+# 8. Extras
+# ---------------------------------------------------------------------------
 
 # /slap <nick>: sends a random phrase as an action.
 [slap]
@@ -241,64 +344,6 @@ enabled = true
 file = ""                    # your own phrases, e.g. "slaps.toml"; empty = built-in.
                              # Copy examples/slaps.toml (slaps.example.toml in
                              # release archives); it explains {nick}, {channel}…
-
-
-# Outgoing connections to IRC servers.
-[upstream]
-# Per-user source addresses: each user connects from base + user ID in the
-# pool of the matching family (user 7 → 2001:db8:1::7). Addresses pinned by
-# an admin (CLI `setip` or Settings → Users) win over the pool.
-user_ip = []                 # e.g. ["2001:db8:1::/64", "192.0.2.16/28"]
-# Bind pool addresses that aren't local yet (IP_FREEBIND). Not needed when
-# the prefix is routed to lo: ip -6 route add local 2001:db8:1::/64 dev lo
-freebind = false
-# With pools, users only connect from their pool address: with just an IPv6
-# pool, never over IPv4. false = use the server's own address for a family the
-# pools don't cover (for networks without IPv6).
-strict_pools = true
-# Let users connect to loopback/LAN/link-local addresses (e.g. an ircd on
-# the same host). Off: otherwise any user could make the server talk to
-# internal services.
-allow_private = false
-# Send PING after this long without anything from the server; no reply in
-# as long again = reconnect. Applies to every network ("15s" at least).
-ping_interval = "90s"
-
-
-# RFC 1413 ident for LoungeChat's IRC connections: answers with the login
-# name (10 characters at most). Standalone on :113, or behind oidentd:
-#   user <loungechat-unix-user> { default { force forward 127.0.0.1 1133 } }
-[identd]
-enabled = false
-listen = "127.0.0.1:1133"
-# "id": connect as lc<user id> so others can show your avatar from
-# /avatar-redirect/<id> (IRCCloud-style); "username" (default) uses the login
-# ident = "username"
-
-
-# IRC clients (WeeChat, Goguma, irssi…) can attach to LoungeChat.
-# Log in with SASL PLAIN as user/network (add @device to tell devices
-# apart), or PASS user/network:password. Without /network, clients with
-# soju.im/bouncer-networks get every network. See docs/IRC-CLIENTS.md.
-[listener]
-listen = ""                  # e.g. "127.0.0.1:6667"; empty = off
-listen_tls = ""              # e.g. ":6697"
-tls_cert = ""                # re-read when it changes (certbot renewals just work)
-tls_key = ""
-# sts = "30d"                # ask clients to only use TLS from now on, see docs/CONFIG.md
-# sts_port = 6697            # if clients reach listen_tls on another port
-
-
-# WEBIRC: tell the network each user's real IP instead of LoungeChat's. Used
-# for /private users and relayed /public guests (direct guests already connect
-# from their own IP). The network's admin must add a matching block for
-# LoungeChat's IP, with the same password. One block per network. Behind a
-# reverse proxy, set trust_proxy = true too.
-# UnrealIRCd: proxy webirc { type webirc; match { ip 192.0.2.1; } password "secret"; }
-# [[webirc]]
-# host = "irc.example.org"     # same host as the network (without wss://)
-# password = "secret"
-# gateway = "loungechat"       # name the network sees for this gateway
 
 
 # Plugins: separate programs talking JSON lines on stdin/stdout. Users turn
