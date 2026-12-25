@@ -295,6 +295,17 @@ var migrations = []string{
 	// networks the user may add themselves: -1 = [networks] max_per_user,
 	// 0 = no limit
 	`ALTER TABLE users ADD COLUMN max_networks INTEGER NOT NULL DEFAULT -1`,
+	// suspended by an admin since (unix ms; 0 = not suspended), and why
+	`ALTER TABLE users ADD COLUMN suspended_at BIGINT NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN suspend_reason TEXT NOT NULL DEFAULT ''`,
+	// networks an admin removed from a user, who can't add them again
+	`CREATE TABLE network_blocks (
+		id {{PK}},
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		host TEXT NOT NULL,
+		UNIQUE (user_id, host)
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -348,6 +359,9 @@ type User struct {
 	Admin        bool
 	BindIP       string // admin-assigned outgoing address ("" = pool/system default)
 	MaxNetworks  int    // set by an admin: -1 = server default, 0 = no limit
+
+	SuspendedAt   int64  // suspended by an admin since (unix ms); 0 = not suspended
+	SuspendReason string // shown to them when they log in
 }
 
 func (s *Store) CreateUser(ctx context.Context, username, hash string, admin bool) (int64, error) {
@@ -370,8 +384,8 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 
 func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users WHERE username = ?`, username).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users WHERE username = ?`, username).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -379,7 +393,7 @@ func (s *Store) UserByName(ctx context.Context, username string) (*User, error) 
 }
 
 func (s *Store) Users(ctx context.Context) ([]User, error) {
-	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users ORDER BY id`)
+	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -387,7 +401,7 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
@@ -460,7 +474,7 @@ func (s *Store) SessionUser(ctx context.Context, token string) (*User, error) {
 	// sessions idle for 180 days are gone (the cookie lives as long)
 	cut := nowMs() - 180*24*3600*1000
 	s.exec(ctx, `DELETE FROM sessions WHERE last_seen < ?`, cut)
-	err := s.queryRow(ctx, `SELECT u.id, u.username, u.password_hash, u.admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token).
+	err := s.queryRow(ctx, `SELECT u.id, u.username, u.password_hash, u.admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.suspended_at = 0`, token).
 		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -1068,8 +1082,8 @@ func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip stri
 
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks, suspended_at, suspend_reason FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks, &u.SuspendedAt, &u.SuspendReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1078,6 +1092,64 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 
 func (s *Store) SetAdmin(ctx context.Context, userID int64, admin bool) error {
 	_, err := s.exec(ctx, `UPDATE users SET admin = ? WHERE id = ?`, admin, userID)
+	return err
+}
+
+// SetSuspended suspends a user since at (unix ms), or lifts it (at = 0).
+func (s *Store) SetSuspended(ctx context.Context, userID, at int64, reason string) error {
+	_, err := s.exec(ctx, `UPDATE users SET suspended_at = ?, suspend_reason = ? WHERE id = ?`, at, reason, userID)
+	return err
+}
+
+// ActiveUserIDs are the users who exist and aren't suspended.
+func (s *Store) ActiveUserIDs(ctx context.Context) (map[int64]bool, error) {
+	rows, err := s.query(ctx, `SELECT id FROM users WHERE suspended_at = 0`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// NetworkBlock is a network an admin doesn't let a user add.
+type NetworkBlock struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Host string `json:"host"`
+}
+
+func (s *Store) NetworkBlocks(ctx context.Context, userID int64) ([]NetworkBlock, error) {
+	rows, err := s.query(ctx, `SELECT id, name, host FROM network_blocks WHERE user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []NetworkBlock{}
+	for rows.Next() {
+		var b NetworkBlock
+		if err := rows.Scan(&b.ID, &b.Name, &b.Host); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) AddNetworkBlock(ctx context.Context, userID int64, name, host string) error {
+	_, err := s.exec(ctx, `INSERT INTO network_blocks (user_id, name, host) VALUES (?, ?, ?) ON CONFLICT (user_id, host) DO UPDATE SET name = excluded.name`, userID, name, host)
+	return err
+}
+
+func (s *Store) DeleteNetworkBlock(ctx context.Context, userID, id int64) error {
+	_, err := s.exec(ctx, `DELETE FROM network_blocks WHERE id = ? AND user_id = ?`, id, userID)
 	return err
 }
 
@@ -1096,9 +1168,10 @@ func (s *Store) SetNetworkBindIPByID(ctx context.Context, networkID int64, ip st
 	return err
 }
 
+// CountAdmins counts the admins who can log in (not the suspended ones).
 func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 	var n int
-	err := s.queryRow(ctx, `SELECT COUNT(*) FROM users WHERE admin = ?`, true).Scan(&n)
+	err := s.queryRow(ctx, `SELECT COUNT(*) FROM users WHERE admin = ? AND suspended_at = 0`, true).Scan(&n)
 	return n, err
 }
 

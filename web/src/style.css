@@ -1139,3 +1139,9 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 /* show what was typed: no ">=" → "≥" or "=>" → "⇒" (JetBrains Mono, Fira Code…) */
 html, input, textarea, select, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0, "dlig" 0; }
 .addr-field .input.max-nets { flex: 0 0 auto; width: calc(170px * var(--fk, 1)); }
+.admin-suspended { margin: 0; padding: 8px 12px; border-radius: 6px; background: color-mix(in srgb, #e6a23c 18%, transparent); font-size: calc(13.5px * var(--fk, 1)); overflow-wrap: anywhere; }
+.admin-blocked { list-style: none; margin: 0; padding: 0; font-size: calc(13.5px * var(--fk, 1)); }
+.admin-blocked li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.confirm-field { display: block; margin: 12px 0 16px; font-size: calc(13.5px * var(--fk, 1)); }
+.confirm-field .input { display: block; width: 100%; margin-top: 4px; }
+.confirm-check { display: flex; align-items: center; gap: 8px; margin: 12px 0 16px; }

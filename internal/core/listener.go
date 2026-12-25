@@ -149,6 +149,7 @@ type Down struct {
 	authed                bool
 	registered            bool
 	login, netName        string // from SASL/PASS
+	denied                string // why a correct login was refused
 	client                string
 
 	u      *UserState
@@ -332,7 +333,12 @@ func (m *Manager) serveDown(c net.Conn) {
 	d := &Down{m: m, conn: c, out: make(chan string, 2048), closed: make(chan struct{}), ip: ip,
 		caps: map[string]bool{}, pending: map[string]int{}}
 	go d.writer()
-	defer d.close()
+	defer func() {
+		d.close()
+		if d.u != nil {
+			d.u.dropDown(d)
+		}
+	}()
 	if downThrottled(ip) {
 		d.sendRaw("ERROR :Too many failed logins, try again later")
 		return
@@ -588,7 +594,11 @@ func (d *Down) register(m *irc.Message) bool {
 			login, pw = l, p
 		}
 		if pw == "" || !d.checkLogin(login, pw) {
-			d.numeric("464", "Password incorrect (use SASL PLAIN or PASS user/network:password)")
+			why := d.denied
+			if why == "" {
+				why = "Password incorrect (use SASL PLAIN or PASS user/network:password)"
+			}
+			d.numeric("464", why)
 			d.sendRaw("ERROR :Access denied")
 			return false
 		}
@@ -628,8 +638,15 @@ func (d *Down) checkLogin(login, pw string) bool {
 	if d.client == "" {
 		d.client = client
 	}
+	if u.SuspendedAt > 0 {
+		d.denied = "This account is suspended"
+		if u.SuspendReason != "" {
+			d.denied += ": " + u.SuspendReason
+		}
+		return false
+	}
 	us, err := d.m.User(u)
-	if err != nil {
+	if err != nil || !us.addDown(d) {
 		return false
 	}
 	d.u, d.authed, d.login = us, true, user
@@ -678,7 +695,11 @@ func (d *Down) saslStep(m *irc.Message) bool {
 	d.saslBuf = ""
 	parts := strings.Split(string(raw), "\x00")
 	if err != nil || len(parts) != 3 || !d.checkLogin(parts[1], parts[2]) {
-		d.numeric("904", "SASL authentication failed")
+		if d.denied != "" {
+			d.numeric("904", d.denied)
+		} else {
+			d.numeric("904", "SASL authentication failed")
+		}
 		return !downThrottled(d.ip)
 	}
 	d.numeric("900", d.curNick()+"!"+d.login+"@"+listenerName, d.login, "You are now logged in as "+d.login)

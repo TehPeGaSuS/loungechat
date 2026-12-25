@@ -61,6 +61,7 @@ loungechat [-config file] <command>
 
   serve                          run the server
   adduser <name> [-admin]        create a user (password prompted, or read from stdin)
+  deluser <name> [-yes]          delete a user with their networks and history (asks for the name again)
   passwd <name>                  change a user's password
   admin <name> on|off            grant or revoke admin rights
   setip <name> <addr|-> [network]  pin a user's (or one network's) outgoing address

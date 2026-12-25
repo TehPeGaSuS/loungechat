@@ -37,6 +37,8 @@ commands:
   version               print the version (also -v, -version)
   adduser <name> [-admin]  create a user (password prompted, or read from stdin)
   passwd <name>         change a user's password
+  deluser <name> [-yes] delete a user with their networks and history, for
+                        good. Asks for the name again; -yes skips that.
   admin <name> on|off   grant or revoke admin rights
   setip <name> <addr|-> [network]
                         pin a user's (or one of their networks') outgoing
@@ -99,6 +101,8 @@ func main() {
 			log.Fatalf("passwd: %v", err)
 		}
 		fmt.Println("password changed (existing sessions stay valid)")
+	case "deluser":
+		deluser(st, args[1:])
 	case "admin":
 		// admin <name> on|off
 		if len(args) < 3 || (args[2] != "on" && args[2] != "off") {
@@ -109,7 +113,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("admin: %v", err)
 		}
-		if args[2] == "off" && u.Admin {
+		if args[2] == "off" && u.Admin && u.SuspendedAt == 0 {
 			if n, _ := st.CountAdmins(ctx); n <= 1 {
 				log.Fatal("admin: can't remove the last admin")
 			}
@@ -144,6 +148,39 @@ func main() {
 	default:
 		usage()
 	}
+}
+
+// deluser <name> [-yes]: a running server notices within seconds and
+// disconnects them.
+func deluser(st *store.Store, args []string) {
+	if len(args) < 1 || len(args) > 2 || len(args) == 2 && args[1] != "-yes" {
+		usage()
+	}
+	ctx := context.Background()
+	u, err := st.UserByName(ctx, args[0])
+	if err != nil {
+		log.Fatalf("deluser: %v", err)
+	}
+	if u.Admin && u.SuspendedAt == 0 {
+		if n, err := st.CountAdmins(ctx); err != nil || n <= 1 {
+			log.Fatal("deluser: can't delete the last admin")
+		}
+	}
+	if len(args) < 2 {
+		nets, err := st.Networks(ctx, u.ID)
+		if err != nil {
+			log.Fatalf("deluser: %v", err)
+		}
+		fmt.Fprintf(os.Stderr, "This deletes %s with %d network(s) and all their history. It can't be undone.\nType the username to confirm: ", u.Username, len(nets))
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		if strings.TrimSpace(line) != u.Username {
+			log.Fatal("deluser: the name doesn't match, nothing was deleted")
+		}
+	}
+	if err := st.DeleteUser(ctx, u.ID); err != nil {
+		log.Fatalf("deluser: %v", err)
+	}
+	fmt.Printf("user %s deleted\n", u.Username)
 }
 
 func readPasswordHash() string {
@@ -230,6 +267,7 @@ func serve(cfg *config.Config, st *store.Store) {
 	retCtx, stopRet := context.WithCancel(context.Background())
 	defer stopRet()
 	mgr.StartExports(retCtx)
+	go mgr.WatchUsers(retCtx, 5*time.Second) // loungechat deluser
 	go mgr.RunRetention(retCtx, time.Hour, filepath.Join(cfg.Uploads.Dir, "avatars"))
 	var up *uploads.Service
 	if cfg.Uploads.Enabled {

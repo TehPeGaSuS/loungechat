@@ -214,7 +214,9 @@ type UserState struct {
 	m    *Manager
 	User store.User
 
-	addMu    sync.Mutex // one network added at a time (limit check)
+	addMu    sync.Mutex     // one network added or edited at a time (limit, blocks)
+	gone     atomic.Bool    // suspended or deleted: see unload
+	downs    map[*Down]bool // logged-in IRC apps (under mu)
 	mu       sync.Mutex
 	clients  map[*Client]struct{}
 	networks map[int64]*NetConn
@@ -261,6 +263,9 @@ func (u *UserState) Attach(ip string) *Client {
 	u.lastIP = ip
 	first := len(u.clients)+u.ircN == 0
 	u.clients[c] = struct{}{}
+	if u.gone.Load() {
+		c.close()
+	}
 	u.mu.Unlock()
 	if first {
 		u.updateAway() // back now; a pending away is dropped by its own check
@@ -495,6 +500,9 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	if err := checkServer(cfg); err != nil {
 		return err
 	}
+	if err := u.checkBlocked(cfg); err != nil {
+		return err
+	}
 	if err := u.m.store.CreateNetwork(context.Background(), cfg); err != nil {
 		return err
 	}
@@ -520,6 +528,8 @@ func (u *UserState) maxNetworks() int {
 // EditNetwork updates a network's settings and reconnects it. Empty
 // passwords keep the stored ones (the browser never receives them).
 func (u *UserState) EditNetwork(upd *store.Network) error {
+	u.addMu.Lock()
+	defer u.addMu.Unlock()
 	n := u.net(upd.ID)
 	if n == nil {
 		return fmt.Errorf("no such network")
@@ -567,6 +577,11 @@ func (u *UserState) EditNetwork(upd *store.Network) error {
 	}
 	if err := checkServer(&cfg); err != nil {
 		return err
+	}
+	if cfg.Host != old.Host || cfg.Name != old.Name {
+		if err := u.checkBlocked(&cfg); err != nil {
+			return err
+		}
 	}
 	if err := u.m.store.UpdateNetwork(context.Background(), &cfg); err != nil {
 		return err
@@ -676,6 +691,12 @@ func (u *UserState) RemoveNetwork(id int64) error {
 		return fmt.Errorf("no such network")
 	}
 	n.stop(u.quitReason("Network removed"))
+	n.mu.Lock()
+	for d := range n.downs { // IRC apps on it
+		d.sendRaw("ERROR :This network was removed")
+		d.close()
+	}
+	n.mu.Unlock()
 	u.mu.Lock()
 	delete(u.networks, id)
 	u.mu.Unlock()
@@ -709,6 +730,7 @@ type Manager struct {
 	lst                 listenerRun              // the IRC listener (restarted on reload)
 	live                sync.Map                 // "server\x00folded nick" → user id, for every connected network
 
+	adminMu    sync.Mutex   // changes to who is an admin that can log in
 	plugMu     sync.RWMutex // guards plugins
 	plugins    map[string]*pluginProc
 	plugReload sync.Mutex // one plugin sync at a time
@@ -742,7 +764,7 @@ func (m *Manager) Start() error {
 		return nil
 	}
 	for _, usr := range users {
-		if _, err := m.load(usr); err != nil {
+		if _, err := m.load(usr); err != nil && !errors.Is(err, ErrSuspended) {
 			return err
 		}
 	}
@@ -755,6 +777,15 @@ func (m *Manager) load(usr store.User) (*UserState, error) {
 	if u := m.users[usr.ID]; u != nil {
 		return u, nil
 	}
+	// the caller's copy may be old: suspended or deleted since
+	now, err := m.store.UserByID(context.Background(), usr.ID)
+	if err != nil {
+		return nil, err
+	}
+	if now.SuspendedAt > 0 {
+		return nil, ErrSuspended
+	}
+	usr = *now
 	u := &UserState{m: m, User: usr, alone: time.Now(), clients: map[*Client]struct{}{}, networks: map[int64]*NetConn{}}
 	u.loadSettings()
 	nets, err := m.store.Networks(context.Background(), usr.ID)

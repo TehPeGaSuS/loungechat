@@ -2,6 +2,9 @@ LoungeChat 0.2.4 (unreleased)
 =============================
 
 ### Enhancements:
+- Settings → Users: admins can suspend an account, with a reason, and lift it again. The user is disconnected everywhere and can't log in; nothing is deleted.
+- Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
+- `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - How many networks each user may have, like ZNC's `MaxNetworks`: `[networks] max_per_user` for everyone, and another number per user in Settings → Users. At the limit, users can't add networks but can delete one to add another. With `lock`, they can only pick from the allowed list.
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
@@ -13,6 +16,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- IRC apps stayed attached to LoungeChat after their user or network was deleted; they're disconnected now.
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
 - An avatar that arrived or changed while its owner was already on screen only showed after a reload, e.g. for the people in a channel you had just joined. The same for a changed real name in the Extended layout.
 - With the Monospace chat font, the font size setting only changed the messages; the user list and the message box follow it now too.

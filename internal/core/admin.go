@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"regexp"
 	"sort"
+	"time"
 
 	"loungechat/internal/store"
 )
@@ -25,16 +26,19 @@ type AdminNetwork struct {
 }
 
 type AdminUser struct {
-	ID       int64          `json:"id"`
-	Username string         `json:"username"`
-	Admin    bool           `json:"admin"`
-	BindIP   string         `json:"bindIp"`
-	PoolAddr string         `json:"poolAddr"` // slot(s) from [upstream] user_ip
-	Online   int            `json:"online"`   // attached browser tabs
-	Avatar   string         `json:"avatar"`   // profile picture URL, "" if none
-	Locked   bool           `json:"avatarLocked"`
-	MaxNets  int            `json:"maxNetworks"` // -1 = server default, 0 = no limit
-	Networks []AdminNetwork `json:"networks"`
+	ID       int64                `json:"id"`
+	Username string               `json:"username"`
+	Admin    bool                 `json:"admin"`
+	BindIP   string               `json:"bindIp"`
+	PoolAddr string               `json:"poolAddr"` // slot(s) from [upstream] user_ip
+	Online   int                  `json:"online"`   // attached browser tabs
+	Avatar   string               `json:"avatar"`   // profile picture URL, "" if none
+	Locked   bool                 `json:"avatarLocked"`
+	MaxNets  int                  `json:"maxNetworks"` // -1 = server default, 0 = no limit
+	SuspAt   int64                `json:"suspendedAt"` // unix ms, 0 = not suspended
+	SuspWhy  string               `json:"suspendReason"`
+	Blocked  []store.NetworkBlock `json:"blocked"` // networks they can't add
+	Networks []AdminNetwork       `json:"networks"`
 }
 
 type AdminInfo struct {
@@ -63,9 +67,21 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		info.Identd = m.cfg.Now().Identd.Listen
 	}
 	for _, usr := range users {
-		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, Networks: []AdminNetwork{}}
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
 		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
+		if au.Blocked, err = m.store.NetworkBlocks(context.Background(), usr.ID); err != nil {
+			return AdminInfo{}, err
+		}
+		if usr.SuspendedAt > 0 { // not running
+			nets, err := m.store.Networks(context.Background(), usr.ID)
+			if err != nil {
+				return AdminInfo{}, err
+			}
+			for _, n := range nets {
+				au.Networks = append(au.Networks, AdminNetwork{ID: n.ID, Name: n.Name, Host: n.Host, BindIP: n.BindIP})
+			}
+		}
 		pool, _ := m.planFor(store.User{ID: usr.ID}, store.Network{})
 		if pool != nil {
 			au.PoolAddr = pool.desc
@@ -206,12 +222,14 @@ func (m *Manager) CreateUser(name, hash string, admin bool) error {
 
 // SetAdmin refuses to remove the last admin.
 func (m *Manager) SetAdmin(userID int64, admin bool) error {
+	m.adminMu.Lock()
+	defer m.adminMu.Unlock()
 	ctx := context.Background()
 	usr, err := m.store.UserByID(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if usr.Admin && !admin {
+	if usr.Admin && !admin && usr.SuspendedAt == 0 {
 		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
 			return errors.New(i18n.T("can't remove the last admin"))
 		}
@@ -248,30 +266,24 @@ func (m *Manager) SetMaxNetworks(userID int64, n int) error {
 
 // DeleteUser disconnects everything of a user and removes them.
 func (m *Manager) DeleteUser(userID int64) error {
+	m.adminMu.Lock()
+	defer m.adminMu.Unlock()
 	ctx := context.Background()
 	usr, err := m.store.UserByID(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if usr.Admin {
+	if usr.Admin && usr.SuspendedAt == 0 {
 		if n, err := m.store.CountAdmins(ctx); err != nil || n <= 1 {
 			return errors.New(i18n.T("can't delete the last admin"))
 		}
 	}
-	m.mu.Lock()
-	us := m.users[userID]
-	delete(m.users, userID)
-	m.mu.Unlock()
-	if us != nil {
-		for _, n := range us.netList() {
-			n.stop("Account removed")
+	if usr.SuspendedAt == 0 { // so they can't be loaded again meanwhile
+		if err := m.store.SetSuspended(ctx, userID, time.Now().UnixMilli(), ""); err != nil {
+			return err
 		}
-		us.mu.Lock()
-		for c := range us.clients {
-			c.close()
-		}
-		us.mu.Unlock()
 	}
+	m.unload(userID, "This account was removed")
 	if userID > 0 {
 		m.dropExports(userID, 0)
 	}

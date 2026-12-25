@@ -212,7 +212,7 @@ func (n *NetConn) running() bool {
 func (n *NetConn) start() {
 	n.life.Lock()
 	defer n.life.Unlock()
-	if n.cancel != nil {
+	if n.cancel != nil || n.u.gone.Load() {
 		return
 	}
 	n.mu.Lock()

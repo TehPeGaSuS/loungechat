@@ -645,7 +645,7 @@ export async function login(username, password) {
 		body: JSON.stringify({ username, password }),
 	});
 	const data = await r.json();
-	if (!r.ok) throw new Error(data.error ? t(data.error) : t("Login failed"));
+	if (!r.ok) throw new Error((data.error ? t(data.error) : t("Login failed")) + (data.reason ? " " + t("Reason: {reason}", { reason: data.reason }) : ""));
 	auth.value = "loggedIn";
 	connect();
 }

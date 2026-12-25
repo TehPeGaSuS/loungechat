@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { send, state } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
 import { avatarSrc } from "./avatars.jsx";
-import { t } from "./i18n.js";
+import { t, fmtDateTime } from "./i18n.js";
 import { PasswordInput } from "./password.jsx";
 
 export const adminInfo = signal(null);
@@ -85,6 +85,7 @@ function UserCard({ u, me, def }) {
 				<strong>{u.username}</strong>
 				{u.admin && <span class="pill">{t("Admin")}</span>}
 				{u.username === me && <span class="pill pill-muted">{t("You")}</span>}
+				{u.suspendedAt > 0 && <span class="pill warn">{t("Suspended")}</span>}
 				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}</small>
 				<span class="spacer" />
 				{u.username !== me && <button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_set_admin", userId: u.id, admin: !u.admin })}>{u.admin ? t("Revoke admin") : t("Make admin")}</button>}
@@ -93,10 +94,16 @@ function UserCard({ u, me, def }) {
 					t("Remove {user}'s avatar? The picture is deleted and unset on every network. They can upload a new one.", { user: u.username }), t("Remove avatar"),
 					() => send({ type: "admin_avatar_clear", userId: u.id }))}>{t("Remove avatar")}</button>}
 				<button class="btn btn-small btn-plain" onClick={() => setPwOpen(!pwOpen)}>{t("Set password")}</button>
+				{u.username !== me && (u.suspendedAt > 0
+					? <button class="btn btn-small" onClick={() => send({ type: "admin_unsuspend", userId: u.id })}>{t("Unsuspend")}</button>
+					: <button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Suspend user"),
+						t("Suspend {user}? They're disconnected from every network and logged out, and can't log in until you unsuspend them. Nothing is deleted.", { user: u.username }), t("Suspend"),
+						({ field }) => send({ type: "admin_suspend", userId: u.id, note: field }), { field: t("Reason (optional, they see it when they log in)") })}>{t("Suspend…")}</button>)}
 				{u.username !== me && <button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Delete user"),
 					t("Delete {user}? Their networks, history and uploads records are removed. This cannot be undone.", { user: u.username }), t("Delete user"),
 					() => send({ type: "admin_user_delete", userId: u.id }))}>{t("Delete")}</button>}
 			</div>
+			{u.suspendedAt > 0 && <p class="admin-suspended">{t("Suspended since {date}.", { date: fmtDateTime(u.suspendedAt) })}{u.suspendReason && " " + t("Reason: {reason}", { reason: u.suspendReason })}</p>}
 			{pwOpen && <PasswordReset user={u} onDone={() => setPwOpen(false)} />}
 			<label class="admin-check"><input type="checkbox" checked={!!u.avatarLocked} onChange={(e) => send({ type: "admin_avatar_lock", userId: u.id, enabled: e.currentTarget.checked })} />
 				{t("Lock avatar")} <small class="muted">{t("they can't upload or remove it; you still can")}</small></label>
@@ -106,18 +113,28 @@ function UserCard({ u, me, def }) {
 			<AddressField value={u.bindIp} placeholder={userDefault} onSave={(ip) => send({ type: "admin_user_ip", userId: u.id, ip })} />
 			{u.networks.length > 0 && (
 				<table class="admin-nets">
-					<thead><tr><th>{t("Network")}</th><th>{t("Address for this network only")}</th><th>{t("Connects from")}</th></tr></thead>
+					<thead><tr><th>{t("Network")}</th><th>{t("Address for this network only")}</th><th>{t("Connects from")}</th><th /></tr></thead>
 					<tbody>
 						{u.networks.map((n) => (
 							<tr key={n.id}>
 								<td><span class={`dot ${n.connected ? "on" : ""}`} />{n.name}<small>{n.host}</small></td>
-								<td><AddressField value={n.bindIp} placeholder={t("same as user")} onSave={(ip) => send({ type: "admin_network_ip", networkId: n.id, ip })} /></td>
-								<td class="mono">{n.effective || t("system default")}</td>
+								<td>{!u.suspendedAt && <AddressField value={n.bindIp} placeholder={t("same as user")} onSave={(ip) => send({ type: "admin_network_ip", networkId: n.id, ip })} />}</td>
+								<td class="mono">{!u.suspendedAt && (n.effective || t("system default"))}</td>
+								<td><button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Remove network"),
+									t("Remove {network} from {user}? Its history is deleted too. This cannot be undone.", { network: n.name, user: u.username }), t("Remove network"),
+									({ check }) => send({ type: "admin_network_remove", userId: u.id, networkId: n.id, enabled: check }), { check: t("Don't let them add it again") })}>{t("Remove")}</button></td>
 							</tr>
 						))}
 					</tbody>
 				</table>
 			)}
+			{u.blocked?.length > 0 && <>
+				<label class="admin-label">{t("Networks they can't add")}</label>
+				<ul class="admin-blocked">
+					{u.blocked.map((b) => <li key={b.id}>{b.name} <small class="muted">{b.host}</small>
+						<button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_network_allow", userId: u.id, networkId: b.id })}>{t("Allow again")}</button></li>)}
+				</ul>
+			</>}
 		</div>
 	);
 }

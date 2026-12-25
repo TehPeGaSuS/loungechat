@@ -473,6 +473,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("Invalid username or password.")})
 		return
 	}
+	if u.SuspendedAt > 0 { // only told with the right password
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": core.ErrSuspended.Error(), "reason": u.SuspendReason})
+		return
+	}
 	buf := make([]byte, 32)
 	rand.Read(buf)
 	token := base64.RawURLEncoding.EncodeToString(buf)
@@ -968,7 +972,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
 				ev = us.PluginList()
 			}
-		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks":
+		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks",
+			"admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
@@ -1192,6 +1197,28 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		}
 	case "admin_network_ip":
 		if err := s.mgr.SetNetworkBindIP(m.ID, strings.TrimSpace(m.IP)); err != nil {
+			return nil, err
+		}
+	case "admin_suspend":
+		if m.UserID == actorID {
+			return nil, errors.New(i18n.T("you can't suspend your own account"))
+		}
+		if err := s.mgr.Suspend(m.UserID, m.Note); err != nil {
+			return nil, err
+		}
+		if err := s.endUserSessions(ctx, m.UserID, ""); err != nil {
+			return nil, err
+		}
+	case "admin_unsuspend":
+		if err := s.mgr.Unsuspend(m.UserID); err != nil {
+			return nil, err
+		}
+	case "admin_network_remove": // enabled: they can't add it again
+		if err := s.mgr.AdminRemoveNetwork(m.UserID, m.ID, m.Enabled); err != nil {
+			return nil, err
+		}
+	case "admin_network_allow":
+		if err := s.mgr.UnblockNetwork(m.UserID, m.ID); err != nil {
 			return nil, err
 		}
 	case "admin_max_networks":

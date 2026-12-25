@@ -117,8 +117,10 @@ export function openMenu(e, items) {
 	menu.value = { ...pos, items };
 }
 
-export function confirmDialog(title, text, button, onOk) {
-	dialog.value = { title, text, button, onOk };
+// opts: check = label of a checkbox, field = label of a text box; onOk gets
+// { check, field } with what was chosen.
+export function confirmDialog(title, text, button, onOk, opts = {}) {
+	dialog.value = { title, text, button, onOk, ...opts };
 }
 
 export function ContextMenu() {
@@ -184,18 +186,27 @@ export function ContextMenu() {
 	);
 }
 
+const focusSoon = (el) => el && setTimeout(() => el.focus()); // stable, or every redraw takes the focus
+
 export function ConfirmDialog() {
 	const d = dialog.value;
 	if (!d) return null;
 	const close = () => (dialog.value = null);
 	return (
 		<div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-			<form class="confirm" onSubmit={(e) => { e.preventDefault(); close(); d.onOk(); }}>
+			<form class="confirm" onSubmit={(e) => {
+				e.preventDefault();
+				const f = new FormData(e.currentTarget);
+				close();
+				d.onOk({ check: f.get("check") === "on", field: (f.get("field") || "").trim() });
+			}}>
 				<h2>{d.title}</h2>
 				<p>{d.text}</p>
+				{d.field && <label class="confirm-field">{d.field}<input class="input" name="field" maxLength="300" autocomplete="off" ref={focusSoon} /></label>}
+				{d.check && <label class="confirm-check"><input type="checkbox" name="check" /> {d.check}</label>}
 				<div class="actions">
 					<button type="button" onClick={close}>{t("Cancel")}</button>
-					<button type="submit" class="primary danger" autofocus>{d.button}</button>
+					<button type="submit" class="primary danger" autofocus={!d.field}>{d.button}</button>
 				</div>
 			</form>
 		</div>

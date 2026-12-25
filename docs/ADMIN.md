@@ -11,6 +11,7 @@ loungechat adduser alice            # asks for a password (or reads it from stdi
 loungechat adduser bob -admin
 loungechat passwd alice
 loungechat admin alice on|off       # the last admin can't be demoted
+loungechat deluser alice            # asks for the name again; -yes skips that
 ```
 
 Or in the web interface: **Settings → Users** (admins only). There you can
@@ -21,6 +22,32 @@ still can). For someone who keeps uploading inappropriate pictures: set a
 safe one, then lock it. Avatars are always uploads stored on this server,
 never links to other sites. Admin rights are checked on every action, so revoking
 them takes effect immediately. Admins can't remove their own admin rights.
+
+### Suspending, removing networks, deleting
+
+All in **Settings → Users**, for handling abuse:
+
+- **Suspend…** disconnects the user from every network, signs them out
+  (browsers and IRC apps) and refuses new logins until you **Unsuspend**
+  them. Nothing is deleted, and it lasts across restarts. The optional reason
+  is shown to them when they log in with the right password; other people
+  can't tell that the account is suspended. The networks only see a normal
+  quit. After unsuspending, the networks that were on connect again.
+- **Remove**, next to a network, takes it off the user's account together with
+  its history. Tick **Don't let them add it again** to block it: they can't
+  add it or point another network at the same server, until you click
+  **Allow again**. The block is on the server's name, so without `lock` in
+  [`[networks]`](CONFIG.md#networks) they could still use another name or the
+  IP address of the same network. With `lock` they can't.
+- **Delete** (or `loungechat deluser`) removes the account with its networks
+  and history for good. A running server notices `deluser` within a few
+  seconds and disconnects the user. Plain-text logs (`[logs] text`) are
+  separate files and stay: delete the user's folder yourself.
+
+You can't suspend or delete yourself in the web interface, nor the last admin
+who can log in.
+
+### Passwords and sessions
 
 Changing a password signs out the user's other sessions; an admin reset
 signs out all of them. Users see and revoke their own sessions in
