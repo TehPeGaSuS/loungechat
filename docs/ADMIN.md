@@ -53,8 +53,11 @@ All in **Settings → Users**, for handling abuse:
   and a network's files from before it was renamed go with the account.
   Suspend instead if you still need the logs for an abuse report.
 
-You can't suspend or delete yourself in the web interface, nor the last admin
-who can log in.
+Users can also delete their own account in **Settings → Account**, with their
+password, unless you set `delete_account = false` under `[private]`. That
+removes the blocks on their account too, so keep it in mind when they ask for a
+new one. You can't suspend yourself, and the last admin who can log in can't be
+suspended or deleted.
 
 ### Passwords and sessions
 

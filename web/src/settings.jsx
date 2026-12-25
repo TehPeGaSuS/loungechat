@@ -3,12 +3,13 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { PurgeSettings } from "./purge.jsx";
 import { ExportSettings } from "./export.jsx";
-import { send, state, guestMode } from "./state.js";
+import { send, state, guestMode, deleteAccount } from "./state.js";
+import { confirmDialog, ui } from "./contextmenu.jsx";
 import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
-import { THEMES, applyTheme } from "./theme.jsx";
+import { THEMES, applyTheme, defaultTheme } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
 import { serverCfg } from "./upload.jsx";
 import { AvatarSettings } from "./avatars.jsx";
@@ -18,7 +19,7 @@ import { LANGUAGES, getLanguage, setLanguage, t, tn, tx, fmtDate } from "./i18n.
 export const DEFAULTS = {
 	syncSettings: true,
 	// appearance
-	theme: "auto",
+	theme: "", // "" = the server's default
 	motd: true,
 	showSeconds: false,
 	timeSide: "left", // Compact layout: "left" | "right"; Extended is always right (IRCCloud)
@@ -201,7 +202,7 @@ function Appearance() {
 			<h2>{t("Theme")}</h2>
 			<div class="theme-grid">
 				{THEMES.map(([v, l]) => (
-					<button key={v} class={`theme-swatch ${s.theme === v ? "selected" : ""}`} data-preview={v} onClick={() => setSetting("theme", v)}>
+					<button key={v} class={`theme-swatch ${(s.theme || defaultTheme.value) === v ? "selected" : ""}`} data-preview={v} onClick={() => setSetting("theme", v)}>
 						<span class="sw" data-swatch={v} />{l}
 					</button>
 				))}
@@ -453,6 +454,33 @@ function Account() {
 			)}
 			<ExportSettings />
 			<PurgeSettings />
+			{serverCfg.value.deleteAccount && <DeleteAccount />}
+		</>
+	);
+}
+
+function DeleteAccount() {
+	const [err, setErr] = useState("");
+	const [busy, setBusy] = useState(false);
+	const submit = (e) => {
+		e.preventDefault();
+		const form = e.currentTarget, password = new FormData(form).get("password");
+		setErr("");
+		confirmDialog(t("Delete my account"), t("Delete your account {user} with all its networks and history? This cannot be undone.", { user: state.username }), t("Delete my account"), async () => {
+			setBusy(true);
+			try { await deleteAccount(password); ui.value = { ...ui.value, settings: false }; } catch (x) { setErr(x.message); form.reset(); }
+			setBusy(false);
+		});
+	};
+	return (
+		<>
+			<h2>{t("Delete my account")}</h2>
+			<p class="hint">{t("Deletes your account, networks, history and files on this server for good. Download your logs first if you want to keep them.")}</p>
+			<form class="password-form" onSubmit={submit}>
+				<PasswordInput name="password" placeholder={t("Enter current password")} autocomplete="current-password" required />
+				{err && <p class="err">{err}</p>}
+				<div><button class="btn btn-small btn-plain danger" disabled={busy}>{busy ? t("Deleting…") : t("Delete my account")}</button></div>
+			</form>
 		</>
 	);
 }

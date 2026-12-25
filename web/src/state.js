@@ -650,6 +650,13 @@ export async function login(username, password) {
 	connect();
 }
 
+export async function deleteAccount(password) {
+	const r = await fetch("/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+	const data = await r.json().catch(() => ({}));
+	if (!r.ok) throw new Error(data.error ? t(data.error) : `HTTP ${r.status}`);
+	await logout();
+}
+
 export async function logout() {
 	auth.value = "loggedOut";
 	forgetInputs(state.username);

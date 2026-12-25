@@ -403,6 +403,8 @@ Want to add your language? See [TRANSLATING.md](TRANSLATING.md).
 Settings sync across your browsers and devices unless you turn that off in
 **Settings → General**. **Settings → Account** changes your password (which
 signs out your other sessions) and lists your sessions, each with Sign out.
+Unless your admin turned it off, you can also delete your account there, with
+all its networks, history and files. That can't be undone.
 
 ## Using other IRC clients
 

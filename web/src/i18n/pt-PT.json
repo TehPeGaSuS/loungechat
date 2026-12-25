@@ -1,5 +1,8 @@
 {
 	"Netsplit": "Netsplit",
+	"Delete my account": "Apagar a minha conta",
+	"Delete your account {user} with all its networks and history? This cannot be undone.": "Apagar a sua conta {user} com todas as redes e o histórico? Esta ação não pode ser anulada.",
+	"Deletes your account, networks, history and files on this server for good. Download your logs first if you want to keep them.": "Apaga definitivamente a sua conta, as redes, o histórico e os ficheiros neste servidor. Se quiser guardar os seus registos, descarregue-os primeiro.",
 	"Can't connect: your outgoing address and this server's address aren't of the same type (IPv4 or IPv6)": "Não é possível ligar: o seu endereço de saída e o endereço deste servidor não são do mesmo tipo (IPv4 ou IPv6)",
 	"Suspended": "Suspensa",
 	"Unsuspend": "Reativar",

@@ -1,5 +1,6 @@
 // Theme handling. "auto" follows the OS (Light / Dark); "cloud-x"
 // is the Cloud layout with an IRCCloud palette, as in Cirrus.
+import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
@@ -12,7 +13,17 @@ export const THEMES = [
 
 const mq = window.matchMedia("(prefers-color-scheme: dark)");
 
-export function applyTheme(value = localStorage.getItem("lc.theme") || "auto") {
+// The server's [branding] default_theme, for who hasn't picked one ("" in the
+// settings). Remembered, so the next visit starts with it.
+export const defaultTheme = signal(localStorage.getItem("lc.defaultTheme") || "auto");
+export function setDefaultTheme(v) {
+	defaultTheme.value = THEMES.some(([id]) => id === v) ? v : "auto";
+	localStorage.setItem("lc.defaultTheme", defaultTheme.value);
+	applyTheme();
+}
+
+export function applyTheme(value = localStorage.getItem("lc.theme")) {
+	value ||= defaultTheme.value;
 	const root = document.documentElement;
 	let theme = value;
 	if (value === "auto") theme = mq.matches ? "dark" : "light";
@@ -30,7 +41,8 @@ mq.addEventListener("change", () => applyTheme());
 
 export function ThemePicker({ label, onPick }) {
 	const [open, setOpen] = useState(false);
-	const [cur, setCur] = useState(localStorage.getItem("lc.theme") || "auto");
+	const [cur, setCur] = useState(localStorage.getItem("lc.theme") || "");
+	const shown = cur || defaultTheme.value;
 	useEffect(() => {
 		if (!open) return;
 		const close = () => setOpen(false);
@@ -41,11 +53,11 @@ export function ThemePicker({ label, onPick }) {
 	return (
 		<div class="theme-picker">
 			<button type="button" class={open ? "active" : ""} title={t("Theme")} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
-				<Icon name="palette" size={18} />{label && THEMES.find((t) => t[0] === cur)?.[1]}
+				<Icon name="palette" size={18} />{label && THEMES.find((t) => t[0] === shown)?.[1]}
 			</button>
 			{open && (
 				<ul onClick={(e) => e.stopPropagation()}>
-					{THEMES.map(([v, l]) => <li key={v}><button type="button" class={v === cur ? "selected" : ""} onClick={() => pick(v)}>{l}</button></li>)}
+					{THEMES.map(([v, l]) => <li key={v}><button type="button" class={v === shown ? "selected" : ""} onClick={() => pick(v)}>{l}</button></li>)}
 				</ul>
 			)}
 		</div>

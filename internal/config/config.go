@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -174,6 +175,8 @@ type Config struct {
 	// Private is the bouncer at /private (accounts, history, push…).
 	Private struct {
 		Enabled bool `toml:"enabled"`
+		// DeleteAccount lets users delete their own account (default on).
+		DeleteAccount bool `toml:"delete_account"`
 	} `toml:"private"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
@@ -340,7 +343,7 @@ func Load(path string) (*Config, error) {
 	c.Upstream.StrictPools = true
 	c.Upstream.PingInterval = Duration{90 * time.Second}
 	c.Logs.Dir = "logs"
-	c.Private.Enabled = true
+	c.Private.Enabled, c.Private.DeleteAccount = true, true
 	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
@@ -429,6 +432,9 @@ func Load(path string) (*Config, error) {
 			c.Networks.Allowed[i].Port = map[bool]int{true: 6697, false: 6667}[a.TLS]
 		}
 	}
+	if th := c.Branding.DefaultTheme; th != "" && !slices.Contains(Themes, th) {
+		return nil, fmt.Errorf("branding.default_theme %q: must be one of %s", th, strings.Join(Themes, ", "))
+	}
 	return c, nil
 }
 
@@ -439,7 +445,13 @@ type Branding struct {
 	Icon       string `toml:"icon"`        // square image: favicon, app icon, notifications
 	LoginText  string `toml:"login_text"`  // short text under the login form
 	ThemeColor string `toml:"theme_color"` // browser/app bar colour, e.g. "#2b3a46"
+	// DefaultTheme is what people see until they pick a theme ("" = auto).
+	DefaultTheme string `toml:"default_theme"`
 }
+
+// Themes are the values of default_theme: the ids in web/src/theme.jsx.
+var Themes = []string{"auto", "lounge", "lounge-dark", "light", "dark", "teal", "cloud", "cloud-dawn", "cloud-ash", "cloud-dusk",
+	"cloud-emerald", "cloud-orchid", "cloud-rust", "cloud-sand", "cloud-tropic"}
 
 // Retention: how long chat history is kept. Uploads have their own TTL.
 type Retention struct {

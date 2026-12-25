@@ -94,7 +94,7 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) brandConfig() map[string]any {
-	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Now().Branding.Name) != "", "themeColor": s.themeColour()}
+	b := map[string]any{"name": s.brandName(), "custom": strings.TrimSpace(s.cfg.Now().Branding.Name) != "", "themeColor": s.themeColour(), "theme": s.cfg.Now().Branding.DefaultTheme}
 	if s.brandLogo != nil {
 		b["logo"] = fmt.Sprintf("/branding/logo?v=%d", len(s.brandLogo.data))
 	}

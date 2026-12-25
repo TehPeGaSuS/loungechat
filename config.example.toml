@@ -53,6 +53,7 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 
 [private]
 enabled = true               # false = guest chat only, nobody can log in
+delete_account = true        # users can delete their own account (Settings → Account)
 
 # /private: what the "Connect to a network" form is pre-filled with. Users
 # can still change it and add any other network, unless you lock them below.
@@ -207,6 +208,8 @@ fallback = true              # when a third-party host fails, store the file her
 # second line"""
 #login_text = "Ask an admin for an account. Click [here](https://example.com) for more details."
 #theme_color = "#2b3a46"
+#default_theme = "teal"        # until people pick one: auto, lounge, lounge-dark, light, dark,
+                              # teal, cloud, cloud-dawn/-ash/-dusk/-emerald/-orchid/-rust/-sand/-tropic
 
 [retention]
 # Chat history older than this is deleted, at start and then every

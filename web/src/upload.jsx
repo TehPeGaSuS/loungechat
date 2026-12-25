@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import { send, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
+import { setDefaultTheme } from "./theme.jsx";
 
 export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
 export const uploads = signal([]); // [{id, name, progress, error}]
@@ -16,6 +17,7 @@ export async function loadServerConfig() {
 		// /public guests: only the guest upload limits, no third-party hosts
 		if (guestMode) Object.assign(c, { uploads: !!c.public?.uploads, uploadMaxMB: c.public?.uploadMaxMB || 0, uploadProviders: [] });
 		serverCfg.value = c;
+		setDefaultTheme(c.brand?.theme);
 	} catch { /* keep defaults */ }
 }
 

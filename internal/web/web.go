@@ -135,6 +135,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("POST /api/account/delete", s.deleteAccount)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
 	if s.cfg.Now().Slap.Enabled {
@@ -501,6 +502,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"defaultNetwork": s.cfg.Now().DefaultNetwork,
 		"private":        s.cfg.Now().Private.Enabled,
+		"deleteAccount":  s.cfg.Now().Private.DeleteAccount,
 		"public": func() any {
 			pc := s.cfg.Now().Public
 			if !pc.Enabled {
@@ -1035,6 +1037,46 @@ func (s *Server) revokeSession(ctx context.Context, userID int64, current, id st
 		}
 	}
 	return errors.New(i18n.T("no such session"))
+}
+
+// deleteAccount deletes the caller's own account, with their password.
+func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	fail := func(code int, msg string) { writeJSON(w, code, map[string]string{"error": msg}) }
+	usr, err := s.sessionUser(r)
+	if err != nil {
+		fail(http.StatusUnauthorized, i18n.T("not logged in"))
+		return
+	}
+	if !s.cfg.Now().Private.DeleteAccount {
+		fail(http.StatusForbidden, i18n.T("admins only"))
+		return
+	}
+	ip := s.clientIP(r)
+	if s.throttled(ip) {
+		fail(http.StatusTooManyRequests, i18n.T("Too many failed logins, try again later."))
+		return
+	}
+	var req struct{ Password string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		fail(http.StatusBadRequest, i18n.T("bad request"))
+		return
+	}
+	u, err := s.st.UserByID(r.Context(), usr.ID)
+	if err != nil {
+		fail(http.StatusUnauthorized, i18n.T("not logged in"))
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password)) != nil {
+		s.recordFail(ip)
+		fail(http.StatusForbidden, i18n.T("The current password is not correct."))
+		return
+	}
+	if err := s.mgr.DeleteUser(u.ID); err != nil {
+		fail(http.StatusConflict, err.Error())
+		return
+	}
+	log.Printf("user %s deleted their account", u.Username)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) changePassword(ctx context.Context, usr *store.User, oldPw, newPw string) error {

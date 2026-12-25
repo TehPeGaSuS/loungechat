@@ -145,6 +145,8 @@ modes.
 [private]
 enabled = true             # false: guest chat only: logins, sessions and the
                            # IRC listener refused, no account networks run
+delete_account = true      # users can delete their own account, with their
+                           # password; false: only admins can
 
 [public]
 enabled = true
@@ -304,6 +306,7 @@ file is sent, 10 min overall.
 | `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
 | `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
 | `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
+| `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
 
 `login_text` can have links, which open in a new tab: `[text](https://…)`, or
 just the address. Only `http://` and `https://` work, and HTML is shown as
