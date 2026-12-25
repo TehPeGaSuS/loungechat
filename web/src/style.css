@@ -182,6 +182,8 @@ span.pass-box > input { padding-right: 36px; }
 .login h1 { margin: 0 0 8px; text-align: center; font-weight: 700; font-size: calc(24px * var(--fk, 1)); }
 .login h1 b, .logo b { color: var(--button-bg); }
 html[data-theme="dark"] :is(.login h1, .logo) b { color: var(--accent); } /* its buttons are too dark for text */
+html[data-theme="lounge"] .login h1 b { color: color-mix(in srgb, var(--button-bg) 70%, black); } /* light green on white */
+html[data-theme="cloud"]:not([data-palette]) .logo b { color: color-mix(in srgb, var(--button-bg) 65%, white); } /* dark sidebar */
 .login .err { color: var(--danger); margin: 0; font-size: calc(14px * var(--fk, 1)); }
 .login .theme-picker { align-self: center; }
 

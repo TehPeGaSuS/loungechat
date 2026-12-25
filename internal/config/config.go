@@ -441,6 +441,9 @@ func Load(path string) (*Config, error) {
 			c.Networks.Allowed[i].Port = map[bool]int{true: 6697, false: 6667}[a.TLS]
 		}
 	}
+	if a := strings.TrimSpace(c.Branding.NameAccent); !strings.Contains(c.Branding.Name, a) {
+		return nil, fmt.Errorf("branding.name_accent %q isn't part of branding.name %q (capitals matter)", a, c.Branding.Name)
+	}
 	if th := c.Branding.DefaultTheme; th != "" && !slices.Contains(Themes, th) {
 		return nil, fmt.Errorf("branding.default_theme %q: must be one of %s", th, strings.Join(Themes, ", "))
 	}
@@ -450,6 +453,7 @@ func Load(path string) (*Config, error) {
 // Branding replaces LoungeChat's name and pictures in the web interface.
 type Branding struct {
 	Name       string `toml:"name"`        // page title, login, sidebar, installed app
+	NameAccent string `toml:"name_accent"` // the part of name shown in the accent colour
 	Logo       string `toml:"logo"`        // image file shown before the name (login + sidebar)
 	Icon       string `toml:"icon"`        // square image: favicon, app icon, notifications
 	LoginText  string `toml:"login_text"`  // short text under the login form

@@ -58,6 +58,7 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 # Your own name and pictures instead of LoungeChat's (default: LoungeChat's).
 # The values below are examples.
 #name = "ACME Chat"            # page title, login, sidebar, installed app
+#name_accent = "Chat"          # this part of the name in the theme's accent colour
 #logo = "/etc/loungechat/logo.png"   # shown before the name (PNG/JPEG/GIF/WebP/SVG, max 2 MB)
 #icon = "/etc/loungechat/icon.png"   # square, 512 px or more: favicon, app icon, header icon
 # Under the login form. Links: [text](https://...). For several lines use

@@ -46,16 +46,17 @@ addresses, Global plugins) never needs either.
 The schema is created and migrated automatically on start.
 
 The database holds the users' messages and network passwords in readable form
-(LoungeChat has to send the passwords to the networks). On Linux, macOS and BSD the SQLite files
-are readable only by the user LoungeChat runs as; older files are changed at the
-next start. Run other programs that read the file, like a backup, as that user
-or as root.
+(LoungeChat has to send the passwords to the networks). On Linux, macOS and BSD
+the SQLite files are readable only by the user LoungeChat runs as; older files
+are changed at the next start. Run other programs that read the file, like a
+backup, as that user or as root.
 
 ## `[branding]`
 
 | Key | Default | |
 |---|---|---|
 | `name` | `"LoungeChat"` | Page title, login page, sidebar, installed app name. |
+| `name_accent` | `""` | Part of `name` to show in the theme's accent colour in the logo, like "Chat" in LoungeChat's. It must be in `name`, with the same capitals. |
 | `logo` | `""` | Image file shown before `name` on the login page and in the sidebar. If the picture already has the name in it, leave `name` out. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
 | `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). |
 | `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |

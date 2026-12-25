@@ -6,6 +6,7 @@ LoungeChat 0.2.4 (unreleased)
 - Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
 - `[private] remove_never_used` and `remove_inactive` delete accounts that never logged in, or that nobody used for a while, e.g. `"90d"`. Off by default; admins and suspended accounts are never removed.
 - Settings → Users shows when each account was last used.
+- `[branding] name_accent`: the part of your name shown in the theme's accent colour, like "Chat" in the LoungeChat logo.
 - `[branding] welcome_message`: the first line IRC apps get when they connect. Without it, they see `[branding] name` instead of LoungeChat.
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - A new dark theme, Teal.
@@ -33,6 +34,7 @@ LoungeChat 0.2.4 (unreleased)
 ### Fixes:
 - Settings → Users: "Add user…" said passwords need 6 characters, but the server asks for 8. The number of open browser tabs can be translated now, and "not signed in" is "not here now".
 - IRC apps stayed attached to LoungeChat after their user or network was deleted; they're disconnected now.
+- "Chat" in the logo was hard to read on the login page in the Lounge theme, and in the sidebar in Cloud.
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
 - An avatar that arrived or changed while its owner was already on screen only showed after a reload, e.g. for the people in a channel you had just joined. The same for a changed real name in the Extended layout.
 - With the Monospace chat font, the font size setting only changed the messages; the user list and the message box follow it now too.

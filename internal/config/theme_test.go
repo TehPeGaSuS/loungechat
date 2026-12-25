@@ -37,3 +37,19 @@ func TestDefaultTheme(t *testing.T) {
 		}
 	}
 }
+
+func TestNameAccent(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "c.toml")
+	for conf, ok := range map[string]bool{
+		`name = "HashIRC"`:                              true,
+		"name = \"HashIRC\"\nname_accent = \"IRC\"":     true,
+		"name = \"HashIRC\"\nname_accent = \"irc\"":     false,
+		`name_accent = "IRC"`:                           false,
+		"name = \"ACME Chat\"\nname_accent = \" Chat\"": true,
+	} {
+		os.WriteFile(file, []byte("[branding]\n"+conf+"\n"), 0o600)
+		if _, err := Load(file); (err == nil) != ok {
+			t.Errorf("%s: %v", conf, err)
+		}
+	}
+}

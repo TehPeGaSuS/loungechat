@@ -3,13 +3,22 @@ import { serverCfg } from "./upload.jsx";
 
 export const brand = () => serverCfg.value.brand || { name: "LoungeChat" };
 
+// Name is the configured name, with [branding] name_accent in the theme's
+// accent colour.
+function Name() {
+	const { name, accent } = brand();
+	const at = accent ? name.indexOf(accent) : -1;
+	if (at < 0) return name;
+	return <>{name.slice(0, at)}<b>{accent}</b>{name.slice(at + accent.length)}</>;
+}
+
 // Logo shows the configured picture and name, or LoungeChat's own. A picture
 // without a configured name stands alone (it may have the name in it).
 export function Logo({ tag: Tag = "span", class: cls = "logo" }) {
 	const b = brand();
-	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.custom ? "" : b.name} />{b.custom && <span>{b.name}</span>}</Tag>;
+	if (b.logo) return <Tag class={`${cls} brand-img`}><img src={b.logo} alt={b.custom ? "" : b.name} />{b.custom && <span><Name /></span>}</Tag>;
 	// [icon] Name, as TheLounge does: the admin's icon, or LoungeChat's when none is set
-	if (b.custom) return <Tag class={cls}><img class="logo-icon" src={b.icon || "/favicon.svg"} alt="" />{b.name}</Tag>;
+	if (b.custom) return <Tag class={cls}><img class="logo-icon" src={b.icon || "/favicon.svg"} alt="" /><Name /></Tag>;
 	return <Tag class={cls}><img class="logo-icon" src="/favicon.svg" alt="" />Lounge<b>Chat</b></Tag>;
 }
 
