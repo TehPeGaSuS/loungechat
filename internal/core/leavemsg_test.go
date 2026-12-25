@@ -28,3 +28,18 @@ func TestLeaveMessages(t *testing.T) {
 	check("user's", u.quitReason("{name}"), "mine")
 	check("user's", u.partCmd("#a", ""), "PART #a :my part")
 }
+
+func TestWelcome(t *testing.T) {
+	cfg := &config.Config{}
+	m := &Manager{cfg: cfg}
+	for _, c := range []struct{ name, msg, network, want string }{
+		{"", "", "Net", "Welcome to LoungeChat (Net), bob"},
+		{"HashIRC", "", "", "Welcome to HashIRC, bob"},
+		{"HashIRC", "Hi {nick}, this is {name}\nRules: https://x.example", "Net", "Hi bob, this is HashIRC Rules: https://x.example"},
+	} {
+		cfg.Branding.Name, cfg.Branding.WelcomeMessage = c.name, c.msg
+		if got := m.welcome(c.network, "bob"); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+}

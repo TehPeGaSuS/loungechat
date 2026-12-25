@@ -460,6 +460,9 @@ type Branding struct {
 	// leaves a network or a channel ("" = the name; no reason).
 	QuitMessage string `toml:"quit_message"`
 	PartMessage string `toml:"part_message"`
+	// WelcomeMessage greets IRC apps that attach ("" = "Welcome to <name>…");
+	// {name}, {network} and {nick} are filled in.
+	WelcomeMessage string `toml:"welcome_message"`
 }
 
 // DisplayName is the configured name, or LoungeChat.

@@ -1,5 +1,8 @@
 {
 	"Netsplit": "Netsplit",
+	"{n} browser tab open": "{n} separador aberto",
+	"{n} browser tabs open": "{n} separadores abertos",
+	"not here now": "ausente de momento",
 	"last used {when}": "usado pela última vez: {when}",
 	"never logged in": "nunca iniciou sessão",
 	"Delete my account": "Apagar a minha conta",
@@ -590,7 +593,7 @@
 	"Owners": "Donos",
 	"Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style": "Donos, admins, ops, halfops, com voz e restantes sob cabeçalhos coloridos, ao estilo do IRCCloud",
 	"Password": "Palavra-passe",
-	"Password (min. 6)": "Palavra-passe (mín. 6)",
+	"Password (min. 8)": "Palavra-passe (mín. 8)",
 	"Password (optional)": "Palavra-passe (opcional)",
 	"Password changed.": "Palavra-passe alterada.",
 	"passwords must be at least 8 characters": "as palavras-passe devem ter pelo menos 8 caracteres",

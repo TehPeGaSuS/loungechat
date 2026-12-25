@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { send, state } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
 import { avatarSrc } from "./avatars.jsx";
-import { t, fmtDateTime } from "./i18n.js";
+import { t, tn, fmtDateTime } from "./i18n.js";
 import { ago } from "./ago.js";
 import { PasswordInput } from "./password.jsx";
 
@@ -87,7 +87,7 @@ function UserCard({ u, me, def }) {
 				{u.admin && <span class="pill">{t("Admin")}</span>}
 				{u.username === me && <span class="pill pill-muted">{t("You")}</span>}
 				{u.suspendedAt > 0 && <span class="pill warn">{t("Suspended")}</span>}
-				<small>{u.online ? `${u.online} browser tab${u.online > 1 ? "s" : ""} open` : "not signed in"}
+				<small>{u.online ? tn(u.online, "{n} browser tab open", "{n} browser tabs open") : t("not here now")}
 					{!u.online && u.lastUsed >= 0 && " · " + (u.lastUsed ? t("last used {when}", { when: ago(u.lastUsed) }) : t("never logged in"))}</small>
 				<span class="spacer" />
 				{u.username !== me && <button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_set_admin", userId: u.id, admin: !u.admin })}>{u.admin ? t("Revoke admin") : t("Make admin")}</button>}
@@ -152,7 +152,7 @@ function AddUser() {
 			setOpen(false);
 		}}>
 			<input class="input" name="username" placeholder={t("Username")} required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,31}" autocomplete="off" autofocus />
-			<PasswordInput name="password" placeholder={t("Password (min. 6)")} minLength={6} required autocomplete="new-password" />
+			<PasswordInput name="password" placeholder={t("Password (min. 8)")} minLength={8} required autocomplete="new-password" />
 			<label class="check"><input type="checkbox" name="admin" /> {t("Admin")}</label>
 			<button class="btn">{t("Create")}</button>
 			<button type="button" class="btn btn-plain" onClick={() => setOpen(false)}>{t("Cancel")}</button>

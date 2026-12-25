@@ -45,6 +45,12 @@ addresses, Global plugins) never needs either.
 
 The schema is created and migrated automatically on start.
 
+The database holds the users' messages and network passwords in readable form
+(LoungeChat has to send the passwords to the networks). On Linux, macOS and BSD the SQLite files
+are readable only by the user LoungeChat runs as; older files are changed at the
+next start. Run other programs that read the file, like a backup, as that user
+or as root.
+
 ## `[branding]`
 
 | Key | Default | |
@@ -57,6 +63,7 @@ The schema is created and migrated automatically on start.
 | `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
 | `quit_message` | `""` | What others on IRC see when a user leaves a network: `/quit`, removing it, or this server restarting. Empty = `name` (`name` and "shutting down" on a restart). Users can set their own in Settings → General. |
 | `part_message` | `""` | The same for leaving a channel. Empty = no reason. |
+| `welcome_message` | `""` | First line [IRC apps](IRC-CLIENTS.md) get when they connect, on one line of up to 300 bytes. `{name}`, `{network}` (empty before a network is chosen) and `{nick}` are filled in. Empty = `Welcome to {name} ({network}), {nick}`. |
 
 `login_text` can have links, which open in a new tab: `[text](https://…)`, or
 just the address. Only `http://` and `https://` work, and HTML is shown as

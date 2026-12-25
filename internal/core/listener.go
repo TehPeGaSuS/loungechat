@@ -844,7 +844,7 @@ func (d *Down) welcome() bool {
 		d.setNet(nets[0])
 	}
 	if d.n == nil { // bouncer control connection
-		d.numeric("001", "Welcome to LoungeChat, "+d.login)
+		d.numeric("001", d.m.welcome("", d.login))
 		d.numeric("002", "Your host is "+listenerName)
 		d.numeric("003", "This server was created at some point")
 		d.numeric("004", listenerName, "loungechat", "i", "")
@@ -857,6 +857,21 @@ func (d *Down) welcome() bool {
 		d.n.send("AWAY :" + ircSafe(d.awayMsg))
 	}
 	return true
+}
+
+func (m *Manager) brandName() string { return oneLine(m.cfg.Now().Branding.DisplayName()) }
+
+// welcome is the 001 text for an IRC app: [branding] welcome_message, or
+// "Welcome to <name>". network is "" on the bouncer's control connection.
+func (m *Manager) welcome(network, nick string) string {
+	s := oneLine(m.cfg.Now().Branding.WelcomeMessage)
+	if s == "" {
+		s = "Welcome to {name} ({network}), {nick}"
+		if network == "" {
+			s = "Welcome to {name}, {nick}"
+		}
+	}
+	return ircSafe(strings.NewReplacer("{name}", m.brandName(), "{network}", network, "{nick}", nick).Replace(s))
 }
 
 // attach registers the client on its network and replays the state. Both
@@ -880,14 +895,14 @@ func (d *Down) attach() {
 		defer d.send(":%s NICK :%s", old, nick)
 	}
 	d.setNick(nick)
-	num("001", "Welcome to LoungeChat ("+n.cfg.Name+"), "+nick)
-	num("002", "Your host is "+srv+", via LoungeChat")
+	num("001", d.m.welcome(n.cfg.Name, nick))
+	num("002", "Your host is "+srv+", via "+d.m.brandName())
 	num("003", "This server was created at some point")
 	num("004", srv, "loungechat", "iowx", "")
 	d.sendISupport(srv, n.allTokens())
-	num("422", "MOTD not replayed by LoungeChat")
+	num("422", "MOTD not replayed by "+d.m.brandName())
 	if !n.connected {
-		d.send(":%s NOTICE %s :LoungeChat isn't connected to %s right now", listenerName, nick, n.cfg.Name)
+		d.send(":%s NOTICE %s :%s isn't connected to %s right now", listenerName, nick, d.m.brandName(), n.cfg.Name)
 	}
 	self := nick + "!" + n.hosts[fold(nick)]
 	if n.hosts[fold(nick)] == "" {
@@ -984,7 +999,7 @@ func (d *Down) bouncer(m *irc.Message) {
 		}
 		d.netName = m.Param(1)
 	default:
-		d.send(":%s FAIL BOUNCER UNKNOWN_COMMAND %s :Manage networks in LoungeChat's web interface", d.servName(), sub)
+		d.send(":%s FAIL BOUNCER UNKNOWN_COMMAND %s :Manage networks in %s's web interface", d.servName(), sub, d.m.brandName())
 	}
 }
 

@@ -156,6 +156,9 @@ Everything lives in two places:
   `pg_dump` of the PostgreSQL database;
 - `uploads.dir`: uploaded files and `avatars/`.
 
+Keep the backups private: anyone who can read one can read the users' network
+passwords and messages.
+
 Plus `config.toml`, and client certificates are stored in the database.
 
 ## Optional pieces

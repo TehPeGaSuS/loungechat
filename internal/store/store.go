@@ -39,6 +39,9 @@ func Open(driver, dsn string) (*Store, error) {
 				return nil, err
 			}
 		}
+		if err := privateFiles(dsn); err != nil {
+			return nil, err
+		}
 		db, err = sql.Open("sqlite", "file:"+dsn+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)")
 		if err == nil {
 			db.SetMaxOpenConns(1) // single writer; avoids SQLITE_BUSY

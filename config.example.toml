@@ -71,6 +71,9 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 # this server restarts), unless the user set their own in Settings → General.
 #quit_message = "ACME Chat"    # (default: the name, "… shutting down" on a restart)
 #part_message = "Bye"          # (default: no reason)
+# First line IRC apps get when they connect to [listener]; {name}, {network}
+# and {nick} are filled in. (default: "Welcome to {name} ({network}), {nick}")
+#welcome_message = "Welcome, {nick}! Rules: https://example.com/rules"
 
 
 # ---------------------------------------------------------------------------

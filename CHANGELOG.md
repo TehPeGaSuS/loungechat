@@ -6,6 +6,7 @@ LoungeChat 0.2.4 (unreleased)
 - Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
 - `[private] remove_never_used` and `remove_inactive` delete accounts that never logged in, or that nobody used for a while, e.g. `"90d"`. Off by default; admins and suspended accounts are never removed.
 - Settings → Users shows when each account was last used.
+- `[branding] welcome_message`: the first line IRC apps get when they connect. Without it, they see `[branding] name` instead of LoungeChat.
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - A new dark theme, Teal.
 - `[branding] default_theme` sets the theme for people who haven't picked one.
@@ -16,6 +17,7 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 
 ### Changes:
+- The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.
 - With both `logo` and `name` set under `[branding]`, both are shown; the logo used to replace the name.
 - `config.example.toml` and docs/CONFIG.md are in a new order, by topic. No option changed its name; your config keeps working as it is.
 - With `[upstream] user_ip` pools, users only connect from their pool address: `strict_pools` is on by default now. With just an IPv6 pool, connections could go out over IPv4 from the server's own address. If your config has `strict_pools = false` from the example file, remove that line.
@@ -29,6 +31,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Settings → Users: "Add user…" said passwords need 6 characters, but the server asks for 8. The number of open browser tabs can be translated now, and "not signed in" is "not here now".
 - IRC apps stayed attached to LoungeChat after their user or network was deleted; they're disconnected now.
 - Dark theme: "Chat" in the LoungeChat logo was dark blue on almost black; it's readable now, also on the login page.
 - An avatar that arrived or changed while its owner was already on screen only showed after a reload, e.g. for the people in a channel you had just joined. The same for a changed real name in the Extended layout.
