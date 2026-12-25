@@ -704,6 +704,10 @@ func (u *UserState) RemoveNetwork(id int64) error {
 		return err
 	}
 	u.m.dropExports(u.User.ID, id) // a ZIP would still have it
+	n.mu.Lock()
+	name := n.cfg.Name
+	n.mu.Unlock()
+	u.m.dropTextLogs(u.User.ID, u.User.Username, name)
 	u.broadcast(Event{Type: "network_remove", NetworkID: id})
 	return nil
 }

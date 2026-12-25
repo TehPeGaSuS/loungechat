@@ -148,9 +148,14 @@ func (m *Manager) syncUsers(ctx context.Context) {
 	}
 	for _, id := range loaded {
 		if !active[id] {
+			us := m.loaded(id)
 			log.Printf("user %d is no longer in the database: disconnecting them", id)
 			m.unload(id, "This account was removed")
 			m.dropExports(id, 0)
+			// deluser deleted the logs, but not what we wrote since
+			if _, err := m.store.UserByID(ctx, id); us != nil && errors.Is(err, store.ErrNotFound) {
+				m.dropTextLogs(id, us.user().Username, "")
+			}
 		}
 	}
 }
@@ -206,8 +211,16 @@ func (m *Manager) AdminRemoveNetwork(userID, networkID int64, block bool) error 
 	if us != nil {
 		return us.RemoveNetwork(networkID)
 	}
+	usr, err := m.store.UserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if err := m.store.DeleteNetwork(ctx, userID, networkID); err != nil {
+		return err
+	}
 	m.dropExports(userID, networkID)
-	return m.store.DeleteNetwork(ctx, userID, networkID)
+	m.dropTextLogs(userID, usr.Username, cfg.Name)
+	return nil
 }
 
 func (m *Manager) UnblockNetwork(userID, blockID int64) error {

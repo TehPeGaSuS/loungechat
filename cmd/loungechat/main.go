@@ -102,7 +102,7 @@ func main() {
 		}
 		fmt.Println("password changed (existing sessions stay valid)")
 	case "deluser":
-		deluser(st, args[1:])
+		deluser(cfg, st, args[1:])
 	case "admin":
 		// admin <name> on|off
 		if len(args) < 3 || (args[2] != "on" && args[2] != "off") {
@@ -152,7 +152,7 @@ func main() {
 
 // deluser <name> [-yes]: a running server notices within seconds and
 // disconnects them.
-func deluser(st *store.Store, args []string) {
+func deluser(cfg *config.Config, st *store.Store, args []string) {
 	if len(args) < 1 || len(args) > 2 || len(args) == 2 && args[1] != "-yes" {
 		usage()
 	}
@@ -166,12 +166,28 @@ func deluser(st *store.Store, args []string) {
 			log.Fatal("deluser: can't delete the last admin")
 		}
 	}
+	users, err := st.Users(ctx)
+	if err != nil {
+		log.Fatalf("deluser: %v", err)
+	}
+	dir, err := filepath.Abs(cfg.Logs.Dir)
+	if err != nil {
+		log.Fatalf("deluser: %v", err)
+	}
+	files, err := core.UserTextLogs(dir, u.ID, u.Username, "", users)
+	if err != nil {
+		log.Fatalf("deluser: text logs: %v", err)
+	}
 	if len(args) < 2 {
 		nets, err := st.Networks(ctx, u.ID)
 		if err != nil {
 			log.Fatalf("deluser: %v", err)
 		}
-		fmt.Fprintf(os.Stderr, "This deletes %s with %d network(s) and all their history. It can't be undone.\nType the username to confirm: ", u.Username, len(nets))
+		logs := ""
+		if len(files) > 0 {
+			logs = fmt.Sprintf(", and %d text log file(s) in %s", len(files), dir)
+		}
+		fmt.Fprintf(os.Stderr, "This deletes %s with %d network(s) and all their history%s. It can't be undone.\nType the username to confirm: ", u.Username, len(nets), logs)
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		if strings.TrimSpace(line) != u.Username {
 			log.Fatal("deluser: the name doesn't match, nothing was deleted")
@@ -179,6 +195,13 @@ func deluser(st *store.Store, args []string) {
 	}
 	if err := st.DeleteUser(ctx, u.ID); err != nil {
 		log.Fatalf("deluser: %v", err)
+	}
+	n, err := core.DeleteTextLogs(dir, files)
+	if err != nil {
+		log.Printf("deluser: text logs: %v", err)
+	}
+	if n > 0 {
+		fmt.Printf("%d text log file(s) deleted\n", n)
 	}
 	fmt.Printf("user %s deleted\n", u.Username)
 }

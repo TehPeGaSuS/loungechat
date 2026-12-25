@@ -41,8 +41,12 @@ All in **Settings → Users**, for handling abuse:
   IP address of the same network. With `lock` they can't.
 - **Delete** (or `loungechat deluser`) removes the account with its networks
   and history for good. A running server notices `deluser` within a few
-  seconds and disconnects the user. Plain-text logs (`[logs] text`) are
-  separate files and stay: delete the user's folder yourself.
+  seconds and disconnects the user. Plain-text logs
+  (`[logs] text`) are deleted too, for a removed network and for a deleted
+  account. The exceptions: two accounts whose names only differ in upper and
+  lower case share their files, so those stay until the last one is deleted,
+  and a network's files from before it was renamed go with the account.
+  Suspend instead if you still need the logs for an abuse report.
 
 You can't suspend or delete yourself in the web interface, nor the last admin
 who can log in.

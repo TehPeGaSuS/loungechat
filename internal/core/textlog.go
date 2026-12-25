@@ -24,6 +24,7 @@ import (
 type textEntry struct {
 	path string
 	line string
+	mark chan struct{} // instead of a line: closed when reached, see flush
 }
 
 type textLog struct {
@@ -57,10 +58,37 @@ func (t *textLog) close(timeout time.Duration) {
 	}
 }
 
+// flush waits until the lines queued so far are written (at most timeout).
+func (t *textLog) flush(timeout time.Duration) {
+	late := time.After(timeout)
+	mark := make(chan struct{})
+	t.mu.RLock()
+	if t.closed {
+		t.mu.RUnlock()
+		return
+	}
+	select {
+	case t.q <- textEntry{mark: mark}:
+	case <-late:
+		mark = nil
+	}
+	t.mu.RUnlock()
+	if mark != nil {
+		select {
+		case <-mark:
+		case <-late:
+		}
+	}
+}
+
 func (t *textLog) run() {
 	defer close(t.done)
 	lastErr := ""
 	for e := range t.q {
+		if e.mark != nil {
+			close(e.mark)
+			continue
+		}
 		err := appendLine(e.path, e.line)
 		if err != nil && err.Error() != lastErr {
 			log.Printf("text log: %v", err)
@@ -120,7 +148,7 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 		return
 	}
 	select {
-	case t.q <- textEntry{path, line}:
+	case t.q <- textEntry{path: path, line: line}:
 	default:
 		t.dropped.Add(1)
 	}

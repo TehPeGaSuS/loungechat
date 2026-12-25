@@ -287,5 +287,9 @@ func (m *Manager) DeleteUser(userID int64) error {
 	if userID > 0 {
 		m.dropExports(userID, 0)
 	}
-	return m.store.DeleteUser(ctx, userID)
+	if err := m.store.DeleteUser(ctx, userID); err != nil {
+		return err
+	}
+	m.dropTextLogs(userID, usr.Username, "")
+	return nil
 }
