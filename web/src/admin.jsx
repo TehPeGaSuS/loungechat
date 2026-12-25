@@ -25,6 +25,24 @@ function AddressField({ value, placeholder, onSave }) {
 	);
 }
 
+// MaxNetworksField: empty = the server's [networks] max_per_user (sent as -1),
+// 0 = no limit.
+function MaxNetworksField({ u, def }) {
+	const cur = u.maxNetworks >= 0 ? String(u.maxNetworks) : "";
+	const [v, setV] = useState(cur);
+	useEffect(() => setV(cur), [cur]);
+	const ok = v.trim() === "" || /^\d{1,4}$/.test(v.trim()) && Number(v) <= 1000;
+	return (
+		<form class="addr-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_max_networks", userId: u.id, max: v.trim() === "" ? -1 : Number(v) }); }}>
+			<input class="input max-nets" inputMode="numeric" value={v} spellcheck={false} autocomplete="off"
+				placeholder={def ? t("server default ({n})", { n: def }) : t("server default (no limit)")}
+				onInput={(e) => setV(e.currentTarget.value)} aria-label={t("Networks allowed")} />
+			<button class="btn btn-small" disabled={!ok || v.trim() === cur}>{t("Save")}</button>
+			<small class="muted">{t("{n} now", { n: u.networks.length })} · {t("0 = no limit; empty = server default")}</small>
+		</form>
+	);
+}
+
 function PasswordReset({ user, onDone }) {
 	const [pw, setPw] = useState("");
 	return (
@@ -57,7 +75,7 @@ function AdminAvatarUpload({ u }) {
 		<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden disabled={busy} onChange={(e) => upload(e.target.files[0])} /></label>;
 }
 
-function UserCard({ u, me }) {
+function UserCard({ u, me, def }) {
 	const [pwOpen, setPwOpen] = useState(false);
 	const userDefault = u.poolAddr ? t("pool: {addr}", { addr: u.poolAddr }) : t("system default");
 	return (
@@ -82,6 +100,8 @@ function UserCard({ u, me }) {
 			{pwOpen && <PasswordReset user={u} onDone={() => setPwOpen(false)} />}
 			<label class="admin-check"><input type="checkbox" checked={!!u.avatarLocked} onChange={(e) => send({ type: "admin_avatar_lock", userId: u.id, enabled: e.currentTarget.checked })} />
 				{t("Lock avatar")} <small class="muted">{t("they can't upload or remove it; you still can")}</small></label>
+			<label class="admin-label">{t("Networks allowed")}</label>
+			<MaxNetworksField u={u} def={def} />
 			<label class="admin-label">{t("Outgoing address")}</label>
 			<AddressField value={u.bindIp} placeholder={userDefault} onSave={(ip) => send({ type: "admin_user_ip", userId: u.id, ip })} />
 			{u.networks.length > 0 && (
@@ -134,7 +154,7 @@ export function Users() {
 				{" "}{t("Changes reconnect the affected networks.")}
 			</p>
 			<AddUser />
-			{info.users.map((u) => <UserCard key={u.id} u={u} me={state.username} />)}
+			{info.users.map((u) => <UserCard key={u.id} u={u} me={state.username} def={info.maxNetworks} />)}
 		</>
 	);
 }

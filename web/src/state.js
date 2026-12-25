@@ -178,6 +178,7 @@ function handle(ev) {
 			avatarLocked.value = !!ev.avatarLocked;
 			state.username = ev.username;
 			state.admin = !!ev.isAdmin;
+			state.maxNetworks = ev.maxNetworks || 0;
 			fromServer(ev.settings);
 			state.networks = ev.networks || [];
 			state.networks.forEach(sortBuffers);
@@ -488,6 +489,9 @@ function handle(ev) {
 			break;
 		case "admin_flag":
 			state.admin = !!ev.isAdmin;
+			break;
+		case "network_limit":
+			state.maxNetworks = ev.maxNetworks || 0;
 			break;
 		case "sessions":
 			sessions.value = ev.sessions || [];

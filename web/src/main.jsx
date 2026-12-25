@@ -1219,6 +1219,20 @@ function NetworkForm({ net, onClose }) {
 		});
 	}, [net]);
 	if (!defaults) return null;
+	if (!net && state.maxNetworks && state.networks.length >= state.maxNetworks) {
+		return (
+			<div class="window" role="tabpanel">
+				<div class="header">
+					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+					<span class="title">{t("Connect to network")}</span>
+				</div>
+				<div class="container">
+					<p>{t("Your account allows {n} network(s) and has them all. Ask an admin for more, or delete one to add another.", { n: state.maxNetworks })}</p>
+					<button class="btn" onClick={onClose}>{t("Close")}</button>
+				</div>
+			</div>
+		);
+	}
 	const submit = (e) => {
 		e.preventDefault();
 		const f = Object.fromEntries(new FormData(e.target));

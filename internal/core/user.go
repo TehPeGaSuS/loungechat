@@ -70,6 +70,7 @@ type Event struct {
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
+	MaxNets   int                   `json:"maxNetworks,omitempty"` // init/network_limit: networks the user may have (0 = no limit)
 	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
 	Ignores   []store.Ignore        `json:"ignores,omitempty"`
 	Plugins   []PluginInfo          `json:"plugins,omitempty"`
@@ -213,6 +214,7 @@ type UserState struct {
 	m    *Manager
 	User store.User
 
+	addMu    sync.Mutex // one network added at a time (limit check)
 	mu       sync.Mutex
 	clients  map[*Client]struct{}
 	networks map[int64]*NetConn
@@ -321,7 +323,7 @@ func (u *UserState) net(id int64) *NetConn {
 // Snapshot is the init payload for a freshly attached client.
 func (u *UserState) Snapshot() Event {
 	me := u.user()
-	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL(), Locked: u.AvatarLocked()}
+	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, MaxNets: u.maxNetworks(), Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL(), Locked: u.AvatarLocked()}
 	lines := u.m.cfg.Now().History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()
@@ -474,6 +476,11 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 // AddNetwork creates and connects a network. clientIP is the browser user's
 // address, kept for WEBIRC.
 func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
+	u.addMu.Lock()
+	defer u.addMu.Unlock()
+	if max := u.maxNetworks(); max > 0 && len(u.netList()) >= max {
+		return errors.New(i18n.T("Your account has all the networks it's allowed. Ask an admin for more."))
+	}
 	cfg.UserID = u.User.ID
 	cfg.STSPort, cfg.STSDuration, cfg.STSUntil = 0, 0, 0
 	cfg.ClientIP = clientIP
@@ -499,6 +506,15 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	u.broadcast(Event{Type: "network_new", Network: &info})
 	n.start()
 	return nil
+}
+
+// maxNetworks is how many networks the user may have (0 = no limit): the
+// admin's number for this user, else [networks] max_per_user.
+func (u *UserState) maxNetworks() int {
+	if n := u.user().MaxNetworks; n >= 0 {
+		return n
+	}
+	return max(u.m.cfg.Now().Networks.MaxPerUser, 0)
 }
 
 // EditNetwork updates a network's settings and reconnects it. Empty

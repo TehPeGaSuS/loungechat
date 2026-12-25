@@ -33,13 +33,15 @@ type AdminUser struct {
 	Online   int            `json:"online"`   // attached browser tabs
 	Avatar   string         `json:"avatar"`   // profile picture URL, "" if none
 	Locked   bool           `json:"avatarLocked"`
+	MaxNets  int            `json:"maxNetworks"` // -1 = server default, 0 = no limit
 	Networks []AdminNetwork `json:"networks"`
 }
 
 type AdminInfo struct {
-	Users  []AdminUser `json:"users"`
-	Pools  []string    `json:"pools"`
-	Identd string      `json:"identd"` // listen address, "" when off
+	Users   []AdminUser `json:"users"`
+	Pools   []string    `json:"pools"`
+	Identd  string      `json:"identd"`      // listen address, "" when off
+	MaxNets int         `json:"maxNetworks"` // [networks] max_per_user (0 = no limit)
 }
 
 func (u *UserState) user() store.User {
@@ -53,7 +55,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 	if err != nil {
 		return AdminInfo{}, err
 	}
-	info := AdminInfo{Users: []AdminUser{}}
+	info := AdminInfo{Users: []AdminUser{}, MaxNets: max(m.cfg.Now().Networks.MaxPerUser, 0)}
 	for _, p := range m.pools() {
 		info.Pools = append(info.Pools, p.String())
 	}
@@ -61,7 +63,7 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 		info.Identd = m.cfg.Now().Identd.Listen
 	}
 	for _, usr := range users {
-		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, Networks: []AdminNetwork{}}
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
 		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
 		pool, _ := m.planFor(store.User{ID: usr.ID}, store.Network{})
@@ -222,6 +224,24 @@ func (m *Manager) SetAdmin(userID int64, admin bool) error {
 		us.User.Admin = admin
 		us.mu.Unlock()
 		us.broadcast(Event{Type: "admin_flag", IsAdmin: admin})
+	}
+	return nil
+}
+
+// SetMaxNetworks sets how many networks a user may have: -1 = the server's
+// [networks] max_per_user, 0 = no limit. Networks they already have stay.
+func (m *Manager) SetMaxNetworks(userID int64, n int) error {
+	if n < -1 || n > 1000 {
+		return errors.New(i18n.T("The number of networks must be between 0 and 1000."))
+	}
+	if err := m.store.SetMaxNetworks(context.Background(), userID, n); err != nil {
+		return err
+	}
+	if us := m.loaded(userID); us != nil {
+		us.mu.Lock()
+		us.User.MaxNetworks = n
+		us.mu.Unlock()
+		us.broadcast(Event{Type: "network_limit", MaxNets: us.maxNetworks()})
 	}
 	return nil
 }

@@ -1,5 +1,13 @@
 {
 	"Netsplit": "Netsplit",
+	"Networks allowed": "Redes permitidas",
+	"server default ({n})": "predefinição do servidor ({n})",
+	"server default (no limit)": "predefinição do servidor (sem limite)",
+	"{n} now": "{n} atualmente",
+	"0 = no limit; empty = server default": "0 = sem limite; vazio = predefinição do servidor",
+	"Your account allows {n} network(s) and has them all. Ask an admin for more, or delete one to add another.": "A sua conta permite {n} rede(s) e já as tem todas. Peça mais a um administrador ou apague uma para adicionar outra.",
+	"The number of networks must be between 0 and 1000.": "O número de redes tem de estar entre 0 e 1000.",
+	"Your account has all the networks it's allowed. Ask an admin for more.": "A sua conta já tem todas as redes permitidas. Peça mais a um administrador.",
 	"Changes all text: messages have this size in pixels, everything else in proportion (14 is the default).": "Altera todo o texto: as mensagens ficam com este tamanho em píxeis e o resto muda em proporção (14 é a predefinição).",
 	"This network asks for TLS (STS), but its certificate isn't valid. To connect anyway, turn on TLS and \"Skip server certificate verification\" in the network's settings, with port {port}.": "Esta rede pede TLS (STS), mas o certificado não é válido. Para se ligar mesmo assim, ative o TLS e a opção \"Ignorar a verificação do certificado do servidor\" nas definições da rede, com a porta {port}.",
 	"Register an account…": "Registar uma conta…",

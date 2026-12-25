@@ -68,6 +68,9 @@ tls = true
 # ignored and users can add any network. Remove the # to use it.
 #[networks]
 #lock = true
+# How many networks each user may have (default 0 = no limit); admins can
+# set another number per user in Settings → Users.
+#max_per_user = 1
 #
 # One block per network:
 #[[networks.allowed]]

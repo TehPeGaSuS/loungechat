@@ -292,6 +292,9 @@ var migrations = []string{
 	`ALTER TABLE networks ADD COLUMN sts_port INTEGER NOT NULL DEFAULT 0;
 	 ALTER TABLE networks ADD COLUMN sts_duration BIGINT NOT NULL DEFAULT 0;
 	 ALTER TABLE networks ADD COLUMN sts_until BIGINT NOT NULL DEFAULT 0`,
+	// networks the user may add themselves: -1 = [networks] max_per_user,
+	// 0 = no limit
+	`ALTER TABLE users ADD COLUMN max_networks INTEGER NOT NULL DEFAULT -1`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -344,6 +347,7 @@ type User struct {
 	PasswordHash string
 	Admin        bool
 	BindIP       string // admin-assigned outgoing address ("" = pool/system default)
+	MaxNetworks  int    // set by an admin: -1 = server default, 0 = no limit
 }
 
 func (s *Store) CreateUser(ctx context.Context, username, hash string, admin bool) (int64, error) {
@@ -366,8 +370,8 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 
 func (s *Store) UserByName(ctx context.Context, username string) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users WHERE username = ?`, username).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users WHERE username = ?`, username).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -375,7 +379,7 @@ func (s *Store) UserByName(ctx context.Context, username string) (*User, error) 
 }
 
 func (s *Store) Users(ctx context.Context) ([]User, error) {
-	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users ORDER BY id`)
+	rows, err := s.query(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +387,7 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
@@ -1064,8 +1068,8 @@ func (s *Store) SetNetworkBindIP(ctx context.Context, username, network, ip stri
 
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	u := &User{}
-	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP)
+	err := s.queryRow(ctx, `SELECT id, username, password_hash, admin, bind_ip, max_networks FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Admin, &u.BindIP, &u.MaxNetworks)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1074,6 +1078,11 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 
 func (s *Store) SetAdmin(ctx context.Context, userID int64, admin bool) error {
 	_, err := s.exec(ctx, `UPDATE users SET admin = ? WHERE id = ?`, admin, userID)
+	return err
+}
+
+func (s *Store) SetMaxNetworks(ctx context.Context, userID int64, n int) error {
+	_, err := s.exec(ctx, `UPDATE users SET max_networks = ? WHERE id = ?`, n, userID)
 	return err
 }
 

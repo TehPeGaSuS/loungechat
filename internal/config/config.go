@@ -164,6 +164,9 @@ type Config struct {
 	Networks struct {
 		Lock    bool            `toml:"lock"`
 		Allowed []LockedNetwork `toml:"allowed"`
+		// MaxPerUser: how many networks a user may add themselves
+		// (0 = no limit). Admins can set another number per user.
+		MaxPerUser int `toml:"max_per_user"`
 	} `toml:"networks"`
 	// Public is the guest webchat at /public: no account, and the browser
 	// speaks IRC to the network, directly or through LoungeChat.

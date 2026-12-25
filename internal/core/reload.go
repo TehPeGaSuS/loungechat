@@ -87,6 +87,7 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 		applied = append(applied, key)
 	}
 	pluginsChanged := !reflect.DeepEqual(old.Plugins, nc.Plugins)
+	limitChanged := old.Networks.MaxPerUser != nc.Networks.MaxPerUser
 	logsChanged := old.Logs != nc.Logs
 	listenerChanged := !reflect.DeepEqual(old.Listener, nc.Listener)
 	privateOff := old.Private.Enabled && !nc.Private.Enabled
@@ -113,6 +114,17 @@ func (m *Manager) Reload(nc *config.Config) (applied, restart []string, err erro
 	}
 	if listenerChanged {
 		m.StartListener()
+	}
+	if limitChanged {
+		m.mu.Lock()
+		users := make([]*UserState, 0, len(m.users))
+		for _, u := range m.users {
+			users = append(users, u)
+		}
+		m.mu.Unlock()
+		for _, u := range users {
+			u.broadcast(Event{Type: "network_limit", MaxNets: u.maxNetworks()})
+		}
 	}
 	if pluginsChanged {
 		added, removed, restarted := m.syncPlugins()

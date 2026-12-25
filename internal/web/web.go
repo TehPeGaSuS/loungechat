@@ -590,6 +590,7 @@ type clientMsg struct {
 	Password string `json:"password"`
 	Admin    bool   `json:"admin"`
 	IP       string `json:"ip"`
+	Max      int    `json:"max"` // admin_max_networks: -1 = server default
 	// network_cert
 	PEM      string `json:"pem"`
 	Generate bool   `json:"generate"`
@@ -967,7 +968,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
 				ev = us.PluginList()
 			}
-		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock":
+		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
@@ -1191,6 +1192,10 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		}
 	case "admin_network_ip":
 		if err := s.mgr.SetNetworkBindIP(m.ID, strings.TrimSpace(m.IP)); err != nil {
+			return nil, err
+		}
+	case "admin_max_networks":
+		if err := s.mgr.SetMaxNetworks(m.UserID, m.Max); err != nil {
 			return nil, err
 		}
 	}

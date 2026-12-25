@@ -112,6 +112,19 @@ one that is uses the server listed here, so moving a network to another
 server only needs a config change and a restart. `[default_network]` is
 ignored while locked.
 
+**How many networks** each user may have, like ZNC's `MaxNetworks`:
+
+```toml
+[networks]
+max_per_user = 1   # default 0 = no limit
+```
+
+Admins can set another number per user in *Settings → Users* ("Networks
+allowed"; empty = this default, `0` = no limit). At the limit, users can't
+add networks but can delete one to add another. Lowering a limit never
+removes networks a user already has. Works with or without `lock`, and a
+reload applies it.
+
 ## `[public]` and `[private]`
 
 LoungeChat has two modes, each at its own address on the same host:
