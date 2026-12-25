@@ -36,6 +36,7 @@ func (m *Manager) RunRetention(ctx context.Context, tick time.Duration, avatarDi
 			lastMessages = now
 		}
 		m.removeUnused(ctx, now)
+		m.pruneAddrs(ctx)
 		m.retentionPass(ctx, avatarDir, messages)
 		select {
 		case <-ctx.Done():

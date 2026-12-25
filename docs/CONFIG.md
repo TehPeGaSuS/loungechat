@@ -135,6 +135,8 @@ delete_account = true      # users can delete their own account, with their
                            # password; false: only admins can
 remove_never_used = "7d"   # delete accounts that never logged in (default "0", off)
 remove_inactive = "90d"    # delete accounts not used for this long (default "0", off)
+address_history = "90d"    # remember the addresses accounts are used from this
+                           # long, to warn admins about shared ones ("0" = off)
 
 [public]
 enabled = true
@@ -207,6 +209,11 @@ every hour, and each removal is in the server's log.
   count again.
 
 Settings → Users shows when each account was last used, also with both off.
+
+**Accounts with the same address:** [Settings → Users](ADMIN.md#accounts-with-the-same-address)
+warns admins about them. `address_history` is how long an address counts after
+it was last used. With `"0"` nothing is recorded, and what was recorded is
+deleted within the hour. If you tell your users what you store, mention this.
 
 **Direct networks** must accept WebSocket connections (UnrealIRCd: a `listen`
 block with `websocket { type text; }`), allow your site

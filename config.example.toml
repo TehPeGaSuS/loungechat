@@ -100,6 +100,9 @@ delete_account = true        # users can delete their own account (Settings → 
 # accounts). At least a day each; default: "0", off.
 # remove_never_used = "7d"   # never logged in since the account was created
 # remove_inactive = "90d"    # not opened in a browser or IRC app for this long
+# Remember the addresses accounts are used from for this long, to warn admins
+# (Settings → Users) when two accounts share one. "0" = off.
+address_history = "90d"
 
 
 # /private: what the "Connect to a network" form is pre-filled with. Users

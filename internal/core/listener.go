@@ -650,6 +650,7 @@ func (d *Down) checkLogin(login, pw string) bool {
 		return false
 	}
 	us.markUsed()
+	us.noteAddr(d.ip)
 	d.u, d.authed, d.login = us, true, u.Username
 	return true
 }

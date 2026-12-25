@@ -328,6 +328,19 @@ var migrations = []string{
 		user_id BIGINT REFERENCES users(id) ON DELETE CASCADE
 	);
 	 ALTER TABLE users ADD COLUMN note TEXT NOT NULL DEFAULT ''`,
+	// where accounts were used from, and pairs an admin is fine with
+	`CREATE TABLE user_addrs (
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		addr TEXT NOT NULL,
+		last_seen BIGINT NOT NULL,
+		PRIMARY KEY (user_id, addr)
+	);
+	 CREATE INDEX user_addrs_addr ON user_addrs (addr);
+	 CREATE TABLE addr_ok (
+		user_a BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		user_b BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		PRIMARY KEY (user_a, user_b)
+	)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

@@ -111,6 +111,10 @@ function UserCard({ u, me, def }) {
 			{pwOpen && <PasswordReset user={u} onDone={() => setPwOpen(false)} />}
 			<label class="admin-check"><input type="checkbox" checked={!!u.avatarLocked} onChange={(e) => send({ type: "admin_avatar_lock", userId: u.id, enabled: e.currentTarget.checked })} />
 				{t("Lock avatar")} <small class="muted">{t("they can't upload or remove it; you still can")}</small></label>
+			{u.shared?.length > 0 && <ul class="admin-blocked">
+				{u.shared.map((s) => <li key={s.userId} class={s.ok ? "muted" : "shared-warn"}><span class="invite-who">{t("Same address as {user}: {addr}, {date}", { user: s.username, addr: s.addr, date: fmtDateTime(s.time) })}</span>
+					<button class="btn btn-small btn-plain" onClick={() => send({ type: "admin_address_ok", userId: u.id, otherId: s.userId, enabled: !s.ok })}>{s.ok ? t("Warn again") : t("That's fine")}</button></li>)}
+			</ul>}
 			<label class="admin-label">{t("Note")}</label>
 			<NoteField u={u} />
 			<label class="admin-label">{t("Networks allowed")}</label>
@@ -216,6 +220,7 @@ export function Users() {
 	useEffect(() => send({ type: "admin_info" }), []);
 	const info = adminInfo.value;
 	if (!info) return <p class="muted">{t("Loading…")}</p>;
+	const sharing = info.users.filter((u) => u.shared?.some((s) => !s.ok));
 	return (
 		<>
 			<h2>{t("Users")}</h2>
@@ -226,6 +231,7 @@ export function Users() {
 			</p>
 			<AddUser />
 			<Invites info={info} />
+			{sharing.length > 0 && <p class="admin-suspended">{t("Accounts used from the same address as another one: {users}. It can be one person with several accounts, or a family, school or mobile network.", { users: sharing.map((u) => u.username).join(", ") })}</p>}
 			{info.users.map((u) => <UserCard key={u.id} u={u} me={state.username} def={info.maxNetworks} />)}
 		</>
 	);

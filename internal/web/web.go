@@ -604,6 +604,7 @@ type clientMsg struct {
 	IP       string `json:"ip"`
 	Max      int    `json:"max"` // admin_max_networks: -1 = server default; admin_invite_add: days
 	InviteID int64  `json:"inviteId"`
+	OtherID  int64  `json:"otherId"` // admin_address_ok: the second account
 	// network_cert
 	PEM      string `json:"pem"`
 	Generate bool   `json:"generate"`
@@ -982,7 +983,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				ev = us.PluginList()
 			}
 		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks",
-			"admin_invite_add", "admin_invite_revoke", "admin_note", "admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
+			"admin_invite_add", "admin_invite_revoke", "admin_note", "admin_address_ok", "admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)
 		default:
 			opErr = errors.New("unknown message type " + m.Type)
@@ -1251,6 +1252,10 @@ func (s *Server) adminOp(ctx context.Context, actorID int64, m *clientMsg) (*cor
 		}
 	case "admin_note":
 		if err := s.mgr.SetNote(m.UserID, m.Note); err != nil {
+			return nil, err
+		}
+	case "admin_address_ok": // enabled: no more warnings about these two
+		if err := s.st.SetAddrOK(ctx, m.UserID, m.OtherID, m.Enabled); err != nil {
 			return nil, err
 		}
 	case "admin_invite_revoke":

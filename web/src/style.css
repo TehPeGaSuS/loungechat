@@ -1167,6 +1167,8 @@ html, input, textarea, select, button { font-variant-ligatures: none; font-featu
 .admin-add .check .input { width: auto; }
 .invite-new { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--accent); border-radius: var(--radius); font-size: calc(14px * var(--fk, 1)); }
 .invite-new p { margin: 0 0 8px; }
+.shared-warn { padding: 3px 10px !important; border-radius: 6px; background: color-mix(in srgb, #e6a23c 18%, transparent); }
+.admin-blocked .btn { flex: none; white-space: nowrap; }
 .invite-who { overflow-wrap: anywhere; }
 .admin-blocked li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .confirm-field { display: block; margin: 12px 0 16px; font-size: calc(13.5px * var(--fk, 1)); }

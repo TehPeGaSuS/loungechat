@@ -181,6 +181,9 @@ type Config struct {
 		// long, RemoveInactive those not used for this long (0 = off).
 		RemoveNeverUsed Duration `toml:"remove_never_used"`
 		RemoveInactive  Duration `toml:"remove_inactive"`
+		// AddressHistory: how long to remember the addresses accounts were
+		// used from, to warn admins about shared ones (0 = off).
+		AddressHistory Duration `toml:"address_history"`
 	} `toml:"private"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
@@ -348,6 +351,7 @@ func Load(path string) (*Config, error) {
 	c.Upstream.PingInterval = Duration{90 * time.Second}
 	c.Logs.Dir = "logs"
 	c.Private.Enabled, c.Private.DeleteAccount = true, true
+	c.Private.AddressHistory.Duration = 90 * 24 * time.Hour
 	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"

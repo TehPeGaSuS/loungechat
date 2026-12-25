@@ -1,5 +1,9 @@
 {
 	"Netsplit": "Netsplit",
+	"Same address as {user}: {addr}, {date}": "Mesmo endereço que {user}: {addr}, {date}",
+	"That's fine": "Não há problema",
+	"Warn again": "Voltar a avisar",
+	"Accounts used from the same address as another one: {users}. It can be one person with several accounts, or a family, school or mobile network.": "Contas usadas a partir do mesmo endereço que outra: {users}. Pode ser uma pessoa com várias contas, ou uma família, escola ou rede móvel.",
 	"Invite someone…": "Convidar alguém…",
 	"Who it's for (only admins see it)": "Para quem é (só os administradores veem)",
 	"Valid for": "Válido durante",

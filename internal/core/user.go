@@ -268,6 +268,7 @@ func (u *UserState) Attach(ip string) *Client {
 	}
 	u.mu.Unlock()
 	u.markUsed()
+	u.noteAddr(ip)
 	if first {
 		u.updateAway() // back now; a pending away is dropped by its own check
 	}

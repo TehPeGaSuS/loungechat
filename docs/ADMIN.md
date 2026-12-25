@@ -43,6 +43,21 @@ proxy's log either. Anyone who gets the link can use it, so send it privately.
 What you write in "Who it's for", e.g. `Libera / alice`, becomes the account's
 **Note**. Only admins see notes, and you can change them any time.
 
+### Accounts with the same address
+
+**Settings → Users** warns when two accounts were used from the same IPv4
+address or the same IPv6 /64, in a browser or an IRC app, within the last 90
+days (`address_history` under [`[private]`](CONFIG.md#public-and-private)).
+Suspended accounts are compared too, so you notice someone who comes back with a
+new account.
+
+It's a hint, not proof, and nobody is blocked: families, schools and mobile
+networks share addresses, and a VPN hides them. When two accounts are fine, click
+**That's fine** and that pair isn't shown as a warning again.
+
+Behind a reverse proxy this needs `trust_proxy = true`, or everyone seems to come
+from the proxy. Private and local addresses are never compared.
+
 ### Suspending, removing networks, deleting
 
 All in **Settings → Users**, for handling abuse:

@@ -39,6 +39,7 @@ type AdminUser struct {
 	SuspWhy  string               `json:"suspendReason"`
 	LastUsed int64                `json:"lastUsed"` // unix ms, 0 = never, -1 = not known
 	Note     string               `json:"note"`
+	Shared   []store.SharedAddr   `json:"shared"`  // accounts used from the same address
 	Blocked  []store.NetworkBlock `json:"blocked"` // networks they can't add
 	Networks []AdminNetwork       `json:"networks"`
 }
@@ -73,8 +74,16 @@ func (m *Manager) AdminInfo() (AdminInfo, error) {
 	if m.cfg.Now().Identd.Enabled {
 		info.Identd = m.cfg.Now().Identd.Listen
 	}
+	pairs, err := m.store.SharedAddrs(context.Background())
+	if err != nil {
+		return AdminInfo{}, err
+	}
+	shared := map[int64][]store.SharedAddr{}
+	for _, p := range pairs {
+		shared[p.UserID] = append(shared[p.UserID], p)
+	}
 	for _, usr := range users {
-		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, LastUsed: usr.LastUsed, Note: usr.Note, Networks: []AdminNetwork{}}
+		au := AdminUser{ID: usr.ID, Username: usr.Username, Admin: usr.Admin, BindIP: usr.BindIP, MaxNets: usr.MaxNetworks, SuspAt: usr.SuspendedAt, SuspWhy: usr.SuspendReason, LastUsed: usr.LastUsed, Note: usr.Note, Shared: shared[usr.ID], Networks: []AdminNetwork{}}
 		au.Avatar = m.store.Avatar(context.Background(), usr.ID)
 		au.Locked = m.store.AvatarLocked(context.Background(), usr.ID)
 		if au.Blocked, err = m.store.NetworkBlocks(context.Background(), usr.ID); err != nil {
