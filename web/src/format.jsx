@@ -1,3 +1,4 @@
+import { createContext } from "preact";
 import { useState } from "preact/hooks";
 import { settings } from "./settings.jsx";
 import { t } from "./i18n.js";
@@ -118,6 +119,7 @@ function comic(text, key) {
 
 // Spoiler: text in its own background colour, shown and hidden with a click.
 // Links, nicks and channels in it only work while it's shown (style.css).
+export const SpoilerShown = createContext(true); // false inside a hidden one
 function Spoiler({ children }) {
 	const [shown, setShown] = useState(false);
 	const toggle = (e) => { e.preventDefault(); e.stopPropagation(); setShown(!shown); };
@@ -128,7 +130,7 @@ function Spoiler({ children }) {
 			if (getSelection().toString()) return; // selecting text, not a click
 			toggle(e);
 		}}
-		onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) toggle(e); }}>{children}</span>;
+		onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) toggle(e); }}><SpoilerShown.Provider value={shown}>{children}</SpoilerShown.Provider></span>;
 }
 
 // IRCCloud-style code: ```block``` (may span lines) and `inline`.

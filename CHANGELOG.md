@@ -22,7 +22,7 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 - The colour palette has buttons for monospace and reverse colours. It stays open while you type and pick, until you send, press Esc or click elsewhere, and selected text stays selected, so you can add more to it. Styles that are on are filled in, and the Text and Background tabs show their colour.
 - `/format` sends text with formatting: `__bold__`, `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `||spoiler||`.
-- Spoilers (text in its own background colour, from any IRC client) are shown and hidden with a click.
+- Spoilers (text in its own background colour, from any IRC client) are shown and hidden with a click. A link in one has no preview until it's shown.
 - IRC apps that support `soju.im/bouncer-networks-notify` see networks you add, change or remove right away, and whether each is connected.
 
 ### Changes:

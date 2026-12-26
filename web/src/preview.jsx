@@ -1,8 +1,9 @@
 // Link previews (fetched by the server). When the matching setting is off,
 // only a small toggle is shown after the message, like TheLounge.
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { settings } from "./settings.jsx";
+import { SpoilerShown } from "./format.jsx";
 import { serverCfg } from "./upload.jsx";
 import { Icon } from "./icons.jsx";
 import { t, tn } from "./i18n.js";
@@ -101,32 +102,45 @@ function CardBody({ p }) {
 // Toggle state is shared by the inline caret and the card list below.
 const openTick = signal(0);
 const resolved = new Map(); // url -> preview|null once loaded
+const spoiled = new Set(); // `${msgId} ${url}` of links in a spoiler that's hidden
 
 // Auto-expand opens at most the first 3 links of a message; the others
 // open with their caret.
 function isOpen(msgId, url, p, text) {
 	const key = msgId + " " + url;
+	if (spoiled.has(key)) return false;
 	if (opened.has(key)) return opened.get(key);
 	if (!extractUrls(text).slice(0, 3).includes(url)) return false;
 	return ["image", "video", "audio"].includes(p.type) ? settings.value.media : settings.value.links;
 }
 
-function usePreview(url, onLoad) {
-	const [p, setP] = useState(resolved.get(url));
+function usePreview(url, onLoad, wanted) {
+	const [p, setP] = useState(null);
 	useEffect(() => {
-		if (resolved.has(url)) return;
+		if (!wanted || resolved.has(url)) return;
 		let alive = true;
 		getPreview(url).then((r) => { const had = resolved.has(url); resolved.set(url, r); if (!had) openTick.value++; if (alive) { setP(r); onLoad?.(); } });
 		return () => (alive = false);
-	}, [url]);
-	return p;
+	}, [url, wanted]);
+	return resolved.has(url) ? resolved.get(url) : p;
 }
 
 // PreviewToggle is the small caret placed right after a link.
 export function PreviewToggle({ msgId, text, url, onLoad }) {
 	openTick.value; // subscribe
-	const p = usePreview(url, onLoad);
-	if (!serverCfg.value.previews || !p) return null;
+	const shown = useContext(SpoilerShown), key = msgId + " " + url;
+	// while rendering, before the cards below the message (Previews)
+	if (shown) spoiled.delete(key);
+	else spoiled.add(key);
+	const was = useRef(shown);
+	useEffect(() => {
+		if (was.current === shown) return;
+		was.current = shown;
+		openTick.value++;
+		onLoad?.();
+	}, [shown]);
+	const p = usePreview(url, onLoad, shown); // not even fetched while hidden
+	if (!serverCfg.value.previews || !p || !shown) return null;
 	const open = isOpen(msgId, url, p, text);
 	return (
 		<button class={`preview-toggle ${open ? "opened" : ""}`} aria-expanded={open}
