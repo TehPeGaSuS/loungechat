@@ -21,7 +21,8 @@ LoungeChat 0.2.4 (unreleased)
 - How many networks each user may have, like ZNC's `MaxNetworks`: `[networks] max_per_user` for everyone, and another number per user in Settings → Users. At the limit, users can't add networks but can delete one to add another. With `lock`, they can only pick from the allowed list.
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 - The colour palette has buttons for monospace and reverse colours.
-- `/format` sends text with formatting: `__bold__`, `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `||spoiler||`. Select a spoiler (text in its own background colour) to read it.
+- `/format` sends text with formatting: `__bold__`, `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `||spoiler||`.
+- Spoilers (text in its own background colour, from any IRC client) are shown and hidden with a click.
 - IRC apps that support `soju.im/bouncer-networks-notify` see networks you add, change or remove right away, and whether each is connected.
 
 ### Changes:

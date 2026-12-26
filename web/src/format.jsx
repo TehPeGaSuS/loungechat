@@ -1,4 +1,6 @@
+import { useState } from "preact/hooks";
 import { settings } from "./settings.jsx";
+import { t } from "./i18n.js";
 // mIRC formatting (bold, italic, underline, strike, monospace, colours,
 // hex colours, reverse, reset) and URL linkifying.
 const PALETTE = ["#ffffff", "#000000", "#00007f", "#009300", "#ff0000", "#7f0000", "#9c009c", "#fc7f00",
@@ -114,6 +116,21 @@ function comic(text, key) {
 	return parts.length === 1 ? [text] : parts.map((p, i) => (i % 2 ? <span key={key + i} class="comic-sans">{p}</span> : p)).filter((p) => p !== "");
 }
 
+// Spoiler: text in its own background colour, shown and hidden with a click.
+// Links, nicks and channels in it only work while it's shown (style.css).
+function Spoiler({ children }) {
+	const [shown, setShown] = useState(false);
+	const toggle = (e) => { e.preventDefault(); e.stopPropagation(); setShown(!shown); };
+	return <span class={shown ? "spoiler shown" : "spoiler"} role="button" tabIndex={0} aria-expanded={shown} title={t("Spoiler: click to show or hide")}
+		onClick={(e) => {
+			const hit = e.target.closest("a, button, [data-nick], [data-chan]");
+			if (hit && e.currentTarget.contains(hit)) return;
+			if (getSelection().toString()) return; // selecting text, not a click
+			toggle(e);
+		}}
+		onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) toggle(e); }}>{children}</span>;
+}
+
 // IRCCloud-style code: ```block``` (may span lines) and `inline`.
 const CODE_RE = /```\n?([\s\S]+?)\n?```|`([^`\n]+)`/g;
 
@@ -152,6 +169,14 @@ export function formatIRC(text, opts) {
 	let st = { b: false, i: false, u: false, s: false, m: false, fg: null, bg: null, rev: false };
 	let buf = "";
 	let key = 0;
+	// the pieces of one spoiler (it may have bold etc. inside) go together;
+	// blocks of only spaces are colour art
+	let hidden = [], blank = true;
+	const endSpoiler = () => {
+		if (hidden.length) parts.push(blank ? hidden : <Spoiler key={"s" + key}>{hidden}</Spoiler>);
+		hidden = [];
+		blank = true;
+	};
 	const flush = () => {
 		if (!buf) return;
 		const style = {};
@@ -161,7 +186,14 @@ export function formatIRC(text, opts) {
 		if (bg) style.backgroundColor = bg;
 		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m", fg && fg === bg && "f-spoiler"].filter(Boolean).join(" ");
 		const content = linkify(buf, key, opts, !fg && !bg);
-		parts.push(cls || fg || bg ? <span key={key} class={cls} style={style}>{content}</span> : <>{content}</>);
+		const piece = cls || fg || bg ? <span key={key} class={cls} style={style}>{content}</span> : <>{content}</>;
+		if (fg && fg === bg) {
+			hidden.push(piece);
+			if (buf.trim()) blank = false;
+		} else {
+			endSpoiler();
+			parts.push(piece);
+		}
 		key++;
 		buf = "";
 	};
@@ -197,6 +229,7 @@ export function formatIRC(text, opts) {
 		}
 	}
 	flush();
+	endSpoiler();
 	return parts;
 }
 

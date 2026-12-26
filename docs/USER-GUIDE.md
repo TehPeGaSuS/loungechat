@@ -162,7 +162,7 @@ deleted isn't in it, and guests have none.
 | Command | |
 |---|---|
 | `/me <action>` | Action. |
-| `/format <text>` | Sends the text with formatting: `__bold__` (or `**bold**`), `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `\|\|spoiler\|\|` (black on black: select it to read it). A backslash before a marker sends it as typed; markers inside a word, like `snake_case`, and in links are left alone. `/format /me …` works too. |
+| `/format <text>` | Sends the text with formatting: `__bold__` (or `**bold**`), `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `\|\|spoiler\|\|` (black on black: click it to show or hide it). A backslash before a marker sends it as typed; markers inside a word, like `snake_case`, and in links are left alone. `/format /me …` works too. |
 | `/slap <nick>` | Slap someone with a random phrase, sent as an action (in a private conversation, the nick is optional). |
 | `/msg <nick> <text>`, `/query <nick>` (`/q`) | Private message; open a query. |
 | `/notice <target> <text>` | Notice. |
