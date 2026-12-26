@@ -931,9 +931,10 @@ function NickOverlay({ input, nicks }) {
 			const cs = getComputedStyle(ta);
 			Object.assign(el.style, {
 				left: ta.offsetLeft + "px", top: ta.offsetTop + "px", width: ta.clientWidth + "px", height: ta.clientHeight + "px",
-				font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
 				padding: cs.padding,
 			});
+			// one by one: cs.font is empty when ligatures are off (style.css)
+			for (const k of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariantLigatures", "fontFeatureSettings", "letterSpacing", "wordSpacing", "lineHeight"]) el.style[k] = cs[k];
 			el.innerHTML = html + (v.endsWith("\n") ? " " : "");
 			el.hidden = false;
 			el.scrollTop = ta.scrollTop;
