@@ -392,15 +392,25 @@ func registeredAt(info string, now time.Time) int64 {
 	return found
 }
 
+// age is written like NickServ does: "10 years, 296 days ago".
 func age(ms int64) string {
 	if ms == 0 {
 		return "registration date unknown"
 	}
-	d := int(time.Since(time.UnixMilli(ms)).Hours() / 24)
-	if d == 1 {
-		return "registered 1 day ago"
+	plural := func(n int, unit string) string {
+		if n == 1 {
+			return "1 " + unit
+		}
+		return fmt.Sprintf("%d %ss", n, unit)
 	}
-	return fmt.Sprintf("registered %d days ago", max(d, 0))
+	d := max(0, int(time.Since(time.UnixMilli(ms)).Hours()/24))
+	text := plural(d%365, "day")
+	if y := d / 365; y > 0 && d%365 == 0 {
+		text = plural(y, "year")
+	} else if y > 0 {
+		text = plural(y, "year") + ", " + text
+	}
+	return "registered " + text + " ago"
 }
 
 // requestFrom answers one !request.
@@ -476,7 +486,7 @@ func (n *NetConn) requestFrom(q *asked) error {
 	if fold(r.Account) != fold(r.Nick) {
 		who += " (account " + r.Account + ")"
 	}
-	n.u.m.tellStaff(fmt.Sprintf("Request #%d on %s: %s, %s. See Settings → Requests.", r.ID, r.Network, who, age(r.Registered)))
+	n.u.m.tellStaff(fmt.Sprintf("Request %d on %s: %s, %s. See Settings → Requests.", r.ID, r.Network, who, age(r.Registered)))
 	n.u.m.requestsChanged()
 	return nil
 }
@@ -715,7 +725,7 @@ func (m *Manager) DecideRequest(id int64, approve bool, by, reason string, block
 	}
 	m.requestsChanged()
 	go func() {
-		text := fmt.Sprintf("Request #%d (%s on %s) was %s by %s.", r.ID, r.Nick, r.Network, r.Status, by)
+		text := fmt.Sprintf("Request %d (%s on %s) was %s by %s.", r.ID, r.Nick, r.Network, r.Status, by)
 		if r.Reason != "" {
 			text += " Reason: " + r.Reason
 		}

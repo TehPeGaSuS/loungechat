@@ -14,6 +14,14 @@ import (
 	"loungechat/internal/store"
 )
 
+func TestAge(t *testing.T) {
+	for days, want := range map[int]string{0: "0 days", 1: "1 day", 364: "364 days", 365: "1 year", 366: "1 year, 1 day", 3946: "10 years, 296 days"} {
+		if got := age(time.Now().Add(-time.Duration(days)*24*time.Hour - time.Minute).UnixMilli()); got != "registered "+want+" ago" {
+			t.Errorf("%d: %s", days, got)
+		}
+	}
+}
+
 func TestRegisteredAt(t *testing.T) {
 	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 	for info, want := range map[string]string{
@@ -171,7 +179,7 @@ func TestRequests(t *testing.T) {
 	quiet("not a request")
 	ask("alice", "#help", "\x02!Request\x02 I'm an op in #foo")
 	want("NOTICE alice :", "sent to the admins")
-	want("PRIVMSG #staff :", "Request #1 on Net: alice, registered ")
+	want("PRIVMSG #staff :", "Request 1 on Net: alice, registered ")
 	list, err := m.Requests()
 	if err != nil || list.Open != 1 || !list.On {
 		t.Fatalf("%+v %v", list, err)
@@ -220,7 +228,7 @@ func TestRequests(t *testing.T) {
 	// approved; the link works once, and asking again replaces an unused one
 	ask("alice", "bot", "!request")
 	want("NOTICE alice :", "sent to the admins")
-	want("PRIVMSG #staff :", "Request #")
+	want("PRIVMSG #staff :", "Request ")
 	list, _ = m.Requests()
 	r = list.Items[0]
 	if err := m.DecideRequest(r.ID, true, "boss", "", false); err != nil {
@@ -254,7 +262,7 @@ func TestRequests(t *testing.T) {
 	}
 	ask("alice", "bot", "!request")
 	want("NOTICE alice :", "sent to the admins")
-	want("PRIVMSG #staff :", "Request #")
+	want("PRIVMSG #staff :", "Request ")
 	// the server echoes our own lines: the link isn't kept
 	in <- ":bot!b@h NOTICE alice :https://chat.example/invite#secret"
 	in <- ":bot!b@h NOTICE alice :harmless"
@@ -456,8 +464,8 @@ func TestRequestCheckAndMemo(t *testing.T) {
 	want("NOTICE dora :Type !request in #Help or #other to ask for an account.")
 	in <- "@account=dora :dora!u@h PRIVMSG #help :!request" // right after, no waiting
 	want("NOTICE dora :Your request was sent")
-	want("PRIVMSG #one :Request #")
-	want("PRIVMSG #two :Request #")
+	want("PRIVMSG #one :Request ")
+	want("PRIVMSG #two :Request ")
 	ask("fred", "bot", "!check")
 	want("NOTICE fred :You have no request here. Type !request in #Help or #other to")
 	in <- ":" + n.nickNow() + "!b@h JOIN #help"

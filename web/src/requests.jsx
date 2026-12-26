@@ -19,6 +19,8 @@ const same = (a, b) => (a.networkId === b.networkId || a.network.toLowerCase() =
 function Card({ r, all }) {
 	const open = r.status === "open";
 	const days = Math.max(0, Math.floor((Date.now() - r.registered) / 864e5));
+	const y = Math.floor(days / 365), d = days % 365; // like NickServ: 10 years, 296 days
+	const age = [y > 0 && tn(y, "{n} year", "{n} years"), (d > 0 || !y) && tn(d, "{n} day", "{n} days")].filter(Boolean).join(", ");
 	const before = open ? all.filter((o) => o.id !== r.id && o.status !== "open" && same(o, r)) : [];
 	const decide = (enabled, note, remove) => send({ type: "request_decide", requestId: r.id, enabled, note, remove });
 	const outcome = (o) => o.status === "approved" ? t("Approved by {admin} at {date}", { admin: o.decidedBy, date: fmtDateTime(o.decidedAt) })
@@ -26,7 +28,7 @@ function Card({ r, all }) {
 	return (
 		<div class={`admin-user request ${open ? "" : "done"}`}>
 			<p>{t("Requested on {network} by {nick} at {date}", { network: r.network, nick: r.nick, date: fmtDateTime(r.createdAt) })} <small class="muted">{r.userhost}</small></p>
-			<p>{t("Services account: {account}", { account: r.account })} · {r.registered ? tn(days, "registered {n} day ago", "registered {n} days ago") : t("registration date unknown")}</p>
+			<p>{t("Services account: {account}", { account: r.account })} · {r.registered ? t("registered {age} ago", { age }) : t("registration date unknown")}</p>
 			{r.message && <blockquote>{r.message}</blockquote>}
 			{before.map((o) => <p key={o.id} class="shared-warn">{t("Asked before")}: {outcome(o)}</p>)}
 			{r.info && <details><summary>{t("What NickServ says")}</summary><pre>{r.info}</pre></details>}
