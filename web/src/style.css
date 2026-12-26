@@ -319,6 +319,8 @@ body.menu-open .window { border-radius: 12px 0 0 12px; box-shadow: -2px 0 12px v
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .35; }
 .more, .loading { display: block; margin: 6px auto; color: var(--accent); font-size: calc(13px * var(--fk, 1)); }
 .f-b { font-weight: 700; } .f-i { font-style: italic; } .f-u { text-decoration: underline; } .f-s { text-decoration: line-through; } .f-m { font-family: ui-monospace, monospace; }
+/* text in its own background colour: selecting it shows it */
+.f-spoiler::selection, .f-spoiler *::selection { color: #fff; background: #555; }
 
 .chat-input { display: flex; align-items: flex-end; position: relative; gap: 4px; margin: 0 12px 12px; padding: 6px 6px 6px 12px; padding-bottom: 6px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); }
 form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }

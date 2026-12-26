@@ -159,7 +159,7 @@ export function formatIRC(text, opts) {
 		if (st.rev) [fg, bg] = [bg || "var(--bg)", fg || "var(--fg)"];
 		if (fg) style.color = bg ? fg : readable(fg);
 		if (bg) style.backgroundColor = bg;
-		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m"].filter(Boolean).join(" ");
+		const cls = [st.b && "f-b", st.i && "f-i", st.u && "f-u", st.s && "f-s", st.m && "f-m", fg && fg === bg && "f-spoiler"].filter(Boolean).join(" ");
 		const content = linkify(buf, key, opts, !fg && !bg);
 		parts.push(cls || fg || bg ? <span key={key} class={cls} style={style}>{content}</span> : <>{content}</>);
 		key++;

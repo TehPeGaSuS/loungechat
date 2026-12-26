@@ -9,7 +9,7 @@ import { setDefaultTheme } from "./theme.jsx";
 
 export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
 export const uploads = signal([]); // [{id, name, progress, error}]
-export const pastePrompt = signal(null); // {bufferId, text, onDone}
+export const pastePrompt = signal(null); // {bufferId, text, plain, onDone}; plain: the text as typed, for the file (/format)
 
 export async function loadServerConfig() {
 	try {
@@ -108,14 +108,14 @@ export function PasteDialog() {
 	const [name, setName] = useState(pasteName);
 	const [busy, setBusy] = useState(false);
 	if (!p) return null;
-	const lines = p.text.split("\n");
+	const lines = p.text.split("\n"), plain = p.plain ?? p.text;
 	const close = () => { pastePrompt.value = null; setBusy(false); setName(pasteName()); };
 	const asFile = async () => {
 		setBusy(true);
 		let fname = name.trim() || pasteName();
 		if (!/\.[a-z0-9]{1,8}$/i.test(fname)) fname += ".txt";
 		try {
-			const url = await uploadFile(new Blob([p.text], { type: "text/plain" }), fname);
+			const url = await uploadFile(new Blob([plain], { type: "text/plain" }), fname);
 			p.onDone?.(); // clears the box; then the link goes in, to add text or a nick before sending
 			const box = document.querySelector(".chat-input textarea");
 			if (box) insertAtCursor(box, url);
@@ -131,7 +131,7 @@ export function PasteDialog() {
 			<form class="paste-dialog" onSubmit={(e) => { e.preventDefault(); asFile(); }}>
 				<h2>{t("Send {n} lines?", { n: lines.length })}</h2>
 				<p>{t("Long pastes flood the channel and are slowed down by the server. Send it as a text file link instead?")}</p>
-				<pre class="paste-preview">{p.text.length > 4000 ? p.text.slice(0, 4000) + "\n…" : p.text}</pre>
+				<pre class="paste-preview">{plain.length > 4000 ? plain.slice(0, 4000) + "\n…" : plain}</pre>
 				<label class="paste-name">{t("File name")} <input class="input" value={name} onInput={(e) => setName(e.target.value)} /></label>
 				<div class="actions">
 					<button type="button" onClick={close}>{t("Cancel")}</button>

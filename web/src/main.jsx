@@ -12,7 +12,7 @@ import { trySlap } from "./slap.js";
 import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
-import { ColorPopup, applySticky, inputStyle, stickyActive } from "./colors.jsx";
+import { ColorPopup, applySticky, inputStyle, stickyActive, stickyColour } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
 import { Sidebar } from "./sidebar.jsx";
@@ -30,6 +30,7 @@ import { RegisterDialog } from "./register.jsx";
 import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
+import { markup } from "./markup.js";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestStart } from "./guestpage.jsx";
@@ -1005,10 +1006,18 @@ function Input({ bufferId, nicks, nick, channels }) {
 		typingRef.current.last = 0; // the message itself ends "typing" for everyone
 		let text = ref.current.value;
 		if (!text.trim()) return;
+		const typedText = text; // for the input history
+		const fm = /^\/format(?:\s+(.*))?$/is.exec(text);
+		if (fm) { // sent as text; only /me works inside it
+			if (!fm[1]?.trim()) return;
+			const [, me, body] = /^(\/me )?(.*)$/is.exec(fm[1]);
+			text = markup(body, stickyColour());
+			text = me ? me + text : text.startsWith("/") ? "/" + text : text;
+		}
 		const lines = text.split("\n").length;
-		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && !text.startsWith("/")) {
+		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && (!text.startsWith("/") || fm)) {
 			const h = histRef.current;
-			pastePrompt.value = { bufferId, text, onDone: clear, onLines: () => addInput(h, text) };
+			pastePrompt.value = { bufferId, text, plain: fm?.[1], onDone: clear, onLines: () => addInput(h, typedText) };
 			return;
 		}
 		const jm = /^\/j(?:oin)?\s+(\S+)/i.exec(text);
@@ -1032,7 +1041,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		setColorOpen(false);
 		setEmojiOpen(false);
 		setSug(null);
-		addInput(histRef.current, text);
+		addInput(histRef.current, fm ? typedText : text);
 		ref.current.value = "";
 		resize();
 	};

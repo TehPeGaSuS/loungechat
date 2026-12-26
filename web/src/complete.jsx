@@ -9,6 +9,7 @@ const N_ = (s) => s;
 
 export const COMMANDS = [
 	["me", "<action>", N_("Send an action")],
+	["format", "<text>", N_("Format: __bold__ _italic_ ~~strike~~ `mono` ||spoiler||")],
 	["slap", "<nick>", N_("Slap someone, with a random phrase")],
 	["msg", "<nick> <text>", N_("Private message")],
 	["query", "<nick>", N_("Open a conversation")],

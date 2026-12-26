@@ -52,6 +52,9 @@ export function applySticky(text) {
 	}).join("\n");
 }
 
+// stickyColour: the code of the kept colour, to go back to after another one.
+export const stickyColour = () => { const { fg, bg } = settings.value.stickyFormat || {}; return codes({ fg, bg }); };
+
 // inputStyle previews the kept style in the textarea itself.
 export function inputStyle() {
 	const st = settings.value.stickyFormat;
