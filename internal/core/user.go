@@ -69,6 +69,7 @@ type Event struct {
 	NoReact   bool                  `json:"noReact,omitempty"`
 	Sessions  any                   `json:"sessions,omitempty"`
 	Admin     *AdminInfo            `json:"admin,omitempty"`
+	Requests  *RequestInfo          `json:"requests,omitempty"` // init (admins), requests, requests_open
 	IsAdmin   bool                  `json:"isAdmin,omitempty"`
 	MaxNets   int                   `json:"maxNetworks,omitempty"` // init/network_limit: networks the user may have (0 = no limit)
 	PMBlocked []store.BlockedSender `json:"pmBlocked,omitempty"`
@@ -203,6 +204,7 @@ func (n *NetConn) info() NetworkInfo {
 // Client is an attached web client. Events are dropped (and the client
 // disconnected) if it falls too far behind.
 type Client struct {
+	ip     string
 	C      chan Event
 	Closed chan struct{}
 	once   sync.Once
@@ -258,7 +260,7 @@ func (u *UserState) broadcast(ev Event) {
 }
 
 func (u *UserState) Attach(ip string) *Client {
-	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{})}
+	c := &Client{C: make(chan Event, 512), Closed: make(chan struct{}), ip: ip}
 	u.mu.Lock()
 	u.lastIP = ip
 	first := len(u.clients)+u.ircN == 0
@@ -332,6 +334,9 @@ func (u *UserState) net(id int64) *NetConn {
 func (u *UserState) Snapshot() Event {
 	me := u.user()
 	ev := Event{Type: "init", Username: me.Username, IsAdmin: me.Admin, MaxNets: u.maxNetworks(), Networks: []NetworkInfo{}, Settings: u.SettingsJSON(), Avatar: u.avatarURL(), Locked: u.AvatarLocked()}
+	if me.Admin {
+		ev.Requests = u.m.requestCount()
+	}
 	lines := u.m.cfg.Now().History.InitialLines
 	for _, n := range u.netList() {
 		ni := n.info()
@@ -737,8 +742,9 @@ type Manager struct {
 	lst                 listenerRun              // the IRC listener (restarted on reload)
 	live                sync.Map                 // "server\x00folded nick" → user id, for every connected network
 
-	adminMu    sync.Mutex   // changes to who is an admin that can log in
-	plugMu     sync.RWMutex // guards plugins
+	sendEvery  time.Duration // instead of sendInterval, for tests
+	adminMu    sync.Mutex    // changes to who is an admin that can log in
+	plugMu     sync.RWMutex  // guards plugins
 	plugins    map[string]*pluginProc
 	plugReload sync.Mutex // one plugin sync at a time
 }

@@ -42,6 +42,23 @@ func (u *UserState) noteAddr(ip string) {
 	}
 }
 
+// noteAddrs does that for everyone attached now: a connection can last longer
+// than addresses are kept.
+func (u *UserState) noteAddrs() {
+	ips := map[string]bool{}
+	u.mu.Lock()
+	for c := range u.clients {
+		ips[c.ip] = true
+	}
+	for d := range u.downs {
+		ips[d.ip] = true
+	}
+	u.mu.Unlock()
+	for ip := range ips {
+		u.noteAddr(ip)
+	}
+}
+
 func (m *Manager) pruneAddrs(ctx context.Context) {
 	keep := max(m.cfg.Now().Private.AddressHistory.Duration, 0) // off: forget them all
 	if err := m.store.PruneAddrs(ctx, time.Now().Add(-keep)); err != nil && ctx.Err() == nil {

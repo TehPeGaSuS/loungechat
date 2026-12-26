@@ -71,6 +71,9 @@ func (m *Manager) retentionPass(ctx context.Context, avatarDir string, messages 
 	if err := m.store.PruneInvites(ctx, time.Now().Add(-30*24*time.Hour)); err != nil {
 		log.Printf("retention: invites: %v", err)
 	}
+	if err := m.store.PruneRequests(ctx, time.Now().Add(-365*24*time.Hour)); err != nil {
+		log.Printf("retention: requests: %v", err)
+	}
 	if avatarDir != "" {
 		m.pruneAvatars(ctx, avatarDir)
 	}

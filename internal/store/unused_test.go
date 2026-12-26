@@ -11,6 +11,7 @@ import (
 // undo has what takes back the newest migrations, newest first. The one
 // that lowercases usernames only changes data.
 var undo = [][]string{
+	{`DROP TABLE requests`},
 	{`DROP TABLE addr_ok`, `DROP TABLE user_addrs`},
 	{`DROP TABLE invites`, `ALTER TABLE users DROP COLUMN note`},
 	{`ALTER TABLE users DROP COLUMN last_used`, `ALTER TABLE users DROP COLUMN idle_from`, `DROP TABLE server_state`},
@@ -56,7 +57,7 @@ func TestUsedMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	undoMigrations(t, s, 3)
+	undoMigrations(t, s, 4)
 	s.Close()
 	if s, err = Open(driver, dsn); err != nil {
 		t.Fatal(err)

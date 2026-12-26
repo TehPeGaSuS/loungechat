@@ -149,6 +149,7 @@ type NetConn struct {
 	downs    map[*Down]bool
 	servName string   // upstream server name (001 prefix)
 	isupport []string // upstream ISUPPORT tokens
+	rb       reqBot   // answering !request, see requests.go
 	dropDown bool     // the line being handled must not reach downstream clients
 
 	life   sync.Mutex        // one start/stop at a time; guards cancel and done
@@ -576,7 +577,11 @@ const (
 )
 
 func (n *NetConn) sendLoop(ctx context.Context, c *irc.Conn, q chan string) {
-	lim := rate.NewLimiter(rate.Every(sendInterval), sendBurst)
+	every := sendInterval
+	if n.u.m.sendEvery > 0 {
+		every = n.u.m.sendEvery
+	}
+	lim := rate.NewLimiter(rate.Every(every), sendBurst)
 	for {
 		select {
 		case <-ctx.Done():
@@ -747,6 +752,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		srv = tab // a reply to something typed there
 	}
 	n.noteHost(m.Prefix)
+	if n.requestLine(m, self) {
+		return
+	}
 	if _, ok := m.Tags["draft/oper"]; ok && from != "" { // IRCv3 oper-tag
 		n.setOper(from, true)
 	} else if _, ok := m.Tags["oper"]; ok && from != "" {

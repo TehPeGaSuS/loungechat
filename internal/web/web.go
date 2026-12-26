@@ -597,14 +597,15 @@ type clientMsg struct {
 	New      string          `json:"new"`
 	Session  string          `json:"session"`
 	// admin ops
-	UserID   int64  `json:"userId"`
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Admin    bool   `json:"admin"`
-	IP       string `json:"ip"`
-	Max      int    `json:"max"` // admin_max_networks: -1 = server default; admin_invite_add: days
-	InviteID int64  `json:"inviteId"`
-	OtherID  int64  `json:"otherId"` // admin_address_ok: the second account
+	UserID    int64  `json:"userId"`
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+	Admin     bool   `json:"admin"`
+	IP        string `json:"ip"`
+	Max       int    `json:"max"` // admin_max_networks: -1 = server default; admin_invite_add: days
+	InviteID  int64  `json:"inviteId"`
+	RequestID int64  `json:"requestId"`
+	OtherID   int64  `json:"otherId"` // admin_address_ok: the second account
 	// network_cert
 	PEM      string `json:"pem"`
 	Generate bool   `json:"generate"`
@@ -982,6 +983,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			} else if opErr = s.mgr.SetPluginGlobal(m.Plugin, m.Enabled); opErr == nil {
 				ev = us.PluginList()
 			}
+		case "requests", "request_decide", "request_allow":
+			ev, opErr = s.requestOp(r.Context(), usr.ID, &m)
 		case "admin_info", "admin_user_add", "admin_user_delete", "admin_set_admin", "admin_set_password", "admin_user_ip", "admin_network_ip", "admin_avatar_clear", "admin_avatar_lock", "admin_max_networks",
 			"admin_invite_add", "admin_invite_revoke", "admin_note", "admin_address_ok", "admin_suspend", "admin_unsuspend", "admin_network_remove", "admin_network_allow":
 			ev, opErr = s.adminOp(r.Context(), usr.ID, &m)

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -62,4 +63,26 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request) {
 		}
 		s.startSession(w, r, u, ip)
 	})
+}
+
+// requestOp is Settings → Requests: account requests made on IRC.
+func (s *Server) requestOp(ctx context.Context, actorID int64, m *clientMsg) (*core.Event, error) {
+	actor, err := s.st.UserByID(ctx, actorID)
+	if err != nil || !actor.Admin {
+		return nil, errors.New(i18n.T("admins only"))
+	}
+	switch m.Type {
+	case "request_decide": // enabled: approve; remove: denied for good
+		err = s.mgr.DecideRequest(m.RequestID, m.Enabled, actor.Username, m.Note, m.Remove)
+	case "request_allow":
+		err = s.st.AllowRequest(ctx, m.RequestID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	info, err := s.mgr.Requests()
+	if err != nil {
+		return nil, err
+	}
+	return &core.Event{Type: "requests", Requests: info}, nil
 }

@@ -1162,6 +1162,16 @@ html, input, textarea, select, button { font-variant-ligatures: none; font-featu
 .addr-field .input.max-nets { flex: 0 0 auto; width: calc(170px * var(--fk, 1)); }
 .admin-suspended { margin: 0; padding: 8px 12px; border-radius: 6px; background: color-mix(in srgb, #e6a23c 18%, transparent); font-size: calc(13.5px * var(--fk, 1)); overflow-wrap: anywhere; }
 .admin-blocked { list-style: none; margin: 0; padding: 0; font-size: calc(13.5px * var(--fk, 1)); }
+.settings-tabs .count, #footer .count { background: var(--badge-hl-bg); color: var(--badge-hl-fg); border-radius: 9px; padding: 0 6px; font-size: calc(11px * var(--fk, 1)); font-weight: 700; line-height: 18px; }
+.settings-tabs .count { margin-left: 8px; }
+#footer > button { position: relative; }
+#footer .count { position: absolute; top: 0; right: 0; padding: 0 5px; line-height: 16px; }
+.request p { margin: 0; overflow-wrap: anywhere; }
+.request.done { opacity: .85; }
+.request blockquote { margin: 0; padding: 4px 12px; border-left: 3px solid var(--border); overflow-wrap: anywhere; }
+.request pre { margin: 6px 0 0; padding: 8px 10px; background: var(--subtle); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(12.5px * var(--fk, 1)); }
+.request summary { cursor: pointer; }
+.request-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-invites { margin-top: 8px; }
 .admin-add .invite-note { width: 280px; max-width: 100%; }
 .admin-add .check .input { width: auto; }

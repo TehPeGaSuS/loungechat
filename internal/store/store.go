@@ -341,6 +341,29 @@ var migrations = []string{
 		user_b BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 		PRIMARY KEY (user_a, user_b)
 	)`,
+	// account requests from IRC, see requests.go
+	`CREATE TABLE requests (
+		id {{PK}},
+		network TEXT NOT NULL,
+		network_id BIGINT NOT NULL,
+		network_key TEXT NOT NULL,
+		nick TEXT NOT NULL,
+		userhost TEXT NOT NULL,
+		account TEXT NOT NULL,
+		account_key TEXT NOT NULL,
+		registered_at BIGINT NOT NULL,
+		info TEXT NOT NULL,
+		message TEXT NOT NULL,
+		created_at BIGINT NOT NULL,
+		status TEXT NOT NULL,
+		decided_at BIGINT NOT NULL DEFAULT 0,
+		decided_by TEXT NOT NULL DEFAULT '',
+		reason TEXT NOT NULL DEFAULT '',
+		block BOOLEAN NOT NULL DEFAULT FALSE,
+		told_at BIGINT NOT NULL DEFAULT 0,
+		invite_id BIGINT NOT NULL DEFAULT 0
+	);
+	 CREATE INDEX requests_who ON requests (account_key)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

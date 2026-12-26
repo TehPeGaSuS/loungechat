@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import { threadView } from "./thread.jsx";
 import { fromServer, settings, playSound, sessions, accountMsg } from "./settings.jsx";
 import { adminInfo } from "./admin.jsx";
+import { noteRequests } from "./requests.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
 import { addRaw, isRawId } from "./rawlog.jsx";
@@ -178,6 +179,7 @@ function handle(ev) {
 			avatarLocked.value = !!ev.avatarLocked;
 			state.username = ev.username;
 			state.admin = !!ev.isAdmin;
+			noteRequests(ev.requests);
 			state.maxNetworks = ev.maxNetworks || 0;
 			fromServer(ev.settings);
 			state.networks = ev.networks || [];
@@ -454,6 +456,10 @@ function handle(ev) {
 			break;
 		case "admin":
 			adminInfo.value = ev.admin;
+			break;
+		case "requests":
+		case "requests_open":
+			noteRequests(ev.requests);
 			break;
 		case "remote_uploads":
 			remoteUploads.value = ev.remoteUploads || [];

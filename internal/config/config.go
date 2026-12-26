@@ -185,6 +185,9 @@ type Config struct {
 		// used from, to warn admins about shared ones (0 = off).
 		AddressHistory Duration `toml:"address_history"`
 	} `toml:"private"`
+	// Requests: people ask for an account on IRC, admins answer in
+	// Settings → Requests.
+	Requests Requests `toml:"requests"`
 	// DefaultNetwork pre-fills the "add network" form.
 	DefaultNetwork struct {
 		Name string `toml:"name" json:"name"`
@@ -445,6 +448,14 @@ func Load(path string) (*Config, error) {
 			c.Networks.Allowed[i].Port = map[bool]int{true: 6697, false: 6667}[a.TLS]
 		}
 	}
+	if r := c.Requests; r.Account != "" {
+		if u, err := url.Parse(r.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(r.URL, " ?#") {
+			return nil, fmt.Errorf(`requests.url %q must be this server's address, e.g. "https://chat.example.org"`, r.URL)
+		}
+		if _, _, ok := StaffChannel(r.StaffChannel); r.StaffChannel != "" && !ok {
+			return nil, fmt.Errorf(`requests.staff_channel %q must be the network's name and a channel, e.g. "Libera.Chat/#staff"`, r.StaffChannel)
+		}
+	}
 	if a := strings.TrimSpace(c.Branding.NameAccent); !strings.Contains(c.Branding.Name, a) {
 		return nil, fmt.Errorf("branding.name_accent %q isn't part of branding.name %q (capitals matter)", a, c.Branding.Name)
 	}
@@ -507,6 +518,22 @@ func (r Retention) MessageInterval() time.Duration {
 		return RetentionDefaultInterval
 	}
 	return r.Interval.Duration
+}
+
+// Requests configures !request.
+type Requests struct {
+	Account      string `toml:"account"`       // the LoungeChat account that answers on IRC ("" = off)
+	URL          string `toml:"url"`           // this server's address, for the invite links
+	StaffChannel string `toml:"staff_channel"` // "Network/#channel", told about requests ("" = none)
+}
+
+// StaffChannel splits "Network/#channel".
+func StaffChannel(s string) (network, channel string, ok bool) {
+	i := strings.LastIndex(s, "/")
+	if i < 1 || i+2 > len(s)-1 || !strings.ContainsRune("#&", rune(s[i+1])) || strings.ContainsAny(s[i:], " ,:\r\n\x00\a") {
+		return "", "", false
+	}
+	return s[:i], s[i+1:], true
 }
 
 // Logs: plain-text copies of every account's chat, on the server's disk

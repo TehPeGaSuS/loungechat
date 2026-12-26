@@ -24,14 +24,19 @@ func adminNote(s string) string { return oneLine(ircSafe(s)) }
 
 // CreateInvite returns the link's token, which can't be shown again.
 func (m *Manager) CreateInvite(note string, days int) (string, error) {
+	token, _, err := m.newInvite(note, days)
+	return token, err
+}
+
+func (m *Manager) newInvite(note string, days int) (token string, id int64, err error) {
 	if days < 1 || days > MaxInviteDays {
-		return "", errors.New(i18n.T("bad request"))
+		return "", 0, errors.New(i18n.T("bad request"))
 	}
 	buf := make([]byte, 18)
 	rand.Read(buf)
-	token := base64.RawURLEncoding.EncodeToString(buf)
-	_, err := m.store.CreateInvite(context.Background(), token, adminNote(note), time.Now().Add(time.Duration(days)*24*time.Hour))
-	return token, err
+	token = base64.RawURLEncoding.EncodeToString(buf)
+	id, err = m.store.CreateInvite(context.Background(), token, adminNote(note), time.Now().Add(time.Duration(days)*24*time.Hour))
+	return token, id, err
 }
 
 // RedeemInvite creates the account an invite link is for.

@@ -70,6 +70,14 @@ func TestSameAddr(t *testing.T) {
 	check("deleted", a, "", false)
 	come(c, "203.0.113.7")
 	check("carol now", a, "carol", false)
+	// connected longer than addresses are kept
+	stay := m.loaded(a).Attach("203.0.113.7")
+	m.store.PruneAddrs(ctx, time.Now().Add(time.Hour))
+	check("pruned", a, "", false)
+	m.removeUnused(ctx, time.Now())
+	come(c, "203.0.113.7")
+	check("still attached", c, "alice", false)
+	m.loaded(a).Detach(stay)
 	m.cfg.Private.AddressHistory.Duration = 0
 	m.pruneAddrs(ctx)
 	check("off", a, "", false)

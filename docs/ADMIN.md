@@ -43,6 +43,45 @@ proxy's log either. Anyone who gets the link can use it, so send it privately.
 What you write in "Who it's for", e.g. `Libera / alice`, becomes the account's
 **Note**. Only admins see notes, and you can change them any time.
 
+### Account requests
+
+People can ask for an account on IRC, and you answer in the browser.
+
+1. Make an account for the bot, e.g. `requestbot`. It shouldn't be an admin.
+   Log in as it once, add the networks, log it in to services there, and join
+   the channels where people should ask. With `max_per_user`, allow it more
+   networks in **Settings → Users**.
+2. Tell LoungeChat about it and reload:
+
+   ```toml
+   [requests]
+   account = "requestbot"
+   url = "https://chat.example.org"           # for the invite links
+   staff_channel = "Libera.Chat/#my-staff"    # optional
+   ```
+
+Then `!request`, in one of those channels or in a private message to the bot,
+does this:
+
+- The bot looks up the person's services account with `WHOIS`. Without one they're
+  told to log in first. It then asks NickServ about the account (`/NS INFO`).
+- Admins see a number on the Settings button, and the request in **Settings →
+  Requests**: who, where, their account, when it was registered (if the bot could
+  read that) and what they wrote after `!request`. NickServ's full answer is there
+  too.
+- **Approve** sends them an [invite link](#invite-links) that works for 7 days. The
+  account's note says where it came from, e.g. `Libera.Chat / alice`. **Deny…** sends
+  your reason. They can ask again after 30 days, unless you tick **Don't let them
+  ask again**.
+- Before it sends an answer, the bot checks that the nick is still logged in to the
+  same services account. If they're gone, they get the answer when they type
+  `!request` again. That also gives a new link when the first one wasn't used.
+
+The account name decides, not the nick: one request per services account and
+network. Networks without services accounts (or that don't show them in `WHOIS`)
+can't be used. The optional staff channel gets a line for each request and each
+answer. The bot's account isn't removed by `remove_inactive`. Answered requests are kept for a year, refusals for good for longer.
+
 ### Accounts with the same address
 
 **Settings → Users** warns when two accounts were used from the same IPv4

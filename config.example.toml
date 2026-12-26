@@ -105,6 +105,15 @@ delete_account = true        # users can delete their own account (Settings → 
 address_history = "90d"
 
 
+# People can ask for an account on IRC: they type !request where this LoungeChat
+# account is, in a channel or in private, and admins answer in Settings →
+# Requests. See "Account requests" in docs/ADMIN.md. (default: off)
+#[requests]
+#account = "requestbot"                    # an account made for this, not an admin
+#url = "https://chat.example.org"          # this server, for the invite links
+#staff_channel = "Libera.Chat/#my-staff"   # optional: gets a line per request
+
+
 # /private: what the "Connect to a network" form is pre-filled with. Users
 # can still change it and add any other network, unless you lock them below.
 # (default: none, the form starts empty; the values below are an example)

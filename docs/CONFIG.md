@@ -201,7 +201,7 @@ means LoungeChat was open in a browser, or an IRC app was connected to it; that
 LoungeChat stays connected to IRC for them doesn't count. Checked at start and
 every hour, and each removal is in the server's log.
 
-- Admins and suspended accounts are never removed.
+- Admins, suspended accounts and the account in `[requests]` are never removed.
 - Accounts that existed before you updated to 0.2.4 start counting at the first
   start with it, and count as inactive, not as never logged in.
 - Time when the server was off for more than a day doesn't count.
@@ -209,6 +209,15 @@ every hour, and each removal is in the server's log.
   count again.
 
 Settings → Users shows when each account was last used, also with both off.
+
+**`[requests]`** lets people ask for an account on IRC with `!request`; how it
+works is in [ADMIN.md](ADMIN.md#account-requests):
+
+| Key | Default | |
+|---|---|---|
+| `account` | `""` | The LoungeChat account that answers on IRC. Empty = off. |
+| `url` | | This server's address, e.g. `"https://chat.example.org"`. Required with `account`. |
+| `staff_channel` | `""` | Optional: the network's name and a channel, e.g. `"Libera.Chat/#my-staff"`, where the bot announces requests and answers. The bot has to be in it. |
 
 **Accounts with the same address:** [Settings → Users](ADMIN.md#accounts-with-the-same-address)
 warns admins about them. `address_history` is how long an address counts after

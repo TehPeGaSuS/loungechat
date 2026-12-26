@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"log"
+	"strings"
 	"time"
 
 	"loungechat/internal/store"
@@ -30,11 +31,11 @@ func (u *UserState) attached() bool {
 }
 
 // unusedFor says why an account is to be removed, "" when it isn't. Admins
-// and suspended accounts never are: a deleted suspended one could be
-// registered again.
+// and suspended accounts never are (a deleted suspended one could be
+// registered again), nor is the request bot, which nobody logs in to.
 func (m *Manager) unusedFor(u *store.User, now time.Time) string {
 	c := m.cfg.Now().Private
-	if u.Admin || u.SuspendedAt > 0 {
+	if u.Admin || u.SuspendedAt > 0 || strings.EqualFold(u.Username, m.cfg.Now().Requests.Account) {
 		return ""
 	}
 	idle := now.Sub(time.UnixMilli(u.IdleSince()))
@@ -61,6 +62,7 @@ func (m *Manager) removeUnused(ctx context.Context, now time.Time) {
 	for _, us := range loaded {
 		if us.attached() {
 			us.markUsed()
+			us.noteAddrs()
 		}
 	}
 	if err := m.store.RunningAt(ctx, now, 24*time.Hour); err != nil {

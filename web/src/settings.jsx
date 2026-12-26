@@ -16,6 +16,7 @@ import { AvatarSettings } from "./avatars.jsx";
 import { PushSettings } from "./pwa.jsx";
 import { LANGUAGES, getLanguage, setLanguage, t, tn, tx, fmtDate } from "./i18n.js";
 import { ago } from "./ago.js";
+import { Requests, requests } from "./requests.jsx";
 
 export const DEFAULTS = {
 	syncSettings: true,
@@ -486,7 +487,7 @@ export function SettingsWindow({ onClose }) {
 	const [tab, setTab] = useState(localStorage.getItem("lc.settingsTab") || "appearance");
 	const all = TABS();
 	const acct = serverCfg.value.uploads ? [...all.slice(0, 2), ["files", t("Files"), UploadSettings], ...all.slice(2)] : all;
-	const tabs = guestMode ? all.slice(0, 3) : state.admin ? [...acct, ["users", t("Users"), Users]] : acct;
+	const tabs = guestMode ? all.slice(0, 3) : state.admin ? [...acct, ["users", t("Users"), Users], ...(requests.value.on ? [["requests", t("Requests"), Requests]] : [])] : acct;
 	const Cur = (tabs.find((x) => x[0] === tab) || tabs[0])[2];
 	return (
 		<div class="window settings-window">
@@ -499,7 +500,7 @@ export function SettingsWindow({ onClose }) {
 			<div class="settings-body">
 				<nav class="settings-tabs">
 					{tabs.map(([id, label]) => (
-						<button key={id} class={tab === id ? "active" : ""} onClick={() => { setTab(id); localStorage.setItem("lc.settingsTab", id); }}>{label}</button>
+						<button key={id} class={tab === id ? "active" : ""} onClick={() => { setTab(id); localStorage.setItem("lc.settingsTab", id); }}>{label}{id === "requests" && requests.value.open > 0 && <span class="count">{requests.value.open}</span>}</button>
 					))}
 				</nav>
 				<div class="settings-content"><Cur /></div>

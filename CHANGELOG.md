@@ -6,6 +6,7 @@ LoungeChat 0.2.4 (unreleased)
 - Settings → Users: admins can remove one network from a user, and tick "Don't let them add it again".
 - `[private] remove_never_used` and `remove_inactive` delete accounts that never logged in, or that nobody used for a while, e.g. `"90d"`. Off by default; admins and suspended accounts are never removed.
 - Settings → Users shows when each account was last used.
+- Account requests: people type `!request` on IRC, and admins approve or deny them in Settings → Requests, where they see the services account and when it was registered. Approving sends an invite link. Off until you set `[requests]`.
 - Invite links: "Invite someone…" in Settings → Users makes a link that creates one account, valid for 1 to 30 days. The person picks their own username and password. Unused links can be revoked.
 - Settings → Users: a note per account that only admins see. An invite's note goes to the account made with it.
 - Settings → Users warns when two accounts were used from the same IPv4 address or IPv6 /64, a hint that one person has several. For that, addresses are remembered for 90 days; `[private] address_history` changes it, `"0"` turns it off.

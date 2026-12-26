@@ -53,3 +53,21 @@ func TestNameAccent(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestsConfig(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "c.toml")
+	for conf, ok := range map[string]bool{
+		`account = ""`:    true,
+		`account = "bot"`: false,
+		"account = \"bot\"\nurl = \"https://c.example\"":                                 true,
+		"account = \"bot\"\nurl = \"c.example\"":                                         false,
+		"account = \"bot\"\nurl = \"https://c.example\"\nstaff_channel = \"#staff\"":     false,
+		"account = \"bot\"\nurl = \"https://c.example\"\nstaff_channel = \"a/b/#staff\"": true,
+		"account = \"bot\"\nurl = \"https://c.example\"\nstaff_channel = \"a/#s x\"":     false,
+	} {
+		os.WriteFile(file, []byte("[requests]\n"+conf+"\n"), 0o600)
+		if _, err := Load(file); (err == nil) != ok {
+			t.Errorf("%s: %v", conf, err)
+		}
+	}
+}
