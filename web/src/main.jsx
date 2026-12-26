@@ -12,7 +12,7 @@ import { trySlap } from "./slap.js";
 import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
-import { ColorPopup, applySticky, inputStyle, stickyActive, stickyColour } from "./colors.jsx";
+import { ColorPopup, applySticky, inputStyle, inputBack, stickyActive, stickyColour } from "./colors.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
 import { Sidebar } from "./sidebar.jsx";
@@ -917,22 +917,27 @@ function NickOverlay({ input, nicks }) {
 			const v = ta.value;
 			// a command: no nick button, like IRCCloud (a stray space before the / shows)
 			ta.form?.classList.toggle("is-cmd", v.startsWith("/") && !v.startsWith("//"));
-			const key = v + "|" + ta.offsetWidth + "|" + ta.offsetHeight + "|" + ta.scrollTop + "|" + ta.style.cssText + "|" + document.documentElement.dataset.theme;
+			const back = v && !/^\/(?!\/|me )/i.test(v) ? inputBack() : null; // commands aren't sent with it
+			const key = (back ? back.fg + back.bg : "") + "|" + (ta.dataset.sty || "") + "|" + v + "|" + ta.offsetWidth + "|" + ta.offsetHeight + "|" + ta.scrollTop + "|" + ta.style.cssText + "|" + document.documentElement.dataset.theme;
 			if (key === last) return;
 			last = key;
 			let any = false;
-			const html = settings.value.coloredNicks === false || !v || /[\x00-\x09\x0b-\x1f]/.test(v) || ta.style.color
+			const plain = !v || /[\x00-\x09\x0b-\x1f]/.test(v);
+			const html = back && !plain ? `<span style="background:${back.bg}">${esc(v)}</span>` : settings.value.coloredNicks === false || plain || ta.style.getPropertyValue("--sty-fg")
 				? "" : esc(v).replace(/[^\s,:;!?.'"()]+/g, (w) => {
 					if (!known.current.has(w.toLowerCase())) return w;
 					any = true;
 					return `<span style="color:${nickColour(w)}">${w}</span>`;
 				});
+			if (back && html) any = true;
 			ta.classList.toggle("hl-on", any);
+			ta.classList.toggle("hl-back", any && !!back);
 			if (!any) { el.hidden = true; return; }
 			const cs = getComputedStyle(ta);
 			Object.assign(el.style, {
 				left: ta.offsetLeft + "px", top: ta.offsetTop + "px", width: ta.clientWidth + "px", height: ta.clientHeight + "px",
 				padding: cs.padding,
+				color: back?.fg || "", textDecorationLine: cs.textDecorationLine,
 			});
 			// one by one: cs.font is empty when ligatures are off (style.css)
 			for (const k of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariantLigatures", "fontFeatureSettings", "letterSpacing", "wordSpacing", "lineHeight"]) el.style[k] = cs[k];
@@ -944,7 +949,7 @@ function NickOverlay({ input, nicks }) {
 		ta.addEventListener("scroll", sync);
 		const iv = setInterval(sync, 150); // values set from code (completion, history) fire no input event
 		sync();
-		return () => { clearInterval(iv); ta.removeEventListener("input", sync); ta.removeEventListener("scroll", sync); ta.classList.remove("hl-on"); };
+		return () => { clearInterval(iv); ta.removeEventListener("input", sync); ta.removeEventListener("scroll", sync); ta.classList.remove("hl-on", "hl-back"); };
 	}, []);
 	return <div class="input-hl" ref={hl} aria-hidden="true" hidden />;
 }
@@ -1120,7 +1125,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
 			<NickOverlay input={ref} nicks={nicks} />
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" style={inputStyle()}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" {...inputStyle()}
 				onPaste={(e) => {
 					// screenshots (Windows Print Screen / Snipping Tool, macOS, Linux) arrive as
 					// clipboard files; some browsers only list them under items

@@ -334,6 +334,15 @@ form.chat-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3p
 .chat-input .input-hl[hidden] { display: none; }
 .chat-input textarea.hl-on { position: relative; z-index: 1; color: transparent; caret-color: var(--fg); }
 .chat-input textarea.hl-on::selection { color: transparent; }
+.chat-input textarea.hl-back { caret-color: var(--accent); }
+/* the kept style (colors.jsx), not on the placeholder */
+.chat-input textarea[data-sty~="b"]:not(:placeholder-shown) { font-weight: 700; }
+.chat-input textarea[data-sty~="i"]:not(:placeholder-shown) { font-style: italic; }
+.chat-input textarea[data-sty~="u"]:not(:placeholder-shown) { text-decoration: underline; }
+.chat-input textarea[data-sty~="s"]:not(:placeholder-shown) { text-decoration: line-through; }
+.chat-input textarea[data-sty~="u"][data-sty~="s"]:not(:placeholder-shown) { text-decoration: underline line-through; }
+.chat-input textarea[data-sty~="m"]:not(:placeholder-shown) { font-family: ui-monospace, monospace; }
+.chat-input textarea[data-sty~="c"]:not(:placeholder-shown) { color: var(--sty-fg); }
 @supports (field-sizing: content) {
 	/* grow with the text up to 3 lines, then scroll; no JS measuring */
 	.chat-input textarea { field-sizing: content; min-height: calc(var(--fs, 14px) * 1.45 + 12px); max-height: calc(var(--fs, 14px) * 1.45 * 3 + 12px); }
@@ -757,21 +766,23 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 /* colour / format picker */
 .chat-input .color-btn { position: relative; }
 .chat-input .color-btn.sticky::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #50a656); }
-.color-popup { position: absolute; bottom: calc(100% + 8px); right: 8px; z-index: 30; width: 350px; max-width: calc(100vw - 40px); padding: 10px; border-radius: 10px;
+.color-popup { position: absolute; bottom: calc(100% + 8px); right: 8px; z-index: 30; width: max-content; min-width: 300px; max-width: calc(100vw - 40px); padding: 10px; border-radius: 10px;
 	background: var(--menu-bg); border: 1px solid var(--border); box-shadow: 0 8px 24px var(--shadow); display: grid; gap: 10px; }
 .color-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .fmt-btns { display: flex; gap: 2px; }
 .fmt-btns button { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fk, 1)); }
 .fmt-rev { padding: 0 4px; border-radius: 3px; background: var(--fg); color: var(--bg); }
 .fmt-btns button:hover { background: var(--subtle); }
-.fmt-btns button.on { background: var(--subtle); border-color: var(--border); }
+.fmt-btns button.on { background: var(--button-bg); color: var(--button-fg); }
+.fmt-btns button.on .fmt-rev { background: var(--button-fg); color: var(--button-bg); }
+.tab-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 70%); box-shadow: 0 0 0 1px var(--menu-bg); }
 .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgb(127 127 127 / 45%); cursor: pointer; padding: 0; }
 .swatch:hover { transform: scale(1.08); }
 .swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
 .color-foot { display: flex; justify-content: space-between; align-items: center; font-size: calc(13px * var(--fk, 1)); }
 .color-foot .keep { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.color-sample { font-size: calc(13px * var(--fk, 1)); padding: 6px 8px; border-radius: 6px; background: var(--bg); }
+.color-sample { width: 0; min-width: 100%; box-sizing: border-box; font-size: calc(13px * var(--fk, 1)); padding: 6px 8px; border-radius: 6px; background: var(--bg); }
 .chat-input .color-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; flex: none; color: var(--muted); background: transparent; border: 0; padding: 0; cursor: pointer; }
 .chat-input .color-btn:hover, .chat-input .color-btn.active { color: var(--fg); background: var(--subtle); }
 

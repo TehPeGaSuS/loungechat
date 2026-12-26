@@ -2,7 +2,7 @@
 // makes the style stick to everything you send until you reset it.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { settings, setSetting } from "./settings.jsx";
-import { colour, formatIRC } from "./format.jsx";
+import { colour, formatIRC, stripIRC } from "./format.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { t } from "./i18n.js";
 
@@ -16,21 +16,45 @@ export function codes(st) {
 	return s;
 }
 
-// resetOnce: codes just typed with no text after them are taken back; a
-// style that's in effect gets a \x0f; nothing to reset does nothing
-// (a lone \x0f only shows up as ␏).
-const TRAIL = /(?:[\x02\x1d\x1f\x1e\x11\x16]|\x03\d{1,2}(?:,\d{1,2})?|\x04[0-9a-f]{6}(?:,[0-9a-f]{6})?)+$/i;
-function resetOnce(el) {
+// The codes right before the cursor, or around the selection once a style was
+// picked for it: { st, a, b, end } with the style they make, where they start,
+// where the text starts, and where the closing reset ends (selection only).
+const RUN = /(?:[\x02\x1d\x1f\x1e\x11\x16]|\x03\d{1,2}(?:,\d{1,2})?)+$/;
+const KEYS = { "\x02": "b", "\x1d": "i", "\x1f": "u", "\x1e": "s", "\x11": "m", "\x16": "r" };
+function styleAt(el) {
 	const { selectionStart: a, selectionEnd: b, value } = el;
-	const before = value.slice(0, a);
-	const t = !value.slice(a, b) && TRAIL.exec(before);
-	if (t) {
-		el.value = before.slice(0, t.index) + value.slice(b);
-		el.setSelectionRange(t.index, t.index);
-		el.dispatchEvent(new Event("input"));
-		el.focus();
-		return;
+	const sel = a !== b, ours = !sel || value[b] === "\x0f";
+	const run = ours ? RUN.exec(value.slice(0, a))?.[0] || "" : "";
+	const st = {};
+	for (const [c, fg, bg] of run.matchAll(/\x03(\d{1,2})(?:,(\d{1,2}))?|[^\x03]/g)) {
+		if (KEYS[c]) st[KEYS[c]] = !st[KEYS[c]];
+		else {
+			st.fg = +fg === 99 ? null : +fg;
+			if (bg !== undefined) st.bg = +bg === 99 ? null : +bg;
+		}
 	}
+	return { st, sel, a: a - run.length, b: a, end: sel && run ? b + 1 : b, text: value.slice(a, b) };
+}
+
+// setStyle puts the codes of st there instead. A selection stays selected, so
+// more can be picked for it.
+function setStyle(el, at, st) {
+	const pre = codes(st), v = el.value;
+	el.value = v.slice(0, at.a) + pre + at.text + (at.sel && pre ? "\x0f" : "") + v.slice(at.end);
+	const from = at.a + pre.length;
+	el.setSelectionRange(from, from + at.text.length);
+	el.dispatchEvent(new Event("input"));
+	el.focus();
+}
+
+// resetOnce: a selection loses its formatting; codes just typed with no text
+// after them are taken back; a style that's in effect gets a \x0f; nothing to
+// reset does nothing (a lone \x0f only shows up as ␏).
+function resetOnce(el) {
+	const at = styleAt(el);
+	if (at.sel) return setStyle(el, { ...at, text: stripIRC(at.text) }, {});
+	if (at.a !== at.b) return setStyle(el, at, {});
+	const before = el.value.slice(0, at.b);
 	const line = before.slice(before.lastIndexOf("\n") + 1);
 	if (/[\x02\x03\x04\x1d\x1f\x1e\x11\x16]/.test(line.slice(line.lastIndexOf("\x0f") + 1))) insertAtCursor(el, "\x0f", true);
 	else el.focus();
@@ -55,20 +79,23 @@ export function applySticky(text) {
 // stickyColour: the code of the kept colour, to go back to after another one.
 export const stickyColour = () => { const { fg, bg } = settings.value.stickyFormat || {}; return codes({ fg, bg }); };
 
-// inputStyle previews the kept style in the textarea itself.
+// inputStyle previews the kept style in the message box: attributes for the
+// textarea (style.css; not while it's empty). A background only goes behind
+// the text, which a textarea can't do: NickOverlay draws it, see inputBack.
 export function inputStyle() {
 	const st = settings.value.stickyFormat;
-	if (empty(st)) return undefined;
-	let fg = st.fg != null && st.fg !== 99 ? colour(st.fg) : undefined, bg = st.bg != null && st.bg !== 99 ? colour(st.bg) : undefined;
-	if (st.r) [fg, bg] = [bg || "var(--bg)", fg || "var(--fg)"];
-	return {
-		color: fg,
-		background: bg,
-		fontFamily: st.m ? "ui-monospace, monospace" : undefined,
-		fontWeight: st.b ? 700 : undefined,
-		fontStyle: st.i ? "italic" : undefined,
-		textDecoration: [st.u && "underline", st.s && "line-through"].filter(Boolean).join(" ") || undefined,
-	};
+	if (empty(st)) return {};
+	const fg = !inputBack() && st.fg != null && colour(st.fg);
+	return { "data-sty": ["b", "i", "u", "s", "m"].filter((k) => st[k]).join(" ") + (fg ? " c" : ""), style: fg ? { "--sty-fg": fg } : undefined };
+}
+
+// inputBack: the kept text colour and background, if there's a background.
+export function inputBack() {
+	const st = settings.value.stickyFormat;
+	if (empty(st)) return null;
+	const fg = st.fg != null && colour(st.fg), bg = st.bg != null && colour(st.bg);
+	if (st.r) return { fg: bg || "var(--bg)", bg: fg || "var(--fg)" };
+	return bg ? { fg: fg || "var(--fg)", bg } : null;
 }
 
 export const stickyActive = () => !empty(settings.value.stickyFormat);
@@ -77,41 +104,30 @@ export function ColorPopup({ textarea, onClose }) {
 	const box = useRef();
 	const keep = !!settings.value.keepFormat;
 	const [target, setTarget] = useState("fg");
+	const [, redraw] = useState(0);
 	const [draft, setDraft] = useState(() => (keep && settings.value.stickyFormat) || {});
 	useEffect(() => {
-		const onDoc = (e) => { if (box.current && !box.current.contains(e.target) && !e.target.closest?.(".color-btn")) onClose(); };
+		// typing or clicking in the message box keeps it open
+		const onDoc = (e) => { if (box.current && !box.current.contains(e.target) && e.target !== textarea && !e.target.closest?.(".color-btn")) onClose(); };
 		const onEsc = (e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); textarea?.focus(); } };
 		document.addEventListener("mousedown", onDoc);
 		document.addEventListener("keydown", onEsc);
-		return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onEsc); };
+		const moved = () => redraw((n) => n + 1); // the buttons show the style at the cursor
+		document.addEventListener("selectionchange", moved);
+		textarea?.addEventListener("input", moved);
+		return () => {
+			document.removeEventListener("mousedown", onDoc);
+			document.removeEventListener("keydown", onEsc);
+			document.removeEventListener("selectionchange", moved);
+			textarea?.removeEventListener("input", moved);
+		};
 	}, []);
 
-	// one-off: insert at the cursor / wrap the selection, then close
-	const insertOnce = (st) => {
-		const el = textarea;
-		let { selectionStart: a, selectionEnd: b, value } = el;
-		const sel = value.slice(a, b);
-		// a colour code right before the cursor (no selection): merge text and
-		// background into it, so picking one then the other gives both
-		const prev = !sel && (st.fg != null || st.bg != null) && /\x03(\d{1,2})(?:,(\d{1,2}))?$/.exec(value.slice(0, a));
-		if (prev) {
-			st = { ...st, fg: st.fg ?? +prev[1], bg: st.bg ?? (prev[2] !== undefined ? +prev[2] : undefined) };
-			value = value.slice(0, a - prev[0].length) + value.slice(a);
-			a = b = a - prev[0].length;
-		}
-		const start = codes(st);
-		const text = sel ? start + sel + "\x0f" : start;
-		el.value = value.slice(0, a) + text + value.slice(b);
-		const pos = a + text.length;
-		el.setSelectionRange(pos, pos);
-		el.dispatchEvent(new Event("input"));
-		el.focus();
-		onClose();
-	};
 	const change = (patch) => {
-		const next = { ...draft, ...patch };
+		const at = !keep && styleAt(textarea);
+		const next = { ...(keep ? draft : at.st), ...patch };
 		if (keep) { setDraft(next); setSetting("stickyFormat", empty(next) ? null : next); }
-		else insertOnce(patch);
+		else setStyle(textarea, at, next);
 	};
 	const toggleKeep = (on) => {
 		setSetting("keepFormat", on);
@@ -119,29 +135,29 @@ export function ColorPopup({ textarea, onClose }) {
 	};
 	const reset = () => {
 		if (keep) { setDraft({}); setSetting("stickyFormat", null); }
-		else resetOnce(textarea), onClose();
+		else resetOnce(textarea);
 	};
-	const cur = keep ? draft : {};
+	const cur = keep ? draft : textarea ? styleAt(textarea).st : {};
 	return (
 		<div class="color-popup" ref={box} role="dialog" aria-label={t("Colours and formatting")} onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
 			<div class="color-head">
 				<div class="segmented small">
-					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>{t("Text")}</button>
-					<button type="button" class={target === "bg" ? "selected" : ""} onClick={() => setTarget("bg")}>{t("Background")}</button>
+					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>{t("Text")}{cur.fg != null && <span class="tab-dot" style={{ background: colour(cur.fg) }} />}</button>
+					<button type="button" class={target === "bg" ? "selected" : ""} onClick={() => setTarget("bg")}>{t("Background")}{cur.bg != null && <span class="tab-dot" style={{ background: colour(cur.bg) }} />}</button>
 				</div>
 				<div class="fmt-btns">
-					<button type="button" class={cur.b ? "on" : ""} title={t("Bold (Ctrl+B)")} onClick={() => change({ b: !cur.b })}><b>B</b></button>
-					<button type="button" class={cur.i ? "on" : ""} title={t("Italic (Ctrl+I)")} onClick={() => change({ i: !cur.i })}><i>I</i></button>
-					<button type="button" class={cur.u ? "on" : ""} title={t("Underline (Ctrl+U)")} onClick={() => change({ u: !cur.u })}><u>U</u></button>
-					<button type="button" class={cur.s ? "on" : ""} title={t("Strikethrough")} onClick={() => change({ s: !cur.s })}><s>S</s></button>
-					<button type="button" class={cur.m ? "on" : ""} title={t("Monospace")} onClick={() => change({ m: !cur.m })}><span class="f-m">M</span></button>
-					<button type="button" class={cur.r ? "on" : ""} title={t("Reverse colours")} onClick={() => change({ r: !cur.r })}><span class="fmt-rev">R</span></button>
+					<button type="button" class={cur.b ? "on" : ""} aria-pressed={!!cur.b} title={t("Bold (Ctrl+B)")} onClick={() => change({ b: !cur.b })}><b>B</b></button>
+					<button type="button" class={cur.i ? "on" : ""} aria-pressed={!!cur.i} title={t("Italic (Ctrl+I)")} onClick={() => change({ i: !cur.i })}><i>I</i></button>
+					<button type="button" class={cur.u ? "on" : ""} aria-pressed={!!cur.u} title={t("Underline (Ctrl+U)")} onClick={() => change({ u: !cur.u })}><u>U</u></button>
+					<button type="button" class={cur.s ? "on" : ""} aria-pressed={!!cur.s} title={t("Strikethrough")} onClick={() => change({ s: !cur.s })}><s>S</s></button>
+					<button type="button" class={cur.m ? "on" : ""} aria-pressed={!!cur.m} title={t("Monospace")} onClick={() => change({ m: !cur.m })}><span class="f-m">M</span></button>
+					<button type="button" class={cur.r ? "on" : ""} aria-pressed={!!cur.r} title={t("Reverse colours")} onClick={() => change({ r: !cur.r })}><span class="fmt-rev">R</span></button>
 				</div>
 			</div>
 			<div class="swatches">
 				{Array.from({ length: 16 }, (_, n) => (
 					<button type="button" key={n} class={`swatch ${(target === "fg" ? cur.fg : cur.bg) === n ? "on" : ""}`} style={{ background: colour(n) }}
-						title={target === "fg" ? t("Text colour {n}", { n }) : t("Background colour {n}", { n })} onClick={() => change(target === "fg" ? { fg: cur.fg === n && keep ? null : n } : { bg: cur.bg === n && keep ? null : n })} />
+						title={target === "fg" ? t("Text colour {n}", { n }) : t("Background colour {n}", { n })} onClick={() => change(target === "fg" ? { fg: cur.fg === n ? null : n } : { bg: cur.bg === n ? null : n })} />
 				))}
 			</div>
 			<div class="color-foot">
