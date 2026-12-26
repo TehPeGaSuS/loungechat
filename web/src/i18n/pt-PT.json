@@ -1,5 +1,8 @@
 {
 	"Netsplit": "Netsplit",
+	"{user} answers on: {networks}": "{user} responde em: {networks}",
+	"{user} isn't connected to any network, so nobody answers !request.": "{user} não está ligado a nenhuma rede, por isso ninguém responde ao !request.",
+	"The account {user} doesn't exist yet, so nobody answers !request.": "A conta {user} ainda não existe, por isso ninguém responde ao !request.",
 	"Requests": "Pedidos",
 	"People who typed !request on IRC. Approving sends them an invite link.": "Pessoas que escreveram !request no IRC. Ao aprovar, recebem um link de convite.",
 	"No requests waiting.": "Não há pedidos à espera.",
@@ -15,7 +18,7 @@
 	"Deny…": "Recusar…",
 	"Deny": "Recusar",
 	"Deny request": "Recusar pedido",
-	"{nick} gets the answer on {network}, and can ask again after 30 days.": "{nick} recebe a resposta em {network} e pode voltar a pedir daqui a 30 dias.",
+	"{nick} gets the answer on {network}, and can ask again later.": "{nick} recebe a resposta em {network} e pode voltar a pedir mais tarde.",
 	"Reason (optional, they see it)": "Motivo (opcional, a pessoa vê-o)",
 	"Don't let them ask again": "Não deixar pedir outra vez",
 	"Approved by {admin} at {date}": "Aprovado por {admin} a {date}",

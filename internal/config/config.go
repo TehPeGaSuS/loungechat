@@ -355,6 +355,7 @@ func Load(path string) (*Config, error) {
 	c.Logs.Dir = "logs"
 	c.Private.Enabled, c.Private.DeleteAccount = true, true
 	c.Private.AddressHistory.Duration = 90 * 24 * time.Hour
+	c.Requests.AskAgain.Duration = 30 * 24 * time.Hour
 	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
@@ -448,6 +449,9 @@ func Load(path string) (*Config, error) {
 			c.Networks.Allowed[i].Port = map[bool]int{true: 6697, false: 6667}[a.TLS]
 		}
 	}
+	if c.Requests.AskAgain.Duration < 0 {
+		return nil, fmt.Errorf(`requests.ask_again can't be negative`)
+	}
 	if r := c.Requests; r.Account != "" {
 		if u, err := url.Parse(r.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(r.URL, " ?#") {
 			return nil, fmt.Errorf(`requests.url %q must be this server's address, e.g. "https://chat.example.org"`, r.URL)
@@ -522,9 +526,10 @@ func (r Retention) MessageInterval() time.Duration {
 
 // Requests configures !request.
 type Requests struct {
-	Account      string `toml:"account"`       // the LoungeChat account that answers on IRC ("" = off)
-	URL          string `toml:"url"`           // this server's address, for the invite links
-	StaffChannel string `toml:"staff_channel"` // "Network/#channel", told about requests ("" = none)
+	Account      string   `toml:"account"`       // the LoungeChat account that answers on IRC ("" = off)
+	URL          string   `toml:"url"`           // this server's address, for the invite links
+	StaffChannel string   `toml:"staff_channel"` // "Network/#channel", told about requests ("" = none)
+	AskAgain     Duration `toml:"ask_again"`     // how long after a denial (default 30 days; 0 = right away)
 }
 
 // StaffChannel splits "Network/#channel".

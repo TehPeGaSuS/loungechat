@@ -112,6 +112,7 @@ address_history = "90d"
 #account = "requestbot"                    # an account made for this, not an admin
 #url = "https://chat.example.org"          # this server, for the invite links
 #staff_channel = "Libera.Chat/#my-staff"   # optional: gets a line per request
+#ask_again = "30d"                         # how long after a denial they can ask again
 
 
 # /private: what the "Connect to a network" form is pre-filled with. Users

@@ -218,6 +218,7 @@ works is in [ADMIN.md](ADMIN.md#account-requests):
 | `account` | `""` | The LoungeChat account that answers on IRC. Empty = off. |
 | `url` | | This server's address, e.g. `"https://chat.example.org"`. Required with `account`. |
 | `staff_channel` | `""` | Optional: the network's name and a channel, e.g. `"Libera.Chat/#my-staff"`, where the bot announces requests and answers. The bot has to be in it. |
+| `ask_again` | `"30d"` | How long after a denial someone can ask again; `"0"` = right away. The denial is deleted then. |
 
 **Accounts with the same address:** [Settings → Users](ADMIN.md#accounts-with-the-same-address)
 warns admins about them. `address_history` is how long an address counts after

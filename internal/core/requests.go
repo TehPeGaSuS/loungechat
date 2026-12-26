@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
@@ -23,18 +24,46 @@ import (
 
 const (
 	requestCommand  = "!request"
-	requestAgain    = 30 * 24 * time.Hour // after a refusal
-	requestInvite   = 7                   // days the link is valid
-	requestsShown   = 100                 // decided ones in the list
-	requestCooldown = 15 * time.Second    // per person
-	requestQueue    = 10                  // waiting to be looked up, per network
+	requestInvite   = 7                // days the link is valid
+	requestsShown   = 100              // decided ones in the list
+	requestCooldown = 15 * time.Second // per person
+	requestQueue    = 10               // waiting to be looked up, per network
 )
 
 // RequestInfo is what Settings → Requests shows.
 type RequestInfo struct {
 	On    bool            `json:"on"`
 	Open  int             `json:"open"`
-	Items []store.Request `json:"items"` // null when only the number changed
+	Items []store.Request `json:"items"`         // null when only the number changed
+	Bot   *BotInfo        `json:"bot,omitempty"` // with items
+}
+
+// BotInfo tells admins whether anybody answers !request.
+type BotInfo struct {
+	Name     string   `json:"name"`
+	Exists   bool     `json:"exists"`
+	Networks []string `json:"networks"` // connected ones
+}
+
+func (m *Manager) botInfo(ctx context.Context) (*BotInfo, error) {
+	b := &BotInfo{Name: m.cfg.Now().Requests.Account, Networks: []string{}}
+	usr, err := m.store.UserByName(ctx, b.Name)
+	if errors.Is(err, store.ErrNotFound) {
+		return b, nil
+	} else if err != nil {
+		return nil, err
+	}
+	b.Name, b.Exists = usr.Username, true
+	if us := m.requestBot(); us != nil {
+		for _, n := range us.netList() {
+			n.mu.Lock()
+			if n.connected {
+				b.Networks = append(b.Networks, n.cfg.Name)
+			}
+			n.mu.Unlock()
+		}
+	}
+	return b, nil
 }
 
 // reqBot is the request bot's state on one network.
@@ -178,8 +207,20 @@ func (n *NetConn) accountOf(nick string) (account string, here bool) {
 	return account, here
 }
 
+// lineNames: the account is one of the words of a line.
+func lineNames(line, account string) bool {
+	for _, w := range strings.Fields(line) {
+		if fold(w) == fold(account) || fold(strings.Trim(w, ":;,.()\"'")) == fold(account) {
+			return true
+		}
+	}
+	return false
+}
+
 // accountInfo is what NickServ says about an account, "" when the network
-// has none. Only through the services alias, never by message.
+// has none. Only through the services alias, never by message. It counts from
+// the line that names the account: before that it can be a late answer about
+// somebody else.
 func (n *NetConn) accountInfo(account string) string {
 	for _, alias := range []string{"NS", "NICKSERV"} {
 		var lines []string
@@ -192,7 +233,11 @@ func (n *NetConn) accountInfo(account string) string {
 			if (m.Command != "NOTICE" && m.Command != "PRIVMSG") || m.Prefix == nil || fold(m.Prefix.Name) != "nickserv" || n.isChannel(m.Param(0)) {
 				return false, false
 			}
-			if l := strings.TrimSpace(stripFormatting(m.Trailing())); l != "" && len(lines) < 30 {
+			l := strings.TrimSpace(stripFormatting(m.Trailing()))
+			if len(lines) == 0 && !lineNames(l, account) {
+				return false, false
+			}
+			if l != "" && len(lines) < 30 {
 				lines = append(lines, l)
 			}
 			return true, false
@@ -296,7 +341,7 @@ func (n *NetConn) requestFrom(nick, uh, message string) error {
 				return n.answer(r, nick)
 			}
 			// the account was deleted since: the admins decide again
-		case r.Block || time.Since(time.UnixMilli(r.DecidedAt)) < requestAgain:
+		case r.Block || r.ToldAt == 0 || time.Now().Before(n.u.m.askAgain(r)):
 			return n.answer(r, nick)
 		}
 	}
@@ -315,13 +360,36 @@ func (n *NetConn) requestFrom(nick, uh, message string) error {
 	return nil
 }
 
+// askAgain is when someone who was denied can ask again.
+func (m *Manager) askAgain(r *store.Request) time.Time {
+	return time.UnixMilli(r.DecidedAt).Add(m.cfg.Now().Requests.AskAgain.Duration)
+}
+
+// inTime says how long until t, for people: "in 30 days".
+func inTime(t time.Time) string {
+	n, unit := int(math.Ceil(time.Until(t).Hours())), "hour"
+	if n <= 0 {
+		return "now"
+	}
+	if n > 48 {
+		n, unit = int(math.Ceil(float64(n)/24)), "day"
+	}
+	if n > 1 {
+		unit += "s"
+	}
+	return fmt.Sprintf("in %d %s", n, unit)
+}
+
 // answer sends the decision to a nick that is known to be the right person.
 func (n *NetConn) answer(r *store.Request, nick string) error {
 	ctx, m := context.Background(), n.u.m
 	if r.Status == store.RequestDenied {
 		text := "Your request for an account was denied."
 		if r.Reason != "" {
-			text += " Reason: " + r.Reason
+			text += " Reason: " + strings.TrimRight(r.Reason, ".") + "."
+		}
+		if !r.Block {
+			text += " You can ask again " + inTime(m.askAgain(r)) + "."
 		}
 		n.notice(nick, text)
 		return m.store.RequestTold(ctx, r.ID, 0)
@@ -416,6 +484,9 @@ func (m *Manager) requestCount() *RequestInfo {
 func (m *Manager) Requests() (*RequestInfo, error) {
 	info := m.requestCount()
 	var err error
+	if info.Bot, err = m.botInfo(context.Background()); err != nil {
+		return nil, err
+	}
 	info.Items, err = m.store.Requests(context.Background(), requestsShown)
 	return info, err
 }
@@ -423,6 +494,7 @@ func (m *Manager) Requests() (*RequestInfo, error) {
 // DecideRequest approves or denies one and tells the person, if they're
 // still there; else they get the answer with the next !request.
 func (m *Manager) DecideRequest(id int64, approve bool, by, reason string, block bool) error {
+	reason = strings.Join(strings.Fields(reason), " ") // one line, for IRC
 	ctx := context.Background()
 	status := store.RequestDenied
 	if approve {

@@ -60,7 +60,8 @@ func (m *Manager) removeUnused(ctx context.Context, now time.Time) {
 	}
 	m.mu.Unlock()
 	for _, us := range loaded {
-		if us.attached() {
+		// the bot is in use too; if it stops being the bot, time starts then
+		if us.attached() || strings.EqualFold(us.user().Username, m.cfg.Now().Requests.Account) {
 			us.markUsed()
 			us.noteAddrs()
 		}

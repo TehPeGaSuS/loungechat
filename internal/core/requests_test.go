@@ -76,6 +76,9 @@ func servicesIRC(t *testing.T, accts func(nick string) (account string, online b
 				w(":s 421 bot NS :Unknown command")
 			case f[0] == "NICKSERV":
 				w(":Faker!f@h NOTICE bot :Account registered: Jan 01 00:00:00 2001")
+				w(":NickServ!s@s NOTICE bot :Information about nick late:") // an earlier answer
+				w(":NickServ!s@s NOTICE bot :Account registered: Jan 01 00:00:00 2002")
+				w(":NickServ!s@s NOTICE bot :Information about nick \x02%s\x02:", f[2])
 				w(":NickServ!s@s NOTICE bot :\x02Account registered\x02: Nov 06 12:00:00 2025 UTC")
 			}
 			if f[0] == "NOTICE" || f[0] == "PRIVMSG" {
@@ -89,10 +92,11 @@ func servicesIRC(t *testing.T, accts func(nick string) (account string, online b
 func TestRequests(t *testing.T) {
 	m, mk, add := suspendSetup(t)
 	m.sendEvery = time.Millisecond
+	month := 30 * 24 * time.Hour
 	ctx := context.Background()
 	mk("boss", true)
 	bot := mk("Requestbot", false)
-	m.cfg.Requests = config.Requests{Account: "requestbot", URL: "https://chat.example/", StaffChannel: "Net/#staff"}
+	m.cfg.Requests = config.Requests{Account: "requestbot", URL: "https://chat.example/", StaffChannel: "Net/#staff", AskAgain: config.Duration{Duration: month}}
 	type st struct {
 		acct string
 		on   bool
@@ -138,6 +142,14 @@ func TestRequests(t *testing.T) {
 		case <-time.After(700 * time.Millisecond):
 		}
 	}
+	if i, err := m.Requests(); err != nil || !i.Bot.Exists || len(i.Bot.Networks) != 1 || !strings.EqualFold(i.Bot.Networks[0], "net") {
+		t.Errorf("%+v %v", i, err)
+	}
+	m.cfg.Requests.Account = "nobody"
+	if i, err := m.Requests(); err != nil || i.Bot.Exists || i.Bot.Name != "nobody" {
+		t.Errorf("%+v %v", i, err)
+	}
+	m.cfg.Requests.Account = "requestbot"
 	ask("guest", "bot", "!request")
 	want("NOTICE guest :", "Log in to your services account")
 	ask("alice", "#help", "!requests are fun")
@@ -151,7 +163,7 @@ func TestRequests(t *testing.T) {
 		t.Fatalf("%+v %v", list, err)
 	}
 	r := list.Items[0]
-	if r.Account != "Alice" || r.Message != "I'm an op in #foo" || r.Userhost != "u@h" || time.UnixMilli(r.Registered).UTC().Year() != 2025 || strings.Contains(r.Info, "2001") {
+	if r.Account != "Alice" || r.Message != "I'm an op in #foo" || r.Userhost != "u@h" || time.UnixMilli(r.Registered).UTC().Year() != 2025 || strings.Contains(r.Info, "2001") || strings.Contains(r.Info, "2002") {
 		t.Errorf("%+v", r)
 	}
 	ask("alice", "bot", "!request")
@@ -164,15 +176,32 @@ func TestRequests(t *testing.T) {
 	}
 	want("PRIVMSG #staff :", "denied by boss. Reason: too")
 	quiet("told the wrong person")
+	if list, _ := m.Requests(); len(list.Items) != 1 || list.Items[0].ToldAt != 0 {
+		t.Errorf("not told yet, so still listed: %+v", list.Items)
+	}
 	if err := m.DecideRequest(r.ID, true, "boss", "", false); err == nil {
 		t.Error("answered twice")
 	}
 	set("alice", st{"alice", true})
+	m.cfg.Requests.AskAgain.Duration = 0
+	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now())
 	ask("alice", "bot", "!request")
-	want("NOTICE alice :", "denied. Reason: too")
-	if err := m.store.AllowRequest(ctx, r.ID); err != nil {
-		t.Fatal(err)
+	want("NOTICE alice :", "denied. Reason: too new. You can ask again now.")
+	m.cfg.Requests.AskAgain.Duration = month
+	ask("alice", "bot", "!request")
+	want("NOTICE alice :", "denied. Reason: too new. You can ask again in 30 days.")
+	if list, _ := m.Requests(); len(list.Items) != 0 {
+		t.Errorf("told, but still listed: %+v", list.Items)
 	}
+	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now().Add(-month))
+	ask("alice", "bot", "!request")
+	want("NOTICE alice :", "denied.")
+	m.cfg.Requests.AskAgain.Duration = 0 // the time is over
+	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now())
+	if _, err := m.store.Request(ctx, r.ID); err == nil {
+		t.Error("the denial wasn't deleted")
+	}
+	m.cfg.Requests.AskAgain.Duration = month
 
 	// approved; the link works once, and asking again replaces an unused one
 	ask("alice", "bot", "!request")
@@ -193,6 +222,7 @@ func TestRequests(t *testing.T) {
 	ask("thief", "bot", "!request")
 	want("NOTICE thief :", "sent to the admins")
 	want("PRIVMSG #staff :", "thief (account other)")
+	m.store.PruneInvites(ctx, time.Now().Add(100*24*time.Hour)) // long expired
 	ask("alice", "bot", "!request")
 	second := token(want("NOTICE alice :", "approved"))
 	if _, err := m.RedeemInvite(first, "alice", "h"); err == nil || first == "" || second == "" {
@@ -248,7 +278,10 @@ func TestRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("PRIVMSG #staff :", "denied by boss.")
-	want("NOTICE thief :", "denied.")
+	if l := want("NOTICE thief :", "denied."); strings.Contains(l, "ask again") {
+		t.Error(l)
+	}
+	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now())
 	n.mu.Lock()
 	n.cfg.Name = "Renamed"
 	n.mu.Unlock()
@@ -259,7 +292,7 @@ func TestRequests(t *testing.T) {
 		if err := m.store.CreateRequest(ctx, x); err != nil {
 			t.Fatal(err)
 		}
-		m.store.DecideRequest(ctx, x.ID, store.RequestDenied, "boss", "", false)
+		m.store.DecideRequest(ctx, x.ID, store.RequestApproved, "boss", "", false)
 	}
 	list, _ = m.Requests()
 	if last := list.Items[len(list.Items)-1]; last.ID != thief.ID && list.Items[len(list.Items)-2].ID != thief.ID {
@@ -269,6 +302,11 @@ func TestRequests(t *testing.T) {
 	m.cfg.Private.RemoveInactive.Duration = 24 * time.Hour
 	if u, _ := m.store.UserByID(ctx, bot); m.unusedFor(u, time.Now().Add(1000*24*time.Hour)) != "" {
 		t.Error("the bot's account would be removed")
+	}
+	m.removeUnused(ctx, time.Now())
+	m.cfg.Requests.Account = "" // turned off: its time starts now
+	if u, _ := m.store.UserByID(ctx, bot); u == nil || u.LastUsed == 0 || m.unusedFor(u, time.Now()) != "" {
+		t.Errorf("the bot's account would be removed right away: %+v", u)
 	}
 	if n, _ := m.store.CountOpenRequests(ctx); n != 1 {
 		t.Errorf("%d open", n)

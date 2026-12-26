@@ -444,8 +444,8 @@ html[data-theme="teal"] .primary.danger { color: #12201f; }
 
 /* ---------- settings ---------- */
 .settings-body { flex: 1; min-height: 0; display: flex; }
-.settings-tabs { width: 190px; flex: none; padding: 14px 10px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
-.settings-tabs button { text-align: left; padding: 8px 12px; border-radius: var(--radius); font-weight: 500; color: var(--muted); }
+.settings-tabs { width: 190px; flex: none; padding: 14px 10px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.settings-tabs button { flex: none; text-align: left; padding: 8px 12px; border-radius: var(--radius); font-weight: 500; color: var(--muted); }
 .settings-tabs button:hover { background: var(--subtle); color: var(--fg); }
 .settings-tabs button.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--fg); font-weight: 600; }
 .settings-content { flex: 1; overflow-y: auto; padding: 4px 28px 40px; max-width: 760px; }

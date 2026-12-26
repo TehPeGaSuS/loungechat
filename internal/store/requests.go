@@ -69,9 +69,9 @@ func (s *Store) LastRequest(ctx context.Context, networkID int64, network, accou
 		networkID, strings.ToLower(network), strings.ToLower(account)).Scan)
 }
 
-// Requests are the open ones, oldest first, then the last decided ones. All
-// lasting refusals are there, so they can be lifted, and what was decided
-// before about those who are waiting.
+// Requests are the open ones, oldest first, then the last approved ones (and
+// earlier ones of those who are waiting). Denied ones only while the person
+// doesn't know yet, or when they can't ask again, so that can be lifted.
 func (s *Store) Requests(ctx context.Context, decided int) ([]Request, error) {
 	out := []Request{}
 	add := func(rows *sql.Rows, err error) error {
@@ -91,10 +91,10 @@ func (s *Store) Requests(ctx context.Context, decided int) ([]Request, error) {
 	if err := add(s.query(ctx, `SELECT `+requestCols+` WHERE r.status = ? ORDER BY r.id`, RequestOpen)); err != nil {
 		return nil, err
 	}
-	return out, add(s.query(ctx, `SELECT `+requestCols+` WHERE r.status <> ? AND (r.block = ?
-		OR r.id IN (SELECT id FROM requests WHERE status <> ? ORDER BY decided_at DESC, id DESC LIMIT ?)
-		OR EXISTS (SELECT 1 FROM requests o WHERE o.status = ? AND o.account_key = r.account_key AND (o.network_id = r.network_id OR o.network_key = r.network_key)))
-		ORDER BY r.decided_at DESC, r.id DESC`, RequestOpen, true, RequestOpen, decided, RequestOpen))
+	return out, add(s.query(ctx, `SELECT `+requestCols+` WHERE (r.status = ? AND (r.block = ? OR r.told_at = 0)) OR (r.status = ? AND (
+		r.id IN (SELECT id FROM requests WHERE status = ? ORDER BY decided_at DESC, id DESC LIMIT ?)
+		OR EXISTS (SELECT 1 FROM requests o WHERE o.status = ? AND o.account_key = r.account_key AND (o.network_id = r.network_id OR o.network_key = r.network_key))))
+		ORDER BY r.decided_at DESC, r.id DESC`, RequestDenied, true, RequestApproved, RequestApproved, decided, RequestOpen))
 }
 
 func (s *Store) CountOpenRequests(ctx context.Context) (n int, err error) {
@@ -125,9 +125,13 @@ func (s *Store) RequestTold(ctx context.Context, id, inviteID int64) error {
 	return err
 }
 
-// PruneRequests forgets those decided before the cutoff, except lasting refusals.
-func (s *Store) PruneRequests(ctx context.Context, cutoff time.Time) error {
-	_, err := s.exec(ctx, `DELETE FROM requests WHERE status <> ? AND decided_at < ? AND block = ?`, RequestOpen, cutoff.UnixMilli(), false)
+// PruneRequests forgets those approved before a time, and those denied before
+// another one, except lasting refusals. Denied people who weren't told yet
+// have as long as approved ones to come back for the answer.
+func (s *Store) PruneRequests(ctx context.Context, approved, denied time.Time) error {
+	_, err := s.exec(ctx, `DELETE FROM requests WHERE (status = ? AND decided_at < ?)
+		OR (status = ? AND block = ? AND (decided_at < ? OR (told_at > 0 AND decided_at <= ?)))`,
+		RequestApproved, approved.UnixMilli(), RequestDenied, false, approved.UnixMilli(), denied.UnixMilli())
 	return err
 }
 

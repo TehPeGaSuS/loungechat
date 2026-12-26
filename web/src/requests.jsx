@@ -32,7 +32,7 @@ function Card({ r, all }) {
 			{r.info && <details><summary>{t("What NickServ says")}</summary><pre>{r.info}</pre></details>}
 			{open ? <div class="request-actions">
 				<button class="btn btn-small" onClick={() => decide(true)}>{t("Approve")}</button>
-				<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Deny request"), t("{nick} gets the answer on {network}, and can ask again after 30 days.", { nick: r.nick, network: r.network }), t("Deny"),
+				<button class="btn btn-small btn-plain danger" onClick={() => confirmDialog(t("Deny request"), t("{nick} gets the answer on {network}, and can ask again later.", { nick: r.nick, network: r.network }), t("Deny"),
 					({ field, check }) => decide(false, field, check), { field: t("Reason (optional, they see it)"), check: t("Don't let them ask again") })}>{t("Deny…")}</button>
 			</div> : <div class="request-actions"><span>{outcome(r)}</span>
 				{r.status === "approved" && <small class="muted">{r.username ? t("account: {user}", { user: r.username }) : r.toldAt ? t("invite link sent, no account yet") : ""}</small>}
@@ -45,7 +45,7 @@ function Card({ r, all }) {
 }
 
 export function Requests() {
-	const { news, items } = requests.value;
+	const { news, items, bot } = requests.value;
 	useEffect(() => { send({ type: "requests" }); }, [news]); // again when something changed
 	if (!items) return <p class="muted">{t("Loading…")}</p>;
 	const waiting = items.filter((r) => r.status === "open"), done = items.filter((r) => r.status !== "open");
@@ -53,6 +53,9 @@ export function Requests() {
 		<>
 			<h2>{t("Requests")}</h2>
 			<p class="muted small">{t("People who typed !request on IRC. Approving sends them an invite link.")}</p>
+			{bot && (!bot.exists ? <p class="shared-warn">{t("The account {user} doesn't exist yet, so nobody answers !request.", { user: bot.name })}</p>
+				: !bot.networks.length ? <p class="shared-warn">{t("{user} isn't connected to any network, so nobody answers !request.", { user: bot.name })}</p>
+				: <p class="muted small">{t("{user} answers on: {networks}", { user: bot.name, networks: bot.networks.join(", ") })}</p>)}
 			{waiting.length === 0 && <p class="muted">{t("No requests waiting.")}</p>}
 			{waiting.map((r) => <Card key={r.id} r={r} all={items} />)}
 			{done.length > 0 && <><h2>{t("Answered")}</h2>{done.map((r) => <Card key={r.id} r={r} all={items} />)}</>}

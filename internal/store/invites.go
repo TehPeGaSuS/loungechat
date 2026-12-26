@@ -70,9 +70,10 @@ func (s *Store) RevokeInvite(ctx context.Context, id int64) error {
 	return err
 }
 
-// PruneInvites forgets unused invites that expired before the cutoff.
+// PruneInvites forgets unused invites that expired before the cutoff. Those
+// for a request stay as long as it does: they get a new link by asking again.
 func (s *Store) PruneInvites(ctx context.Context, cutoff time.Time) error {
-	_, err := s.exec(ctx, `DELETE FROM invites WHERE used_at = 0 AND expires_at < ?`, cutoff.UnixMilli())
+	_, err := s.exec(ctx, `DELETE FROM invites WHERE used_at = 0 AND expires_at < ? AND id NOT IN (SELECT invite_id FROM requests)`, cutoff.UnixMilli())
 	return err
 }
 

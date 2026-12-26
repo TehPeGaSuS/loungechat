@@ -60,6 +60,7 @@ People can ask for an account on IRC, and you answer in the browser.
    staff_channel = "Libera.Chat/#my-staff"    # optional
    ```
 
+**Settings → Requests** says on which networks the bot answers, or what's missing.
 Then `!request`, in one of those channels or in a private message to the bot,
 does this:
 
@@ -71,8 +72,10 @@ does this:
   too.
 - **Approve** sends them an [invite link](#invite-links) that works for 7 days. The
   account's note says where it came from, e.g. `Libera.Chat / alice`. **Deny…** sends
-  your reason. They can ask again after 30 days, unless you tick **Don't let them
-  ask again**.
+  your reason. They can ask again after 30 days
+  (`ask_again`), unless you tick **Don't let them ask again**. Once they've been
+  told, a denied request is no longer listed, except those: you can lift them
+  there.
 - Before it sends an answer, the bot checks that the nick is still logged in to the
   same services account. If they're gone, they get the answer when they type
   `!request` again. That also gives a new link when the first one wasn't used.
@@ -80,7 +83,7 @@ does this:
 The account name decides, not the nick: one request per services account and
 network. Networks without services accounts (or that don't show them in `WHOIS`)
 can't be used. The optional staff channel gets a line for each request and each
-answer. The bot's account isn't removed by `remove_inactive`. Answered requests are kept for a year, refusals for good for longer.
+answer. The bot's account isn't removed by `remove_inactive`. Approved requests are kept for a year, denied ones until the person can ask again, refusals for good until you lift them.
 
 ### Accounts with the same address
 
