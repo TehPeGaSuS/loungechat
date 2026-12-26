@@ -150,9 +150,9 @@ deleted isn't in it, and guests have none.
 - Click your nick left of the input to change it.
 - The **emoji** button (desktop) has an Emoticons tab with kaomoji.
 - **Colours and formatting:** the palette button picks colours and
-  bold/italic/underline/strike for the selection; **Keep for next messages**
-  applies the style to everything you send until you reset it. Ctrl+B/I/U
-  work too.
+  bold/italic/underline/strike/monospace/reverse for the selection; **Keep
+  for next messages** applies the style to everything you send until you
+  reset it. Ctrl+B/I/U work too.
 - **Long pastes** (more than 3 lines by default) offer to go out as a text
   file link instead of flooding the channel. Lines that do go out are
   paced, so you're not disconnected for flooding.

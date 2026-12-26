@@ -20,6 +20,7 @@ LoungeChat 0.2.4 (unreleased)
 - `[branding] login_text` can have links: `[here](https://example.com)` or just the address.
 - How many networks each user may have, like ZNC's `MaxNetworks`: `[networks] max_per_user` for everyone, and another number per user in Settings → Users. At the limit, users can't add networks but can delete one to add another. With `lock`, they can only pick from the allowed list.
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
+- The colour palette has buttons for monospace and reverse colours.
 
 ### Changes:
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.

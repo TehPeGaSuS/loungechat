@@ -46,7 +46,7 @@ export const DEFAULTS = {
 	markdownCode: true, // `inline` and ```blocks``` shown as code, IRCCloud style
 	irccloudAvatars: false, // IRCCloud users' pictures, from their uid/sid ident
 	keepFormat: false, // colour picker: keep the style for next messages
-	stickyFormat: null, // {fg, bg, b, i, u, s} while keepFormat is on
+	stickyFormat: null, // {fg, bg, b, i, u, s, m, r} while keepFormat is on
 	autocomplete: true,
 	nickPostfix: ":",
 	userStyles: "",

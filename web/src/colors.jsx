@@ -11,7 +11,7 @@ const pad = (n) => String(n).padStart(2, "0");
 // codes turns a style into the mIRC control codes that start it.
 export function codes(st) {
 	if (!st) return "";
-	let s = (st.b ? "\x02" : "") + (st.i ? "\x1d" : "") + (st.u ? "\x1f" : "") + (st.s ? "\x1e" : "");
+	let s = (st.b ? "\x02" : "") + (st.i ? "\x1d" : "") + (st.u ? "\x1f" : "") + (st.s ? "\x1e" : "") + (st.m ? "\x11" : "") + (st.r ? "\x16" : "");
 	if (st.fg != null || st.bg != null) s += "\x03" + pad(st.fg ?? 99) + (st.bg != null ? "," + pad(st.bg) : "");
 	return s;
 }
@@ -36,7 +36,7 @@ function resetOnce(el) {
 	else el.focus();
 }
 
-const empty = (st) => !st || (!st.b && !st.i && !st.u && !st.s && st.fg == null && st.bg == null);
+const empty = (st) => !st || (!st.b && !st.i && !st.u && !st.s && !st.m && !st.r && st.fg == null && st.bg == null);
 
 // applySticky adds the kept style to each line of a message (not to
 // commands, except the text of /me).
@@ -56,9 +56,12 @@ export function applySticky(text) {
 export function inputStyle() {
 	const st = settings.value.stickyFormat;
 	if (empty(st)) return undefined;
+	let fg = st.fg != null && st.fg !== 99 ? colour(st.fg) : undefined, bg = st.bg != null && st.bg !== 99 ? colour(st.bg) : undefined;
+	if (st.r) [fg, bg] = [bg || "var(--bg)", fg || "var(--fg)"];
 	return {
-		color: st.fg != null && st.fg !== 99 ? colour(st.fg) : undefined,
-		background: st.bg != null ? colour(st.bg) : undefined,
+		color: fg,
+		background: bg,
+		fontFamily: st.m ? "ui-monospace, monospace" : undefined,
 		fontWeight: st.b ? 700 : undefined,
 		fontStyle: st.i ? "italic" : undefined,
 		textDecoration: [st.u && "underline", st.s && "line-through"].filter(Boolean).join(" ") || undefined,
@@ -128,6 +131,8 @@ export function ColorPopup({ textarea, onClose }) {
 					<button type="button" class={cur.i ? "on" : ""} title={t("Italic (Ctrl+I)")} onClick={() => change({ i: !cur.i })}><i>I</i></button>
 					<button type="button" class={cur.u ? "on" : ""} title={t("Underline (Ctrl+U)")} onClick={() => change({ u: !cur.u })}><u>U</u></button>
 					<button type="button" class={cur.s ? "on" : ""} title={t("Strikethrough")} onClick={() => change({ s: !cur.s })}><s>S</s></button>
+					<button type="button" class={cur.m ? "on" : ""} title={t("Monospace")} onClick={() => change({ m: !cur.m })}><span class="f-m">M</span></button>
+					<button type="button" class={cur.r ? "on" : ""} title={t("Reverse colours")} onClick={() => change({ r: !cur.r })}><span class="fmt-rev">R</span></button>
 				</div>
 			</div>
 			<div class="swatches">

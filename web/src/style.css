@@ -751,11 +751,12 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 /* colour / format picker */
 .chat-input .color-btn { position: relative; }
 .chat-input .color-btn.sticky::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #50a656); }
-.color-popup { position: absolute; bottom: calc(100% + 8px); right: 8px; z-index: 30; width: 300px; padding: 10px; border-radius: 10px;
+.color-popup { position: absolute; bottom: calc(100% + 8px); right: 8px; z-index: 30; width: 350px; max-width: calc(100vw - 40px); padding: 10px; border-radius: 10px;
 	background: var(--menu-bg); border: 1px solid var(--border); box-shadow: 0 8px 24px var(--shadow); display: grid; gap: 10px; }
-.color-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.color-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .fmt-btns { display: flex; gap: 2px; }
 .fmt-btns button { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fk, 1)); }
+.fmt-rev { padding: 0 4px; border-radius: 3px; background: var(--fg); color: var(--bg); }
 .fmt-btns button:hover { background: var(--subtle); }
 .fmt-btns button.on { background: var(--subtle); border-color: var(--border); }
 .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
