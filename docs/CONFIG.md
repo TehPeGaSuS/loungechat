@@ -10,20 +10,31 @@ below is optional; the default is shown in brackets.
 > `trust_proxy`) must come **before** the first `[section]`. A key written
 > after a section header belongs to that section and is ignored at the top.
 
-**Reloading:** `systemctl reload loungechat` (or `kill -HUP <pid>`) re-reads
-the file without a restart. A file with errors is refused and the running
-config kept. The log lists what changed: `reload: applied listener, public`.
+## Reload or restart?
 
-- Applied at once: `[listener]` (started, stopped or moved; connected IRC
-  clients stay), `[public]` and `[private]` (guest mode on/off, networks,
-  limits), `[uploads]` limits and TTL, `[retention]`, `[logs]`, `[branding]`,
-  `[history]`, `[previews]`, `[slap]`, `[networks]`, `[default_network]`,
-  `[[webirc]]`, `[upstream]` (from the next connection), `[[plugin]]`
-  (added plugins start, removed ones stop, changed ones restart, the others
-  keep running; users' settings and stored data stay).
-- Restart needed (the log says so): `listen`, `[database]`,
-  `secure_cookies`, `trust_proxy`, `[identd]`, and turning uploads on/off
-  or moving `uploads.dir`.
+Most changes only need a reload: `systemctl reload loungechat` (or
+`kill -HUP <pid>`). It re-reads the file without dropping any IRC
+connections. Then refresh pages that are already open.
+
+| Setting | Takes effect with a |
+|---|---|
+| `listen`, `secure_cookies`, `trust_proxy` | **restart** |
+| `[database]` | **restart** |
+| `[identd]` | **restart** |
+| `[uploads]` | reload; **restart** for `enabled` and `dir` |
+| `[branding]` | reload; a changed logo or icon file is picked up by itself |
+| `[public]`, `[private]`, `[requests]` | reload |
+| `[default_network]`, `[networks]` | reload; a changed server is used the next time a network connects |
+| `[upstream]`, `[[webirc]]` | reload, for networks that connect from then on |
+| `[listener]` | reload; connected IRC apps stay connected |
+| `[history]`, `[retention]`, `[logs]` | reload |
+| `[previews]`, `[slap]` | reload |
+| `[[plugin]]` | reload; added plugins start, removed ones stop, changed ones restart, the others keep running |
+
+The log says what happened: `reload: applied listener, public`, or
+`reload: restart needed for listen`. A file with errors is refused and the
+running config kept. An option in the wrong section or with a typo is
+ignored, at a reload and at a restart: `unknown key "…" ignored`.
 
 What admins change in the web interface (users, admin rights, outgoing
 addresses, Global plugins) never needs either.
@@ -77,7 +88,8 @@ Click [here](https://example.com) for more details.
 """
 ```
 
-Files are read at start; restart after changing them. SVGs are served as
+Changed files are picked up without a reload; browsers may show the old
+image until the page is refreshed. SVGs are served as
 images only (no scripts).
 
 ## Who connects to the IRC network
@@ -300,7 +312,8 @@ browser sends. Users still set their nick, username, real name, passwords,
 SASL, client certificate and perform. A network already saved that isn't on
 the list (matched by name) doesn't connect and says so in its server buffer;
 one that is uses the server listed here, so moving a network to another
-server only needs a config change and a restart. `[default_network]` is
+server only needs a config change and a reload; users move the next time
+they connect to it. `[default_network]` is
 ignored while locked.
 
 **How many networks** each user may have, like ZNC's `MaxNetworks`:

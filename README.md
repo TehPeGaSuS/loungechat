@@ -40,6 +40,18 @@ Open http://127.0.0.1:9000 and sign in. For a real deployment (systemd,
 PostgreSQL) see **[docs/INSTALL.md](docs/INSTALL.md)**; for HTTPS see
 **[docs/webservers](docs/webservers/README.md)**.
 
+### Changing the config
+
+After editing `config.toml`, a reload is enough for most options, and keeps
+everyone's IRC connections: `systemctl reload loungechat` (or
+`kill -HUP <pid>`). These need a restart:
+
+- `listen`, `secure_cookies` and `trust_proxy`
+- `[database]` and `[identd]`
+- `enabled` and `dir` in `[uploads]`
+
+The [full table](docs/CONFIG.md#reload-or-restart) has every section.
+
 ## Documentation
 
 | | |

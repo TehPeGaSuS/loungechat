@@ -13,8 +13,10 @@
 #  - A [section] line starts a group: every key below it belongs to it,
 #    until the next [section]. So top-level keys (listen, secure_cookies,
 #    trust_proxy) must come before the first [section].
-#  - After editing, reload (systemctl reload loungechat) or restart. Its log
-#    says what needs a restart, and 'unknown key "…" ignored' for typos.
+#  - After editing, reload: systemctl reload loungechat. Only listen,
+#    secure_cookies, trust_proxy, [database], [identd] and enabled/dir in
+#    [uploads] need a restart. The log says so, and 'unknown key "…" ignored'
+#    for typos or an option in the wrong section.
 #
 # In this file:
 #  1. Web server and database   listen, secure_cookies, trust_proxy, [database]

@@ -45,8 +45,8 @@ var distFS embed.FS
 const cookieName = "loungechat_session"
 
 type Server struct {
-	brandLogo, brandIcon *brandFile
-	pv                   *preview.Fetcher // nil when previews are disabled
+	brandLogo, brandIcon brandImage
+	pv                   *preview.Fetcher // link previews, while [previews] is enabled
 	up                   *uploads.Service // nil when uploads are disabled
 	cfg                  *config.Config
 	st                   *store.Store
@@ -120,13 +120,13 @@ func init() {
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
 	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}, avatars: preview.New()}
-	srv.brandLogo = loadBrandFile("logo", cfg.Branding.Logo)
-	srv.brandIcon = loadBrandFile("icon", cfg.Branding.Icon)
-	if cfg.Previews.Enabled {
-		srv.pv = preview.New()
-		if up != nil {
-			srv.pv.Local = up.LocalPreview
-		}
+	srv.brandLogo.what, srv.brandIcon.what = "logo", "icon"
+	srv.brandLogo.size, srv.brandIcon.size = -1, -1
+	srv.logo() // report mistakes at startup
+	srv.icon()
+	srv.pv = preview.New() // only used while [previews] is enabled
+	if up != nil {
+		srv.pv.Local = up.LocalPreview
 	}
 	return srv
 }
@@ -139,12 +139,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/invite", s.invite)
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
-	if s.cfg.Now().Slap.Enabled {
-		slaps := slap.New(s.cfg.Now().Slap.File)
-		mux.HandleFunc("GET /api/slaps", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, slaps.Get()) })
-	}
-	mux.HandleFunc("GET /branding/logo", s.brandLogo.serve)
-	mux.HandleFunc("GET /branding/icon", s.brandIcon.serve)
+	// [slap] and [previews] are looked at per request: a reload changes them
+	var slapMu sync.Mutex
+	slapFile := s.cfg.Now().Slap.File
+	slaps := slap.New(slapFile)
+	mux.HandleFunc("GET /api/slaps", func(w http.ResponseWriter, r *http.Request) {
+		c := s.cfg.Now().Slap
+		if !c.Enabled {
+			http.NotFound(w, r)
+			return
+		}
+		slapMu.Lock()
+		if c.File != slapFile {
+			slapFile, slaps = c.File, slap.New(c.File)
+		}
+		src := slaps
+		slapMu.Unlock()
+		writeJSON(w, http.StatusOK, src.Get())
+	})
+	mux.HandleFunc("GET /branding/logo", func(w http.ResponseWriter, r *http.Request) { s.logo().serve(w, r) })
+	mux.HandleFunc("GET /branding/icon", func(w http.ResponseWriter, r *http.Request) { s.icon().serve(w, r) })
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.sessionUser(r)
 		if err != nil {
@@ -156,28 +170,35 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.ws)
 	mux.HandleFunc("GET /ws/guest/{n}", s.guestRelay)
 	mux.HandleFunc("GET /api/public/check/{n}", s.guestCheck)
-	if s.pv != nil {
-		mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
-			if !s.loggedInOrGuest(r, 30) {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("not logged in")})
+	previews := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !s.cfg.Now().Previews.Enabled {
+				http.NotFound(w, r)
 				return
 			}
-			p, err := s.pv.Get(r.Context(), r.URL.Query().Get("url"))
-			if err != nil {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-			w.Header().Set("Cache-Control", "private, max-age=3600")
-			writeJSON(w, http.StatusOK, p)
-		})
-		mux.HandleFunc("GET /api/proxy", func(w http.ResponseWriter, r *http.Request) {
-			if !s.loggedInOrGuest(r, 60) {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			s.inflight.limit(w, "proxy "+ipBucket(s.clientIP(r)), 16, func() { s.pv.Proxy(w, r) })
-		})
+			h(w, r)
+		}
 	}
+	mux.HandleFunc("GET /api/preview", previews(func(w http.ResponseWriter, r *http.Request) {
+		if !s.loggedInOrGuest(r, 30) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("not logged in")})
+			return
+		}
+		p, err := s.pv.Get(r.Context(), r.URL.Query().Get("url"))
+		if err != nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		writeJSON(w, http.StatusOK, p)
+	}))
+	mux.HandleFunc("GET /api/proxy", previews(func(w http.ResponseWriter, r *http.Request) {
+		if !s.loggedInOrGuest(r, 60) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		s.inflight.limit(w, "proxy "+ipBucket(s.clientIP(r)), 16, func() { s.pv.Proxy(w, r) })
+	}))
 	mux.HandleFunc("GET /api/logs/zip/{id}", s.logsZip)
 	mux.HandleFunc("POST /api/avatar", s.avatarUpload)
 	mux.HandleFunc("DELETE /api/avatar", s.avatarUpload)
@@ -540,7 +561,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 			return s.up.Providers()
 		}(),
 		"pmReply": core.DefaultPMReply, "pasteLines": s.cfg.Now().Uploads.PasteLines,
-		"previews":       s.pv != nil,
+		"previews":       s.cfg.Now().Previews.Enabled,
 		"slap":           s.cfg.Now().Slap.Enabled,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
 		"brand":          s.brandConfig(),

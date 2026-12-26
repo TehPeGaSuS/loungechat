@@ -3,17 +3,52 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"log"
 	"net/http"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 )
 
 type brandFile struct {
 	data []byte
 	ct   string
+	sum  uint32 // for the address, so browsers fetch a changed image
 }
+
+// brandImage is the logo or the icon: loaded when first asked for, and again
+// when the config names another file or the file changes.
+type brandImage struct {
+	what string
+	mu   sync.Mutex
+	path string
+	mod  time.Time
+	size int64
+	f    *brandFile // nil = none, or it can't be used (logged once)
+}
+
+func (b *brandImage) get(path string) *brandFile {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var mod time.Time
+	size := int64(-1) // missing
+	if path != "" {
+		if st, err := os.Stat(path); err == nil {
+			mod, size = st.ModTime(), st.Size()
+		}
+	}
+	if path != b.path || size != b.size || !mod.Equal(b.mod) {
+		b.path, b.mod, b.size = path, mod, size
+		b.f = loadBrandFile(b.what, path)
+	}
+	return b.f
+}
+
+func (s *Server) logo() *brandFile { return s.brandLogo.get(s.cfg.Now().Branding.Logo) }
+func (s *Server) icon() *brandFile { return s.brandIcon.get(s.cfg.Now().Branding.Icon) }
 
 var colourRe = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 
@@ -42,7 +77,7 @@ func loadBrandFile(what, path string) *brandFile {
 		log.Printf("branding: %s: %s isn't a PNG/JPEG/GIF/WebP/ICO/SVG image (%s), ignored", what, path, ct)
 		return nil
 	}
-	return &brandFile{data: b, ct: ct}
+	return &brandFile{data: b, ct: ct, sum: crc32.ChecksumIEEE(b)}
 }
 
 func (f *brandFile) serve(w http.ResponseWriter, r *http.Request) {
@@ -75,8 +110,8 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 		{"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
 		{"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 	}
-	if s.brandIcon != nil {
-		icons = []map[string]string{{"src": "/branding/icon", "sizes": "any", "type": s.brandIcon.ct}}
+	if f := s.icon(); f != nil {
+		icons = []map[string]string{{"src": "/branding/icon", "sizes": "any", "type": f.ct}}
 	}
 	name := s.brandName()
 	w.Header().Set("Content-Type", "application/manifest+json")
@@ -94,11 +129,11 @@ func (s *Server) brandConfig() map[string]any {
 	if a := strings.TrimSpace(s.cfg.Now().Branding.NameAccent); a != "" {
 		b["accent"] = a
 	}
-	if s.brandLogo != nil {
-		b["logo"] = fmt.Sprintf("/branding/logo?v=%d", len(s.brandLogo.data))
+	if f := s.logo(); f != nil {
+		b["logo"] = fmt.Sprintf("/branding/logo?v=%x", f.sum)
 	}
-	if s.brandIcon != nil {
-		b["icon"] = fmt.Sprintf("/branding/icon?v=%d", len(s.brandIcon.data))
+	if f := s.icon(); f != nil {
+		b["icon"] = fmt.Sprintf("/branding/icon?v=%x", f.sum)
 	}
 	if t := strings.TrimSpace(s.cfg.Now().Branding.LoginText); t != "" {
 		if len(t) > 1000 {
