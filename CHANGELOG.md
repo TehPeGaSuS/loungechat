@@ -40,6 +40,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Messages ending with a background colour or reverse filled the rest of the line in HexChat and similar clients.
 - IRC apps could be told a network was connecting when it wasn't.
 - Hosts with colours (some networks give out coloured vhosts) showed the codes as boxes in joins, quits, host changes, modes, WHOIS, the nick menu and the ban and ignore lists. They show the colours now.
 - User list: without normal members in a channel, the colour of the last group (e.g. Ops) filled the rest of the list.

@@ -10,6 +10,25 @@ const BOLD = pair("__"), STARS = pair("\\*\\*"), ITALIC = pair("(?<!_)_(?!_)"), 
 // taken out first, so nothing in them is formatted: escapes, code, links
 const KEEP = /\\([\\`*_~|])|`([^`\n]+)`|(?:(?:https?|ftp):\/\/|www\.)[^\s<>"]+?(?=[*_~|]*(?:[\s<>"]|$))/gi;
 
+// closeFormat ends each line that still has a background or reverse on with a
+// reset: HexChat and others paint the rest of the line in it otherwise. A
+// colour code without numbers at the very end isn't enough for them.
+export function closeFormat(text) {
+	if (/^\/(?!\/|(?:me|msg|notice|topic) )/i.test(text)) return text; // other commands
+	return text.split("\n").map((line) => {
+		let bg = false, rev = false, last = "";
+		for (const [c] of line.matchAll(/\x03(?:\d{1,2}(?:,\d{1,2})?)?|\x04(?:[0-9a-f]{6}(?:,[0-9a-f]{6})?)?|[\x0f\x16]/gi)) {
+			last = c;
+			if (c === "\x0f") bg = rev = false;
+			else if (c === "\x16") rev = !rev;
+			else if (c.length === 1) bg = false;
+			else if (c.includes(",")) bg = !c.endsWith(",99");
+		}
+		if (bg || rev) return line + "\x0f";
+		return line.length > 1 && line.endsWith("\x03") && last === "\x03" ? line.slice(0, -1) + "\x0f" : line;
+	}).join("\n");
+}
+
 // colour: the code of the colour in use, to go back to after a spoiler.
 export function markup(text, colour = "") {
 	const kept = [];

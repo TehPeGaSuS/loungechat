@@ -30,7 +30,7 @@ import { RegisterDialog } from "./register.jsx";
 import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
-import { markup } from "./markup.js";
+import { markup, closeFormat } from "./markup.js";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestStart } from "./guestpage.jsx";
@@ -1017,7 +1017,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		const lines = text.split("\n").length;
 		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && (!text.startsWith("/") || fm)) {
 			const h = histRef.current;
-			pastePrompt.value = { bufferId, text, plain: fm?.[1], onDone: clear, onLines: () => addInput(h, typedText) };
+			pastePrompt.value = { bufferId, text: closeFormat(text), plain: fm?.[1] ?? text, onDone: clear, onLines: () => addInput(h, typedText) };
 			return;
 		}
 		const jm = /^\/j(?:oin)?\s+(\S+)/i.exec(text);
@@ -1037,7 +1037,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		const flip = /^\/(tableflip|unflip|lenny)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
 		if (flip) text = ((flip[2] || "").trim() + " " + FACES[flip[1].toLowerCase()]).trim();
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
-		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: applySticky(text) });
+		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: closeFormat(applySticky(text)) });
 		setColorOpen(false);
 		setEmojiOpen(false);
 		setSug(null);
