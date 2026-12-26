@@ -1177,7 +1177,8 @@ html[data-time-side="right"] .thread-summary { margin-left: 70px; }
 
 /* show what was typed: no ">=" → "≥" or "=>" → "⇒" (JetBrains Mono, Fira Code…) */
 html, input, textarea, select, button { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0, "dlig" 0; }
-.addr-field .input.max-nets { flex: 0 0 auto; width: calc(170px * var(--fk, 1)); }
+.addr-field.nets-field { flex-wrap: wrap; }
+.addr-field .input.max-nets { flex: 0 1 auto; width: auto; max-width: 100%; }
 .admin-suspended { margin: 0; padding: 8px 12px; border-radius: 6px; background: color-mix(in srgb, #e6a23c 18%, transparent); font-size: calc(13.5px * var(--fk, 1)); overflow-wrap: anywhere; }
 .admin-blocked { list-style: none; margin: 0; padding: 0; font-size: calc(13.5px * var(--fk, 1)); }
 .settings-tabs .count, #footer .count { background: var(--badge-hl-bg); color: var(--badge-hl-fg); border-radius: 9px; padding: 0 6px; font-size: calc(11px * var(--fk, 1)); font-weight: 700; line-height: 18px; }

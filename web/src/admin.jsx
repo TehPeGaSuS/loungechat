@@ -34,11 +34,12 @@ function MaxNetworksField({ u, def }) {
 	const cur = u.maxNetworks >= 0 ? String(u.maxNetworks) : "";
 	const [v, setV] = useState(cur);
 	useEffect(() => setV(cur), [cur]);
+	const hint = def ? t("server default ({n})", { n: def }) : t("server default (no limit)");
 	const ok = v.trim() === "" || /^\d{1,4}$/.test(v.trim()) && Number(v) <= 1000;
 	return (
-		<form class="addr-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_max_networks", userId: u.id, max: v.trim() === "" ? -1 : Number(v) }); }}>
+		<form class="addr-field nets-field" onSubmit={(e) => { e.preventDefault(); send({ type: "admin_max_networks", userId: u.id, max: v.trim() === "" ? -1 : Number(v) }); }}>
 			<input class="input max-nets" inputMode="numeric" value={v} spellcheck={false} autocomplete="off"
-				placeholder={def ? t("server default ({n})", { n: def }) : t("server default (no limit)")}
+				placeholder={hint} size={hint.length + 1}
 				onInput={(e) => setV(e.currentTarget.value)} aria-label={t("Networks allowed")} />
 			<button class="btn btn-small" disabled={!ok || v.trim() === cur}>{t("Save")}</button>
 			<small class="muted">{t("{n} now", { n: u.networks.length })} · {t("0 = no limit; empty = server default")}</small>

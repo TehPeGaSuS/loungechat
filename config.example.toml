@@ -129,8 +129,8 @@ tls = true
 
 # /private: only allow the networks you list. Users pick one from a dropdown
 # and can't change its server, port or TLS. Without lock = true the list is
-# ignored and users can add any network. Remove the # to use it.
-#[networks]
+# ignored and users can add any network. Remove the # of what you want to use.
+[networks]
 #lock = true
 # How many networks each user may have (default 0 = no limit); admins can
 # set another number per user in Settings → Users.

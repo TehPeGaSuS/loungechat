@@ -40,6 +40,8 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Settings → Users: the server default in "Networks allowed" was cut off.
+- `config.example.toml`: `[networks]` isn't commented out any more. Removing the `#` from `max_per_user` alone put it in `[default_network]`, where it was ignored.
 - With a kept background colour, the whole message box was filled, also when empty. Now only the text is.
 - "Reset" in the colour palette deleted the selected text.
 - Messages ending with a background colour or reverse filled the rest of the line in HexChat and similar clients.
