@@ -45,7 +45,7 @@ const listenerName = "loungechat"
 // is bound to a network, all are offered; cap-notify clients get CAP DEL
 // for the missing ones once it is, and CAP NEW/DEL when they change).
 var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
-	"soju.im/bouncer-networks", "draft/chathistory", "draft/read-marker", extISupport, preAway}
+	"soju.im/bouncer-networks", netsNotify, "draft/chathistory", "draft/read-marker", extISupport, preAway}
 var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
 	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor", regCap}
 
@@ -163,6 +163,9 @@ type Down struct {
 	regVal  string         // value of account-registration it was told
 	isSeq   int            // batch references of sendISupport
 	pending map[string]int // own lines awaiting their echo (clients without echo-message)
+
+	netsMu sync.Mutex
+	nets   map[int64][]netAttr // what it was told of the networks, see syncNets (nil = nothing yet)
 }
 
 // ---------- accept / TLS ----------
@@ -604,7 +607,11 @@ func (d *Down) register(m *irc.Message) bool {
 		}
 	}
 	d.registered = true
-	return d.welcome()
+	if !d.welcome() {
+		return false
+	}
+	d.syncNets(true)
+	return true
 }
 
 func parseLogin(s string) (user, network, client string) {
@@ -789,6 +796,9 @@ func (d *Down) capCmd(m *irc.Message) {
 		}
 		d.mu.Unlock()
 		d.send(":%s CAP %s ACK :%s", d.servName(), d.curNick(), m.Trailing())
+		if d.registered {
+			d.syncNets(true) // bouncer-networks-notify may be new
+		}
 	case "END":
 		d.capEnd = true
 	}
@@ -987,12 +997,7 @@ func (d *Down) bouncer(m *irc.Message) {
 		if d.u == nil {
 			return
 		}
-		ref := strconv.FormatInt(time.Now().UnixNano(), 36)
-		d.send(":%s BATCH +%s soju.im/bouncer-networks", d.servName(), ref)
-		for _, n := range d.u.netList() {
-			d.send("@batch=%s :%s BOUNCER NETWORK %d %s", ref, d.servName(), n.cfg.ID, netAttrs(n))
-		}
-		d.send(":%s BATCH -%s", d.servName(), ref)
+		d.sendNets(d.u.netEntries())
 	case "BIND":
 		if d.registered {
 			d.send(":%s FAIL BOUNCER REGISTRATION_IS_COMPLETED BIND :Too late to bind", d.servName())
@@ -1007,23 +1012,6 @@ func (d *Down) bouncer(m *irc.Message) {
 func escTag(s string) string {
 	r := strings.NewReplacer(";", "\\:", " ", "\\s", "\\", "\\\\", "\r", "\\r", "\n", "\\n")
 	return r.Replace(s)
-}
-
-func netAttrs(n *NetConn) string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	state := "disconnected"
-	if n.connected {
-		state = "connected"
-	} else if n.cfg.Enabled {
-		state = "connecting"
-	}
-	tls := "0"
-	if n.cfg.TLS {
-		tls = "1"
-	}
-	return strings.Join([]string{"name=" + escTag(n.cfg.Name), "host=" + escTag(n.cfg.Host),
-		"port=" + strconv.Itoa(n.cfg.Port), "tls=" + tls, "nickname=" + escTag(n.cfg.Nick), "state=" + state}, ";")
 }
 
 // ---------- downstream -> upstream ----------

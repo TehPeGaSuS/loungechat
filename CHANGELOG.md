@@ -22,6 +22,7 @@ LoungeChat 0.2.4 (unreleased)
 - Plugins can be added, removed or changed in `config.toml` with a reload (`systemctl reload loungechat`) instead of a restart, so nobody's IRC connections drop. Plugins that didn't change keep running, and users' settings and stored data stay.
 - The colour palette has buttons for monospace and reverse colours.
 - `/format` sends text with formatting: `__bold__`, `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `||spoiler||`. Select a spoiler (text in its own background colour) to read it.
+- IRC apps that support `soju.im/bouncer-networks-notify` see networks you add, change or remove right away, and whether each is connected.
 
 ### Changes:
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.
@@ -38,6 +39,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- IRC apps could be told a network was connecting when it wasn't.
 - Hosts with colours (some networks give out coloured vhosts) showed the codes as boxes in joins, quits, host changes, modes, WHOIS, the nick menu and the ban and ignore lists. They show the colours now.
 - User list: without normal members in a channel, the colour of the last group (e.g. Ops) filled the rest of the list.
 - Message box: with a nick in the text and a font size other than 15, the cursor was not where the text was.

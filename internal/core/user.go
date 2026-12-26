@@ -236,6 +236,7 @@ type UserState struct {
 
 	pluginRows map[string]store.PluginUser // cached opt-ins (nil = reload)
 	printLog   map[string][]time.Time      // plugin print rate limit
+	netsDirty  atomic.Bool                 // see netsChanged
 }
 
 func (u *UserState) LastIP() string {
@@ -245,6 +246,10 @@ func (u *UserState) LastIP() string {
 }
 
 func (u *UserState) broadcast(ev Event) {
+	switch ev.Type {
+	case "network_new", "network_update", "network_status", "network_remove":
+		u.netsChanged()
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	for c := range u.clients {
