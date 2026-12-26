@@ -22,6 +22,23 @@ func TestAge(t *testing.T) {
 	}
 }
 
+func TestSpan(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "less than a minute", 59 * time.Second: "less than a minute", time.Minute: "1 minute", 10 * time.Minute: "10 minutes",
+		time.Hour: "1 hour", 25 * time.Hour: "1 day, 1 hour", 24*time.Hour + 5*time.Minute: "1 day",
+		7*24*time.Hour - 10*time.Minute: "6 days, 23 hours", 5*time.Hour + 3*time.Minute: "5 hours, 3 minutes",
+	} {
+		if got := span(d); got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
+	}
+	for d, want := range map[time.Duration]string{-time.Second: "now", time.Second: "in 1 minute", 7*24*time.Hour - time.Second: "in 7 days"} {
+		if got := inTime(time.Now().Add(d)); got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
+	}
+}
+
 func TestRegisteredAt(t *testing.T) {
 	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 	for info, want := range map[string]string{
@@ -211,13 +228,15 @@ func TestRequests(t *testing.T) {
 	want("NOTICE alice :", "denied. Reason: too new. You can ask again now.")
 	m.cfg.Requests.AskAgain.Duration = month
 	ask("alice", "bot", "!request")
-	want("NOTICE alice :", "denied. Reason: too new. You can ask again in 30 days.")
+	want("NOTICE alice :You can't ask again yet: your last request was denied less than a minute ago.", "Reason: too new. You can ask again in 30 days.")
+	ask("alice", "bot", "!check")
+	want("NOTICE alice :Your last request was denied less than a minute ago. Reason: too new.", "in 30 days.")
 	if list, _ := m.Requests(); len(list.Items) != 0 {
 		t.Errorf("told, but still listed: %+v", list.Items)
 	}
 	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now().Add(-month))
 	ask("alice", "bot", "!request")
-	want("NOTICE alice :", "denied.")
+	want("NOTICE alice :You can't ask again yet", "denied")
 	m.cfg.Requests.AskAgain.Duration = 0 // the time is over
 	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now())
 	if _, err := m.store.Request(ctx, r.ID); err == nil {
@@ -427,12 +446,12 @@ func TestRequestCheckAndMemo(t *testing.T) {
 
 	r = decide("bob", false, strings.Repeat("x", 250), false)
 	line := recv(t, "memo", out)
-	if text, ok := strings.CutPrefix(line, "MS SEND bob "); !ok || len(text) > memoMax || !strings.Contains(text, "x… Type /msg nick !check to read it all. You can ask again in 48 hours.") {
+	if text, ok := strings.CutPrefix(line, "MS SEND bob "); !ok || len(text) > memoMax || !strings.Contains(text, "x… Type /msg nick !check to read it all. You can ask again in 2 days.") {
 		t.Fatal(line)
 	}
 	state(r.ID, store.MemoSent, false) // not all of it
 	ask("bob", "bot", "!check")
-	want("NOTICE bob :Your request for an account was denied. Reason: " + strings.Repeat("x", 250) + ". You can ask again in 48 hours.")
+	want("NOTICE bob :Your request for an account was denied. Reason: " + strings.Repeat("x", 250) + ". You can ask again in 2 days.")
 
 	r = decide("full", false, "spam", true)
 	want("MS SEND full You have been banned from requesting Chat accounts: spam.")

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -397,18 +396,12 @@ func age(ms int64) string {
 	if ms == 0 {
 		return "registration date unknown"
 	}
-	plural := func(n int, unit string) string {
-		if n == 1 {
-			return "1 " + unit
-		}
-		return fmt.Sprintf("%d %ss", n, unit)
-	}
 	d := max(0, int(time.Since(time.UnixMilli(ms)).Hours()/24))
-	text := plural(d%365, "day")
+	text := count(d%365, "day")
 	if y := d / 365; y > 0 && d%365 == 0 {
-		text = plural(y, "year")
+		text = count(y, "year")
 	} else if y > 0 {
-		text = plural(y, "year") + ", " + text
+		text = count(y, "year") + ", " + text
 	}
 	return "registered " + text + " ago"
 }
@@ -461,11 +454,11 @@ func (n *NetConn) requestFrom(q *asked) error {
 				return err
 			}
 			if known || r.ToldAt == 0 {
-				return n.answer(r, nick)
+				return n.answer(r, nick, q.command)
 			}
 			// the account was deleted since: the admins decide again
 		case check || r.Block || r.ToldAt == 0 || time.Now().Before(n.u.m.askAgain(r)):
-			return n.answer(r, nick)
+			return n.answer(r, nick, q.command)
 		}
 	}
 	if check {
@@ -496,28 +489,56 @@ func (m *Manager) askAgain(r *store.Request) time.Time {
 	return time.UnixMilli(r.DecidedAt).Add(m.cfg.Now().Requests.AskAgain.Duration)
 }
 
-// inTime says how long until t, for people: "in 30 days".
+// span writes a time in its two largest units: "6 days, 23 hours".
+func span(d time.Duration) string {
+	units := []struct {
+		name string
+		d    time.Duration
+	}{{"day", 24 * time.Hour}, {"hour", time.Hour}, {"minute", time.Minute}}
+	for i, u := range units {
+		if d < u.d {
+			continue
+		}
+		text := count(int(d/u.d), u.name)
+		if i+1 < len(units) {
+			if n := int(d % u.d / units[i+1].d); n > 0 {
+				text += ", " + count(n, units[i+1].name)
+			}
+		}
+		return text
+	}
+	return "less than a minute"
+}
+
+func count(n int, unit string) string {
+	if n == 1 {
+		return "1 " + unit
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
+}
+
+// inTime says how long until t, for people: "in 6 days, 23 hours".
 func inTime(t time.Time) string {
-	n, unit := int(math.Ceil(time.Until(t).Hours())), "hour"
-	if n <= 0 {
+	d := time.Until(t)
+	if d <= 0 {
 		return "now"
 	}
-	if n > 48 {
-		n, unit = int(math.Ceil(float64(n)/24)), "day"
-	}
-	if n > 1 {
-		unit += "s"
-	}
-	return fmt.Sprintf("in %d %s", n, unit)
+	return "in " + span((d + time.Minute - 1).Truncate(time.Minute)) // up, so it's never too early
 }
 
 // answer sends the decision to a nick that is known to be the right person.
-func (n *NetConn) answer(r *store.Request, nick string) error {
+// command is what they typed, "" when it's sent by itself.
+func (n *NetConn) answer(r *store.Request, nick, command string) error {
 	ctx, m := context.Background(), n.u.m
 	if r.Status == store.RequestDenied {
 		text := "Your request for an account was denied."
 		if r.Block {
 			text = "You have been banned from requesting accounts."
+		} else if command != "" && r.ToldAt > 0 { // they know, so it mustn't look like a new one
+			text = "Your last request was denied " + span(time.Since(time.UnixMilli(r.DecidedAt))) + " ago."
+			if command == requestCommand {
+				text = "You can't ask again yet: your" + strings.TrimPrefix(text, "Your")
+			}
 		}
 		if r.Reason != "" {
 			text += " Reason: " + strings.TrimRight(r.Reason, ".") + "."
@@ -757,7 +778,7 @@ func (n *NetConn) deliver(id int64) {
 			if r, err = m.store.Request(ctx, id); err != nil || r.ToldAt > 0 {
 				return
 			}
-			if err := n.answer(r, nick); err != nil {
+			if err := n.answer(r, nick, ""); err != nil {
 				log.Printf("requests: answer to %s: %v", nick, err)
 			}
 			m.requestsChanged()
