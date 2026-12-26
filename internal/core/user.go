@@ -501,6 +501,9 @@ func (u *UserState) AddNetwork(cfg *store.Network, clientIP string) error {
 	if err := u.m.applyLock(cfg); err != nil { // first: a locked network fills in the host
 		return err
 	}
+	if strings.TrimSpace(cfg.Host) == "" {
+		return errors.New(i18n.T("host is required"))
+	}
 	if clientIP != "" && u.m.cfg.Now().WebIRCFor(serverHost(cfg.Host)) != nil {
 		cfg.ClientHost = resolveClientHost(clientIP)
 	}

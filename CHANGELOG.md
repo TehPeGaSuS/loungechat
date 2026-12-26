@@ -36,6 +36,8 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- With `[networks] lock = true`, nobody could add a network: the form closed and nothing happened.
+- Errors when adding the first network were never shown.
 - Settings → Users: "Add user…" said passwords need 6 characters, but the server asks for 8. The number of open browser tabs can be translated now, and "not signed in" is "not here now".
 - IRC apps stayed attached to LoungeChat after their user or network was deleted; they're disconnected now.
 - "Chat" in the logo was hard to read on the login page in the Lounge theme, and in the sidebar in Cloud.

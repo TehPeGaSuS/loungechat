@@ -1517,6 +1517,7 @@ function App() {
 					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")}><Icon name="menu" size={18} /></button>
 					<span class="title">{t("Welcome")}</span>
 				</div>
+				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}
 				<p class="container">{t("You are not connected to any networks yet.")} <button class="btn" onClick={() => (ui.value = { ...ui.value, connect: true })}>{t("Connect to a network")}</button></p>
 			</div>
 		);

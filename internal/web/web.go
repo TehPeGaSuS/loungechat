@@ -787,8 +787,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		case "close":
 			opErr = us.CloseBuffer(m.BufferID)
 		case "network_add":
-			if m.Network == nil || m.Network.Host == "" {
-				opErr = errors.New(i18n.T("host is required"))
+			if m.Network == nil {
+				opErr = errors.New(i18n.T("missing network"))
 			} else {
 				opErr = us.AddNetwork(m.Network, s.clientIP(r))
 			}
