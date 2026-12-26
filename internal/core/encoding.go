@@ -2,6 +2,7 @@ package core
 
 import (
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/charmap"
@@ -31,11 +32,38 @@ func charmapFor(name string) *charmap.Charmap {
 	return charmap.Windows1252
 }
 
+// joinSurrogates repairs emoji sent as two UTF-16 halves of three bytes each
+// (CESU-8; Java and Tcl 8 programs do this) instead of one UTF-8 character.
+func joinSurrogates(s string) string {
+	half := func(i int, lo, hi byte) (rune, bool) {
+		if i+2 >= len(s) || s[i] != 0xED || s[i+1] < lo || s[i+1] > hi || s[i+2]&0xC0 != 0x80 {
+			return 0, false
+		}
+		return 0xD000 | rune(s[i+1]&0x3F)<<6 | rune(s[i+2]&0x3F), true
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if h, ok := half(i, 0xA0, 0xAF); ok {
+			if l, ok := half(i+3, 0xB0, 0xBF); ok {
+				b.WriteRune(utf16.DecodeRune(h, l))
+				i += 6
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
 // fixUTF8 decodes s with cm when it isn't valid UTF-8 (best effort: valid
-// UTF-8 is always kept as it is).
+// UTF-8 is always kept as it is, and split emoji are joined first).
 func fixUTF8(s string, cm *charmap.Charmap) string {
 	if utf8.ValidString(s) {
 		return s
+	}
+	if j := joinSurrogates(s); utf8.ValidString(j) {
+		return j
 	}
 	if out, err := cm.NewDecoder().String(s); err == nil {
 		return out

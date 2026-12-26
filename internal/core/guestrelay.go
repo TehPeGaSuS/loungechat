@@ -165,7 +165,7 @@ func (m *Manager) GuestRelay(ctx context.Context, ws *websocket.Conn, n *config.
 		}
 		wctx, wc := context.WithTimeout(ctx, 30*time.Second)
 		// browsers drop the connection on a text frame that isn't UTF-8
-		err := ws.Write(wctx, websocket.MessageText, []byte(strings.ToValidUTF8(strings.TrimRight(sc.Text(), "\r"), "�")))
+		err := ws.Write(wctx, websocket.MessageText, []byte(strings.ToValidUTF8(joinSurrogates(strings.TrimRight(sc.Text(), "\r")), "�")))
 		wc()
 		if err != nil {
 			break

@@ -27,3 +27,19 @@ func TestDecodeMsg(t *testing.T) {
 		t.Errorf("encodeOut: %q", got)
 	}
 }
+
+func TestSplitEmoji(t *testing.T) {
+	for in, want := range map[string]string{
+		"Dear\xed\xa0\xbd\xed\xb2\x8d - a ’60s":            "Dear💍 - a ’60s", // split emoji
+		"\xed\xa0\xbc\xed\xbe\xb5\xed\xa0\xbd\xed\xb8\x80": "🎵😀",
+		"ok 💍 ’60s é":                                      "ok 💍 ’60s é", // already fine
+		"caf\xe9 \x9360s\x94":                              "café “60s”",  // Windows-1252
+		"\xed\xa0\xbd":                                     "í\u00a0½",    // half an emoji: as before
+		"x\xed":                                            "xí",
+		"":                                                 "",
+	} {
+		if got := fixUTF8(in, charmap.Windows1252); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
