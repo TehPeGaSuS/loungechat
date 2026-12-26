@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,6 +36,9 @@ func TestRegisteredAt(t *testing.T) {
 		}
 	}
 }
+
+// busy: MemoServ refuses memos to "busy".
+var busy atomic.Bool
 
 // servicesIRC is an IRC server with accounts: accts has nick → account.
 // in sends lines to the bot, out has what the bot sent.
@@ -81,7 +85,17 @@ func servicesIRC(t *testing.T, accts func(nick string) (account string, online b
 				w(":NickServ!s@s NOTICE bot :Information about nick \x02%s\x02:", f[2])
 				w(":NickServ!s@s NOTICE bot :\x02Account registered\x02: Nov 06 12:00:00 2025 UTC")
 			}
-			if f[0] == "NOTICE" || f[0] == "PRIVMSG" {
+			if f[0] == "MS" { // text or, for "full", a refusal
+				w(":MemoServ!s@s NOTICE bot :Memo sent to somebodyelse.") // late, about another one
+				if f[2] == "busy" && busy.Load() {
+					w(":MemoServ!s@s NOTICE bot :Por favor, aguarda 9 segundos antes de usar o comando SEND novamente.")
+				} else if f[2] == "full" {
+					w(":MemoServ!s@s NOTICE bot :full currently has too many memos and cannot receive more.")
+				} else {
+					w(":MemoServ!s@s NOTICE bot :Memo sent to \x02%s\x02.", f[2])
+				}
+			}
+			if f[0] == "NOTICE" || f[0] == "PRIVMSG" || f[0] == "MS" {
 				out <- r.Text()
 			}
 		}
@@ -96,7 +110,7 @@ func TestRequests(t *testing.T) {
 	ctx := context.Background()
 	mk("boss", true)
 	bot := mk("Requestbot", false)
-	m.cfg.Requests = config.Requests{Account: "requestbot", URL: "https://chat.example/", StaffChannel: "Net/#staff", AskAgain: config.Duration{Duration: month}}
+	m.cfg.Requests = config.Requests{Account: "requestbot", URL: "https://chat.example/", StaffChannel: config.Places{"Net/#staff"}, AskAgain: config.Duration{Duration: month}}
 	type st struct {
 		acct string
 		on   bool
@@ -278,7 +292,7 @@ func TestRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("PRIVMSG #staff :", "denied by boss.")
-	if l := want("NOTICE thief :", "denied."); strings.Contains(l, "ask again") {
+	if l := want("NOTICE thief :", "banned"); strings.Contains(l, "ask again") {
 		t.Error(l)
 	}
 	m.store.PruneRequests(ctx, time.Now().Add(-month), time.Now())
@@ -286,7 +300,7 @@ func TestRequests(t *testing.T) {
 	n.cfg.Name = "Renamed"
 	n.mu.Unlock()
 	ask("thief", "bot", "!request")
-	want("NOTICE thief :", "denied.")
+	want("NOTICE thief :", "banned")
 	for i := range requestsShown + 5 {
 		x := &store.Request{Network: "x", Account: fmt.Sprint(i)}
 		if err := m.store.CreateRequest(ctx, x); err != nil {
@@ -311,4 +325,159 @@ func TestRequests(t *testing.T) {
 	if n, _ := m.store.CountOpenRequests(ctx); n != 1 {
 		t.Errorf("%d open", n)
 	}
+}
+
+func TestRequestCheckAndMemo(t *testing.T) {
+	m, mk, add := suspendSetup(t)
+	m.sendEvery = time.Millisecond
+	bot := mk("requestbot", false)
+	m.cfg.Requests = config.Requests{Account: "requestbot", URL: "https://c.example", Memo: true, AskAgain: config.Duration{Duration: 48 * time.Hour}}
+	m.cfg.Branding.Name = "Chat"
+	busy.Store(true)
+	port, in, out := servicesIRC(t, func(nick string) (string, bool) { return "", false }) // WHOIS: nobody's there
+	if err := add(bot, "127.0.0.1", port); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; m.botNet(0, "net") == nil; i++ {
+		if i > 100 {
+			t.Fatal("not connected")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	n := m.botNet(0, "net")
+	n.mu.Lock()
+	n.caps["account-tag"] = true
+	n.mu.Unlock()
+	ask := func(account, to, text string) {
+		n.mu.Lock()
+		n.rb.last = nil
+		n.mu.Unlock()
+		in <- fmt.Sprintf("@account=%s :%s!u@h PRIVMSG %s :%s", account, account, to, text)
+	}
+	want := func(line string) {
+		t.Helper()
+		if got := recv(t, line, out); !strings.HasPrefix(got, line) {
+			t.Fatalf("got %q, want %q", got, line)
+		}
+	}
+	decide := func(account string, approve bool, reason string, block bool) *store.Request {
+		t.Helper()
+		list, err := m.Requests()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range list.Items {
+			if r.Account == account {
+				if err := m.DecideRequest(r.ID, approve, "boss", reason, block); err != nil {
+					t.Fatal(err)
+				}
+				return &r
+			}
+		}
+		t.Fatalf("no request from %s", account)
+		return nil
+	}
+	state := func(id int64, memo string, told bool) {
+		t.Helper()
+		var r *store.Request
+		for range 100 {
+			var err error
+			if r, err = m.store.Request(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+			if r.Memo == memo && (r.ToldAt > 0) == told {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Errorf("memo %q, told %d; want %q, %v", r.Memo, r.ToldAt, memo, told)
+	}
+	ask("alice", "bot", "!check")
+	want("NOTICE alice :You have no request here. Type !request")
+	ask("alice", "#help", "!request") // no WHOIS needed
+	want("NOTICE alice :Your request was sent to the admins.")
+	ask("alice", "bot", "!check")
+	want("NOTICE alice :Your request is already with the admins.")
+	ask("bob", "bot", "!request")
+	want("NOTICE bob :Your request was sent")
+	ask("full", "bot", "!request")
+	want("NOTICE full :Your request was sent")
+
+	// replayed by a bouncer: whoever has the nick now is looked up (nobody)
+	n.mu.Lock()
+	n.rb.last = nil
+	n.mu.Unlock()
+	in <- "@account=alice;time=" + time.Now().Add(-10*time.Minute).UTC().Format("2006-01-02T15:04:05.000Z") + " :alice!u@h PRIVMSG bot :!check"
+	want("NOTICE alice :I couldn't check your services account.")
+
+	r := decide("alice", true, "", false)
+	want("MS SEND alice Chat account request approved. Type !check in #help to get your link.")
+	state(r.ID, store.MemoSent, false)
+	ask("alice", "bot", "!CHECK")
+	want("NOTICE alice :Your request was approved! Create your account here: https://c.example/invite#")
+	state(r.ID, store.MemoSent, true)
+
+	r = decide("bob", false, strings.Repeat("x", 250), false)
+	line := recv(t, "memo", out)
+	if text, ok := strings.CutPrefix(line, "MS SEND bob "); !ok || len(text) > memoMax || !strings.Contains(text, "x… Type /msg nick !check to read it all. You can ask again in 48 hours.") {
+		t.Fatal(line)
+	}
+	state(r.ID, store.MemoSent, false) // not all of it
+	ask("bob", "bot", "!check")
+	want("NOTICE bob :Your request for an account was denied. Reason: " + strings.Repeat("x", 250) + ". You can ask again in 48 hours.")
+
+	r = decide("full", false, "spam", true)
+	want("MS SEND full You have been banned from requesting Chat accounts: spam.")
+	state(r.ID, "full currently has too many memos and cannot receive more.", false)
+	ask("full", "bot", "!request")
+	want("NOTICE full :You have been banned from requesting accounts. Reason: spam.")
+
+	// MemoServ asks to wait: a later pass sends it, also after a reconnect
+	ask("busy", "bot", "!request")
+	want("NOTICE busy :Your request was sent")
+	r = decide("busy", true, "", false)
+	want("MS SEND busy Chat account request approved.")
+	state(r.ID, "Por favor, aguarda 9 segundos antes de usar o comando SEND novamente.", false)
+	busy.Store(false)
+	n.mu.Lock()
+	n.memosAfter(time.Millisecond)
+	n.mu.Unlock()
+	want("MS SEND busy Chat account request approved.")
+	state(r.ID, store.MemoSent, false)
+
+	// only in some channels
+	m.cfg.Requests.Channels = config.Places{"NET/#Help", "net/#other", "Elsewhere/#x"}
+	m.cfg.Requests.StaffChannel = config.Places{"net/#one", "Elsewhere/#x", "net/#two"}
+	if i, err := m.Requests(); err != nil || !i.Bot.Channels || len(i.Bot.Networks) != 0 { // it's in neither
+		t.Errorf("%+v %v", i.Bot, err)
+	}
+	ask("dora", "#random", "!request")
+	ask("dora", "bot", "!request") // the first one got nothing
+	want("NOTICE dora :Type !request in #Help or #other to ask for an account.")
+	in <- "@account=dora :dora!u@h PRIVMSG #help :!request" // right after, no waiting
+	want("NOTICE dora :Your request was sent")
+	want("PRIVMSG #one :Request #")
+	want("PRIVMSG #two :Request #")
+	ask("fred", "bot", "!check")
+	want("NOTICE fred :You have no request here. Type !request in #Help or #other to")
+	in <- ":" + n.nickNow() + "!b@h JOIN #help"
+	for i := 0; ; i++ {
+		if r, err := m.Requests(); err == nil && len(r.Bot.Networks) == 1 && strings.HasSuffix(r.Bot.Networks[0], "/#Help") {
+			break
+		} else if i > 100 {
+			t.Fatalf("%+v %v", r.Bot, err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	m.cfg.Requests.Channels = config.Places{"Elsewhere/#x"}
+	ask("erik", "bot", "!request")
+	ask("erik", "#help", "!request")
+	ask("erik", "#help", "!check")
+	want("NOTICE erik :You have no request here.")
+}
+
+func (n *NetConn) nickNow() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.nick
 }

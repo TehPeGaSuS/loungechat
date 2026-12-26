@@ -210,14 +210,16 @@ every hour, and each removal is in the server's log.
 
 Settings → Users shows when each account was last used, also with both off.
 
-**`[requests]`** lets people ask for an account on IRC with `!request`; how it
+**`[requests]`** lets people ask for an account on IRC with `!request` (and `!check` for the answer); how it
 works is in [ADMIN.md](ADMIN.md#account-requests):
 
 | Key | Default | |
 |---|---|---|
 | `account` | `""` | The LoungeChat account that answers on IRC. Empty = off. |
 | `url` | | This server's address, e.g. `"https://chat.example.org"`. Required with `account`. |
-| `staff_channel` | `""` | Optional: the network's name and a channel, e.g. `"Libera.Chat/#my-staff"`, where the bot announces requests and answers. The bot has to be in it. |
+| `staff_channel` | `""` | Optional: the network's name and a channel, e.g. `"Libera.Chat/#my-staff"`, where the bot announces requests and answers. The bot has to be in it. For several, a list like in `channels`; each gets every announcement. |
+| `channels` | `[]` | The only channels where `!request` works, e.g. `["Libera.Chat/#chat", "PTirc/#chat"]`. Without it: every channel the bot is in, and private messages. `!check` works everywhere. |
+| `memo` | `false` | Send a memo with MemoServ to people who aren't there when an admin answers. The bot's nick has to be registered. |
 | `ask_again` | `"30d"` | How long after a denial someone can ask again; `"0"` = right away. The denial is deleted then. |
 
 **Accounts with the same address:** [Settings → Users](ADMIN.md#accounts-with-the-same-address)

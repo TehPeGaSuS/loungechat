@@ -36,7 +36,8 @@ function Card({ r, all }) {
 					({ field, check }) => decide(false, field, check), { field: t("Reason (optional, they see it)"), check: t("Don't let them ask again") })}>{t("Deny…")}</button>
 			</div> : <div class="request-actions"><span>{outcome(r)}</span>
 				{r.status === "approved" && <small class="muted">{r.username ? t("account: {user}", { user: r.username }) : r.toldAt ? t("invite link sent, no account yet") : ""}</small>}
-				{!r.toldAt && <small class="muted">{t("they get the answer when they type !request again")}</small>}
+				{!r.toldAt && <small class="muted">{t("they get the answer when they type !check")}</small>}
+				{!r.toldAt && r.memo && <small class={r.memo === "sent" ? "muted" : "shared-warn"}>{r.memo === "sent" ? t("memo sent") : t("MemoServ: {text}", { text: t(r.memo) })}</small>}
 				{r.block && <small class="muted">{t("can't ask again")}</small>}
 				{r.status === "denied" && <button class="btn btn-small btn-plain" onClick={() => send({ type: "request_allow", requestId: r.id })}>{t("Let them ask again now")}</button>}
 			</div>}
@@ -54,7 +55,7 @@ export function Requests() {
 			<h2>{t("Requests")}</h2>
 			<p class="muted small">{t("People who typed !request on IRC. Approving sends them an invite link.")}</p>
 			{bot && (!bot.exists ? <p class="shared-warn">{t("The account {user} doesn't exist yet, so nobody answers !request.", { user: bot.name })}</p>
-				: !bot.networks.length ? <p class="shared-warn">{t("{user} isn't connected to any network, so nobody answers !request.", { user: bot.name })}</p>
+				: !bot.networks.length ? <p class="shared-warn">{bot.channels ? t("{user} isn't in any of the channels for requests, so nobody answers !request.", { user: bot.name }) : t("{user} isn't connected to any network, so nobody answers !request.", { user: bot.name })}</p>
 				: <p class="muted small">{t("{user} answers on: {networks}", { user: bot.name, networks: bot.networks.join(", ") })}</p>)}
 			{waiting.length === 0 && <p class="muted">{t("No requests waiting.")}</p>}
 			{waiting.map((r) => <Card key={r.id} r={r} all={items} />)}

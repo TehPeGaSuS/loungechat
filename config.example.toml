@@ -111,7 +111,9 @@ address_history = "90d"
 #[requests]
 #account = "requestbot"                    # an account made for this, not an admin
 #url = "https://chat.example.org"          # this server, for the invite links
-#staff_channel = "Libera.Chat/#my-staff"   # optional: gets a line per request
+#staff_channel = "Libera.Chat/#my-staff"   # optional: gets a line per request; or a list
+#channels = ["Libera.Chat/#my-channel"]    # !request only here; without it: wherever the bot is
+#memo = true                               # tell people who are away with MemoServ
 #ask_again = "30d"                         # how long after a denial they can ask again
 
 

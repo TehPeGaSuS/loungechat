@@ -456,8 +456,12 @@ func Load(path string) (*Config, error) {
 		if u, err := url.Parse(r.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(r.URL, " ?#") {
 			return nil, fmt.Errorf(`requests.url %q must be this server's address, e.g. "https://chat.example.org"`, r.URL)
 		}
-		if _, _, ok := StaffChannel(r.StaffChannel); r.StaffChannel != "" && !ok {
-			return nil, fmt.Errorf(`requests.staff_channel %q must be the network's name and a channel, e.g. "Libera.Chat/#staff"`, r.StaffChannel)
+		for key, list := range map[string]Places{"channels": r.Channels, "staff_channel": r.StaffChannel} {
+			for _, p := range list {
+				if _, _, ok := SplitPlace(p); !ok {
+					return nil, fmt.Errorf(`requests.%s: %q must be the network's name and a channel, e.g. "Libera.Chat/#chat"`, key, p)
+				}
+			}
 		}
 	}
 	if a := strings.TrimSpace(c.Branding.NameAccent); !strings.Contains(c.Branding.Name, a) {
@@ -528,12 +532,35 @@ func (r Retention) MessageInterval() time.Duration {
 type Requests struct {
 	Account      string   `toml:"account"`       // the LoungeChat account that answers on IRC ("" = off)
 	URL          string   `toml:"url"`           // this server's address, for the invite links
-	StaffChannel string   `toml:"staff_channel"` // "Network/#channel", told about requests ("" = none)
+	StaffChannel Places   `toml:"staff_channel"` // told about requests; one or a list ("" = none)
+	Channels     Places   `toml:"channels"`      // the only places for !request (none = everywhere)
+	Memo         bool     `toml:"memo"`          // send a memo with MemoServ to people who aren't there for the answer
 	AskAgain     Duration `toml:"ask_again"`     // how long after a denial (default 30 days; 0 = right away)
 }
 
-// StaffChannel splits "Network/#channel".
-func StaffChannel(s string) (network, channel string, ok bool) {
+// Places are channels as "Network/#channel": one text, or a list.
+type Places []string
+
+func (p *Places) UnmarshalTOML(v any) error {
+	list, ok := v.([]any)
+	if !ok {
+		list = []any{v}
+	}
+	*p = nil
+	for _, x := range list {
+		s, ok := x.(string)
+		if !ok {
+			return fmt.Errorf(`must be a text like "Libera.Chat/#chat", or a list of them`)
+		}
+		if s != "" {
+			*p = append(*p, s)
+		}
+	}
+	return nil
+}
+
+// SplitPlace splits "Network/#channel".
+func SplitPlace(s string) (network, channel string, ok bool) {
 	i := strings.LastIndex(s, "/")
 	if i < 1 || i+2 > len(s)-1 || !strings.ContainsRune("#&", rune(s[i+1])) || strings.ContainsAny(s[i:], " ,:\r\n\x00\a") {
 		return "", "", false

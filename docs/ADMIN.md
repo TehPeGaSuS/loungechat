@@ -60,11 +60,15 @@ People can ask for an account on IRC, and you answer in the browser.
    staff_channel = "Libera.Chat/#my-staff"    # optional
    ```
 
+With `channels = ["Libera.Chat/#chat"]`, `!request` only works in those channels.
+In a private message the bot then says where to type it; `!check` works everywhere.
+
 **Settings → Requests** says on which networks the bot answers, or what's missing.
 Then `!request`, in one of those channels or in a private message to the bot,
 does this:
 
-- The bot looks up the person's services account with `WHOIS`. Without one they're
+- The bot takes the person's services account from the message itself (IRCv3
+  `account-tag`), or looks it up with `WHOIS` on networks without that. Without one they're
   told to log in first. It then asks NickServ about the account (`/NS INFO`).
 - Admins see a number on the Settings button, and the request in **Settings →
   Requests**: who, where, their account, when it was registered (if the bot could
@@ -78,11 +82,16 @@ does this:
   there.
 - Before it sends an answer, the bot checks that the nick is still logged in to the
   same services account. If they're gone, they get the answer when they type
-  `!request` again. That also gives a new link when the first one wasn't used.
+  `!check`. That also gives a new link when the first one wasn't used (the old one
+  stops working then).
+- With `memo = true`, someone who's gone also gets a memo from the bot, through the
+  network's MemoServ (`/MS`). A denial is in the memo; for an approval it says to
+  type `!check`, as memos are short and services keep them. If MemoServ says
+  anything else than that it's sent, the request shows its words; when it asks to
+  wait, the bot tries again a few times. The bot's nick has to be registered on the network.
 
 The account name decides, not the nick: one request per services account and
-network. Networks without services accounts (or that don't show them in `WHOIS`)
-can't be used. The optional staff channel gets a line for each request and each
+network. Networks without services accounts can't be used. The optional staff channel gets a line for each request and each
 answer. The bot's account isn't removed by `remove_inactive`. Approved requests are kept for a year, denied ones until the person can ask again, refusals for good until you lift them.
 
 ### Accounts with the same address

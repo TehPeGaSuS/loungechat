@@ -48,7 +48,7 @@ func TestUsernameCase(t *testing.T) {
 	}
 
 	// a database from before: Carol alone, and the pair Bob/bob
-	undoMigrations(t, s, 5)
+	undoMigrations(t, s, 6)
 	if _, err := s.exec(ctx, `INSERT INTO users (username, password_hash, created_at) VALUES ('Carol', 'c', 1), ('Bob', 'B', 1), ('bob', 'b', 1)`); err != nil {
 		t.Fatal(err)
 	}

@@ -935,6 +935,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "001":
 		n.nick = m.Param(0)
 		n.connected = true
+		if n.u.isRequestBot() {
+			n.memosAfter(memoOnConnect)
+		}
 		n.welcomed, n.stsHinted = true, false
 		if n.tlsNow != n.cfg.TLS || n.tlsShown != n.tlsNow {
 			n.tlsShown = n.tlsNow

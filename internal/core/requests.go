@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,10 +25,18 @@ import (
 
 const (
 	requestCommand  = "!request"
-	requestInvite   = 7                // days the link is valid
-	requestsShown   = 100              // decided ones in the list
-	requestCooldown = 15 * time.Second // per person
-	requestQueue    = 10               // waiting to be looked up, per network
+	checkCommand    = "!check"        // the answer again; never makes a request
+	memoEvery       = 5 * time.Second // MemoServ refuses memos sent too quickly
+	memoAgain       = 4 * time.Minute // then: try again after this
+	memoTries       = 5
+	memoOnConnect   = 30 * time.Second   // the bot has to log in to services first
+	memoWithin      = 7 * 24 * time.Hour // no memos about older answers
+	memoMax         = 280                // bytes; Atheme takes 300
+	tagFresh        = 5 * time.Second    // how long an account tag is believed
+	requestInvite   = 7                  // days the link is valid
+	requestsShown   = 100                // decided ones in the list
+	requestCooldown = 15 * time.Second   // per person
+	requestQueue    = 10                 // waiting to be looked up, per network
 )
 
 // RequestInfo is what Settings → Requests shows.
@@ -42,11 +51,12 @@ type RequestInfo struct {
 type BotInfo struct {
 	Name     string   `json:"name"`
 	Exists   bool     `json:"exists"`
-	Networks []string `json:"networks"` // connected ones
+	Networks []string `json:"networks"` // connected ones, or with channels set, "Net/#channel" it's in
+	Channels bool     `json:"channels"` // !request only in some channels
 }
 
 func (m *Manager) botInfo(ctx context.Context) (*BotInfo, error) {
-	b := &BotInfo{Name: m.cfg.Now().Requests.Account, Networks: []string{}}
+	b := &BotInfo{Name: m.cfg.Now().Requests.Account, Networks: []string{}, Channels: len(m.cfg.Now().Requests.Channels) > 0}
 	usr, err := m.store.UserByName(ctx, b.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		return b, nil
@@ -57,8 +67,14 @@ func (m *Manager) botInfo(ctx context.Context) (*BotInfo, error) {
 	if us := m.requestBot(); us != nil {
 		for _, n := range us.netList() {
 			n.mu.Lock()
-			if n.connected {
+			places, everywhere := m.requestPlaces(n.cfg.Name)
+			if n.connected && everywhere {
 				b.Networks = append(b.Networks, n.cfg.Name)
+			}
+			for _, c := range places {
+				if buf := n.buffers[fold(c)]; n.connected && buf != nil && buf.In {
+					b.Networks = append(b.Networks, n.cfg.Name+"/"+c)
+				}
 			}
 			n.mu.Unlock()
 		}
@@ -73,6 +89,11 @@ type reqBot struct {
 	waiting int
 	last    map[string]time.Time // user@host → last !request
 	tap     chan *irc.Message    // everything received, during a lookup
+
+	memoTurn  sync.Mutex // one memo at a time; taken before turn
+	memoAt    time.Time  // the last one, under memoTurn
+	memoTries map[int64]int
+	memoNext  *time.Timer // the next deliverMemos, under n.mu
 }
 
 func (m *Manager) requestsOn() bool {
@@ -103,7 +124,8 @@ func (n *NetConn) requestLine(m *irc.Message, self bool) (secret bool) {
 		return strings.Contains(m.Trailing(), "/invite#")
 	}
 	word, rest, _ := strings.Cut(strings.TrimSpace(stripFormatting(m.Trailing())), " ")
-	if m.Command != "PRIVMSG" || !strings.EqualFold(word, requestCommand) || m.Prefix == nil || m.Prefix.User == "" {
+	word = strings.ToLower(word)
+	if m.Command != "PRIVMSG" || word != requestCommand && word != checkCommand || m.Prefix == nil || m.Prefix.User == "" {
 		return false
 	}
 	nick, uh := m.Prefix.Name, m.Prefix.User+"@"+m.Prefix.Host
@@ -111,21 +133,44 @@ func (n *NetConn) requestLine(m *irc.Message, self bool) (secret bool) {
 		return false // from before, replayed
 	}
 	if old := time.Since(time.UnixMilli(msgTime(m))); old > time.Hour { // replayed without a batch; an hour, as clocks differ
-		log.Printf("requests: ignored %s from %s on %s: it's %s old", requestCommand, nick, n.cfg.Name, old.Round(time.Minute))
+		log.Printf("requests: ignored %s from %s on %s: it's %s old", word, nick, n.cfg.Name, old.Round(time.Minute))
 		return false
 	}
-	if n.ignoredBy(nick, uh, m.Param(0)) != "" || n.rb.waiting >= requestQueue || time.Since(n.rb.last[uh]) < requestCooldown {
+	key := uh + word // in private apart: the bot may send them to a channel
+	if !n.isChannel(m.Param(0)) {
+		key += " private"
+	}
+	places, everywhere := n.u.m.requestPlaces(n.cfg.Name)
+	if word == requestCommand && !everywhere {
+		here := func(c string) bool { return fold(c) == fold(m.Param(0)) }
+		if len(places) == 0 || n.isChannel(m.Param(0)) && !slices.ContainsFunc(places, here) {
+			return false
+		}
+	}
+	if n.ignoredBy(nick, uh, m.Param(0)) != "" || n.rb.waiting >= requestQueue || time.Since(n.rb.last[key]) < requestCooldown {
 		return false
 	}
 	if n.rb.last == nil || len(n.rb.last) > 1000 {
 		n.rb.last = map[string]time.Time{}
 	}
-	n.rb.last[uh] = time.Now()
+	n.rb.last[key] = time.Now()
+	sent := time.UnixMilli(msgTime(m)) // may be long ago, if a bouncer replays it
+	if sent.After(time.Now()) {
+		sent = time.Now()
+	}
 	n.rb.waiting++
+	ask := &asked{command: word, nick: nick, userhost: uh, message: oneLine(rest), at: sent}
+	if n.caps["account-tag"] {
+		ask.account = m.Tags["account"]
+	}
+	if n.isChannel(m.Param(0)) {
+		ask.channel = m.Param(0)
+	}
+	ask.places, ask.nowhere = strings.Join(places, " or "), !everywhere && len(places) == 0
 	go func() {
 		n.rb.turn.Lock()
 		defer n.rb.turn.Unlock()
-		if err := n.requestFrom(nick, uh, oneLine(rest)); err != nil {
+		if err := n.requestFrom(ask); err != nil {
 			log.Printf("requests: %s on %s: %v", nick, n.netName(), err)
 			n.notice(nick, "Something went wrong here. Try again later, or ask an admin.")
 		}
@@ -134,6 +179,27 @@ func (n *NetConn) requestLine(m *irc.Message, self bool) (secret bool) {
 		n.mu.Unlock()
 	}()
 	return false
+}
+
+// requestPlaces are the channels for !request on a network; all: everywhere.
+func (m *Manager) requestPlaces(network string) (channels []string, all bool) {
+	list := m.cfg.Now().Requests.Channels
+	for _, p := range list {
+		if name, channel, ok := config.SplitPlace(p); ok && strings.EqualFold(name, network) {
+			channels = append(channels, channel)
+		}
+	}
+	return channels, len(list) == 0
+}
+
+// asked is one !request or !check.
+type asked struct {
+	command, nick, userhost, message string
+	places                           string    // the only channels for !request, "" = everywhere
+	nowhere                          bool      // no !request on this network
+	channel                          string    // "" = in private
+	account                          string    // from the account tag, "" = none
+	at                               time.Time // when it was sent, by the server's clock
 }
 
 func (n *NetConn) netName() string {
@@ -183,12 +249,19 @@ func (n *NetConn) lookup(line string, most, quiet time.Duration, see func(*irc.M
 // accountOf asks the network who a nick is logged in as; "" = nobody. here is
 // false when the nick isn't online or nothing came back.
 func (n *NetConn) accountOf(nick string) (account string, here bool) {
+	account, here, _ = n.whoisAccount(nick)
+	return account, here
+}
+
+func (n *NetConn) whoisAccount(nick string) (account string, here bool, userhost string) {
 	registered := false
 	here = n.lookup("WHOIS "+ircWord(nick), 20*time.Second, 0, func(m *irc.Message) (mine, done bool) {
 		if fold(m.Param(1)) != fold(nick) {
 			return false, false
 		}
 		switch m.Command {
+		case "311": // <me> <nick> <user> <host> * :<real name>
+			userhost = m.Param(2) + "@" + m.Param(3)
 		case "330": // <me> <nick> <account> :is logged in as
 			account = m.Param(2)
 		case "307": // older services: only that the nick is identified
@@ -204,7 +277,14 @@ func (n *NetConn) accountOf(nick string) (account string, here bool) {
 	if account == "" && registered {
 		account = nick
 	}
-	return account, here
+	if account == "" && here { // some networks hide it in WHOIS, but tell those in the same channel
+		n.mu.Lock()
+		if p := n.people[fold(nick)]; p != nil && n.caps["account-notify"] && n.caps["extended-join"] && n.sharesChannel(nick) {
+			account = p.Account
+		}
+		n.mu.Unlock()
+	}
+	return account, here, userhost
 }
 
 // lineNames: the account is one of the words of a line.
@@ -217,36 +297,54 @@ func lineNames(line, account string) bool {
 	return false
 }
 
+// sharesChannel: the nick is in a channel with us. Caller holds n.mu.
+func (n *NetConn) sharesChannel(nick string) bool {
+	for _, b := range n.buffers {
+		if b.Kind == "channel" && b.Users[fold(nick)] != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // accountInfo is what NickServ says about an account, "" when the network
 // has none. Only through the services alias, never by message. It counts from
 // the line that names the account: before that it can be a late answer about
 // somebody else.
 func (n *NetConn) accountInfo(account string) string {
 	for _, alias := range []string{"NS", "NICKSERV"} {
-		var lines []string
-		none := false
-		n.lookup(alias+" INFO "+ircWord(account), 10*time.Second, 1500*time.Millisecond, func(m *irc.Message) (mine, done bool) {
-			if m.Command == "421" && fold(m.Param(1)) == fold(alias) {
-				none = true
-				return true, true
-			}
-			if (m.Command != "NOTICE" && m.Command != "PRIVMSG") || m.Prefix == nil || fold(m.Prefix.Name) != "nickserv" || n.isChannel(m.Param(0)) {
-				return false, false
-			}
-			l := strings.TrimSpace(stripFormatting(m.Trailing()))
-			if len(lines) == 0 && !lineNames(l, account) {
-				return false, false
-			}
-			if l != "" && len(lines) < 30 {
-				lines = append(lines, l)
-			}
-			return true, false
-		})
-		if !none {
+		if lines, none := n.service(alias, "nickserv", "INFO "+ircWord(account), func(l string, first bool) bool { return !first || lineNames(l, account) }); !none {
 			return strings.Join(lines, "\n")
 		}
 	}
 	return ""
+}
+
+// service sends a command through a services alias and returns what the
+// service says, without the lines that want refuses (first: none taken yet):
+// late answers about somebody else. none: the network doesn't have that alias.
+func (n *NetConn) service(alias, from, command string, want func(l string, first bool) bool) (lines []string, none bool) {
+	n.lookup(alias+" "+command, 10*time.Second, 1500*time.Millisecond, func(m *irc.Message) (mine, done bool) {
+		if m.Command == "421" && fold(m.Param(1)) == fold(alias) {
+			none = true
+			return true, true
+		}
+		if m.Command == "440" { // services are down
+			return true, true
+		}
+		if (m.Command != "NOTICE" && m.Command != "PRIVMSG") || m.Prefix == nil || fold(m.Prefix.Name) != from || n.isChannel(m.Param(0)) {
+			return false, false
+		}
+		l := strings.TrimSpace(stripFormatting(m.Trailing()))
+		if !want(l, len(lines) == 0) {
+			return false, false
+		}
+		if l != "" && len(lines) < 30 {
+			lines = append(lines, l)
+		}
+		return true, false
+	})
+	return lines, none
 }
 
 var (
@@ -306,15 +404,30 @@ func age(ms int64) string {
 }
 
 // requestFrom answers one !request.
-func (n *NetConn) requestFrom(nick, uh, message string) error {
-	ctx, st := context.Background(), n.u.m.store
-	account, here := n.accountOf(nick)
+func (n *NetConn) requestFrom(q *asked) error {
+	ctx, st, nick, check := context.Background(), n.u.m.store, q.nick, q.command == checkCommand
+	where := ""
+	if q.places != "" {
+		where = " in " + q.places
+	}
+	if !check && q.channel == "" && where != "" {
+		n.notice(nick, "Type "+requestCommand+where+" to ask for an account.")
+		return nil
+	}
+	account, here := q.account, true
+	if account == "" || time.Since(q.at) > tagFresh { // no tag, or somebody else may have the nick by now
+		uh := ""
+		account, here, uh = n.whoisAccount(nick)
+		if account == "" && here && strings.EqualFold(uh, q.userhost) {
+			account = q.account // WHOIS doesn't show accounts, but it's still the same person
+		}
+	}
 	switch {
 	case !here:
 		n.notice(nick, "I couldn't check your services account. Try again in a minute.")
 		return nil
 	case account == "":
-		n.notice(nick, "Log in to your services account on this network first, then type "+requestCommand+" again.")
+		n.notice(nick, "Log in to your services account on this network first, then type "+q.command+" again.")
 		return nil
 	}
 	n.mu.Lock()
@@ -341,16 +454,24 @@ func (n *NetConn) requestFrom(nick, uh, message string) error {
 				return n.answer(r, nick)
 			}
 			// the account was deleted since: the admins decide again
-		case r.Block || r.ToldAt == 0 || time.Now().Before(n.u.m.askAgain(r)):
+		case check || r.Block || r.ToldAt == 0 || time.Now().Before(n.u.m.askAgain(r)):
 			return n.answer(r, nick)
 		}
 	}
+	if check {
+		text := "You have no request here."
+		if !q.nowhere {
+			text += " Type " + requestCommand + where + " to ask for an account."
+		}
+		n.notice(nick, text)
+		return nil
+	}
 	info := n.accountInfo(account)
-	r = &store.Request{Network: network, NetworkID: netID, Nick: nick, Userhost: uh, Account: account, Info: info, Registered: registeredAt(info, time.Now()), Message: message}
+	r = &store.Request{Network: network, NetworkID: netID, Nick: nick, Userhost: q.userhost, Channel: q.channel, Account: account, Info: info, Registered: registeredAt(info, time.Now()), Message: q.message}
 	if err := st.CreateRequest(ctx, r); err != nil {
 		return err
 	}
-	n.notice(nick, "Your request was sent to the admins. You'll get the answer here; if you're away then, type "+requestCommand+" again later.")
+	n.notice(nick, "Your request was sent to the admins. You'll get the answer here; if you're away then, type "+checkCommand+" later.")
 	who := r.Nick
 	if fold(r.Account) != fold(r.Nick) {
 		who += " (account " + r.Account + ")"
@@ -385,6 +506,9 @@ func (n *NetConn) answer(r *store.Request, nick string) error {
 	ctx, m := context.Background(), n.u.m
 	if r.Status == store.RequestDenied {
 		text := "Your request for an account was denied."
+		if r.Block {
+			text = "You have been banned from requesting accounts."
+		}
 		if r.Reason != "" {
 			text += " Reason: " + strings.TrimRight(r.Reason, ".") + "."
 		}
@@ -408,6 +532,85 @@ func (n *NetConn) answer(r *store.Request, nick string) error {
 	}
 	n.notice(nick, fmt.Sprintf("Your request was approved! Create your account here: %s/invite#%s (works once, for %d days)", strings.TrimRight(m.cfg.Now().Requests.URL, "/"), token, requestInvite))
 	return nil
+}
+
+// What became of a memo, when MemoServ didn't say. Its own words are shown as
+// they are when they aren't known: they may be a "sent" in another language.
+var (
+	errNoMemoServ = i18n.T("this network has none")
+	errMemoSilent = i18n.T("no answer")
+	memoBusy      = regexp.MustCompile(`(?i)too many times|please wait|try again later|aguard[ae]\b`)
+	memoOK        = regexp.MustCompile(`(?i)\b(sent to|enviad[oa])\b`)
+)
+
+// memoPending: nothing sent yet, or worth trying again.
+func memoPending(memo string) bool {
+	return memo == "" || memo == errMemoSilent || memoBusy.MatchString(memo)
+}
+
+// sendMemo leaves the answer with MemoServ for someone who isn't here. No
+// invite link: memos are short, and stored by services. again: MemoServ wants
+// us to wait, or is away. The caller holds rb.memoTurn and rb.turn.
+func (n *NetConn) sendMemo(r *store.Request) (again bool, err error) {
+	ctx, m := context.Background(), n.u.m
+	n.mu.Lock()
+	where := checkCommand + " in " + r.Channel
+	if r.Channel == "" {
+		where = "/msg " + n.cfg.Nick + " " + checkCommand
+	}
+	n.mu.Unlock()
+	cut := false
+	text := m.brandName() + " account request approved. Type " + where + " to get your link."
+	if r.Status == store.RequestDenied {
+		text = m.brandName() + " account request denied"
+		if r.Block {
+			text = "You have been banned from requesting " + m.brandName() + " accounts"
+		}
+		end := ""
+		if !r.Block {
+			end = " You can ask again " + inTime(m.askAgain(r)) + "."
+		}
+		reason, more := strings.TrimRight(r.Reason, "."), "… Type "+where+" to read it all."
+		if reason != "" && len(text)+len(reason)+len(end)+3 > memoMax {
+			cut = true
+			reason = strings.TrimSpace(strings.ToValidUTF8(reason[:max(0, min(len(reason), memoMax-len(text)-len(end)-len(more)-2))], ""))
+			end = more + end
+		} else {
+			end = "." + end
+		}
+		if reason != "" {
+			text += ": " + reason
+		}
+		text += end
+	}
+	n.rb.memoAt = time.Now()
+	result := errNoMemoServ
+	for _, alias := range []string{"MS", "MEMOSERV"} {
+		lines, none := n.service(alias, "memoserv", "SEND "+ircWord(r.Account)+" "+text, func(l string, _ bool) bool {
+			return !memoOK.MatchString(l) || lineNames(l, r.Account)
+		})
+		if none {
+			continue
+		}
+		result = strings.Join(lines, " ")
+		if result == "" {
+			result = errMemoSilent
+		} else if memoOK.MatchString(result) {
+			result = store.MemoSent
+		}
+		break
+	}
+	if err := m.store.RequestMemo(ctx, r.ID, result); err != nil {
+		return false, err
+	}
+	if result != store.MemoSent {
+		log.Printf("requests: memo to %s on %s: %s", r.Account, r.Network, result)
+		return memoPending(result), nil
+	}
+	if r.Status == store.RequestDenied && !cut { // that was the answer; a link or the whole reason they still have to get
+		return false, m.store.RequestTold(ctx, r.ID, 0)
+	}
+	return false, nil
 }
 
 // requestBot is the bot's loaded account, nil when it's off.
@@ -447,12 +650,11 @@ func (m *Manager) botNet(id int64, name string) *NetConn {
 }
 
 func (m *Manager) tellStaff(text string) {
-	network, channel, ok := config.StaffChannel(m.cfg.Now().Requests.StaffChannel)
-	if !ok {
-		return
-	}
-	if n := m.botNet(0, network); n != nil {
-		n.send("PRIVMSG " + channel + " :" + text)
+	for _, p := range m.cfg.Now().Requests.StaffChannel {
+		network, channel, _ := config.SplitPlace(p)
+		if n := m.botNet(0, network); n != nil {
+			n.send("PRIVMSG " + channel + " :" + text)
+		}
 	}
 }
 
@@ -522,23 +724,106 @@ func (m *Manager) DecideRequest(id int64, approve bool, by, reason string, block
 		if n == nil {
 			return
 		}
-		n.rb.turn.Lock()
-		defer n.rb.turn.Unlock()
-		for _, nick := range n.nicksOf(r) {
-			if acct, here := n.accountOf(nick); here && acct != "" && fold(acct) == fold(r.Account) {
-				// they may have typed !request meanwhile and have the answer
-				if now, err := m.store.Request(ctx, id); err != nil || now.ToldAt > 0 {
-					return
-				}
-				if err := n.answer(r, nick); err != nil {
-					log.Printf("requests: answer to %s: %v", nick, err)
-				}
-				m.requestsChanged()
-				return
-			}
+		n.deliver(id)
+		if m.cfg.Now().Requests.Memo {
+			n.deliverMemo(id)
 		}
 	}()
 	return nil
+}
+
+// deliver gives the answer to someone who's here.
+func (n *NetConn) deliver(id int64) {
+	ctx, m := context.Background(), n.u.m
+	n.rb.turn.Lock()
+	defer n.rb.turn.Unlock()
+	r, err := m.store.Request(ctx, id)
+	if err != nil {
+		return // deleted meanwhile
+	}
+	for _, nick := range n.nicksOf(r) {
+		if acct, here := n.accountOf(nick); here && acct != "" && fold(acct) == fold(r.Account) {
+			// they may have typed !check meanwhile and have the answer
+			if r, err = m.store.Request(ctx, id); err != nil || r.ToldAt > 0 {
+				return
+			}
+			if err := n.answer(r, nick); err != nil {
+				log.Printf("requests: answer to %s: %v", nick, err)
+			}
+			m.requestsChanged()
+			return
+		}
+	}
+}
+
+// deliverMemo sends the memo about a request, if one is still needed. It
+// waits its turn without keeping anybody's !request waiting.
+func (n *NetConn) deliverMemo(id int64) {
+	m := n.u.m
+	n.rb.memoTurn.Lock()
+	defer n.rb.memoTurn.Unlock()
+	if n.rb.memoTries[id] >= memoTries {
+		return
+	}
+	needed := func() *store.Request {
+		r, err := m.store.Request(context.Background(), id)
+		if err != nil || r.Status == store.RequestOpen || r.ToldAt > 0 || !memoPending(r.Memo) || !m.cfg.Now().Requests.Memo {
+			return nil
+		}
+		return r
+	}
+	if needed() == nil {
+		return
+	}
+	time.Sleep(time.Until(n.rb.memoAt.Add(memoEvery)))
+	n.rb.turn.Lock()
+	defer n.rb.turn.Unlock()
+	n.mu.Lock()
+	connected := n.connected
+	n.mu.Unlock()
+	r := needed()
+	if r == nil || !connected { // when it's back: see memosAfter
+		return
+	}
+	if n.rb.memoTries == nil {
+		n.rb.memoTries = map[int64]int{}
+	}
+	n.rb.memoTries[id]++
+	again, err := n.sendMemo(r)
+	if err != nil {
+		log.Printf("requests: memo to %s: %v", r.Account, err)
+	}
+	if again {
+		n.mu.Lock()
+		n.memosAfter(memoAgain)
+		n.mu.Unlock()
+	}
+	m.requestsChanged()
+}
+
+// memosAfter looks for memos that still have to be sent, after a while: when
+// MemoServ asked to wait, and when the bot connects. Caller holds n.mu.
+func (n *NetConn) memosAfter(d time.Duration) {
+	if n.rb.memoNext != nil {
+		n.rb.memoNext.Stop()
+	}
+	n.rb.memoNext = time.AfterFunc(d, func() {
+		m := n.u.m
+		if !m.cfg.Now().Requests.Memo || !n.u.isRequestBot() {
+			return
+		}
+		list, err := m.store.UntoldRequests(context.Background(), time.Now().Add(-memoWithin))
+		if err != nil {
+			log.Printf("requests: %v", err)
+			return
+		}
+		for _, r := range list {
+			if memoPending(r.Memo) && m.botNet(r.NetworkID, r.Network) == n {
+				n.deliver(r.ID) // they may be here now
+				n.deliverMemo(r.ID)
+			}
+		}
+	})
 }
 
 // nicksOf are the nicks to try: the one they asked with, and one seen logged

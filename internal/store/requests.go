@@ -14,6 +14,8 @@ const (
 	RequestOpen     = "open"
 	RequestApproved = "approved"
 	RequestDenied   = "denied"
+
+	MemoSent = "sent"
 )
 
 type Request struct {
@@ -33,18 +35,20 @@ type Request struct {
 	Reason     string `json:"reason"`
 	Block      bool   `json:"block"`  // denied for good
 	ToldAt     int64  `json:"toldAt"` // when they got the answer; 0 = not yet
+	Channel    string `json:"-"`      // where they asked, "" = in private
+	Memo       string `json:"memo"`   // MemoSent, or why it wasn't; "" = none tried
 	InviteID   int64  `json:"-"`
 	Username   string `json:"username"` // the account made with the invite, "" = none
 }
 
 const requestCols = `r.id, r.network, r.network_id, r.nick, r.userhost, r.account, r.registered_at, r.info, r.message, r.created_at, r.status,
-	r.decided_at, r.decided_by, r.reason, r.block, r.told_at, r.invite_id, COALESCE(u.username, '')
+	r.decided_at, r.decided_by, r.reason, r.block, r.told_at, r.invite_id, r.channel, r.memo, COALESCE(u.username, '')
 	FROM requests r LEFT JOIN invites i ON i.id = r.invite_id LEFT JOIN users u ON u.id = i.user_id`
 
 func scanRequest(scan func(...any) error) (*Request, error) {
 	r := &Request{}
 	err := scan(&r.ID, &r.Network, &r.NetworkID, &r.Nick, &r.Userhost, &r.Account, &r.Registered, &r.Info, &r.Message, &r.CreatedAt, &r.Status,
-		&r.DecidedAt, &r.DecidedBy, &r.Reason, &r.Block, &r.ToldAt, &r.InviteID, &r.Username)
+		&r.DecidedAt, &r.DecidedBy, &r.Reason, &r.Block, &r.ToldAt, &r.InviteID, &r.Channel, &r.Memo, &r.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -53,9 +57,9 @@ func scanRequest(scan func(...any) error) (*Request, error) {
 
 func (s *Store) CreateRequest(ctx context.Context, r *Request) error {
 	r.CreatedAt, r.Status = nowMs(), RequestOpen
-	return s.queryRow(ctx, `INSERT INTO requests (network, network_id, network_key, nick, userhost, account, account_key, registered_at, info, message, created_at, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, r.Network, r.NetworkID, strings.ToLower(r.Network), r.Nick, r.Userhost, r.Account, strings.ToLower(r.Account),
-		r.Registered, r.Info, r.Message, r.CreatedAt, r.Status).Scan(&r.ID)
+	return s.queryRow(ctx, `INSERT INTO requests (network, network_id, network_key, nick, userhost, account, account_key, registered_at, info, message, created_at, status, channel)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, r.Network, r.NetworkID, strings.ToLower(r.Network), r.Nick, r.Userhost, r.Account, strings.ToLower(r.Account),
+		r.Registered, r.Info, r.Message, r.CreatedAt, r.Status, r.Channel).Scan(&r.ID)
 }
 
 func (s *Store) Request(ctx context.Context, id int64) (*Request, error) {
@@ -97,6 +101,24 @@ func (s *Store) Requests(ctx context.Context, decided int) ([]Request, error) {
 		ORDER BY r.decided_at DESC, r.id DESC`, RequestDenied, true, RequestApproved, RequestApproved, decided, RequestOpen))
 }
 
+// UntoldRequests were answered since then, but the person doesn't know yet.
+func (s *Store) UntoldRequests(ctx context.Context, since time.Time) ([]Request, error) {
+	rows, err := s.query(ctx, `SELECT `+requestCols+` WHERE r.status <> ? AND r.told_at = 0 AND r.decided_at > ? ORDER BY r.decided_at`, RequestOpen, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Request
+	for rows.Next() {
+		r, err := scanRequest(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *r)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) CountOpenRequests(ctx context.Context) (n int, err error) {
 	err = s.queryRow(ctx, `SELECT COUNT(*) FROM requests WHERE status = ?`, RequestOpen).Scan(&n)
 	return
@@ -122,6 +144,12 @@ func (s *Store) AllowRequest(ctx context.Context, id int64) error {
 // RequestTold notes that the answer was sent, with the invite if there is one.
 func (s *Store) RequestTold(ctx context.Context, id, inviteID int64) error {
 	_, err := s.exec(ctx, `UPDATE requests SET told_at = ?, invite_id = ? WHERE id = ?`, nowMs(), inviteID, id)
+	return err
+}
+
+// RequestMemo notes what became of a memo.
+func (s *Store) RequestMemo(ctx context.Context, id int64, memo string) error {
+	_, err := s.exec(ctx, `UPDATE requests SET memo = ? WHERE id = ?`, memo, id)
 	return err
 }
 

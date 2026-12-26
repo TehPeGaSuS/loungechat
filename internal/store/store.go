@@ -364,6 +364,8 @@ var migrations = []string{
 		invite_id BIGINT NOT NULL DEFAULT 0
 	);
 	 CREATE INDEX requests_who ON requests (account_key)`,
+	`ALTER TABLE requests ADD COLUMN channel TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE requests ADD COLUMN memo TEXT NOT NULL DEFAULT ''`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
