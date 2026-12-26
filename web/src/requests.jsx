@@ -4,6 +4,7 @@ import { useEffect } from "preact/hooks";
 import { send } from "./state.js";
 import { confirmDialog } from "./contextmenu.jsx";
 import { t, tn, fmtDateTime } from "./i18n.js";
+import { formatHost } from "./format.jsx";
 
 export const requests = signal({ on: false, open: 0, news: 0 }); // items: only after asking for them
 
@@ -27,7 +28,7 @@ function Card({ r, all }) {
 		: t("Denied by {admin} at {date}", { admin: o.decidedBy, date: fmtDateTime(o.decidedAt) }) + (o.reason ? ". " + t("Reason: {reason}", { reason: o.reason }) : "");
 	return (
 		<div class={`admin-user request ${open ? "" : "done"}`}>
-			<p>{t("Requested on {network} by {nick} at {date}", { network: r.network, nick: r.nick, date: fmtDateTime(r.createdAt) })} <small class="muted">{r.userhost}</small></p>
+			<p>{t("Requested on {network} by {nick} at {date}", { network: r.network, nick: r.nick, date: fmtDateTime(r.createdAt) })} <small class="muted">{formatHost(r.userhost)}</small></p>
 			<p>{t("Services account: {account}", { account: r.account })} · {r.registered ? t("registered {age} ago", { age }) : t("registration date unknown")}</p>
 			{r.message && <blockquote>{r.message}</blockquote>}
 			{before.map((o) => <p key={o.id} class="shared-warn">{t("Asked before")}: {outcome(o)}</p>)}

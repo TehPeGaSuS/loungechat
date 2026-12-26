@@ -36,6 +36,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Hosts with colours (some networks give out coloured vhosts) showed the codes as boxes in joins, quits, host changes, modes, WHOIS, the nick menu and the ban and ignore lists. They show the colours now.
 - User list: without normal members in a channel, the colour of the last group (e.g. Ops) filled the rest of the list.
 - Message box: with a nick in the text and a font size other than 15, the cursor was not where the text was.
 - With `[networks] lock = true`, nobody could add a network: the form closed and nothing happened.

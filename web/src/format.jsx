@@ -82,6 +82,7 @@ export function linksIn(text) {
 }
 
 function linkify(text, key, opts, plain) {
+	if (opts?.links === false) return [text];
 	const out = [];
 	let last = 0;
 	for (const m of text.matchAll(URL_RE)) {
@@ -198,6 +199,10 @@ export function formatIRC(text, opts) {
 	flush();
 	return parts;
 }
+
+// formatHost: a user@host or mask. Some networks give out vhosts with colours;
+// nothing in it becomes a link, a channel or a nick.
+export const formatHost = (text) => formatIRC(text, { quote: false, code: false, links: false });
 
 export function stripIRC(text) {
 	return (text || "").replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-f]{6}(,[0-9a-f]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/gi, "");

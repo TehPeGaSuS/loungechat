@@ -9,6 +9,7 @@ import { openMenu, channelMenu, closeBuffer, expectJoin, ui } from "./contextmen
 import { rawOpen, RawItem } from "./rawlog.jsx";
 import { settings } from "./settings.jsx";
 import { avatarSrc } from "./avatars.jsx";
+import { stripIRC } from "./format.jsx";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -58,7 +59,7 @@ function Item({ net, buf, active, onPick, filtering }) {
 			{lobby && <TLSState net={net} />}
 			{buf.pinned > 0 && !lobby && <span title={t("Pinned")}><Icon name="pin" class="state flag" /></span>}
 			{buf.muted && <span title={t("Muted")}><Icon name="mute" class="state flag" /></span>}
-			{buf.ignored && <span title={t("You are ignoring {mask}", { mask: buf.ignored })}><Icon name="eyeOff" class="state flag" /></span>}
+			{buf.ignored && <span title={t("You are ignoring {mask}", { mask: stripIRC(buf.ignored) })}><Icon name="eyeOff" class="state flag" /></span>}
 			{out && <span title={buf.joined ? t("Not in this channel") : t("Not currently joined")}><Icon name="disconnect" class="state" /></span>}
 			{buf.unread > 0 && showCount(buf) && (settings.value.unreadCounts === "dots"
 				// TheLounge's custom-CSS trick as a setting: a dot, coloured for mentions

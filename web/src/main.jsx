@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
-import { formatIRC, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
+import { formatIRC, formatHost, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initPWA } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
@@ -165,13 +165,13 @@ function Line({ m, cont, people }) {
 		case "action": body = <><span class="from">*</span><span class="text"><StatusTo m={m} />{nick} {fmt(m.text)}</span></>; break;
 		case "join": { // "host\x1faccount\x1frealname" (joinText in internal/core/ircconn.go), shown as WeeChat does
 			const [host, account, ...rn] = (m.text || "").split("\x1f"), realname = stripIRC(rn.join("\x1f")).trim();
-			const who = <>{account && <span class="host">[{account}] </span>}{realname && <>({realname}) </>}<span class="host">({host})</span></>;
+			const who = <>{account && <span class="host">[{account}] </span>}{realname && <>({realname}) </>}<span class="host">({formatHost(host)})</span></>;
 			body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: who })}</span></>;
 			break;
 		}
 		case "part": case "quit": {
 			const i = (m.text || "").indexOf("\x1f"), host = i < 0 ? "" : m.text.slice(0, i), reason = i < 0 ? m.text : m.text.slice(i + 1);
-			body = <><span class="from leave-mark">&lt;--</span><span class="text">{(() => { const v = { nick, host: host ? <span class="host">({host})</span> : "" }; return m.type === "part" ? tx("{nick} {host} left", v) : tx("{nick} {host} quit", v); })()}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
+			body = <><span class="from leave-mark">&lt;--</span><span class="text">{(() => { const v = { nick, host: host ? <span class="host">({formatHost(host)})</span> : "" }; return m.type === "part" ? tx("{nick} {host} left", v) : tx("{nick} {host} quit", v); })()}{reason && <> ({formatIRC(reason)})</>}</span></>; break;
 		}
 		case "kick": {
 			const [victim, ...reason] = m.text.split(" ");
@@ -182,10 +182,10 @@ function Line({ m, cont, people }) {
 		case "topic": body = <><span class="from">•</span><span class="text">{m.text ? tx("{nick} changed the topic to: {topic}", { nick, topic: formatIRC(m.text) }) : tx("{nick} cleared the topic", { nick })}</span></>; break;
 		case "whois": body = <><span class="from status-mark">--</span><span class="text">[<span class="nick" data-nick={m.nick} style={colour(m.nick)}>{m.nick}</span>] {formatIRC(m.text)}</span></>; break;
 		case "motd": body = <><span class="from">•</span><span class="text f-m">{formatIRC(m.text)}</span></>; break;
-		case "mode": body = <><span class="from">•</span><span class="text">{tx("{nick} sets mode {modes}", { nick, modes: m.text })}</span></>; break;
+		case "mode": body = <><span class="from">•</span><span class="text">{tx("{nick} sets mode {modes}", { nick, modes: formatHost(m.text) })}</span></>; break;
 		case "chghost": {
 			const [old, uh] = (m.text || "").split(" ");
-			body = <><span class="from status-mark">--</span><span class="text">{tx("{nick} {host} changed host to {newhost}", { nick, host: <span class="host">({old})</span>, newhost: <span class="host">{uh}</span> })}</span></>;
+			body = <><span class="from status-mark">--</span><span class="text">{tx("{nick} {host} changed host to {newhost}", { nick, host: <span class="host">({formatHost(old)})</span>, newhost: <span class="host">{formatHost(uh)}</span> })}</span></>;
 			break;
 		}
 		case "account": body = <><span class="from status-mark">--</span><span class="text">{m.text ? tx("{nick} is now logged in as {account}", { nick, account: m.text }) : tx("{nick} logged out of their account", { nick })}</span></>; break;
@@ -206,7 +206,7 @@ function Line({ m, cont, people }) {
 	}
 	return (
 		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
-			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
+			title={m.ignored ? t("Ignored ({mask})", { mask: stripIRC(m.ignored) }) : undefined}>
 			<time title={fmtDateTime(m.time)}>{time(m.time)}</time>
 			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
 			{body}
@@ -278,7 +278,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 	const act = m.type === "action";
 	return (
 		<div data-id={m.id} class={`line ext t-${m.type} ${cont && !act ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
-			title={m.ignored ? t("Ignored ({mask})", { mask: m.ignored }) : undefined}>
+			title={m.ignored ? t("Ignored ({mask})", { mask: stripIRC(m.ignored) }) : undefined}>
 			{stamp}
 			<span class="from" />
 			<ThreadMark m={m} bufferId={m.bufferId} />
@@ -757,7 +757,7 @@ function lineMenu(e, buf, msgs) {
 	if (!m) return;
 	// IRCCloud: who said it on top, then the links, then the message actions
 	const host = buf.users?.find((u) => u.nick.toLowerCase() === (m.nick || "").toLowerCase())?.host;
-	const items = [{ label: host ? `${m.nick} (${host})` : m.nick, icon: "user", title: true, action: () => {} }];
+	const items = [{ label: host ? `${m.nick} (${stripIRC(host)})` : m.nick, icon: "user", title: true, action: () => {} }];
 	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
 	for (const url of linksIn(m.text).slice(0, 3)) {
 		items.push({ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => copyText(url) });
@@ -817,7 +817,7 @@ function UserList({ buf, net }) {
 	});
 	const shown = q ? users.filter((u) => u.nick.toLowerCase().includes(q.toLowerCase())) : users;
 	const item = (u) => (
-		<button key={u.nick} class={u.away ? "user away" : "user"} data-nick={u.nick} title={(u.host ? `${u.nick} (${u.host})` : u.nick) + (u.away ? t(" (away)") : "")}
+		<button key={u.nick} class={u.away ? "user away" : "user"} data-nick={u.nick} title={(u.host ? `${u.nick} (${stripIRC(u.host)})` : u.nick) + (u.away ? t(" (away)") : "")}
 			onClick={(e) => openMenu(e, userMenu(buf, net, u.nick))}
 			onContextMenu={(e) => openMenu(e, userMenu(buf, net, u.nick))}>
 			<Avatar net={net} nick={u.nick} size={20} /><span class="prefix rank" data-rank={RANK_OF[u.prefix?.[0]] || "other"}>{u.prefix?.[0]}</span><span class="u-nick">{u.nick}</span><Oper nick={u.nick} net={net} /><Bot nick={u.nick} net={net} />
@@ -895,7 +895,7 @@ function IgnoredTag({ id }) {
 	tick.value;
 	const { buf } = findBuffer(id);
 	if (!buf?.ignored) return null;
-	return <span class="ignored-tag" title={t("You are ignoring {mask}", { mask: buf.ignored })}><Icon name="eyeOff" size={14} /> {t("Ignored")}</span>;
+	return <span class="ignored-tag" title={t("You are ignoring {mask}", { mask: stripIRC(buf.ignored) })}><Icon name="eyeOff" size={14} /> {t("Ignored")}</span>;
 }
 
 // NickOverlay colours the nicks typed in the message box, like IRCCloud: a

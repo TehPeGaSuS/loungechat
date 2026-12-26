@@ -1,7 +1,7 @@
 // Ban list popup (IRCCloud style), for /banlist and "List banned users".
 import { banPopup, findBuffer, send, tick } from "./state.js";
 import { Icon } from "./icons.jsx";
-import { formatIRC } from "./format.jsx";
+import { formatIRC, formatHost } from "./format.jsx";
 import { t, fmtDateTime } from "./i18n.js";
 
 export function BanListDialog() {
@@ -28,7 +28,7 @@ export function BanListDialog() {
 					<ul class="pm-list">
 						{w.bans.map((b) => (
 							<li key={b.mask}>
-								<div class="pm-who"><strong class="mono">{b.mask}</strong>
+								<div class="pm-who"><strong class="mono">{formatHost(b.mask)}</strong>
 									{(b.by || b.at > 0) && <small title={b.by}>{[b.by && t("set by {nick}", { nick: b.by.split("!")[0] }), b.at > 0 && fmtDateTime(b.at * 1000)].filter(Boolean).join(" · ")}</small>}</div>
 								{canUnban && <div class="pm-actions"><button class="btn btn-small btn-plain danger" onClick={() => unban(b.mask)}>{t("Unban")}</button></div>}
 							</li>

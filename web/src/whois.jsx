@@ -3,7 +3,7 @@
 // query or server; the server puts the lines in the right buffer.
 import { state, whoisPopup, send, setActive } from "./state.js";
 import { settings } from "./settings.jsx";
-import { formatIRC } from "./format.jsx";
+import { formatIRC, formatHost } from "./format.jsx";
 import { expectQuery, expectJoin } from "./contextmenu.jsx";
 import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
@@ -54,7 +54,7 @@ export function WhoisDialog() {
 				<h2>{t("{cmd} response for {nick}", { cmd: w.was ? "WHOWAS" : "WHOIS", nick: who })}</h2>
 				{w.noSuch && !w.user && <p>{t("No such nick.")}</p>}
 				{(w.realname || w.account) && <section><h3>{t("Name")}</h3><p>{formatIRC(w.realname || who)}{w.account && <span class="muted"> {t("(authed as {account})", { account: w.account })}</span>}</p></section>}
-				{w.user && <section><h3>{t("User mask")}</h3><p>{w.user}@{w.host}</p></section>}
+				{w.user && <section><h3>{t("User mask")}</h3><p>{formatHost(`${w.user}@${w.host}`)}</p></section>}
 				{w.server && <section><h3>{t("IRC server")}</h3><p>{w.server}{w.serverInfo && <span class="muted"> ({w.serverInfo})</span>}</p></section>}
 				{w.away && <section><h3>{t("Away")}</h3><p>{w.away === "*" ? t("No reason given") : formatIRC(w.away)}</p></section>}
 				{(w.bot || w.secure || w.oper || w.lines?.length) && (

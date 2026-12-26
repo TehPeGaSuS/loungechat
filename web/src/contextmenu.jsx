@@ -11,7 +11,7 @@ import { ignoreWindow } from "./ignores.jsx";
 import { openRaw } from "./rawlog.jsx";
 import { avatarURL } from "./avatars.jsx";
 import { exportWindow } from "./export.jsx";
-import { formatIRC } from "./format.jsx";
+import { formatIRC, formatHost } from "./format.jsx";
 import { t, tx } from "./i18n.js";
 import { settings, setSetting } from "./settings.jsx";
 import { slapOn, trySlap } from "./slap.js";
@@ -49,7 +49,7 @@ function UserCard({ net, nick, where, buf }) {
 				{where?.left && <span class="user-card-gone" title={t("Not in this channel")}> → {t("left")}</span>}
 				{where?.now && <span class="user-card-gone"> → {tx("now {nick}", { nick: <a href="#" onClick={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(e, userMenu(buf, net, where.now)); }}>{where.now}</a> })}</span>}
 			</div>
-			{i?.host && <div class="user-card-line mono">({i.host})</div>}
+			{i?.host && <div class="user-card-line mono">({formatHost(i.host)})</div>}
 			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
 			{i?.account && <div class="user-card-line">{tx("Logged in as {account}", { account: <strong>{i.account}</strong> })}</div>}
 		</li>
