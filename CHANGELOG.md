@@ -43,6 +43,7 @@ LoungeChat 0.2.4 (unreleased)
 
 ### Fixes:
 - iPhone: going to a channel in the list took two taps.
+- With the Monospace font, the user list and the message box had slightly smaller text than the messages.
 - iPhone: typing a message zoomed in, which cut off the send button and the times, and pushed the header off the screen. Held sideways, some text could get bigger than the font size setting.
 - iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button.
 - Emoji that some bots send in a broken form (as two halves) show as the emoji, instead of garbling the whole message.
