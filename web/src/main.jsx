@@ -10,6 +10,7 @@ import { initPWA, appBadge } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
+import { boast } from "./boast.js";
 import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
@@ -1014,6 +1015,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		let text = ref.current.value;
 		if (!text.trim()) return;
 		const typedText = text; // for the input history
+		if (/^\/boast\s*$/i.test(text)) { clear(); insertAtCursor(ref.current, boast()); return; } // to edit or send
 		const fm = /^\/format(?:\s+(.*))?$/is.exec(text);
 		if (fm) { // sent as text; only /me works inside it
 			if (!fm[1]?.trim()) return;

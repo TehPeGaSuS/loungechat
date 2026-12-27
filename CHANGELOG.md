@@ -26,6 +26,7 @@ LoungeChat 0.2.4 (unreleased)
 - IRC apps that support `soju.im/bouncer-networks-notify` see networks you add, change or remove right away, and whether each is connected.
 - iPhone: the number of unread mentions and private messages is on the app's icon, with push notifications on. It's also there on computers where LoungeChat is installed as an app.
 - A red dot on the menu button when the channel list is closed and there's an unread mention or private message in another conversation.
+- `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 
 ### Changes:

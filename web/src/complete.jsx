@@ -38,6 +38,7 @@ export const COMMANDS = [
 	["unflip", "[text]", N_("Send ┬─┬ノ( º _ ºノ)")],
 	["lenny", "[text]", N_("Send ( ͡° ͜ʖ ͡°)")],
 	["shrug", "[text]", N_("Send ¯\\_(ツ)_/¯")],
+	["boast", "", N_("Count your networks, channels and conversations, to boast")],
 	["op", "<nick…>", N_("Give operator")],
 	["deop", "<nick…>", N_("Take operator")],
 	["voice", "<nick…>", N_("Give voice")],
