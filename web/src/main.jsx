@@ -5,6 +5,7 @@ import { tick, auth, connState, activeId, lastError, state, findBuffer, getHisto
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
 import { formatIRC, formatHost, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
+import { initIOS } from "./ios.js";
 import { initPWA, appBadge } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
@@ -1566,6 +1567,7 @@ function App() {
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
 setOnOpen(initPWA());
 initAppLinks();
+initIOS();
 boot();
 // Keep the message box focused on desktop: when nothing has focus (page
 // opened, a popup or menu closed, a click on empty space), put it back in
