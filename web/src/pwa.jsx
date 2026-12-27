@@ -22,6 +22,17 @@ export function appBadge(n) {
 	(n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
 }
 
+// The app is open and in front: take its push notifications off the phone's
+// list. What's unread is in the channel list; "your logs are ready" stays
+// until it's tapped.
+function clearNotifications() {
+	if (!swOK || document.visibilityState !== "visible" || !document.hasFocus()) return;
+	navigator.serviceWorker.getRegistration()
+		.then((reg) => reg?.getNotifications?.())
+		.then((list) => list?.forEach((n) => { if (!n.data?.logs) n.close(); }))
+		.catch(() => {});
+}
+
 export function initPWA() {
 	document.addEventListener("visibilitychange", () => { badgeNow = -1; });
 	if (swOK) navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
@@ -44,6 +55,9 @@ export function initPWA() {
 	if (logs !== null) { openLogs(logs === "failed"); history.replaceState(null, "", "/"); }
 	const q = new URLSearchParams(location.search).get("buffer");
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
+	for (const ev of ["focus", "pageshow"]) window.addEventListener(ev, clearNotifications);
+	document.addEventListener("visibilitychange", () => { clearNotifications(); setTimeout(clearNotifications, 1000); }); // iOS: the focus can come a moment later
+	clearNotifications();
 	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });
 	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
 	// focus expires on the server unless refreshed (sleeping machines)
