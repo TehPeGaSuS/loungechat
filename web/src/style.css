@@ -262,7 +262,9 @@ body.menu-open #sidebar { display: flex; }
 	width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; opacity: .45; transition: opacity .15s, transform .2s;
 }
 .channel-list-item .close { display: none; }
-.channel-list-item:hover .close, .channel-list-item.active .close { display: grid; }
+.channel-list-item.active .close { display: grid; }
+/* only with a real mouse: on an iPhone, a tap that makes something appear counts as hovering, not as a click */
+@media (hover: hover) { .channel-list-item:hover .close { display: grid; } }
 .channel-list-item .close:hover, .channel-list-item .add-channel:hover { opacity: 1; }
 .channel-list-item .add-channel.opened { transform: rotate(45deg); opacity: 1; }
 

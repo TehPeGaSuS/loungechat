@@ -40,6 +40,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- iPhone: going to a channel in the list took two taps.
 - Emoji that some bots send in a broken form (as two halves) show as the emoji, instead of garbling the whole message.
 - A reload said it applied `[previews]`, `[slap]` and the logo and icon in `[branding]`, but turning previews or `/slap` on, another phrases file and other images needed a restart. They don't any more, and docs/CONFIG.md has a table of what needs a reload or a restart.
 - Settings → Users: the server default in "Networks allowed" was cut off.
