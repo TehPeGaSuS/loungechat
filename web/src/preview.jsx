@@ -34,7 +34,7 @@ export function extractUrls(text) {
 
 // Full-size viewer for image and video previews (click the picture; Esc,
 // a click outside, ✕ or a swipe down closes it).
-const viewer = signal(null); // { type, media, url, title }
+const viewer = signal(null); // { type: image | video | page, media, url, title }
 export function Viewer() {
 	const v = viewer.value;
 	useEffect(() => {
@@ -51,15 +51,37 @@ export function Viewer() {
 			onTouchStart={(e) => (y0 = e.touches[0].clientY)}
 			onTouchEnd={(e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }}>
 			<div class="viewer-bar">
-				<a href={v.url} target="_blank" rel="noopener noreferrer">{t("Open in new tab")}</a>
+				{!trapped(v.url) && <a href={v.url} target="_blank" rel="noopener noreferrer">{t("Open in new tab")}</a>}
 				<span class="viewer-title">{v.title}</span>
 				<button onClick={close} aria-label={t("Close")} title={t("Close (Esc)")}><Icon name="close" size={18} /></button>
 			</div>
 			{v.type === "video"
 				? <video src={v.media} controls autoplay class="viewer-media" />
+				: v.type === "page" ? <iframe src={v.media} title={v.title} class="viewer-page" />
 				: <img src={v.media} alt={v.title || ""} class="viewer-media" onClick={close} />}
 		</div>
 	);
+}
+
+// The app installed on an iPhone or iPad has no back button and no tabs: a
+// link to this server (an uploaded photo, a plugin's page) would take the
+// whole window, with no way back. There they open in the viewer. Links to
+// other sites are fine, iOS shows those in a sheet with "Done".
+// (navigator.standalone only exists on iOS and in Safari.)
+const trapped = (url) => navigator.standalone === true && new URL(url, location.href).origin === location.origin;
+
+export function initAppLinks() {
+	window.addEventListener("click", (e) => {
+		const a = e.target.closest?.("a[target=_blank]");
+		if (!a || e.defaultPrevented || !trapped(a.href)) return; // prevented: a hidden spoiler, or it opened the viewer itself
+		e.preventDefault();
+		const url = a.href;
+		let title = new URL(url).pathname.split("/").pop();
+		try { title = decodeURIComponent(title); } catch { /* as it is */ }
+		fetch(url, { method: "HEAD" }).then((r) => (r.ok && r.headers.get("content-type")) || "").catch(() => "").then((ct) => {
+			viewer.value = { type: ct.startsWith("image/") ? "image" : /^(video|audio)\//.test(ct) ? "video" : "page", media: url, url, title };
+		});
+	});
 }
 
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n > 0 ? n + " B" : "");

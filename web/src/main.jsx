@@ -21,7 +21,7 @@ import { ContextMenu, ConfirmDialog, Oper, openMenu, channelMenu, userMenu, inli
 import "./style.css";
 import { t, tn, tx, lineText, getLanguage, fmtDate, fmtDateTime } from "./i18n.js";
 import { ThemePicker } from "./theme.jsx";
-import { Previews, PreviewToggle, Viewer } from "./preview.jsx";
+import { Previews, PreviewToggle, Viewer, initAppLinks } from "./preview.jsx";
 import { EmojiPopup } from "./emoji.jsx";
 import { PMWindow, pmWindow } from "./pmblock.jsx";
 import { IgnoreWindow } from "./ignores.jsx";
@@ -1565,6 +1565,7 @@ function App() {
 
 if (window.innerWidth > 768) document.body.classList.add("menu-open");
 setOnOpen(initPWA());
+initAppLinks();
 boot();
 // Keep the message box focused on desktop: when nothing has focus (page
 // opened, a popup or menu closed, a click on empty space), put it back in
