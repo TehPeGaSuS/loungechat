@@ -46,6 +46,7 @@ LoungeChat 0.2.4 (unreleased)
 ### Fixes:
 - Push notifications went on after signing out on a device, or after ending its session from another one, with the text of private messages. They stop with the login now. For devices that already have push on, this starts when LoungeChat is next opened there.
 - Highlights and search stayed at "Searching…" until a page refresh when they were opened without a connection, e.g. while the server restarted.
+- Phones: tapping a long topic showed it in a narrow column in the header. It has the whole width now.
 - iPhone: going to a channel in the list took two taps.
 - iPhone: push notifications could come for the conversation on the screen.
 - Push notifications stayed in the phone's list after opening LoungeChat. Opening it clears them now, where the phone allows it (some iOS versions ignore it).
