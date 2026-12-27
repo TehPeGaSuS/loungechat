@@ -51,14 +51,15 @@ async function dropPush() {
 	for (const n of (await reg?.getNotifications?.()) || []) n.close();
 }
 
-// The app is open and in front: take its push notifications off the phone's
-// list. What's unread is in the channel list; "your logs are ready" stays
-// until it's tapped.
+// Take the push notifications of the conversation on screen off the device's
+// list. Those of other conversations stay until they're opened, not just the
+// app: until then nobody has read them, and the notification is the reminder.
+// "Your logs are ready" stays until it's tapped.
 function clearNotifications() {
 	if (!swOK || !inFront()) return;
 	navigator.serviceWorker.getRegistration()
 		.then((reg) => reg?.getNotifications?.())
-		.then((list) => list?.forEach((n) => { if (!n.data?.logs) n.close(); }))
+		.then((list) => list?.forEach((n) => { if (n.data?.bufferId === activeId.value) n.close(); }))
 		.catch(() => {});
 }
 
@@ -91,7 +92,7 @@ export function initPWA() {
 	if (q) { activeId.value = Number(q); history.replaceState(null, "", "/"); }
 	for (const ev of ["focus", "pageshow"]) window.addEventListener(ev, clearNotifications);
 	document.addEventListener("visibilitychange", () => { clearNotifications(); setTimeout(clearNotifications, 1000); }); // iOS: the focus can come a moment later
-	clearNotifications();
+	activeId.subscribe(clearNotifications); // another conversation opened; also runs now
 	const report = () => send({ type: "focus", focused: inFront() });
 	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
 	// focus expires on the server unless refreshed (sleeping machines)

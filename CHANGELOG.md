@@ -51,7 +51,7 @@ LoungeChat 0.2.4 (unreleased)
 - Colour palette: it was hard to see which format buttons were on, Reverse above all. They have a border in the theme's colour now.
 - iPhone: going to a channel in the list took two taps.
 - iPhone: push notifications could come for the conversation on the screen.
-- Push notifications stayed in the phone's list after opening LoungeChat. Opening it clears them now, where the phone allows it (some iOS versions ignore it).
+- Push notifications stayed in the device's list after reading the messages. Opening a channel or private conversation clears its own notifications now. Those from other conversations stay, because you haven't read them yet. iPhones may keep them until nothing is unread.
 - With the Monospace font, the user list and the message box had slightly smaller text than the messages.
 - iPhone: typing a message zoomed in, which cut off the send button and the times, and pushed the header off the screen. Held sideways, some text could get bigger than the font size setting.
 - iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button. Files that can't be shown have a "Share or save" button.

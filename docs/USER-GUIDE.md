@@ -367,6 +367,11 @@ messages still notify. To hide someone, use **Ignore user** instead.
 closed (needs HTTPS). In **Brave**, first enable *Use Google services for
 push messaging* in `brave://settings/privacy` and restart Brave.
 
+A push notification stays in your device's list until you open the channel or
+private conversation it came from. Opening LoungeChat alone doesn't clear it:
+you haven't read that message yet, and the notification is your reminder.
+iPhones may keep them all until nothing is unread.
+
 Push belongs to the login: it stops when you sign out on that device or end its
 session from another one.
 
