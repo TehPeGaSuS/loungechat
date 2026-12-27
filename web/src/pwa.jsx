@@ -1,7 +1,7 @@
 // PWA: service worker, focus reporting (no push while a window has focus),
 // Web Push subscription, and opening a buffer from a notification.
 import { useEffect, useState } from "preact/hooks";
-import { send, activeId, setActive, wsOpen } from "./state.js";
+import { send, activeId, setActive, wsOpen, inFront } from "./state.js";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { openLogs } from "./export.jsx";
@@ -26,7 +26,7 @@ export function appBadge(n) {
 // list. What's unread is in the channel list; "your logs are ready" stays
 // until it's tapped.
 function clearNotifications() {
-	if (!swOK || document.visibilityState !== "visible" || !document.hasFocus()) return;
+	if (!swOK || !inFront()) return;
 	navigator.serviceWorker.getRegistration()
 		.then((reg) => reg?.getNotifications?.())
 		.then((list) => list?.forEach((n) => { if (!n.data?.logs) n.close(); }))
@@ -58,10 +58,10 @@ export function initPWA() {
 	for (const ev of ["focus", "pageshow"]) window.addEventListener(ev, clearNotifications);
 	document.addEventListener("visibilitychange", () => { clearNotifications(); setTimeout(clearNotifications, 1000); }); // iOS: the focus can come a moment later
 	clearNotifications();
-	const report = () => send({ type: "focus", focused: document.visibilityState === "visible" && document.hasFocus() });
+	const report = () => send({ type: "focus", focused: inFront() });
 	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
 	// focus expires on the server unless refreshed (sleeping machines)
-	setInterval(() => { if (document.hasFocus()) report(); }, 60000);
+	setInterval(() => { if (inFront()) report(); }, 60000);
 	document.addEventListener("visibilitychange", report);
 	return () => { // call on (re)connect
 		report();

@@ -3,7 +3,7 @@
 // dialog from a network's menu.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
-import { send, state, activeId, findBuffer, popup } from "./state.js";
+import { send, state, activeId, findBuffer, popup, inFront } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { size } from "./purge.jsx";
 import { t, fmtDateTime } from "./i18n.js";
@@ -25,10 +25,10 @@ export function onExport(x) {
 	const f = x.done && x.files.find((y) => y.id === x.done);
 	if (!f && !x.failed) return;
 	// looking at the list already: the file just appeared there
-	if (document.hasFocus() && document.querySelector(".export-files")) return;
+	if (inFront() && document.querySelector(".export-files")) return;
 	if (x.failed) exportWindow.value = { net: 0, ...exportWindow.value, ready: 0, failed: true };
 	else if (!exportWindow.value) exportWindow.value = { ready: f.id };
-	if (!document.hasFocus()) popup(f ? t("Your logs are ready to download") : t("Couldn't prepare your logs. Try again later."), f?.name || "", "lc-logs", () => {});
+	if (!inFront()) popup(f ? t("Your logs are ready to download") : t("Couldn't prepare your logs. Try again later."), f?.name || "", "lc-logs", () => {});
 }
 
 const prepare = (net) => {

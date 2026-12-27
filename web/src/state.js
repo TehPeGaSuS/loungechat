@@ -93,6 +93,12 @@ function hist(id) {
 }
 export const getHistory = hist;
 
+// inFront: the user is looking at this window. On a computer it can be visible
+// next to the one being used, so it must have the focus. On a phone or tablet,
+// on screen is enough: iPhones can say there's no focus with the app open.
+const touchOnly = matchMedia("(hover: none) and (pointer: coarse)");
+export const inFront = () => document.visibilityState === "visible" && (touchOnly.matches || document.hasFocus());
+
 let ws;
 export const wsOpen = () => ws?.readyState === WebSocket.OPEN;
 let retry = 1000;
@@ -237,13 +243,13 @@ function handle(ev) {
 			}
 			if (buf) {
 				const chat = ["message", "action", "notice"].includes(ev.msg.type) && !ev.msg.self && !ev.msg.ignored;
-				if (ev.bufferId === activeId.value && document.hasFocus() && !h.detached) {
+				if (ev.bufferId === activeId.value && inFront() && !h.detached) {
 					markRead(ev.bufferId, ev.msg.id);
 				} else if (chat) {
 					buf.unread++;
 					if (ev.msg.highlight && !buf.muted) buf.highlights++;
 				}
-				const watching = ev.bufferId === activeId.value && document.hasFocus() && !h.detached;
+				const watching = ev.bufferId === activeId.value && inFront() && !h.detached;
 				if (chat && !buf.muted && (ev.msg.highlight || settings.value.notifyAllMessages) && !watching) {
 					notify(buf, ev.msg);
 				}
@@ -282,7 +288,7 @@ function handle(ev) {
 			h.loaded = true;
 			h.loading = false;
 			// Opened before its history arrived: mark it read now.
-			if (ev.bufferId === activeId.value && document.hasFocus() && !h.detached && h.msgs.length) markRead(ev.bufferId, newestId(h));
+			if (ev.bufferId === activeId.value && inFront() && !h.detached && h.msgs.length) markRead(ev.bufferId, newestId(h));
 			break;
 		}
 		case "history_more": { // CHATHISTORY BEFORE finished
