@@ -367,6 +367,9 @@ messages still notify. To hide someone, use **Ignore user** instead.
 closed (needs HTTPS). In **Brave**, first enable *Use Google services for
 push messaging* in `brave://settings/privacy` and restart Brave.
 
+Push belongs to the login: it stops when you sign out on that device or end its
+session from another one.
+
 On an iPhone, the installed app's icon shows how many mentions and private
 messages are unread. If you read them on another device, the number stays until
 you open the app. Android shows its own dot instead, while a notification waits.

@@ -105,6 +105,9 @@ let retry = 1000;
 
 let onOpenHook = null;
 export const setOnOpen = (f) => { onOpenHook = f; };
+let onInitHook = null, onLogoutHook = null;
+export const setOnInit = (f) => { onInitHook = f; };
+export const setOnLogout = (f) => { onLogoutHook = f; };
 
 export function connect() {
 	const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -205,6 +208,7 @@ function handle(ev) {
 				activeId.value = state.networks[0]?.buffers[0]?.id || 0;
 			}
 			if (activeId.value) queueMicrotask(() => setActive(activeId.value));
+			onInitHook?.();
 			break;
 		}
 		case "msg": {
@@ -673,6 +677,7 @@ export async function logout() {
 	auth.value = "loggedOut";
 	forgetInputs(state.username);
 	await fetch("/api/logout", { method: "POST" });
+	onLogoutHook?.();
 	ws?.close();
 	state.networks = [];
 	state.history.clear();

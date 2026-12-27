@@ -100,3 +100,56 @@ func TestUnreadHighlights(t *testing.T) {
 		t.Fatalf("channel list says %d, icon %d", sum, n)
 	}
 }
+
+// Signing out, or ending a login from another device, stops its push.
+func TestPushSubSession(t *testing.T) {
+	ctx := context.Background()
+	s, err := testStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := s.CreateUser(ctx, "alice", "x", false)
+	b, _ := s.CreateUser(ctx, "bob", "x", false)
+	for tok, u := range map[string]int64{"phone": a, "laptop": a, "tablet": a, "new": a, "bob": b} {
+		if err := s.CreateSession(ctx, tok, u, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := func(want ...string) {
+		t.Helper()
+		subs, err := s.PushSubs(ctx, a)
+		got := map[string]bool{}
+		for _, p := range subs {
+			got[p.Endpoint] = true
+		}
+		ok := err == nil && len(got) == len(want)
+		for _, w := range want {
+			ok = ok && got[w]
+		}
+		if !ok {
+			t.Fatalf("got %v %v, want %v", got, err, want)
+		}
+	}
+	for _, p := range []PushSub{{Endpoint: "phone", Session: "phone"}, {Endpoint: "laptop", Session: "laptop"}, {Endpoint: "tablet", Session: "tablet"}, {Endpoint: "old"}} {
+		p.UserID, p.P256dh, p.Auth = a, "k", "a"
+		if err := s.AddPushSub(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.DeleteSession(ctx, "phone")
+	left("laptop", "tablet", "old")
+	// one from before logins were noted: tied when the app is opened, only by its owner, and never added
+	s.KeepPushSub(ctx, b, "old", "bob")
+	s.KeepPushSub(ctx, a, "gone", "new")
+	s.DeleteSession(ctx, "bob")
+	left("laptop", "tablet", "old")
+	s.KeepPushSub(ctx, a, "old", "new")
+	// signed in again on the laptop: the subscription moves to the new login
+	if err := s.AddPushSub(ctx, PushSub{UserID: a, Endpoint: "laptop", P256dh: "k", Auth: "a", Session: "new"}); err != nil {
+		t.Fatal(err)
+	}
+	s.DeleteSession(ctx, "laptop")
+	left("laptop", "tablet", "old")
+	s.DeleteOtherSessions(ctx, a, "tablet")
+	left("tablet")
+}

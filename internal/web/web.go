@@ -855,8 +855,10 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				if len(label) > 100 {
 					label = label[:100]
 				}
-				opErr = s.st.AddPushSub(r.Context(), store.PushSub{UserID: usr.ID, Endpoint: m.Endpoint, P256dh: m.P256dh, Auth: m.Auth, Label: label})
+				opErr = s.st.AddPushSub(r.Context(), store.PushSub{UserID: usr.ID, Endpoint: m.Endpoint, P256dh: m.P256dh, Auth: m.Auth, Label: label, Session: token})
 			}
+		case "push_keep": // sent when LoungeChat opens on a device that has push on
+			opErr = s.st.KeepPushSub(r.Context(), usr.ID, m.Endpoint, token)
 		case "push_unsubscribe":
 			opErr = s.st.DeletePushSub(r.Context(), usr.ID, m.Endpoint)
 		case "admin_uploads", "admin_upload_delete": // every file on this server, for admins

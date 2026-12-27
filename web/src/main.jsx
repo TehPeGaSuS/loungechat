@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
+	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets, inFront } from "./state.js";
 import { formatIRC, formatHost, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initIOS } from "./ios.js";
@@ -1400,12 +1400,22 @@ function App() {
 	const [showUsers, setShowUsers] = useState(localStorage.getItem("lc.userlist") !== "0" && window.innerWidth > 768);
 
 	useEffect(() => {
+		// Back at LoungeChat: what's on the screen is read. iPhones may give no
+		// focus event, so becoming visible counts too (see inFront); once per return.
+		let away = true;
+		const leave = () => { if (!inFront()) away = true; };
 		const onFocus = () => {
+			if (!away || !inFront()) return;
+			away = false;
 			const h = getHistory(activeId.value);
 			noteMarker(activeId.value, true);
 			if (h.msgs.length && !h.detached) markRead(activeId.value, newestId(h));
 		};
+		const onVisible = () => { leave(); onFocus(); };
 		window.addEventListener("focus", onFocus);
+		window.addEventListener("pageshow", onFocus);
+		window.addEventListener("blur", leave);
+		document.addEventListener("visibilitychange", onVisible);
 		const onKeys = (e) => {
 			// Alt+↑/↓: previous/next buffer in the sidebar's order (TheLounge);
 			// collapsed networks show only their server buffer
@@ -1427,7 +1437,10 @@ function App() {
 		window.addEventListener("keydown", onKeys);
 		setOnBufferNew(consumePendingQuery);
 		loadServerConfig();
-		return () => window.removeEventListener("focus", onFocus);
+		return () => {
+			window.removeEventListener("focus", onFocus); window.removeEventListener("pageshow", onFocus);
+			window.removeEventListener("blur", leave); document.removeEventListener("visibilitychange", onVisible);
+		};
 	}, []);
 
 	// Phones: swipe right opens the channel list (or closes the user list),

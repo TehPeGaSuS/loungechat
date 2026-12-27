@@ -1,7 +1,7 @@
 // PWA: service worker, focus reporting (no push while a window has focus),
 // Web Push subscription, and opening a buffer from a notification.
 import { useEffect, useState } from "preact/hooks";
-import { send, activeId, setActive, wsOpen, inFront } from "./state.js";
+import { send, activeId, setActive, wsOpen, inFront, state, setOnInit, setOnLogout, guestMode } from "./state.js";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { openLogs } from "./export.jsx";
@@ -15,11 +15,40 @@ export const pushSupported = swOK && "PushManager" in window && window.isSecureC
 // its own dot while a notification waits. The service worker sets the number
 // too (sw.js), so what we set last is forgotten when the app is hidden or
 // comes back.
-let badgeNow = -1;
+let badgeNow = -1, unread = -1;
 export function appBadge(n) {
+	unread = n;
 	if (n === badgeNow || !navigator.setAppBadge) return;
 	badgeNow = n;
 	(n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
+// A push can come after its message was read here: put our own number back.
+const fixBadge = () => { if (unread >= 0 && wsOpen() && document.visibilityState === "visible") { badgeNow = -1; appBadge(unread); } };
+
+// Push goes with the login. At every start, tell the server which one this
+// device has now. The account that turned it on is remembered: signed in again
+// after its login was ended elsewhere, it goes on; for another account it's off.
+const PUSH_USER = "lc.pushUser";
+async function syncPush() {
+	const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+	if (!sub) return;
+	const who = localStorage.getItem(PUSH_USER);
+	if (who && who !== state.username) { await sub.unsubscribe(); localStorage.removeItem(PUSH_USER); } else if (who) subscribed(sub);
+	else send({ type: "push_keep", endpoint: sub.endpoint }); // from before accounts were remembered
+}
+
+function subscribed(sub) {
+	localStorage.setItem(PUSH_USER, state.username);
+	send({ type: "push_subscribe", endpoint: sub.endpoint, p256dh: enc(sub.getKey("p256dh")), auth: enc(sub.getKey("auth")), label: device() });
+}
+
+// signed out: the server has dropped the subscription with the login
+async function dropPush() {
+	localStorage.removeItem(PUSH_USER);
+	const reg = await navigator.serviceWorker.getRegistration();
+	await (await reg?.pushManager.getSubscription())?.unsubscribe();
+	for (const n of (await reg?.getNotifications?.()) || []) n.close();
 }
 
 // The app is open and in front: take its push notifications off the phone's
@@ -40,6 +69,7 @@ export function initPWA() {
 	if (swOK) navigator.serviceWorker.addEventListener("message", (e) => {
 		if (e.data?.type === "open-buffer") setActive(e.data.bufferId);
 		if (e.data?.type === "open-logs") openLogs(e.data.failed);
+		if (e.data?.type === "badge") fixBadge();
 		if (e.data?.type === "plays-sound") e.ports[0]?.postMessage(!!settings.value.notification && wsOpen());
 	});
 	// "sound off" where the service worker can read it, for push with no window open
@@ -50,6 +80,10 @@ export function initPWA() {
 			was = !!s.notification;
 			caches.open("lc-prefs").then((c) => c.put("/sound", new Response(was ? "on" : "off"))).catch(() => {});
 		});
+	}
+	if (pushSupported && !guestMode) {
+		setOnInit(() => syncPush().catch(() => {}));
+		setOnLogout(() => dropPush().catch(() => {}));
 	}
 	const logs = new URLSearchParams(location.search).get("logs");
 	if (logs !== null) { openLogs(logs === "failed"); history.replaceState(null, "", "/"); }
@@ -100,11 +134,12 @@ export function PushSettings() {
 				if ((await Notification.requestPermission()) !== "granted") throw new Error(t("Notifications are blocked for this site."));
 				const reg = await navigator.serviceWorker.ready;
 				const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(serverCfg.value.vapidPublicKey) });
-				send({ type: "push_subscribe", endpoint: sub.endpoint, p256dh: enc(sub.getKey("p256dh")), auth: enc(sub.getKey("auth")), label: device() });
+				subscribed(sub);
 				setOn(true);
 			} else {
 				const sub = await currentSub();
 				if (sub) { send({ type: "push_unsubscribe", endpoint: sub.endpoint }); await sub.unsubscribe(); }
+				localStorage.removeItem(PUSH_USER);
 				setOn(false);
 			}
 		} catch (e) {

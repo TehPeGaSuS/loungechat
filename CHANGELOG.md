@@ -44,12 +44,13 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Push notifications went on after signing out on a device, or after ending its session from another one, with the text of private messages. They stop with the login now. For devices that already have push on, this starts when LoungeChat is next opened there.
 - iPhone: going to a channel in the list took two taps.
 - iPhone: push notifications could come for the conversation on the screen.
 - Push notifications stayed in the phone's list after opening LoungeChat. Opening it clears them now, where the phone allows it (some iOS versions ignore it).
 - With the Monospace font, the user list and the message box had slightly smaller text than the messages.
 - iPhone: typing a message zoomed in, which cut off the send button and the times, and pushed the header off the screen. Held sideways, some text could get bigger than the font size setting.
-- iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button.
+- iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button. Files that can't be shown have a "Share or save" button.
 - Emoji that some bots send in a broken form (as two halves) show as the emoji, instead of garbling the whole message.
 - A reload said it applied `[previews]`, `[slap]` and the logo and icon in `[branding]`, but turning previews or `/slap` on, another phrases file and other images needed a restart. They don't any more, and docs/CONFIG.md has a table of what needs a reload or a restart.
 - Settings → Users: the server default in "Networks allowed" was cut off.

@@ -366,6 +366,12 @@ var migrations = []string{
 	 CREATE INDEX requests_who ON requests (account_key)`,
 	`ALTER TABLE requests ADD COLUMN channel TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE requests ADD COLUMN memo TEXT NOT NULL DEFAULT ''`,
+	// the number on the app's icon, counted for every push (UnreadHighlights);
+	// push notifications go with the login they were turned on in. NULL = from
+	// before this, until LoungeChat is opened there again (KeepPushSub)
+	`CREATE INDEX messages_unread_highlight ON messages (buffer_id, time, id) WHERE highlight;
+	 ALTER TABLE push_subs ADD COLUMN session TEXT REFERENCES sessions(token) ON DELETE CASCADE;
+	 CREATE INDEX push_subs_session ON push_subs (session)`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -778,10 +784,11 @@ func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, h
 // UnreadHighlights counts a user's unread highlights in all buffers that
 // aren't muted: the sum of what Unread returns for each.
 func (s *Store) UnreadHighlights(ctx context.Context, userID int64) (n int, err error) {
-	err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages m JOIN buffers b ON b.id = m.buffer_id JOIN networks n ON n.id = b.network_id
-		LEFT JOIN messages r ON r.id = b.last_read
-		WHERE m.highlight AND n.user_id = ? AND NOT b.muted AND m.type IN ('message', 'action', 'notice') AND NOT m.self AND m.ignored = ''
-		AND (r.id IS NULL OR m.time > r.time OR (m.time = r.time AND m.id > r.id))`, userID).Scan(&n)
+	err = s.queryRow(ctx, `SELECT CAST(COALESCE(SUM((SELECT COUNT(*) FROM messages m
+			WHERE m.buffer_id = b.id AND m.highlight AND m.time >= COALESCE(r.time, -1) AND (m.time > COALESCE(r.time, -1) OR m.id > r.id)
+			AND m.type IN ('message', 'action', 'notice') AND NOT m.self AND m.ignored = '')), 0) AS BIGINT)
+		FROM buffers b JOIN networks n ON n.id = b.network_id LEFT JOIN messages r ON r.id = b.last_read
+		WHERE n.user_id = ? AND NOT b.muted`, userID).Scan(&n)
 	return
 }
 
@@ -1653,6 +1660,7 @@ type PushSub struct {
 	P256dh   string
 	Auth     string
 	Label    string
+	Session  string // the login's token: ending it deletes the subscription
 }
 
 // ErrPushTaken / ErrPushLimit: see AddPushSub.
@@ -1670,8 +1678,8 @@ func (s *Store) AddPushSub(ctx context.Context, p PushSub) error {
 	case err == nil && owner != p.UserID:
 		return ErrPushTaken
 	case err == nil:
-		_, err = s.exec(ctx, `UPDATE push_subs SET p256dh = ?, auth = ?, label = ? WHERE endpoint = ? AND user_id = ?`,
-			p.P256dh, p.Auth, p.Label, p.Endpoint, p.UserID)
+		_, err = s.exec(ctx, `UPDATE push_subs SET p256dh = ?, auth = ?, label = ?, session = ? WHERE endpoint = ? AND user_id = ?`,
+			p.P256dh, p.Auth, p.Label, nullStr(p.Session), p.Endpoint, p.UserID)
 		return err
 	case err != sql.ErrNoRows:
 		return err
@@ -1683,8 +1691,17 @@ func (s *Store) AddPushSub(ctx context.Context, p PushSub) error {
 	if n >= 10 {
 		return ErrPushLimit
 	}
-	_, err = s.exec(ctx, `INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created) VALUES (?, ?, ?, ?, ?, ?)`,
-		p.UserID, p.Endpoint, p.P256dh, p.Auth, p.Label, nowMs())
+	_, err = s.exec(ctx, `INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created, session) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		p.UserID, p.Endpoint, p.P256dh, p.Auth, p.Label, nowMs(), nullStr(p.Session))
+	return err
+}
+
+func nullStr(v string) sql.NullString { return sql.NullString{String: v, Valid: v != ""} }
+
+// KeepPushSub ties a subscription the user already has to the login it's
+// used in now. It never adds one.
+func (s *Store) KeepPushSub(ctx context.Context, userID int64, endpoint, session string) error {
+	_, err := s.exec(ctx, `UPDATE push_subs SET session = ? WHERE endpoint = ? AND user_id = ?`, nullStr(session), endpoint, userID)
 	return err
 }
 

@@ -32,9 +32,29 @@ export function extractUrls(text) {
 	return out;
 }
 
+// ShareFile hands an upload to the phone's share menu, which can save it or
+// open it in another app. The file is fetched first: the menu only opens
+// right after a tap. Without it (too big, no network) the link is shared.
+function ShareFile({ url, name }) {
+	const [file, setFile] = useState(null); // null = on its way, false = share the link
+	useEffect(() => {
+		const stop = new AbortController();
+		let gone = false;
+		setFile(null);
+		fetch(url, { signal: stop.signal }).then(async (r) => {
+			if (!r.ok || Number(r.headers.get("content-length")) > 50 << 20) { stop.abort(); setFile(false); return; }
+			const f = new File([await r.blob()], name, { type: r.headers.get("content-type") || "" });
+			setFile(navigator.canShare?.({ files: [f] }) ? f : false);
+		}).catch(() => { if (!gone) setFile(false); });
+		return () => { gone = true; stop.abort(); };
+	}, [url]);
+	if (!navigator.share) return null;
+	return <button class="viewer-share" disabled={file === null} onClick={() => navigator.share(file ? { files: [file] } : { url }).catch(() => {})}>{t("Share or save")}</button>;
+}
+
 // Full-size viewer for image and video previews (click the picture; Esc,
 // a click outside, ✕ or a swipe down closes it).
-const viewer = signal(null); // { type: image | video | page, media, url, title }
+const viewer = signal(null); // { type: image | video | page | file (can't be shown), media, url, title }
 export function Viewer() {
 	const v = viewer.value;
 	useEffect(() => {
@@ -52,11 +72,13 @@ export function Viewer() {
 			onTouchEnd={(e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }}>
 			<div class="viewer-bar">
 				{!trapped(v.url) && <a href={v.url} target="_blank" rel="noopener noreferrer">{t("Open in new tab")}</a>}
+				{trapped(v.url) && (v.type === "file" || (v.type === "page" && isUpload(v.url))) && <ShareFile url={v.url} name={v.title} />}
 				<span class="viewer-title">{v.title}</span>
 				<button onClick={close} aria-label={t("Close")} title={t("Close (Esc)")}><Icon name="close" size={18} /></button>
 			</div>
 			{v.type === "video"
 				? <video src={v.media} controls autoplay class="viewer-media" />
+				: v.type === "file" ? <div class="viewer-file">{v.title}</div>
 				: v.type === "page" ? <iframe src={v.media} title={v.title} class="viewer-page" />
 				: <img src={v.media} alt={v.title || ""} class="viewer-media" onClick={close} />}
 		</div>
@@ -70,6 +92,8 @@ export function Viewer() {
 // (navigator.standalone only exists on iOS and in Safari.)
 const trapped = (url) => navigator.standalone === true && new URL(url, location.href).origin === location.origin;
 
+const isUpload = (url) => new URL(url, location.href).pathname.startsWith("/u/");
+
 export function initAppLinks() {
 	window.addEventListener("click", (e) => {
 		const a = e.target.closest?.("a[target=_blank]");
@@ -78,9 +102,13 @@ export function initAppLinks() {
 		const url = a.href;
 		let title = new URL(url).pathname.split("/").pop();
 		try { title = decodeURIComponent(title); } catch { /* as it is */ }
-		fetch(url, { method: "HEAD" }).then((r) => (r.ok && r.headers.get("content-type")) || "").catch(() => "").then((ct) => {
-			viewer.value = { type: ct.startsWith("image/") ? "image" : /^(video|audio)\//.test(ct) ? "video" : "page", media: url, url, title };
-		});
+		const show = (type) => { viewer.value = { type, media: url, url, title }; };
+		// only uploads are asked what they are: a plugin's link may do something
+		if (!isUpload(url)) { show("page"); return; }
+		fetch(url, { method: "HEAD" }).then((r) => {
+			const ct = (r.ok && r.headers.get("content-type")) || "";
+			show(ct.startsWith("image/") ? "image" : /^(video|audio)\//.test(ct) ? "video" : /^attachment/.test(r.headers.get("content-disposition") || "") ? "file" : "page");
+		}).catch(() => show("page"));
 	});
 }
 

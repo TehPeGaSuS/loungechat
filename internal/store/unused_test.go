@@ -11,6 +11,9 @@ import (
 // undo has what takes back the newest migrations, newest first. The one
 // that lowercases usernames only changes data.
 var undo = [][]string{
+	// SQLite can't drop a column with a foreign key
+	{`DROP INDEX messages_unread_highlight`, `DROP TABLE push_subs`,
+		`CREATE TABLE push_subs (id BIGINT, user_id BIGINT, endpoint TEXT, p256dh TEXT, auth TEXT, label TEXT, created BIGINT)`},
 	{`ALTER TABLE requests DROP COLUMN channel`, `ALTER TABLE requests DROP COLUMN memo`},
 	{`DROP TABLE requests`},
 	{`DROP TABLE addr_ok`, `DROP TABLE user_addrs`},
@@ -58,7 +61,7 @@ func TestUsedMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	undoMigrations(t, s, 5)
+	undoMigrations(t, s, 6)
 	s.Close()
 	if s, err = Open(driver, dsn); err != nil {
 		t.Fatal(err)

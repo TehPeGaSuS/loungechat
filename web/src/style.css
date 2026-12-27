@@ -917,6 +917,9 @@ html[data-layout="extended"] .line.ext:not(.cont, .t-action) > time { padding-to
 .viewer-bar a { color: #fff; font-weight: 600; white-space: nowrap; }
 .viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
 .viewer-bar button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: #fff; }
+.viewer-bar button.viewer-share { width: auto; padding: 0 12px; font-weight: 600; background: rgb(255 255 255 / 14%); }
+.viewer-bar button:disabled { opacity: .5; }
+.viewer-file { color: #eee; font-size: calc(17px * var(--fk, 1)); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .viewer-bar button:hover { background: rgb(255 255 255 / 12%); }
 .viewer-media { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 10px 40px rgb(0 0 0 / 50%); }
 img.viewer-media { cursor: zoom-out; }
