@@ -208,6 +208,7 @@ function handle(ev) {
 				activeId.value = state.networks[0]?.buffers[0]?.id || 0;
 			}
 			if (activeId.value) queueMicrotask(() => setActive(activeId.value));
+			refind();
 			onInitHook?.();
 			break;
 		}
@@ -537,10 +538,21 @@ function handle(ev) {
 export const findResult = signal(null); // last "search"/"highlights" event
 export const jumpTarget = signal(null); // {bufferId, msgId} to scroll to
 let findPending = 0; // replies still expected; only the last one is shown
+let lastFind = null;
+
+// Connected again: replies to what was asked before won't come, so ask again.
+function refind() {
+	if (!findPending) return;
+	findPending = 0;
+	if (!findResult.value) return;
+	if (findResult.value.loadingMore) findResult.value = { ...findResult.value, loadingMore: false };
+	find(...lastFind);
+}
 // find sends a search or highlights request; more = next page (appends).
 export function find(req, more = false) {
 	if (more && (findPending || findResult.value?.loadingMore)) return; // one page at a time
 	findPending++;
+	lastFind = [req, more];
 	findResult.value = more ? { ...findResult.value, loadingMore: true } : { type: req.type, loading: true, hits: [] };
 	send(req);
 }
