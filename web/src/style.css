@@ -785,12 +785,12 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .color-close::after { content: ""; position: absolute; inset: -8px -8px 0 0; }
 .color-close:hover { background: color-mix(in srgb, var(--fg) 10%, var(--bg)); }
 .color-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.fmt-btns { display: flex; gap: 2px; }
+.fmt-btns { display: flex; gap: 4px; }
 .fmt-btns button { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fk, 1)); }
 .fmt-rev { padding: 0 4px; border-radius: 3px; background: var(--fg); color: var(--bg); }
 .fmt-btns button:hover { background: var(--subtle); }
-.fmt-btns button.on { background: var(--button-bg); color: var(--button-fg); }
-.fmt-btns button.on .fmt-rev { background: var(--button-fg); color: var(--button-bg); }
+/* on: a border, as Reverse is a filled box also when it's off */
+.fmt-btns button.on { background: color-mix(in srgb, var(--accent) 30%, var(--bg)); border: 2px solid var(--accent); }
 .tab-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 70%); box-shadow: 0 0 0 1px var(--menu-bg); }
 .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgb(127 127 127 / 45%); cursor: pointer; padding: 0; }
