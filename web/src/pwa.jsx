@@ -10,7 +10,20 @@ import { t } from "./i18n.js";
 const swOK = "serviceWorker" in navigator;
 export const pushSupported = swOK && "PushManager" in window && window.isSecureContext;
 
+// appBadge puts the number of unread mentions and private messages on the
+// installed app's icon (0 removes it). Android has no such call: it shows
+// its own dot while a notification waits. The service worker sets the number
+// too (sw.js), so what we set last is forgotten when the app is hidden or
+// comes back.
+let badgeNow = -1;
+export function appBadge(n) {
+	if (n === badgeNow || !navigator.setAppBadge) return;
+	badgeNow = n;
+	(n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
 export function initPWA() {
+	document.addEventListener("visibilitychange", () => { badgeNow = -1; });
 	if (swOK) navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
 	// a notification click asks an open window to switch buffer
 	if (swOK) navigator.serviceWorker.addEventListener("message", (e) => {

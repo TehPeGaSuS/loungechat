@@ -7,6 +7,7 @@ import { send, state, guestMode, deleteAccount } from "./state.js";
 import { confirmDialog, ui } from "./contextmenu.jsx";
 import { Users } from "./admin.jsx";
 import { Plugins } from "./plugins.jsx";
+import { MenuButton } from "./menubutton.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
 import { THEMES, applyTheme, defaultTheme } from "./theme.jsx";
@@ -492,7 +493,7 @@ export function SettingsWindow({ onClose }) {
 	return (
 		<div class="window settings-window">
 			<div class="header">
-				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+				<MenuButton />
 				<span class="title">{t("Settings")}</span>
 				<span class="topic" />
 				<button class="hdr-btn" title={t("Close settings")} onClick={onClose}><Icon name="close" size={18} /></button>

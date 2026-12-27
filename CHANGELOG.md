@@ -24,6 +24,8 @@ LoungeChat 0.2.4 (unreleased)
 - `/format` sends text with formatting: `__bold__`, `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `||spoiler||`.
 - Spoilers (text in its own background colour, from any IRC client) are shown and hidden with a click. A link in one has no preview until it's shown.
 - IRC apps that support `soju.im/bouncer-networks-notify` see networks you add, change or remove right away, and whether each is connected.
+- iPhone: the number of unread mentions and private messages is on the app's icon, with push notifications on. It's also there on computers where LoungeChat is installed as an app.
+- A red dot on the menu button when the channel list is closed and there's an unread mention or private message in another conversation.
 
 ### Changes:
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.

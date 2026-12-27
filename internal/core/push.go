@@ -104,6 +104,7 @@ type pushPayload struct {
 	Tag      string `json:"tag"`
 	Logs     bool   `json:"logs,omitempty"`   // a log ZIP is ready, see export.go
 	Failed   bool   `json:"failed,omitempty"` // or couldn't be made
+	Unread   int    `json:"unread,omitempty"` // for the number on the app's icon
 }
 
 // pushClient only reaches public addresses on 443 (checked on the resolved
@@ -187,6 +188,9 @@ func (u *UserState) push(p pushPayload) {
 	subs, err := u.m.store.PushSubs(ctx, u.User.ID)
 	if err != nil || len(subs) == 0 {
 		return
+	}
+	if p.Unread, err = u.m.store.UnreadHighlights(ctx, u.User.ID); err != nil {
+		log.Printf("push: unread count: %v", err)
 	}
 	data, _ := json.Marshal(p)
 	for _, s := range subs {

@@ -5,6 +5,7 @@ import { COMMANDS } from "./complete.jsx";
 import { slapOn } from "./slap.js";
 import { serverCfg } from "./upload.jsx";
 import { brand } from "./brand.jsx";
+import { MenuButton } from "./menubutton.jsx";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 
@@ -38,7 +39,7 @@ export function HelpWindow({ onClose }) {
 	return (
 		<div class="window help-window">
 			<div class="header">
-				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+				<MenuButton />
 				<span class="title">{t("Help")}</span>
 				<button class="hdr-btn" title={t("Close")} onClick={onClose}><Icon name="close" size={18} /></button>
 			</div>

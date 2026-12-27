@@ -289,6 +289,9 @@ body.menu-open .window { border-radius: 12px 0 0 12px; box-shadow: -2px 0 12px v
 .header .topic.open { white-space: normal; overflow-wrap: anywhere; mask-image: none; max-height: 40vh; overflow-y: auto; padding: 8px 0; color: var(--fg); }
 .header .topic-input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); outline: none; font-size: calc(14px * var(--fk, 1)); }
 .menu-btn, .hdr-btn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius); color: var(--muted); flex: none; }
+.menu-btn { position: relative; }
+.menu-dot { position: absolute; top: 5px; right: 5px; border-radius: 50%; background: var(--badge-hl-bg); border: 2px solid var(--bg); box-sizing: content-box; width: 8px; height: 8px; }
+body.menu-open .menu-dot { display: none; }
 .menu-btn:hover, .hdr-btn:hover, .hdr-btn.active { background: var(--subtle); color: var(--fg); }
 .banner { padding: 5px 14px; background: var(--hl-bg); font-size: calc(13px * var(--fk, 1)); }
 .banner.err { color: var(--danger); cursor: pointer; }

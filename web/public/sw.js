@@ -65,6 +65,8 @@ self.addEventListener("push", (e) => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch { d = { title: "LoungeChat", body: e.data?.text() || "" }; }
 	const title = logsTitle(d).catch(() => "");
+	// the number on the app's icon (iPhone, desktop), see appBadge in pwa.jsx
+	if (d.unread > 0 && navigator.setAppBadge) e.waitUntil(navigator.setAppBadge(d.unread).catch(() => {}));
 	e.waitUntil(soundOff().then((off) => off || pagePlaysSound()).catch(() => false).then(async (silent) => self.registration.showNotification(await title || d.title || "LoungeChat", {
 		silent, // sound turned off, or an open window plays ours
 		body: d.body || "",

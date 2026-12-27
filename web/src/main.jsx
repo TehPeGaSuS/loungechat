@@ -5,7 +5,7 @@ import { tick, auth, connState, activeId, lastError, state, findBuffer, getHisto
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets } from "./state.js";
 import { formatIRC, formatHost, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
-import { initPWA } from "./pwa.jsx";
+import { initPWA, appBadge } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
@@ -13,6 +13,7 @@ import { inputHistory, addInput } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, inputBack, stickyActive, stickyColour } from "./colors.jsx";
+import { MenuButton } from "./menubutton.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
 import { Sidebar } from "./sidebar.jsx";
@@ -1239,7 +1240,7 @@ function NetworkForm({ net, onClose }) {
 		return (
 			<div class="window" role="tabpanel">
 				<div class="header">
-					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+					<MenuButton />
 					<span class="title">{t("Connect to network")}</span>
 				</div>
 				<div class="container">
@@ -1267,7 +1268,7 @@ function NetworkForm({ net, onClose }) {
 	return (
 		<div class="window" role="tabpanel">
 			<div class="header">
-				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+				<MenuButton />
 				<span class="title">{net ? t("Edit {name}", { name: net.name }) : t("Connect to network")}</span>
 			</div>
 			<form class="network-form" onSubmit={submit} autocomplete="off">
@@ -1461,10 +1462,12 @@ function App() {
 	useEffect(applyBrand, [serverCfg.value]);
 	if (auth.value === "unknown") return null;
 	if (invitePage) return <InvitePage loggedIn={auth.value === "loggedIn"} />;
+	if (auth.value === "loggedOut" && !guestMode) appBadge(0);
 	if (auth.value === "loggedOut") return guestMode ? <GuestStart /> : <Login />;
 
 	const { net, buf } = findBuffer(activeId.value);
 	const total = state.networks.reduce((a, n) => a + n.buffers.reduce((x, b) => x + (b.muted ? 0 : b.highlights), 0), 0);
+	if (!guestMode && state.username) appBadge(total); // not before the server has sent the counts
 	document.title = (total ? `(${total}) ` : "") + (buf ? `${buf.kind === "server" ? net.name : buf.name} — ${brand().name}` : brand().name);
 
 	const closeMenu = () => document.body.classList.remove("menu-open");
@@ -1487,7 +1490,7 @@ function App() {
 		main = (
 			<div class={`window chan-${buf.kind}`} role="tabpanel">
 				<div class="header">
-					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+					<MenuButton />
 					<span class="title" title={title}>{title}</span>
 					{(buf.presence === "away" || buf.presence === "offline") && <span class="presence">{buf.presence === "away" ? t("Away") : t("Offline")}</span>}
 					{buf.kind === "query" && <IgnoredTag id={buf.id} />}
@@ -1529,7 +1532,7 @@ function App() {
 		main = (
 			<div class="window">
 				<div class="header">
-					<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")}><Icon name="menu" size={18} /></button>
+					<MenuButton />
 					<span class="title">{t("Welcome")}</span>
 				</div>
 				{lastError.value && <div class="banner err" onClick={() => (lastError.value = "")}>{lastError.value}</div>}

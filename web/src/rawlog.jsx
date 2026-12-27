@@ -9,6 +9,7 @@ import { copyText } from "./format.jsx";
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { send, state, connState, setActive, activeId } from "./state.js";
+import { MenuButton } from "./menubutton.jsx";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 import { openMenu } from "./contextmenu.jsx";
@@ -98,7 +99,7 @@ export function RawView({ net }) {
 	return (
 		<div class="window chan-raw" role="tabpanel">
 			<div class="header">
-				<button class="menu-btn" onClick={() => document.body.classList.toggle("menu-open")} aria-label={t("Toggle channel list")}><Icon name="menu" size={18} /></button>
+				<MenuButton />
 				<span class="title">{t("{network} raw", { network: net.name })}</span>
 				<span class="topic">{t("Lines sent (>>) and received (<<) while this buffer is open; nothing is saved. Passwords are hidden.")}</span>
 				<button class="btn btn-small btn-plain" onClick={togglePause}>{isPaused ? t("Resume") : t("Pause")}</button>

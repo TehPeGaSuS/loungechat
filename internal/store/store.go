@@ -775,6 +775,16 @@ func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, h
 	return
 }
 
+// UnreadHighlights counts a user's unread highlights in all buffers that
+// aren't muted: the sum of what Unread returns for each.
+func (s *Store) UnreadHighlights(ctx context.Context, userID int64) (n int, err error) {
+	err = s.queryRow(ctx, `SELECT COUNT(*) FROM messages m JOIN buffers b ON b.id = m.buffer_id JOIN networks n ON n.id = b.network_id
+		LEFT JOIN messages r ON r.id = b.last_read
+		WHERE m.highlight AND n.user_id = ? AND NOT b.muted AND m.type IN ('message', 'action', 'notice') AND NOT m.self AND m.ignored = ''
+		AND (r.id IS NULL OR m.time > r.time OR (m.time = r.time AND m.id > r.id))`, userID).Scan(&n)
+	return
+}
+
 // ---- messages ----
 
 type Message struct {
