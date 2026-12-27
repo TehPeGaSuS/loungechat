@@ -1,5 +1,6 @@
 // Colour/format picker for the input (mIRC codes). "Keep for next messages"
 // makes the style stick to everything you send until you reset it.
+import { Icon } from "./icons.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { settings, setSetting } from "./settings.jsx";
 import { colour, formatIRC, stripIRC } from "./format.jsx";
@@ -140,6 +141,7 @@ export function ColorPopup({ textarea, onClose }) {
 	const cur = keep ? draft : textarea ? styleAt(textarea).st : {};
 	return (
 		<div class="color-popup" ref={box} role="dialog" aria-label={t("Colours and formatting")} onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
+			<button type="button" class="color-close" title={t("Close (Esc)")} aria-label={t("Close")} onClick={onClose}><Icon name="close" size={14} /></button>
 			<div class="color-head">
 				<div class="segmented small">
 					<button type="button" class={target === "fg" ? "selected" : ""} onClick={() => setTarget("fg")}>{t("Text")}{cur.fg != null && <span class="tab-dot" style={{ background: colour(cur.fg) }} />}</button>

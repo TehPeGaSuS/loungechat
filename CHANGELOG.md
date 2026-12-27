@@ -28,6 +28,7 @@ LoungeChat 0.2.4 (unreleased)
 - A red dot on the menu button when the channel list is closed and there's an unread mention or private message in another conversation.
 - `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
+- The colour palette has a close button. Requested by a user.
 
 ### Changes:
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.
