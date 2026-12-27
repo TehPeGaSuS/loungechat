@@ -37,6 +37,7 @@ export const COMMANDS = [
 	["tableflip", "[text]", N_("Send (╯°□°)╯︵ ┻━┻")],
 	["unflip", "[text]", N_("Send ┬─┬ノ( º _ ºノ)")],
 	["lenny", "[text]", N_("Send ( ͡° ͜ʖ ͡°)")],
+	["shrug", "[text]", N_("Send ¯\\_(ツ)_/¯")],
 	["op", "<nick…>", N_("Give operator")],
 	["deop", "<nick…>", N_("Take operator")],
 	["voice", "<nick…>", N_("Give voice")],

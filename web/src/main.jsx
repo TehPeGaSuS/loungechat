@@ -118,7 +118,7 @@ function StatusTo({ m }) {
 
 // nicks for Tab and the @ popup: whoever spoke last first (newest first),
 // then everyone else alphabetically; our own nick last
-const FACES = { tableflip: "(╯°□°)╯︵ ┻━┻", unflip: "┬─┬ノ( º _ ºノ)", lenny: "( ͡° ͜ʖ ͡°)" };
+const FACES = { tableflip: "(╯°□°)╯︵ ┻━┻", unflip: "┬─┬ノ( º _ ºノ)", lenny: "( ͡° ͜ʖ ͡°)", shrug: "¯\\_(ツ)_/¯" };
 
 // Fallback encodings for lines that aren't UTF-8 (core/encoding.go).
 const N_ = (s) => s; // marks catalog keys (scripts/i18n.mjs); t() translates at display
@@ -1041,7 +1041,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) { openRaw(net.id); clear(); return; }
 		}
-		const flip = /^\/(tableflip|unflip|lenny)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
+		const flip = /^\/(tableflip|unflip|lenny|shrug)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
 		if (flip) text = ((flip[2] || "").trim() + " " + FACES[flip[1].toLowerCase()]).trim();
 		noteWhois(state.networks.find((n) => n.buffers.some((b) => b.id === bufferId)), text);
 		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: closeFormat(applySticky(text)) });
