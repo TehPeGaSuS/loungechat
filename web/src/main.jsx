@@ -11,7 +11,7 @@ import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
 import { boast } from "./boast.js";
-import { inputHistory, addInput } from "./inputhist.js";
+import { inputHistory, addInput, openDraft } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, inputBack, stickyActive, stickyColour } from "./colors.jsx";
@@ -985,6 +985,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		histRef.current = inputHistory(guestMode ? "" : state.username, net, buf, bufferId);
 	}
 	const tabRef = useRef(null);
+	useLayoutEffect(() => { const close = openDraft(bufferId, ref.current); resize(); return close; }, [bufferId]); // unsent text stays with its conversation
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
 	const fileRef = useRef();
@@ -1114,12 +1115,13 @@ function Input({ bufferId, nicks, nick, channels }) {
 		const hh = histRef.current;
 		if (e.key === "ArrowUp" && !el.value.slice(0, el.selectionStart).includes("\n") && hh.list.length) {
 			e.preventDefault();
+			if (hh.pos < 0) hh.unsent = el.value; // ArrowDown brings it back
 			hh.pos = hh.pos < 0 ? hh.list.length - 1 : Math.max(0, hh.pos - 1);
 			el.value = hh.list[hh.pos];
 		} else if (e.key === "ArrowDown" && hh.pos >= 0) {
 			e.preventDefault();
 			hh.pos++;
-			el.value = hh.pos < hh.list.length ? hh.list[hh.pos] : "";
+			el.value = hh.pos < hh.list.length ? hh.list[hh.pos] : hh.unsent || "";
 			if (hh.pos >= hh.list.length) hh.pos = -1;
 		}
 	};
@@ -1135,11 +1137,11 @@ function Input({ bufferId, nicks, nick, channels }) {
 					// clipboard files; some browsers only list them under items
 					let files = [...(e.clipboardData?.files || [])];
 					if (!files.length) files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter(Boolean);
-					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, ref.current); }
+					if (files.length && serverCfg.value.uploads) { e.preventDefault(); uploadFiles(files, bufferId); }
 				}} />
 			{serverCfg.value.uploads && (
 				<>
-					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], ref.current); e.target.value = ""; }} />
+					<input ref={fileRef} type="file" multiple hidden onChange={(e) => { uploadFiles([...e.target.files], bufferId); e.target.value = ""; }} />
 					<button type="button" class="attach" title={t("Upload files")} aria-label={t("Upload files")} onClick={() => fileRef.current.click()}><Icon name="attach" size={18} /></button>
 				</>
 			)}
@@ -1529,7 +1531,7 @@ function App() {
 							setDragging(false);
 							if (!e.dataTransfer.files.length || !serverCfg.value.uploads) return;
 							e.preventDefault();
-							uploadFiles([...e.dataTransfer.files], document.querySelector(".chat-input textarea"));
+							uploadFiles([...e.dataTransfer.files], buf.id);
 						}}>
 						<Messages bufferId={buf.id} net={net} buf={buf} />
 						<UploadProgress />

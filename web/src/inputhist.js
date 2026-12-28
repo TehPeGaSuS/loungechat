@@ -57,9 +57,42 @@ export function addInput(h, text) {
 	try { localStorage.setItem(KEY, out); } catch { /* storage full or blocked: kept in the tab */ }
 }
 
+// What's written but not sent, per conversation (a buffer id, or a thread's
+// key) while the page is open: the box goes away for Settings and is shared by
+// all channels.
+const drafts = new Map(); // key -> {text, start, end}
+let box = null; // the message box on the screen: {key, el}
+
+// openDraft: call when a box opens for a conversation; returns what to do
+// when it closes or moves to another one.
+export function openDraft(key, el, main = true) {
+	const d = drafts.get(key);
+	drafts.delete(key);
+	el.value = d?.text || "";
+	if (d) el.setSelectionRange(d.start, d.end);
+	const mine = { key, el };
+	if (main) box = mine;
+	return () => {
+		if (el.value.trim()) drafts.set(key, { text: el.value, start: el.selectionStart, end: el.selectionEnd });
+		if (box === mine) box = null;
+	};
+}
+
+// boxOf is the message box if it's showing this conversation.
+export const boxOf = (key) => (box?.key === key ? box.el : null);
+
+// addToDraft adds a word to a conversation that isn't on the screen.
+export function addToDraft(key, text) {
+	const old = drafts.get(key)?.text || "";
+	const all = old + (old && !/\s$/.test(old) ? " " : "") + text;
+	drafts.set(key, { text: all, start: all.length, end: all.length });
+}
+
 // signing out leaves nothing behind on a shared computer
 export function forgetInputs(user) {
 	mem.clear();
+	drafts.clear();
+	if (box) box.el.value = "";
 	const all = read();
 	delete all[user];
 	try { Object.keys(all).length ? localStorage.setItem(KEY, JSON.stringify(all)) : localStorage.removeItem(KEY); } catch { /* blocked */ }

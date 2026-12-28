@@ -142,7 +142,8 @@ deleted isn't in it, and guests have none.
 
 - **Enter** sends, **Shift+Enter** adds a line (several lines go out as one
   message on networks with IRCv3 multiline, else one by one), **Tab** completes nicks,
-  **↑/↓** recall what you sent. **Ctrl+K** jumps to any channel or query. **Alt+↑/↓** go to the previous/next one in the
+  **↑/↓** recall what you sent (each conversation has its own list). What you
+  haven't sent stays with its conversation until you reload the page. **Ctrl+K** jumps to any channel or query. **Alt+↑/↓** go to the previous/next one in the
   sidebar.
 - **Autocomplete:** typing `/` at the start suggests commands with their
   usage, `@` suggests nicks in the channel, `#` your channels. ↑/↓ to pick,

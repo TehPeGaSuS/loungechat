@@ -47,6 +47,9 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- What you were typing was lost when you opened Settings, Help or a network's settings, and moved to the other channel when you switched. Each conversation, and each reply thread, keeps its own unsent text now.
+- ↑ and then ↓ in the message box brings back what you were typing instead of an empty box.
+- The link of an upload that finishes after you switched channels goes to the channel you sent it from.
 - Android: browser notifications couldn't be shown while LoungeChat was open.
 - Push notifications went on after signing out on a device, or after ending its session from another one, with the text of private messages. They stop with the login now. For devices that already have push on, this starts when LoungeChat is next opened there.
 - Highlights and search stayed at "Searching…" until a page refresh when they were opened without a connection, e.g. while the server restarted.

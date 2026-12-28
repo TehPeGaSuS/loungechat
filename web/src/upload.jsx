@@ -1,5 +1,6 @@
 // File uploads (button, drag & drop, clipboard) and the IRCCloud-style
 // "send long paste as a text file" prompt.
+import { boxOf, addToDraft } from "./inputhist.js";
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { send, guestMode } from "./state.js";
@@ -76,11 +77,18 @@ export function insertAtCursor(el, text, tight = false) {
 	el.focus();
 }
 
-export async function uploadFiles(files, textarea) {
+// addLink puts an upload's link in the conversation it was sent from, which
+// may not be the one on the screen any more.
+function addLink(bufferId, url) {
+	const el = boxOf(bufferId);
+	if (el) insertAtCursor(el, url); else addToDraft(bufferId, url);
+}
+
+export async function uploadFiles(files, bufferId) {
 	for (const f of files) {
 		try {
 			const url = await uploadFile(f);
-			if (textarea) insertAtCursor(textarea, url);
+			addLink(bufferId, url);
 		} catch { /* shown in the progress list */ }
 	}
 }
@@ -117,9 +125,7 @@ export function PasteDialog() {
 		try {
 			const url = await uploadFile(new Blob([plain], { type: "text/plain" }), fname);
 			p.onDone?.(); // clears the box; then the link goes in, to add text or a nick before sending
-			const box = document.querySelector(".chat-input textarea");
-			if (box) insertAtCursor(box, url);
-			else send({ type: "input", bufferId: p.bufferId, text: url });
+			addLink(p.bufferId, url);
 			close();
 		} catch {
 			setBusy(false);

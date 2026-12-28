@@ -10,6 +10,7 @@ import { settings, setSetting } from "./settings.jsx";
 import { formatIRC, colour } from "./format.jsx";
 import { Avatar } from "./avatars.jsx";
 import { Icon } from "./icons.jsx";
+import { openDraft } from "./inputhist.js";
 import { t, tn, getLanguage } from "./i18n.js";
 import { ui } from "./contextmenu.jsx";
 
@@ -54,6 +55,7 @@ export function ThreadPanel({ bufferId, root, net, onClose }) {
 	const { buf } = findBuffer(bufferId);
 	const list = useRef();
 	const input = useRef();
+	useLayoutEffect(() => openDraft(bufferId + "/" + root, input.current, false), [bufferId, root]);
 	useEffect(() => {
 		threadView.value = { bufferId, root, msgs: null };
 		send({ type: "thread", bufferId, text: root });
