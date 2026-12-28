@@ -105,7 +105,16 @@ type pushPayload struct {
 	Logs     bool   `json:"logs,omitempty"`   // a log ZIP is ready, see export.go
 	Failed   bool   `json:"failed,omitempty"` // or couldn't be made
 	Unread   int    `json:"unread,omitempty"` // for the number on the app's icon
+	// The device takes away its older notifications (sent before At) of
+	// conversations not in Waiting: they were read on another device. nil =
+	// unknown, takes none away. iPhones allow no push that shows nothing, so
+	// this can only come along with a new notification.
+	Waiting []int64 `json:"waiting"`
+	At      int64   `json:"at"`
 }
+
+// maxWaiting keeps the payload under the push services' 4 KB.
+const maxWaiting = 100
 
 // pushClient only reaches public addresses on 443 (checked on the resolved
 // address of every connection, so DNS tricks don't help): subscriptions
@@ -189,8 +198,12 @@ func (u *UserState) push(p pushPayload) {
 	if err != nil || len(subs) == 0 {
 		return
 	}
-	if p.Unread, err = u.m.store.UnreadHighlights(ctx, u.User.ID); err != nil {
+	p.At = time.Now().UnixMilli()
+	if p.Unread, p.Waiting, err = u.m.store.UnreadHighlights(ctx, u.User.ID); err != nil {
 		log.Printf("push: unread count: %v", err)
+	}
+	if len(p.Waiting) > maxWaiting {
+		p.Waiting = nil
 	}
 	data, _ := json.Marshal(p)
 	for _, s := range subs {

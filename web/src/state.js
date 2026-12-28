@@ -105,9 +105,10 @@ let retry = 1000;
 
 let onOpenHook = null;
 export const setOnOpen = (f) => { onOpenHook = f; };
-let onInitHook = null, onLogoutHook = null;
+let onInitHook = null, onLogoutHook = null, onCountsHook = null;
 export const setOnInit = (f) => { onInitHook = f; };
 export const setOnLogout = (f) => { onLogoutHook = f; };
+export const setOnCounts = (f) => { onCountsHook = f; }; // the server sent unread counts
 
 export function connect() {
 	const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -531,6 +532,7 @@ function handle(ev) {
 			break;
 		}
 	}
+	if (["init", "buffer_new", "buffer_remove", "read_all"].includes(ev.type)) onCountsHook?.();
 	bump();
 }
 
@@ -629,7 +631,9 @@ export function setActive(id) {
 	noteMarker(id, false);
 	const h = hist(id);
 	if (!h.loaded) loadHistory(id);
-	if (h.msgs.length && !h.detached) markRead(id, newestId(h));
+	// not in a window nobody is looking at, e.g. one that reconnects: that
+	// would clear the counts and notifications on every device
+	if (h.msgs.length && !h.detached && (guestMode || inFront())) markRead(id, newestId(h));
 	bump();
 }
 

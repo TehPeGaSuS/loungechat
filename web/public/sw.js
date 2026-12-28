@@ -61,6 +61,17 @@ async function logsTitle(d) {
 	return r ? r.text() : "";
 }
 
+// clearRead takes away the notifications of conversations read on another
+// device since. After showing the new one: iOS ends push for apps that show
+// nothing. Pushes can come late and out of order, so newer ones are left alone.
+async function clearRead(d) {
+	if (!Array.isArray(d.waiting) || !d.at) return;
+	for (const n of await self.registration.getNotifications()) {
+		const { bufferId, at } = n.data || {};
+		if (bufferId && bufferId !== d.bufferId && (at || 0) < d.at && !d.waiting.includes(bufferId)) n.close();
+	}
+}
+
 self.addEventListener("push", (e) => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch { d = { title: "LoungeChat", body: e.data?.text() || "" }; }
@@ -75,8 +86,8 @@ self.addEventListener("push", (e) => {
 		renotify: true,
 		icon: "/icon-192.png",
 		badge: "/badge-96.png", // white silhouette; Android masks it
-		data: { bufferId: d.bufferId, logs: d.logs, failed: d.failed },
-	})));
+		data: { bufferId: d.bufferId, logs: d.logs, failed: d.failed, at: d.at },
+	})).then(() => clearRead(d)).catch(() => {}));
 });
 
 self.addEventListener("notificationclick", (e) => {

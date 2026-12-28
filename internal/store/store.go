@@ -782,14 +782,35 @@ func (s *Store) Unread(ctx context.Context, bufferID, lastRead int64) (unread, h
 }
 
 // UnreadHighlights counts a user's unread highlights in all buffers that
-// aren't muted: the sum of what Unread returns for each.
-func (s *Store) UnreadHighlights(ctx context.Context, userID int64) (n int, err error) {
-	err = s.queryRow(ctx, `SELECT CAST(COALESCE(SUM((SELECT COUNT(*) FROM messages m
+// aren't muted: the sum of what Unread returns for each. waiting has the
+// buffers with any, muted ones too.
+func (s *Store) UnreadHighlights(ctx context.Context, userID int64) (n int, waiting []int64, err error) {
+	rows, err := s.query(ctx, `SELECT b.id, b.muted, (SELECT COUNT(*) FROM messages m
 			WHERE m.buffer_id = b.id AND m.highlight AND m.time >= COALESCE(r.time, -1) AND (m.time > COALESCE(r.time, -1) OR m.id > r.id)
-			AND m.type IN ('message', 'action', 'notice') AND NOT m.self AND m.ignored = '')), 0) AS BIGINT)
+			AND m.type IN ('message', 'action', 'notice') AND NOT m.self AND m.ignored = '')
 		FROM buffers b JOIN networks n ON n.id = b.network_id LEFT JOIN messages r ON r.id = b.last_read
-		WHERE n.user_id = ? AND NOT b.muted`, userID).Scan(&n)
-	return
+		WHERE n.user_id = ? ORDER BY b.id`, userID)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer rows.Close()
+	waiting = []int64{}
+	for rows.Next() {
+		var id int64
+		var muted bool
+		var c int
+		if err := rows.Scan(&id, &muted, &c); err != nil {
+			return 0, nil, err
+		}
+		if c == 0 {
+			continue
+		}
+		waiting = append(waiting, id)
+		if !muted {
+			n += c
+		}
+	}
+	return n, waiting, rows.Err()
 }
 
 // ---- messages ----

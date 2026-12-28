@@ -372,6 +372,10 @@ private conversation it came from. Opening LoungeChat alone doesn't clear it:
 you haven't read that message yet, and the notification is your reminder.
 iPhones may keep them all until nothing is unread.
 
+If you read it on another device, the notification goes away the next time you
+open LoungeChat on this one, or when its next notification arrives. It can't go
+right away: Apple only lets web apps receive a push if it shows a notification.
+
 Push belongs to the login: it stops when you sign out on that device or end its
 session from another one.
 

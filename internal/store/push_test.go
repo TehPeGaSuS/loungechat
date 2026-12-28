@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -85,9 +86,12 @@ func TestUnreadHighlights(t *testing.T) {
 	if err := s.SetMuted(ctx, bufs[2].ID, true); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.UnreadHighlights(ctx, alice)
+	n, waiting, err := s.UnreadHighlights(ctx, alice)
 	if err != nil || n != 1+4 {
 		t.Fatalf("got %d, %v; want 5", n, err)
+	}
+	if want := []int64{bufs[0].ID, bufs[1].ID, bufs[2].ID}; !slices.Equal(waiting, want) {
+		t.Fatalf("waiting in %v, want %v", waiting, want)
 	}
 	list, _ := s.Buffers(ctx, bufs[0].NetworkID)
 	sum := 0
@@ -98,6 +102,19 @@ func TestUnreadHighlights(t *testing.T) {
 	}
 	if sum != n {
 		t.Fatalf("channel list says %d, icon %d", sum, n)
+	}
+	// all read: an empty list, not nil (which means "unknown" in a push)
+	for _, b := range bufs[:3] {
+		var last int64
+		if err := s.queryRow(ctx, `SELECT id FROM messages WHERE buffer_id = ? ORDER BY time DESC LIMIT 1`, b.ID).Scan(&last); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetLastRead(ctx, b.ID, last); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, waiting, err := s.UnreadHighlights(ctx, alice); err != nil || n != 0 || waiting == nil || len(waiting) != 0 {
+		t.Fatalf("all read: %d, %v, %v", n, waiting, err)
 	}
 }
 

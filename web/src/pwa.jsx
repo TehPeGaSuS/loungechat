@@ -1,7 +1,7 @@
 // PWA: service worker, focus reporting (no push while a window has focus),
 // Web Push subscription, and opening a buffer from a notification.
 import { useEffect, useState } from "preact/hooks";
-import { send, activeId, setActive, wsOpen, inFront, state, setOnInit, setOnLogout, guestMode } from "./state.js";
+import { send, activeId, setActive, wsOpen, inFront, state, setOnInit, setOnLogout, setOnCounts, findBuffer, guestMode } from "./state.js";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { openLogs } from "./export.jsx";
@@ -54,6 +54,7 @@ async function dropPush() {
 // Take the push notifications of the conversation on screen off the device's
 // list. Those of other conversations stay until they're opened, not just the
 // app: until then nobody has read them, and the notification is the reminder.
+// Opened on another device counts too, see clearReadElsewhere.
 // "Your logs are ready" stays until it's tapped.
 function clearNotifications() {
 	if (!swOK || !inFront()) return;
@@ -61,6 +62,26 @@ function clearNotifications() {
 		.then((reg) => reg?.getNotifications?.())
 		.then((list) => list?.forEach((n) => { if (n.data?.bufferId === activeId.value) n.close(); }))
 		.catch(() => {});
+}
+
+// The server's counts say what was read on other devices: those notifications
+// go too. A moment later, when the messages that came with the counts are in.
+// If the device slept in between, the counts are old: wait again.
+let readTimer = 0;
+function clearReadElsewhere() {
+	clearTimeout(readTimer);
+	const from = Date.now();
+	readTimer = setTimeout(async () => {
+		if (Date.now() - from > 5000) return clearReadElsewhere();
+		const list = await navigator.serviceWorker.getRegistration().then((reg) => reg?.getNotifications?.()).catch(() => null);
+		if (!list || !wsOpen() || !state.username) return;
+		for (const n of list) {
+			if (!n.data?.bufferId) continue;
+			const { buf } = findBuffer(n.data.bufferId);
+			// muted: new highlights only count as unread here
+			if (!buf || !(buf.highlights || (buf.muted && buf.unread))) n.close();
+		}
+	}, 1000);
 }
 
 export function initPWA() {
@@ -85,6 +106,7 @@ export function initPWA() {
 	if (pushSupported && !guestMode) {
 		setOnInit(() => syncPush().catch(() => {}));
 		setOnLogout(() => dropPush().catch(() => {}));
+		setOnCounts(clearReadElsewhere);
 	}
 	const logs = new URLSearchParams(location.search).get("logs");
 	if (logs !== null) { openLogs(logs === "failed"); history.replaceState(null, "", "/"); }

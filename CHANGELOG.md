@@ -52,6 +52,8 @@ LoungeChat 0.2.4 (unreleased)
 - iPhone: going to a channel in the list took two taps.
 - iPhone: push notifications could come for the conversation on the screen.
 - Push notifications stayed in the device's list after reading the messages. Opening a channel or private conversation clears its own notifications now. Those from other conversations stay, because you haven't read them yet. iPhones may keep them until nothing is unread.
+- Push notifications for messages read on another device stayed in the device's list. They go away when LoungeChat is opened there, or when its next notification arrives.
+- A window nobody was looking at marked its open conversation as read when it reconnected, e.g. after a server restart. Its unread count was cleared on every device.
 - With the Monospace font, the user list and the message box had slightly smaller text than the messages.
 - iPhone: typing a message zoomed in, which cut off the send button and the times, and pushed the header off the screen. Held sideways, some text could get bigger than the font size setting.
 - iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button. Files that can't be shown, like a ZIP, have their name, size and a "Share or save" button.
