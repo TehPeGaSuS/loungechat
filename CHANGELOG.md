@@ -54,7 +54,7 @@ LoungeChat 0.2.4 (unreleased)
 - Push notifications stayed in the device's list after reading the messages. Opening a channel or private conversation clears its own notifications now. Those from other conversations stay, because you haven't read them yet. iPhones may keep them until nothing is unread.
 - With the Monospace font, the user list and the message box had slightly smaller text than the messages.
 - iPhone: typing a message zoomed in, which cut off the send button and the times, and pushed the header off the screen. Held sideways, some text could get bigger than the font size setting.
-- iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button. Files that can't be shown have a "Share or save" button.
+- iPhone app: a link to a photo or file uploaded to LoungeChat filled the app with no way back. It opens in the photo viewer now, with a close button. Files that can't be shown, like a ZIP, have their name, size and a "Share or save" button.
 - Emoji that some bots send in a broken form (as two halves) show as the emoji, instead of garbling the whole message.
 - A reload said it applied `[previews]`, `[slap]` and the logo and icon in `[branding]`, but turning previews or `/slap` on, another phrases file and other images needed a restart. They don't any more, and docs/CONFIG.md has a table of what needs a reload or a restart.
 - Settings → Users: the server default in "Networks allowed" was cut off.

@@ -1,5 +1,6 @@
 // Small inline SVG icon set (stroke icons, 24-unit grid), replacing TL's FontAwesome.
 const P = {
+	file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
 	pin: "M12 17v5M9 3h6l-1 6 4 4H6l4-4-1-6z",
 	help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
 	chan: "M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.9L3 20l1.1-4.2A8.4 8.4 0 1 1 21 11.5z",

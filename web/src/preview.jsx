@@ -72,13 +72,18 @@ export function Viewer() {
 			onTouchEnd={(e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }}>
 			<div class="viewer-bar">
 				{!trapped(v.url) && <a href={v.url} target="_blank" rel="noopener noreferrer">{t("Open in new tab")}</a>}
-				{trapped(v.url) && (v.type === "file" || (v.type === "page" && isUpload(v.url))) && <ShareFile url={v.url} name={v.title} />}
-				<span class="viewer-title">{v.title}</span>
+				{trapped(v.url) && v.type === "page" && isUpload(v.url) && <ShareFile url={v.url} name={v.title} />}
+				<span class="viewer-title">{v.type !== "file" && v.title}</span>
 				<button onClick={close} aria-label={t("Close")} title={t("Close (Esc)")}><Icon name="close" size={18} /></button>
 			</div>
 			{v.type === "video"
 				? <video src={v.media} controls autoplay class="viewer-media" />
-				: v.type === "file" ? <div class="viewer-file">{v.title}</div>
+				: v.type === "file" ? <div class="viewer-file">
+					<Icon name="file" size={72} />
+					<strong>{v.title}</strong>
+					<small>{[/\.(\w{1,8})$/.exec(v.title)?.[1].toUpperCase(), fmtSize(v.size)].filter(Boolean).join(", ")}</small>
+					<ShareFile url={v.url} name={v.title} />
+				</div>
 				: v.type === "page" ? <iframe src={v.media} title={v.title} class="viewer-page" />
 				: <img src={v.media} alt={v.title || ""} class="viewer-media" onClick={close} />}
 		</div>
@@ -102,12 +107,12 @@ export function initAppLinks() {
 		const url = a.href;
 		let title = new URL(url).pathname.split("/").pop();
 		try { title = decodeURIComponent(title); } catch { /* as it is */ }
-		const show = (type) => { viewer.value = { type, media: url, url, title }; };
+		const show = (type, size) => { viewer.value = { type, media: url, url, title, size }; };
 		// only uploads are asked what they are: a plugin's link may do something
 		if (!isUpload(url)) { show("page"); return; }
 		fetch(url, { method: "HEAD" }).then((r) => {
 			const ct = (r.ok && r.headers.get("content-type")) || "";
-			show(ct.startsWith("image/") ? "image" : /^(video|audio)\//.test(ct) ? "video" : /^attachment/.test(r.headers.get("content-disposition") || "") ? "file" : "page");
+			show(ct.startsWith("image/") ? "image" : /^(video|audio)\//.test(ct) ? "video" : /^attachment/.test(r.headers.get("content-disposition") || "") ? "file" : "page", Number(r.headers.get("content-length")));
 		}).catch(() => show("page"));
 	});
 }
