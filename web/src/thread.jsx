@@ -55,7 +55,7 @@ export function ThreadPanel({ bufferId, root, net, onClose }) {
 	const { buf } = findBuffer(bufferId);
 	const list = useRef();
 	const input = useRef();
-	useLayoutEffect(() => openDraft(bufferId + "/" + root, input.current, false), [bufferId, root]);
+	useLayoutEffect(() => openDraft(bufferId + "/" + root, input.current), [bufferId, root]);
 	useEffect(() => {
 		threadView.value = { bufferId, root, msgs: null };
 		send({ type: "thread", bufferId, text: root });

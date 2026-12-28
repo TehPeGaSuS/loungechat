@@ -11,7 +11,7 @@ import { FindPanel } from "./find.jsx";
 import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
 import { boast } from "./boast.js";
-import { inputHistory, addInput, openDraft } from "./inputhist.js";
+import { inputHistory, addInput, openDraft, saveDraft } from "./inputhist.js";
 import { suggest, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, inputBack, stickyActive, stickyColour } from "./colors.jsx";
@@ -985,7 +985,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		histRef.current = inputHistory(guestMode ? "" : state.username, net, buf, bufferId);
 	}
 	const tabRef = useRef(null);
-	useLayoutEffect(() => { const close = openDraft(bufferId, ref.current); resize(); return close; }, [bufferId]); // unsent text stays with its conversation
+	useLayoutEffect(() => { const close = openDraft(bufferId, ref.current, histRef.current); resize(); return close; }, [bufferId]); // unsent text stays with its conversation
 	useEffect(() => { ref.current?.focus(); }, [bufferId]);
 
 	const fileRef = useRef();
@@ -994,7 +994,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 	useEffect(() => { setEmojiOpen(false); setColorOpen(false); setSug(null); }, [bufferId]);
 	// emoji: insert as is; emoticons get spaces around them so they stay separate words
 	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
-	const clear = () => { ref.current.value = ""; resize(); };
+	const clear = () => { ref.current.value = ""; saveDraft(); resize(); };
 	// IRCv3 typing: "active" at most every 3 s while there's text (not for
 	// /commands), "done" when the input is emptied without sending.
 	const typingRef = useRef({ last: 0, buf: 0 });
@@ -1052,8 +1052,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		setEmojiOpen(false);
 		setSug(null);
 		addInput(histRef.current, fm ? typedText : text);
-		ref.current.value = "";
-		resize();
+		clear();
 	};
 	const resize = () => {
 		const el = ref.current;

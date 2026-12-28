@@ -18,11 +18,22 @@ export function mayHoldSecret(text) {
 }
 
 // {user: {"network/buffer": [lines]}}, buffers in order of last use
-function read() {
+function read(key = KEY) {
 	try {
-		const all = JSON.parse(localStorage.getItem(KEY));
+		const all = JSON.parse(localStorage.getItem(key));
 		return all && typeof all === "object" ? all : {};
 	} catch { return {}; }
+}
+
+// write saves it all; when that's too much, the buffers used longest ago go.
+function write(key, all, mine, keep, max) {
+	let out = JSON.stringify(all);
+	for (const k of Object.keys(mine)) {
+		if (out.length <= max || k === keep) break;
+		delete mine[k];
+		out = JSON.stringify(all);
+	}
+	try { localStorage.setItem(key, out); } catch { /* storage full or blocked: kept in the tab */ }
 }
 
 // user is "" for guests (nothing is saved)
@@ -48,35 +59,52 @@ export function addInput(h, text) {
 	const list = [...(mine[h.name] || []), text].slice(-KEEP);
 	delete mine[h.name]; // to the end: used last
 	mine[h.name] = list;
-	let out = JSON.stringify(all);
-	for (const k of Object.keys(mine)) {
-		if (out.length <= MAX_TOTAL || k === h.name) break;
-		delete mine[k];
-		out = JSON.stringify(all);
-	}
-	try { localStorage.setItem(KEY, out); } catch { /* storage full or blocked: kept in the tab */ }
+	write(KEY, all, mine, h.name, MAX_TOTAL);
 }
 
 // What's written but not sent, per conversation (a buffer id, or a thread's
-// key) while the page is open: the box goes away for Settings and is shared by
-// all channels.
+// key): the box goes away for Settings and is shared by all channels. A
+// conversation's is also saved in this browser, as iPhones close the app often;
+// not a thread's or a guest's, nor what may hold a password.
+const DRAFTS = "lc.drafts"; // {user: {"network/buffer": text}}, in order of last change
+const MAX_DRAFT = 10000, MAX_DRAFTS = 200000;
 const drafts = new Map(); // key -> {text, start, end}
-let box = null; // the message box on the screen: {key, el}
+let box = null; // the message box on the screen: {key, el, h, saved}
+let saveTimer = 0;
 
 // openDraft: call when a box opens for a conversation; returns what to do
-// when it closes or moves to another one.
-export function openDraft(key, el, main = true) {
-	const d = drafts.get(key);
+// when it closes or moves to another one. h is its input history.
+export function openDraft(key, el, h) {
+	const saved = (h?.name && read(DRAFTS)[h.user]?.[h.name]) || "";
+	const d = drafts.get(key) || (saved && { text: saved, start: saved.length, end: saved.length });
 	drafts.delete(key);
-	el.value = d?.text || "";
+	el.value = d ? d.text : "";
 	if (d) el.setSelectionRange(d.start, d.end);
-	const mine = { key, el };
-	if (main) box = mine;
+	const mine = { key, el, h, saved };
+	if (h) box = mine;
+	const later = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 500); };
+	if (h) el.addEventListener("input", later);
 	return () => {
+		el.removeEventListener("input", later);
 		if (el.value.trim()) drafts.set(key, { text: el.value, start: el.selectionStart, end: el.selectionEnd });
-		if (box === mine) box = null;
+		if (box === mine) { saveDraft(); box = null; }
 	};
 }
+
+// saveDraft saves the open box's text, if this tab changed it.
+export function saveDraft() {
+	if (!box?.h?.name) return;
+	const { h, el } = box, v = el.value;
+	const text = v.trim() && v.length <= MAX_DRAFT && !v.split("\n").some(mayHoldSecret) ? v : "";
+	if (text === box.saved) return;
+	box.saved = text;
+	const all = read(DRAFTS), mine = (all[h.user] ??= {});
+	delete mine[h.name]; // to the end: changed last
+	if (text) mine[h.name] = text;
+	write(DRAFTS, all, mine, h.name, MAX_DRAFTS);
+}
+addEventListener("pagehide", saveDraft);
+document.addEventListener("visibilitychange", saveDraft);
 
 // boxOf is the message box if it's showing this conversation.
 export const boxOf = (key) => (box?.key === key ? box.el : null);
@@ -92,8 +120,10 @@ export function addToDraft(key, text) {
 export function forgetInputs(user) {
 	mem.clear();
 	drafts.clear();
-	if (box) box.el.value = "";
-	const all = read();
-	delete all[user];
-	try { Object.keys(all).length ? localStorage.setItem(KEY, JSON.stringify(all)) : localStorage.removeItem(KEY); } catch { /* blocked */ }
+	if (box) { box.el.value = ""; box.saved = ""; }
+	for (const key of [KEY, DRAFTS]) {
+		const all = read(key);
+		delete all[user];
+		try { Object.keys(all).length ? localStorage.setItem(key, JSON.stringify(all)) : localStorage.removeItem(key); } catch { /* blocked */ }
+	}
 }

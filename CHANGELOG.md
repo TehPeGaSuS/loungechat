@@ -47,7 +47,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
-- What you were typing was lost when you opened Settings, Help or a network's settings, and moved to the other channel when you switched. Each conversation, and each reply thread, keeps its own unsent text now.
+- What you were typing was lost when you opened Settings, Help or a network's settings, and moved to the other channel when you switched. Each conversation, and each reply thread, keeps its own unsent text now. A conversation's is also there after a reload, in the same browser, until you sign out; lines that may hold a password aren't saved.
 - ↑ and then ↓ in the message box brings back what you were typing instead of an empty box.
 - The link of an upload that finishes after you switched channels goes to the channel you sent it from.
 - Android: browser notifications couldn't be shown while LoungeChat was open.
