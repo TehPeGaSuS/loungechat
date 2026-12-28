@@ -652,21 +652,32 @@ export function newestId(h) {
 
 function notify(buf, msg) {
 	playSound();
-	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
+	if (!popupsOn()) return;
 	let title = buf.kind === "query" ? msg.nick : `${msg.nick} in ${buf.name}`;
 	// Same title as push (maybePush): the browser adds the site's own domain
 	// below, which reads like a network name.
 	const { net } = findBuffer(buf.id);
 	if (net) title += ` (${net.name})`;
-	popup(title, stripIRC(msg.text).replace(/[\x00-\x09\x0b-\x1f]/g, ""), `lc-${buf.id}`, () => setActive(buf.id));
+	popup(title, stripIRC(msg.text).replace(/[\x00-\x09\x0b-\x1f]/g, ""), `lc-${buf.id}`, () => setActive(buf.id), buf.id);
 }
 
 // popup shows a browser notification, if they're on.
-export function popup(title, body, tag, onClick) {
-	if (!settings.value.desktopNotifications || !("Notification" in window) || Notification.permission !== "granted") return;
-	const n = new Notification(title, { body, tag, silent: true }); // only our own sound, if it's on
-	n.onclick = () => { window.focus(); onClick(); n.close(); };
+export const popupsOn = () => !!settings.value.desktopNotifications && "Notification" in window && Notification.permission === "granted";
+export function popup(title, body, tag, onClick, bufferId) {
+	if (!popupsOn()) return;
 	const secs = Number(settings.value.notificationTimeout ?? 10);
+	let n;
+	try {
+		n = new Notification(title, { body, tag, silent: true }); // only our own sound, if it's on
+	} catch { // Android: only the service worker may show one
+		navigator.serviceWorker?.getRegistration().then(async (reg) => {
+			const at = Date.now();
+			await reg?.showNotification(title, { body, tag, silent: true, icon: "/icon-192.png", badge: "/badge-96.png", data: { bufferId, logs: !bufferId, at } });
+			if (secs > 0) setTimeout(async () => { for (const x of await reg.getNotifications({ tag })) if (x.data?.at === at) x.close(); }, secs * 1000);
+		}).catch(() => {});
+		return;
+	}
+	n.onclick = () => { window.focus(); onClick(); n.close(); };
 	if (secs > 0) setTimeout(() => n.close(), secs * 1000);
 }
 

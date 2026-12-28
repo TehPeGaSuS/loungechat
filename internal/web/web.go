@@ -612,6 +612,7 @@ type clientMsg struct {
 	Auth     string          `json:"auth"`
 	Label    string          `json:"label"`
 	Focused  bool            `json:"focused"`
+	Popups   *bool           `json:"popups"`
 	Muted    bool            `json:"muted"`
 	Settings json.RawMessage `json:"settings"`
 	Old      string          `json:"old"`
@@ -846,7 +847,12 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				ev = &core.Event{Type: "sessions", Sessions: list}
 			}
 		case "focus":
-			us.SetFocus(client, m.Focused)
+			var f *core.Focus
+			if m.Focused {
+				// a page from before 0.2.4 says no more than this: no push to it
+				f = &core.Focus{BufferID: m.BufferID, Session: token, Popups: m.Popups == nil || *m.Popups}
+			}
+			us.SetFocus(client, f)
 		case "push_subscribe":
 			if !strings.HasPrefix(m.Endpoint, "https://") || len(m.Endpoint) > 1024 || m.P256dh == "" || m.Auth == "" || len(m.P256dh) > 200 || len(m.Auth) > 100 {
 				opErr = errors.New(i18n.T("bad push subscription"))

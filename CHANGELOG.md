@@ -31,6 +31,8 @@ LoungeChat 0.2.4 (unreleased)
 - The colour palette has a close button. Requested by a user.
 
 ### Changes:
+- Browser notifications, how long they stay, and the sound's switch and volume are set separately on each device, even with settings sync on. Each device keeps what it has now. Turning them on on the computer used to turn them on on the phone too.
+- Push notifications also come while you're using LoungeChat, for conversations you're not looking at, and only on the device you're on. Before, with browser notifications off, you got nothing for them.
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.
 - With both `logo` and `name` set under `[branding]`, both are shown; the logo used to replace the name.
 - `config.example.toml` and docs/CONFIG.md are in a new order, by topic. No option changed its name; your config keeps working as it is.
@@ -45,6 +47,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Android: browser notifications couldn't be shown while LoungeChat was open.
 - Push notifications went on after signing out on a device, or after ending its session from another one, with the text of private messages. They stop with the login now. For devices that already have push on, this starts when LoungeChat is next opened there.
 - Highlights and search stayed at "Searching…" until a page refresh when they were opened without a connection, e.g. while the server restarted.
 - Phones: tapping a long topic showed it in a narrow column in the header. It has the whole width now.

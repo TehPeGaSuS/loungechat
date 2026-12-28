@@ -75,6 +75,8 @@ export const DEFAULTS = {
 };
 // keys the server acts on; always sent even when sync is off
 const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "partMessage", "quitMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
+// keys each device has for itself, even when sync is on
+const DEVICE_KEYS = ["desktopNotifications", "notificationTimeout", "notification", "soundVolume"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -114,6 +116,7 @@ export function fromServer(blob) {
 		return;
 	}
 	const next = { ...DEFAULTS, ...serverBlob, syncSettings: true };
+	for (const k of DEVICE_KEYS) next[k] = cur[k];
 	settings.value = next;
 	applyLocal(next);
 }
@@ -123,6 +126,9 @@ function pushSettings(s) {
 	if (s.syncSettings) {
 		blob = { ...s };
 		delete blob.syncSettings;
+		// what's stored from before stays: a page still open on an older
+		// version takes these from the server, and would lose them
+		for (const k of DEVICE_KEYS) if (k in serverBlob) blob[k] = serverBlob[k]; else delete blob[k];
 	} else {
 		blob = { ...serverBlob };
 		for (const k of SERVER_KEYS) blob[k] = s[k];
@@ -136,6 +142,7 @@ export function setSetting(key, value) {
 	const next = { ...settings.value, [key]: value };
 	settings.value = next;
 	applyLocal(next);
+	if (DEVICE_KEYS.includes(key)) return;
 	clearTimeout(pushTimer);
 	pushTimer = setTimeout(() => pushSettings(settings.value), key === "userStyles" || key.startsWith("highlight") || key === "awayMessage" || key === "partMessage" || key === "quitMessage" || key === "uploadOptions" ? 600 : 0);
 }
@@ -321,12 +328,13 @@ function Notifications() {
 	};
 	return (
 		<>
+			<p class="setting-desc">{t("Browser notifications, push, and the sound's switch and volume are set separately on each device.")}</p>
 			<h2>{t("Browser notifications")}</h2>
 			<label class="setting-toggle">
 				<input type="checkbox" checked={settings.value.desktopNotifications && perm === "granted"} disabled={perm === "unsupported" || perm === "denied" || perm === "insecure"}
 					onChange={(e) => enable(e.target.checked)} />
 				<span><strong>{t("Enable browser notifications")}</strong>
-					<small>{perm === "insecure" ? t("Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.") : perm === "denied" ? t("Notifications are blocked in this browser's site settings.") : perm === "unsupported" ? t("This browser does not support notifications.") : t("Notify on highlights and private messages in channels and queries you are not looking at")}</small></span>
+					<small>{perm === "insecure" ? t("Notifications, push and installing as an app need HTTPS. This page is served over plain HTTP.") : perm === "denied" ? t("Notifications are blocked in this browser's site settings.") : perm === "unsupported" ? t("This browser does not support notifications.") : t("Shown while LoungeChat is open, for highlights and private messages in conversations you're not looking at.")}</small></span>
 			</label>
 			<h2>{t("Close notifications after")}</h2>
 			<div class="segmented">
@@ -335,7 +343,8 @@ function Notifications() {
 				))}
 			</div>
 			<p class="setting-desc">{t("Browser notifications disappear on their own after this time. Never: they stay until you dismiss them.")}</p>
-			{!guestMode && <PushSettings />}
+			{!guestMode && <><h2>{t("Push notifications")}</h2><PushSettings /></>}
+			<h2>{t("Sound")}</h2>
 			<Toggle k="notification" label={t("Enable notification sound")} />
 			<div class="setting-row segmented">
 				{[["beep", "LoungeChat"], ["irccloud", "IRCCloud"]].map(([v, l]) => (

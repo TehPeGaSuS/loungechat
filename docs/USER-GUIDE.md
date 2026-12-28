@@ -351,8 +351,8 @@ Other webchats can show it from `/avatar-redirect/<id>` on the instance.
 typing…"* above the input), on networks that support IRCv3 client tags.
 **Settings → General → Share typing status** turns both off.
 
-**Settings → Notifications:** desktop notifications (for channels and
-queries you're not looking at, even with the tab focused), how long they
+**Settings → Notifications:** browser notifications (shown by the open page, for
+channels and queries you're not looking at, even with the tab focused), how long they
 stay on screen, sound (LoungeChat's beep or IRCCloud's) and its volume, notify for all messages. Extra **highlight words** and **exceptions** are applied by the
 server, so they count even while you're away. Muted channels and networks
 never notify.
@@ -365,7 +365,13 @@ messages still notify. To hide someone, use **Ignore user** instead.
 
 **Push notifications on this device** reach you even when LoungeChat is
 closed (needs HTTPS). In **Brave**, first enable *Use Google services for
-push messaging* in `brave://settings/privacy` and restart Brave.
+push messaging* in `brave://settings/privacy` and restart Brave. Signing out
+turns push off on that device; turn it on again after signing in.
+
+While you're using LoungeChat, only the device you're on gets pushes, for the
+conversations you're not looking at, so your phone stays quiet while you chat on
+the computer. If that device has browser notifications on, you get those
+instead, not both.
 
 A push notification stays in your device's list until you open the channel or
 private conversation it came from. Opening LoungeChat alone doesn't clear it:
@@ -419,7 +425,8 @@ Want to add your language? See [TRANSLATING.md](TRANSLATING.md).
 ## Settings sync and sessions
 
 Settings sync across your browsers and devices unless you turn that off in
-**Settings → General**. **Settings → Account** changes your password (which
+**Settings → General**. Always separate on each device: push, browser
+notifications and how long they stay, and the sound's switch and volume. **Settings → Account** changes your password (which
 signs out your other sessions) and lists your sessions, each with Sign out.
 Unless your admin turned it off, you can also delete your account there, with
 all its networks, history and files. That can't be undone.

@@ -1,7 +1,7 @@
 // PWA: service worker, focus reporting (no push while a window has focus),
 // Web Push subscription, and opening a buffer from a notification.
 import { useEffect, useState } from "preact/hooks";
-import { send, activeId, setActive, wsOpen, inFront, state, setOnInit, setOnLogout, setOnCounts, findBuffer, guestMode } from "./state.js";
+import { send, activeId, setActive, wsOpen, inFront, state, setOnInit, setOnLogout, setOnCounts, findBuffer, guestMode, getHistory, popupsOn, tick } from "./state.js";
 import { settings } from "./settings.jsx";
 import { serverCfg } from "./upload.jsx";
 import { openLogs } from "./export.jsx";
@@ -115,7 +115,13 @@ export function initPWA() {
 	for (const ev of ["focus", "pageshow"]) window.addEventListener(ev, clearNotifications);
 	document.addEventListener("visibilitychange", () => { clearNotifications(); setTimeout(clearNotifications, 1000); }); // iOS: the focus can come a moment later
 	activeId.subscribe(clearNotifications); // another conversation opened; also runs now
-	const report = () => send({ type: "focus", focused: inFront() });
+	// what the server decides on whether, and where, to push (core/push.go).
+	// In older messages (detached), new ones aren't on the screen.
+	let told = "";
+	const now = () => ({ type: "focus", focused: inFront(), bufferId: getHistory(activeId.value).detached ? 0 : activeId.value || 0, popups: popupsOn() });
+	const report = () => { const f = now(); told = JSON.stringify(f); send(f); };
+	const changed = () => { if (told && inFront() && JSON.stringify(now()) !== told) report(); };
+	for (const s of [activeId, settings, tick]) s.subscribe(changed);
 	for (const ev of ["focus", "blur", "visibilitychange"]) window.addEventListener(ev, report);
 	// focus expires on the server unless refreshed (sleeping machines)
 	setInterval(() => { if (inFront()) report(); }, 60000);
@@ -178,7 +184,7 @@ export function PushSettings() {
 			<label class="setting-toggle">
 				<input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
 				<span><strong>{t("Push notifications on this device")}</strong>
-					<small>{t("Highlights and private messages, even when LoungeChat is closed. Not sent while LoungeChat has focus on any of your devices.")}</small></span>
+					<small>{t("Highlights and private messages, even when LoungeChat is closed. While you're using LoungeChat, only the device you're on gets them, for conversations you're not looking at.")}</small></span>
 			</label>
 			{err && <p class="hint error">{err}</p>}
 		</>

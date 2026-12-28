@@ -230,7 +230,7 @@ type UserState struct {
 	awaySet  map[*NetConn]bool          // networks auto-away marked away (under awayMu)
 	alone    time.Time                  // since when nobody is attached (under mu)
 	awayT    *time.Timer                // pending auto-away after the grace period (under mu)
-	focused  map[*Client]time.Time      // windows that reported focus, and when
+	focused  map[*Client]Focus          // windows that have focus
 	rawSubs  map[*Client]map[int64]bool // raw log windows open, by network
 	pushQ    chan pushPayload           // push worker queue
 

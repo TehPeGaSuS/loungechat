@@ -489,6 +489,7 @@ html[data-theme="teal"] .primary.danger { color: #12201f; }
 .setting-row { padding: 0 0 6px 28px; }
 .setting-row:has(> .segmented) { display: flex; align-items: center; gap: 12px; }
 .segmented { display: inline-flex; max-width: 100%; border: 1px solid var(--input-border); border-radius: var(--radius); overflow: auto hidden; }
+.setting-row.segmented { display: flex; width: fit-content; max-width: calc(100% - 28px); padding: 0; margin: 0 0 8px 28px; }
 .segmented button { padding: 7px 16px; font-size: calc(14px * var(--fk, 1)); }
 .segmented button + button { border-left: 1px solid var(--input-border); }
 .segmented button.selected { background: var(--button-bg); color: var(--button-fg); font-weight: 600; }

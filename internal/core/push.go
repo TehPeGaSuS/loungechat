@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,8 +22,8 @@ import (
 )
 
 // Web Push: highlights and private messages reach installed apps / browsers
-// even when LoungeChat isn't open. Sent only while none of the user's
-// windows has focus, so the device you're reading on doesn't buzz.
+// even when LoungeChat isn't open. While you're using it, only the device
+// you're on gets them, for the conversations not on its screen (see pushTo).
 
 var vapidMu sync.Mutex
 
@@ -66,35 +67,64 @@ func (m *Manager) VAPID() (pub, priv string) {
 // that isn't refreshed (sleeping laptop, dead connection) stops counting.
 const focusTTL = 2 * time.Minute
 
-// SetFocus records whether one of the user's windows has focus.
-func (u *UserState) SetFocus(c *Client, focused bool) {
+// Focus is what a window in use says about itself.
+type Focus struct {
+	BufferID int64  // the conversation on its screen
+	Session  string // its login, which ties it to the device's push subscription
+	Popups   bool   // it shows notifications for the other conversations itself
+	at       time.Time
+}
+
+// SetFocus records that one of the user's windows has focus; nil = lost it.
+func (u *UserState) SetFocus(c *Client, f *Focus) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if _, ok := u.clients[c]; !ok {
 		return
 	}
 	if u.focused == nil {
-		u.focused = map[*Client]time.Time{}
+		u.focused = map[*Client]Focus{}
 	}
-	if focused {
-		u.focused[c] = time.Now()
+	if f != nil {
+		f.at = time.Now()
+		u.focused[c] = *f
 	} else {
 		delete(u.focused, c)
 	}
 }
 
-func (u *UserState) anyFocused() bool {
+// pushTo says where a push about a conversation goes (0 = about none): to
+// every device while no window has focus, else only to the logins in use, and
+// nowhere if one of them has it on the screen.
+func (u *UserState) pushTo(bufferID int64) (all bool, sessions map[string]bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	for c, t := range u.focused {
-		_, live := u.clients[c]
-		if !live || time.Since(t) > focusTTL {
+	sessions = map[string]bool{}
+	inUse, seen := false, bufferID == 0
+	popups := map[string]bool{}
+	for c, f := range u.focused {
+		if _, live := u.clients[c]; !live || time.Since(f.at) > focusTTL {
 			delete(u.focused, c)
 			continue
 		}
-		return true
+		inUse = true
+		seen = seen || f.BufferID == bufferID
+		if f.Popups {
+			popups[f.Session] = true
+		} else if f.Session != "" {
+			sessions[f.Session] = true
+		}
 	}
-	return false
+	if !inUse {
+		return true, nil
+	}
+	if seen {
+		return false, nil
+	}
+	for s := range popups {
+		delete(sessions, s)
+	}
+	return false, sessions
 }
 
 type pushPayload struct {
@@ -186,7 +216,8 @@ func (u *UserState) queuePush(p pushPayload) {
 }
 
 func (u *UserState) push(p pushPayload) {
-	if u.anyFocused() {
+	all, sessions := u.pushTo(p.BufferID)
+	if !all && len(sessions) == 0 {
 		return
 	}
 	pub, priv := u.m.VAPID()
@@ -195,6 +226,9 @@ func (u *UserState) push(p pushPayload) {
 	}
 	ctx := context.Background()
 	subs, err := u.m.store.PushSubs(ctx, u.User.ID)
+	if !all {
+		subs = slices.DeleteFunc(subs, func(s store.PushSub) bool { return !sessions[s.Session] })
+	}
 	if err != nil || len(subs) == 0 {
 		return
 	}

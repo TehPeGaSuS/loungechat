@@ -1727,7 +1727,7 @@ func (s *Store) KeepPushSub(ctx context.Context, userID int64, endpoint, session
 }
 
 func (s *Store) PushSubs(ctx context.Context, userID int64) ([]PushSub, error) {
-	rows, err := s.query(ctx, `SELECT id, endpoint, p256dh, auth, label FROM push_subs WHERE user_id = ?`, userID)
+	rows, err := s.query(ctx, `SELECT id, endpoint, p256dh, auth, label, COALESCE(session, '') FROM push_subs WHERE user_id = ?`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -1735,7 +1735,7 @@ func (s *Store) PushSubs(ctx context.Context, userID int64) ([]PushSub, error) {
 	var out []PushSub
 	for rows.Next() {
 		p := PushSub{UserID: userID}
-		if err := rows.Scan(&p.ID, &p.Endpoint, &p.P256dh, &p.Auth, &p.Label); err != nil {
+		if err := rows.Scan(&p.ID, &p.Endpoint, &p.P256dh, &p.Auth, &p.Label, &p.Session); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
