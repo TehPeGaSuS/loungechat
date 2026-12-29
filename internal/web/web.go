@@ -157,8 +157,8 @@ func (s *Server) Handler() http.Handler {
 		slapMu.Unlock()
 		writeJSON(w, http.StatusOK, src.Get())
 	})
-	mux.HandleFunc("GET /branding/logo", func(w http.ResponseWriter, r *http.Request) { s.logo().serve(w, r) })
-	mux.HandleFunc("GET /branding/icon", func(w http.ResponseWriter, r *http.Request) { s.icon().serve(w, r) })
+	mux.HandleFunc("GET /branding/logo", func(w http.ResponseWriter, r *http.Request) { s.logo().serve(w, r, "public, max-age=3600") })
+	mux.HandleFunc("GET /branding/icon", func(w http.ResponseWriter, r *http.Request) { s.icon().serve(w, r, "public, max-age=3600") })
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.sessionUser(r)
 		if err != nil {
@@ -367,6 +367,10 @@ func (s *Server) Handler() http.Handler {
 			}
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if f := s.ownIcon(r.URL.Path); f != nil {
+			f.serve(w, r, "no-cache") // the address stays the same when the image changes
+			return
 		}
 		if serveGzip(w, r, sub) {
 			return

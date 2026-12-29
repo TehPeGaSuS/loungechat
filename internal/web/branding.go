@@ -77,17 +77,38 @@ func loadBrandFile(what, path string) *brandFile {
 		log.Printf("branding: %s: %s isn't a PNG/JPEG/GIF/WebP/ICO/SVG image (%s), ignored", what, path, ct)
 		return nil
 	}
+	if what == "icon" && !iconEverywhere(ct) {
+		log.Printf("branding: %s: %s works in browsers, but notifications and the app on iPhones need a PNG; they show LoungeChat's icon", what, path)
+	}
 	return &brandFile{data: b, ct: ct, sum: crc32.ChecksumIEEE(b)}
 }
 
-func (f *brandFile) serve(w http.ResponseWriter, r *http.Request) {
+// iconEverywhere: iPhones' home screen and the browsers' notifications can't
+// show SVG or ICO.
+func iconEverywhere(ct string) bool {
+	return ct == "image/png" || ct == "image/jpeg"
+}
+
+// ownIcon is [branding] icon for the addresses of LoungeChat's own icon files,
+// which notifications and iPhones ask for; nil = use the built-in file.
+func (s *Server) ownIcon(path string) *brandFile {
+	switch path {
+	case "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/favicon.ico", "/favicon.svg":
+		if f := s.icon(); f != nil && iconEverywhere(f.ct) {
+			return f
+		}
+	}
+	return nil
+}
+
+func (f *brandFile) serve(w http.ResponseWriter, r *http.Request, cache string) {
 	if f == nil {
 		http.NotFound(w, r)
 		return
 	}
 	h := w.Header()
 	h.Set("Content-Type", f.ct)
-	h.Set("Cache-Control", "public, max-age=3600")
+	h.Set("Cache-Control", cache)
 	h.Set("X-Content-Type-Options", "nosniff")
 	// SVGs are images here: no scripts even when opened directly
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
@@ -111,7 +132,7 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 		{"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 	}
 	if f := s.icon(); f != nil {
-		icons = []map[string]string{{"src": "/branding/icon", "sizes": "any", "type": f.ct}}
+		icons = []map[string]string{{"src": fmt.Sprintf("/branding/icon?v=%x", f.sum), "sizes": "any", "type": f.ct}}
 	}
 	name := s.brandName()
 	w.Header().Set("Content-Type", "application/manifest+json")
