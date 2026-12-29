@@ -35,6 +35,7 @@ import { insertAtCursor } from "./upload.jsx";
 import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
 import { markup, closeFormat } from "./markup.js";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
+import { mentions } from "./mention.js";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestStart } from "./guestpage.jsx";
 import { InvitePage, invitePage } from "./invite.jsx";
@@ -75,6 +76,10 @@ const colour = (nick) => (settings.value.coloredNicks ? { color: nickColour(nick
 // Previews load after the line renders; keep the view pinned to the bottom.
 let onPreviewLoad = null;
 let lineNet = null; // network of the buffer being rendered (for avatars)
+let linePM = false; // and whether it's a private conversation
+// Every private message counts as a highlight (badge, notification), but only
+// those that mention you get the colour: otherwise it's half the conversation.
+const standsOut = (m) => m.highlight && (!linePM || mentions(m.text, lineNet?.currentNick));
 // peopleKey: changes whenever the network's opers, bots or real names do (each
 // is replaced, never mutated, on update), so lines redraw with new badges.
 const peopleKeys = new WeakMap();
@@ -209,7 +214,7 @@ function Line({ m, cont, people }) {
 		default: body = <><span class="from status-mark">--</span><span class="text">{formatIRC(lineText(m))}</span></>; // WeeChat's prefixes
 	}
 	return (
-		<div data-id={m.id} class={`line t-${m.type} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+		<div data-id={m.id} class={`line t-${m.type} ${standsOut(m) ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? t("Ignored ({mask})", { mask: stripIRC(m.ignored) }) : undefined}>
 			<time title={fmtDateTime(m.time)}>{time(m.time)}</time>
 			{CHAT.includes(m.type) && <ThreadMark m={m} bufferId={m.bufferId} />}
@@ -281,7 +286,7 @@ function ExtLine({ m, cont }) { // also gets people (see Line)
 	// /me is one line: small avatar — @nick action (italic), no header
 	const act = m.type === "action";
 	return (
-		<div data-id={m.id} class={`line ext t-${m.type} ${cont && !act ? "cont" : ""} ${m.highlight ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
+		<div data-id={m.id} class={`line ext t-${m.type} ${cont && !act ? "cont" : ""} ${standsOut(m) ? "highlight" : ""} ${m.self ? "self" : ""} ${m.ignored ? "ignored" : ""}`}
 			title={m.ignored ? t("Ignored ({mask})", { mask: stripIRC(m.ignored) }) : undefined}>
 			{stamp}
 			<span class="from" />
@@ -316,6 +321,7 @@ const follow = (el, p) => {
 
 function Messages({ bufferId, net, buf }) {
 	lineNet = net;
+	linePM = buf?.kind === "query";
 	linkTypes.v = net?.chanTypes || "#&";
 	nickSet.v = new Set([...(buf?.users || []).map((u) => u.nick.toLowerCase()), ...(buf?.kind === "query" ? [buf.name.toLowerCase()] : []), ...(net?.currentNick ? [net.currentNick.toLowerCase()] : [])]);
 	lineRanks = new Map((buf?.users || []).filter((u) => u.prefix).map((u) => [u.nick.toLowerCase(), u.prefix[0]]));

@@ -49,6 +49,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Private messages: only the ones that mention you (your nick or a highlight word) have the highlight colour, not every message you get. Badges and notifications are the same as before.
 - Bots that announce link titles, and link previews, said "LoungeChat" even with `[branding] name` set.
 - Notifications, and the installed app on iPhones, showed LoungeChat's icon even with `[branding] icon` set. They use yours now if it's a PNG (or JPEG). They can't show an SVG: the log says so at startup. A changed picture is used right away, also behind Cloudflare.
 - What you were typing was lost when you opened Settings, Help or a network's settings, and moved to the other channel when you switched. Each conversation, and each reply thread, keeps its own unsent text now. A conversation's is also there after a reload, in the same browser, until you sign out; lines that may hold a password aren't saved.

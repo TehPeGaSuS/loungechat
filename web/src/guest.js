@@ -6,6 +6,7 @@ import { MultiIn, joinLines, multiChunks, multiLimits, splitLine } from "./multi
 import { Scram, canScram } from "./scram.js";
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
+import { mentions } from "./mention.js";
 import { brand } from "./brand.jsx";
 
 const partMsg = () => settings.value.partMessage?.trim() || brand().part || "";
@@ -21,7 +22,6 @@ const ABOUT_SERVER = ["HELP", "HELPOP", "HELPSYS", "MOTD", "OPERMOTD", "BOTMOTD"
 const QUIET = {}; // label of a typing notification: errors aren't shown
 const SERVER_TAB = ["001", "002", "003", "004", "005", "008", "221", "305", "306", "321", "322", "323"];
 const fold = (s) => (s || "").toLowerCase();
-const strip = (s) => s.replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-fA-F]{6}(,[0-9a-fA-F]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/g, "");
 
 // parse one IRC line (with IRCv3 tags)
 export function parse(line) {
@@ -265,19 +265,15 @@ class Guest {
 
 	// same rules as the bouncer (isHighlight in internal/core/ircconn.go)
 	highlight(nick, text) {
-		const s = settings.value, plain = strip(text);
+		const s = settings.value;
 		const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		const has = (list) => {
-			const words = (list || "").split(",").map((w) => w.trim()).filter(Boolean).map(esc);
-			return words.length > 0 && new RegExp(`(?:^|[^\\p{L}\\p{N}_])(?:${words.join("|")})(?:$|[^\\p{L}\\p{N}_])`, "iu").test(plain);
-		};
 		const full = nick + "!" + (this.hosts.get(fold(nick)) || "*@*");
 		for (let m of (s.highlightIgnoreNicks || "").split(/[\s,]+/).filter(Boolean)) {
 			if (!m.includes("!")) m = m.includes("@") ? "*!" + m : m + "!*@*";
 			else if (!m.includes("@")) m += "@*";
 			if (new RegExp("^" + esc(m).replace(/\\\*/g, ".*").replace(/\\\?/g, ".") + "$", "i").test(full)) return false;
 		}
-		return (has(this.nick) || has(s.highlights)) && !has(s.highlightExceptions);
+		return mentions(text, this.nick);
 	}
 
 	// see contextChan in internal/core/ircconn.go
