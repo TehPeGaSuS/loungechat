@@ -101,3 +101,35 @@ func TestStatusIcon(t *testing.T) {
 		}
 	}
 }
+
+// The page has [branding] name without running its scripts.
+func TestBrandPage(t *testing.T) {
+	page, err := os.ReadFile("../../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, nil, nil, nil)
+	if got := s.brandPage(string(page)); got != string(page) {
+		t.Errorf("changed without [branding]: %s", got)
+	}
+	next := *cfg.Now()
+	next.Branding.Name, next.Branding.ThemeColor = `A <b> & "C"`, "#123456"
+	cfg.Swap(&next)
+	got := s.brandPage(string(page))
+	for _, want := range []string{
+		"<title>A &lt;b&gt; &amp; &#34;C&#34;</title>",
+		`name="apple-mobile-web-app-title" content="A &lt;b&gt; &amp; &#34;C&#34;"`,
+		`name="theme-color" content="#123456"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "LoungeChat") {
+		t.Errorf("still LoungeChat: %s", got)
+	}
+}

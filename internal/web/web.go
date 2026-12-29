@@ -373,6 +373,13 @@ func (s *Server) Handler() http.Handler {
 			f.serve(w, r, "no-cache") // the address stays the same when the image changes
 			return
 		}
+		if r.URL.Path == "/" {
+			if page, err := fs.ReadFile(sub, "index.html"); err == nil {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				io.WriteString(w, s.brandPage(string(page)))
+				return
+			}
+		}
 		if serveGzip(w, r, sub) {
 			return
 		}

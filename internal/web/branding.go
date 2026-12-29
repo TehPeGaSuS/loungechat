@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"html"
 	"image/png"
 	"log"
 	"net/http"
@@ -162,6 +163,17 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 		"start_url": "/", "scope": "/", "display": "standalone",
 		"background_color": "#1f272e", "theme_color": s.themeColour(), "icons": icons,
 	})
+}
+
+// brandPage puts the configured name and colour into the app's page, for
+// programs that don't run its scripts, like bots that announce link titles.
+func (s *Server) brandPage(page string) string {
+	name := html.EscapeString(s.brandName())
+	return strings.NewReplacer(
+		"<title>LoungeChat</title>", "<title>"+name+"</title>",
+		`name="apple-mobile-web-app-title" content="LoungeChat"`, `name="apple-mobile-web-app-title" content="`+name+`"`,
+		`name="theme-color" content="#2b3a46"`, `name="theme-color" content="`+s.themeColour()+`"`,
+	).Replace(page)
 }
 
 func (s *Server) brandConfig() map[string]any {
