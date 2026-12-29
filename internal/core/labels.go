@@ -15,6 +15,7 @@ import (
 type labelReq struct {
 	buf   int64 // the tab
 	at    time.Time
+	about bool // about the server (aboutServer): only errors are shown in the tab
 	quiet bool // sent by itself (typing notifications): errors aren't shown
 }
 
@@ -22,6 +23,17 @@ type labelReq struct {
 // away state), are far too long for a channel (LIST), or have none.
 var noLabel = map[string]bool{"WHOIS": true, "WHOWAS": true, "LIST": true, "AWAY": true, "CAP": true, "AUTHENTICATE": true,
 	"PING": true, "PONG": true, "QUIT": true, "BATCH": true, "TAGMSG": true, "CHATHISTORY": true}
+
+// aboutServer: commands that ask about the server, not the conversation they
+// were typed in. The answers, often long, go to the server tab; an error stays
+// where it was typed.
+var aboutServer = map[string]bool{
+	"HELP": true, "HELPOP": true, "HELPSYS": true, "MOTD": true, "OPERMOTD": true, "BOTMOTD": true, "RULES": true, "INFO": true,
+	"VERSION": true, "ADMIN": true, "LUSERS": true, "MAP": true, "LINKS": true, "TIME": true, "STATS": true, "TRACE": true,
+	"MODULE": true, "MODULES": true, "MODLIST": true, "LICENSE": true, "CREDITS": true, "DALINFO": true, "STAFF": true, "IRCOPS": true,
+	"OPER": true, "REHASH": true, "NETINFO": true, "DCCALLOW": true,
+	"COMMANDS": true, "SERVLIST": true, "ISUPPORT": true, "USERS": true, "ETRACE": true, "PRIVS": true,
+}
 
 // serverTab: replies about the connection or ourselves, always in the server
 // tab: welcome and ISUPPORT, user modes, server notice mask, away, LIST.
@@ -58,7 +70,7 @@ func (n *NetConn) newLabel(b *bufState, command string) string {
 	}
 	n.labelSeq++
 	l := "lc" + strconv.Itoa(n.labelSeq)
-	n.labels[l] = &labelReq{buf: b.ID, at: time.Now()}
+	n.labels[l] = &labelReq{buf: b.ID, at: time.Now(), about: aboutServer[strings.ToUpper(command)]}
 	return l
 }
 
@@ -98,6 +110,9 @@ func (n *NetConn) replyTab(m *irc.Message, r *labelReq) *bufState {
 	}
 	numeric := len(m.Command) == 3 && m.Command[0] >= '0' && m.Command[0] <= '9'
 	if !numeric && m.Command != "FAIL" && m.Command != "WARN" && m.Command != "NOTE" || serverTab[m.Command] {
+		return nil
+	}
+	if r.about && numeric && m.Command[0] != '4' && m.Command[0] != '5' && m.Command != "723" { // 723: missing privilege (Ergo, Solanum)
 		return nil
 	}
 	// about a channel we're not in: the server tab, unless it's an error

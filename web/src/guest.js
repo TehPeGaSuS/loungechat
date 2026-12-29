@@ -17,6 +17,7 @@ const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "
 	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor", "draft/extended-isupport", "draft/account-registration"];
 // see internal/core/labels.go
 const NO_LABEL = ["WHOIS", "WHOWAS", "LIST", "AWAY", "CAP", "AUTHENTICATE", "PING", "PONG", "QUIT", "BATCH", "TAGMSG"];
+const ABOUT_SERVER = ["HELP", "HELPOP", "HELPSYS", "MOTD", "OPERMOTD", "BOTMOTD", "RULES", "INFO", "VERSION", "ADMIN", "LUSERS", "MAP", "LINKS", "TIME", "STATS", "TRACE", "MODULE", "MODULES", "MODLIST", "LICENSE", "CREDITS", "DALINFO", "STAFF", "IRCOPS", "OPER", "REHASH", "NETINFO", "DCCALLOW", "COMMANDS", "SERVLIST", "ISUPPORT", "USERS", "ETRACE", "PRIVS"];
 const QUIET = {}; // label of a typing notification: errors aren't shown
 const SERVER_TAB = ["001", "002", "003", "004", "005", "008", "221", "305", "306", "321", "322", "323"];
 const fold = (s) => (s || "").toLowerCase();
@@ -841,7 +842,7 @@ class Guest {
 	label(b, command) {
 		if (!b || b.kind === "server" || NO_LABEL.includes(command.toUpperCase()) || !["labeled-response", "batch", "message-tags"].every((c) => this.caps.has(c))) return "";
 		const l = "g" + ++this.labelSeq;
-		this.labels.set(l, b);
+		this.labels.set(l, ABOUT_SERVER.includes(command.toUpperCase()) ? { tab: b, about: true } : { tab: b });
 		if (this.labels.size > 200) this.labels.delete(this.labels.keys().next().value);
 		return "label=" + l;
 	}
@@ -862,11 +863,12 @@ class Guest {
 	replyTab(m) {
 		const l = m.tags.label;
 		if (l && this.labels.get(l) === QUIET) { this.labels.delete(l); return /^4|^FAIL$/.test(m.command) ? QUIET : undefined; }
-		const b = l ? this.labels.get(l) : this.labelBatch.get(m.tags.batch);
+		const r = l ? this.labels.get(l) : this.labelBatch.get(m.tags.batch), b = r?.tab;
 		this.labels.delete(l);
 		const ref = m.params[0] || "";
-		if (m.command === "BATCH") { if (ref[0] === "+") { if (b) this.labelBatch.set(ref.slice(1), b); } else this.labelBatch.delete(ref.slice(1)); }
+		if (m.command === "BATCH") { if (ref[0] === "+") { if (r) this.labelBatch.set(ref.slice(1), r); } else this.labelBatch.delete(ref.slice(1)); }
 		if (!b || !this.buffers.has(fold(b.name)) || !/^(\d{3}|FAIL|WARN|NOTE)$/.test(m.command) || SERVER_TAB.includes(m.command)) return undefined;
+		if (r.about && /^[^45F-W]/.test(m.command) && m.command !== "723") return undefined;
 		if (/^[0-3]/.test(m.command) && this.isChannel(m.params[1] || "") && !this.buffers.get(fold(m.params[1]))?.joined) return undefined;
 		return b;
 	}

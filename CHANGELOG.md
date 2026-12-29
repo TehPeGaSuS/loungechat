@@ -32,6 +32,7 @@ LoungeChat 0.2.4 (unreleased)
 - The colour palette has a close button. Requested by a user.
 
 ### Changes:
+- `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.
 - Browser notifications, how long they stay, and the sound's switch and volume are set separately on each device, even with settings sync on. Each device keeps what it has now. Turning them on on the computer used to turn them on on the phone too.
 - Push notifications also come while you're using LoungeChat, for conversations you're not looking at, and only on the device you're on. Before, with browser notifications off, you got nothing for them.
 - The SQLite database files are readable only by the user LoungeChat runs as; existing ones are changed at the next start. If a backup runs as another user (not root), it needs to run as that one.

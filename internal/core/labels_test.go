@@ -63,3 +63,25 @@ func TestReplyTab(t *testing.T) {
 		t.Error("label without the cap")
 	}
 }
+
+// Answers about the server go to the server tab, errors to where it was typed.
+func TestReplyTabAboutServer(t *testing.T) {
+	ch := &bufState{Buffer: &store.Buffer{}}
+	ch.ID, ch.Kind, ch.Name, ch.Joined = 2, "channel", "#a", true
+	n := &NetConn{caps: map[string]bool{"labeled-response": true, "batch": true, "message-tags": true}, chanTypes: "#",
+		buffers: map[string]*bufState{"#a": ch}, byID: map[int64]*bufState{2: ch}, batches: map[string]*batchInfo{}}
+	for line, want := range map[string]*bufState{
+		"705 me x :help text":     nil,
+		"372 me :- motd":          nil,
+		"351 me Unreal":           nil,
+		"481 me :Not an operator": ch,
+		"524 me x :No such help":  ch,
+		"723 me x :No privilege":  ch,
+		"FAIL HELPOP X :no":       ch,
+	} {
+		m := irc.MustParseMessage("@label=" + n.newLabel(ch, "helpop") + " :s " + line)
+		if got := n.replyTab(m, n.asked(m)); got != want {
+			t.Errorf("%s: %v", line, got)
+		}
+	}
+}
