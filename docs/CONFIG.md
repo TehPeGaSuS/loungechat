@@ -70,6 +70,7 @@ backup, as that user or as root.
 | `name_accent` | `""` | Part of `name` to show in the theme's accent colour in the logo, like "Chat" in LoungeChat's. It must be in `name`, with the same capitals. |
 | `logo` | `""` | Image file shown before `name` on the login page and in the sidebar. If the picture already has the name in it, leave `name` out. PNG, JPEG, GIF, WebP or SVG, max 2 MB. |
 | `icon` | `""` | Square image (512 px or more): favicon, app icon, notifications, and the icon before `name` in the header (LoungeChat's when unset). Use a PNG: iPhones and notifications can't show an SVG and get LoungeChat's icon instead. On iPhones, an app that's already installed keeps its icon until it's removed and added again. |
+| `status_icon` | `""` | Small symbol of notifications in Android's status bar (LoungeChat's when unset). A square PNG, 96 px, with a transparent background: Android uses only the shape and paints it in one colour. |
 | `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
 | `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
 | `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |

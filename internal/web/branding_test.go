@@ -1,6 +1,9 @@
 package web
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -54,5 +57,47 @@ func TestOwnIcon(t *testing.T) {
 	}
 	if b := get("/branding/icon").Body.String(); b != svg {
 		t.Errorf("icon: %s", b)
+	}
+}
+
+// Android's status bar shows only the shape of [branding] status_icon.
+func TestStatusIcon(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(cfg, nil, nil, nil).Handler()
+	encode := func(a uint8) string {
+		img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+		for i := range img.Pix {
+			img.Pix[i] = 255
+		}
+		img.Pix[3] = a // one corner
+		var b bytes.Buffer
+		if err := png.Encode(&b, img); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	for _, c := range []struct {
+		name, data string
+		used       bool
+	}{
+		{"shape.png", encode(0), true},
+		{"square.png", encode(255), false},
+		{"a.svg", "<svg>mine</svg>", false},
+	} {
+		p := filepath.Join(t.TempDir(), c.name)
+		if err := os.WriteFile(p, []byte(c.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		next := *cfg.Now()
+		next.Branding.StatusIcon = p
+		cfg.Swap(&next)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/badge-96.png", nil))
+		if got := w.Body.String() == c.data; got != c.used {
+			t.Errorf("%s: used %v, want %v", c.name, got, c.used)
+		}
 	}
 }

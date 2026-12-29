@@ -479,6 +479,7 @@ type Branding struct {
 	NameAccent string `toml:"name_accent"` // the part of name shown in the accent colour
 	Logo       string `toml:"logo"`        // image file shown before the name (login + sidebar)
 	Icon       string `toml:"icon"`        // square image: favicon, app icon, notifications
+	StatusIcon string `toml:"status_icon"` // white symbol, transparent PNG: Android's status bar
 	LoginText  string `toml:"login_text"`  // short text under the login form
 	ThemeColor string `toml:"theme_color"` // browser/app bar colour, e.g. "#2b3a46"
 	// DefaultTheme is what people see until they pick a theme ("" = auto).

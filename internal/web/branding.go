@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"image/png"
 	"log"
 	"net/http"
 	"os"
@@ -50,6 +52,11 @@ func (b *brandImage) get(path string) *brandFile {
 func (s *Server) logo() *brandFile { return s.brandLogo.get(s.cfg.Now().Branding.Logo) }
 func (s *Server) icon() *brandFile { return s.brandIcon.get(s.cfg.Now().Branding.Icon) }
 
+// statusIcon is the symbol of notifications in Android's status bar.
+func (s *Server) statusIcon() *brandFile {
+	return s.brandStatus.get(s.cfg.Now().Branding.StatusIcon)
+}
+
 var colourRe = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 
 // loadBrandFile reads an admin-configured image (logo/icon) into memory.
@@ -77,6 +84,17 @@ func loadBrandFile(what, path string) *brandFile {
 		log.Printf("branding: %s: %s isn't a PNG/JPEG/GIF/WebP/ICO/SVG image (%s), ignored", what, path, ct)
 		return nil
 	}
+	if what == "status_icon" {
+		img, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			log.Printf("branding: %s: %s isn't a PNG image, ignored", what, path)
+			return nil
+		}
+		if o, ok := img.(interface{ Opaque() bool }); ok && o.Opaque() {
+			log.Printf("branding: %s: %s has no transparent background, so Android would show a white square, ignored", what, path)
+			return nil
+		}
+	}
 	if what == "icon" && !iconEverywhere(ct) {
 		log.Printf("branding: %s: %s works in browsers, but notifications and the app on iPhones need a PNG; they show LoungeChat's icon", what, path)
 	}
@@ -89,7 +107,7 @@ func iconEverywhere(ct string) bool {
 	return ct == "image/png" || ct == "image/jpeg"
 }
 
-// ownIcon is [branding] icon for the addresses of LoungeChat's own icon files,
+// ownIcon is [branding] icon or status_icon for the addresses of LoungeChat's own icon files,
 // which notifications and iPhones ask for; nil = use the built-in file.
 func (s *Server) ownIcon(path string) *brandFile {
 	switch path {
@@ -97,6 +115,8 @@ func (s *Server) ownIcon(path string) *brandFile {
 		if f := s.icon(); f != nil && iconEverywhere(f.ct) {
 			return f
 		}
+	case "/badge-96.png":
+		return s.statusIcon()
 	}
 	return nil
 }

@@ -45,12 +45,12 @@ var distFS embed.FS
 const cookieName = "loungechat_session"
 
 type Server struct {
-	brandLogo, brandIcon brandImage
-	pv                   *preview.Fetcher // link previews, while [previews] is enabled
-	up                   *uploads.Service // nil when uploads are disabled
-	cfg                  *config.Config
-	st                   *store.Store
-	mgr                  *core.Manager
+	brandLogo, brandIcon, brandStatus brandImage
+	pv                                *preview.Fetcher // link previews, while [previews] is enabled
+	up                                *uploads.Service // nil when uploads are disabled
+	cfg                               *config.Config
+	st                                *store.Store
+	mgr                               *core.Manager
 
 	inflight slots // concurrent proxy streams / uploads per IP bucket
 
@@ -120,10 +120,11 @@ func init() {
 
 func New(cfg *config.Config, st *store.Store, mgr *core.Manager, up *uploads.Service) *Server {
 	srv := &Server{cfg: cfg, st: st, mgr: mgr, up: up, fails: map[string][]time.Time{}, avatars: preview.New()}
-	srv.brandLogo.what, srv.brandIcon.what = "logo", "icon"
-	srv.brandLogo.size, srv.brandIcon.size = -1, -1
+	srv.brandLogo.what, srv.brandIcon.what, srv.brandStatus.what = "logo", "icon", "status_icon"
+	srv.brandLogo.size, srv.brandIcon.size, srv.brandStatus.size = -1, -1, -1
 	srv.logo() // report mistakes at startup
 	srv.icon()
+	srv.statusIcon()
 	srv.pv = preview.New() // only used while [previews] is enabled
 	if up != nil {
 		srv.pv.Local = up.LocalPreview

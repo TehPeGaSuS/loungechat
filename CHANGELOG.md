@@ -11,6 +11,7 @@ LoungeChat 0.2.4 (unreleased)
 - Settings → Users: a note per account that only admins see. An invite's note goes to the account made with it.
 - Settings → Users warns when two accounts were used from the same IPv4 address or IPv6 /64, a hint that one person has several. For that, addresses are remembered for 90 days; `[private] address_history` changes it, `"0"` turns it off.
 - `[branding] name_accent`: the part of your name shown in the theme's accent colour, like "Chat" in the LoungeChat logo.
+- `[branding] status_icon`: your own symbol for notifications in Android's status bar, instead of LoungeChat's.
 - `[branding] welcome_message`: the first line IRC apps get when they connect. Without it, they see `[branding] name` instead of LoungeChat.
 - `loungechat deluser <name>` deletes a user from the command line, also while the server runs.
 - A new dark theme, Teal.
