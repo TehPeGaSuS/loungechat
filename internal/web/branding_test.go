@@ -133,3 +133,37 @@ func TestBrandPage(t *testing.T) {
 		t.Errorf("still LoungeChat: %s", got)
 	}
 }
+
+// The admin's images have addresses of their own, so caches can't mix them up
+// with LoungeChat's.
+func TestIconVersions(t *testing.T) {
+	sw, err := os.ReadFile("../../web/public/sw.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, nil, nil, nil)
+	if s.brandIcons(string(sw)) != string(sw) {
+		t.Error("changed without [branding]")
+	}
+	p := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(p, []byte("\x89PNG\r\n\x1a\nmine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	next := *cfg.Now()
+	next.Branding.Icon = p
+	cfg.Swap(&next)
+	got := s.brandIcons(string(sw))
+	if strings.Contains(got, `"/icon-192.png"`) || !strings.Contains(got, `icon: "/icon-192.png?v=`) {
+		t.Error("icon without a version")
+	}
+	if !strings.Contains(got, `badge: "/badge-96.png"`) {
+		t.Error("badge: changed without status_icon")
+	}
+	if s.brandConfig()["notifyIcon"] != s.iconURL("/icon-192.png") {
+		t.Error("the page has another address")
+	}
+}

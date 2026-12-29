@@ -165,15 +165,33 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// iconURL is the address of one of LoungeChat's icon files. With the admin's
+// image in its place it has a version, so that a cached copy (Cloudflare can
+// tell browsers to keep it for hours) isn't shown after a change.
+func (s *Server) iconURL(path string) string {
+	if f := s.ownIcon(path); f != nil {
+		return fmt.Sprintf("%s?v=%x", path, f.sum)
+	}
+	return path
+}
+
+// brandIcons puts those addresses into the page or the service worker.
+func (s *Server) brandIcons(text string) string {
+	for _, p := range []string{"/icon-192.png", "/badge-96.png", "/apple-touch-icon.png", "/favicon.ico", "/favicon.svg"} {
+		text = strings.ReplaceAll(text, `"`+p+`"`, `"`+s.iconURL(p)+`"`)
+	}
+	return text
+}
+
 // brandPage puts the configured name and colour into the app's page, for
 // programs that don't run its scripts, like bots that announce link titles.
 func (s *Server) brandPage(page string) string {
 	name := html.EscapeString(s.brandName())
-	return strings.NewReplacer(
+	return s.brandIcons(strings.NewReplacer(
 		"<title>LoungeChat</title>", "<title>"+name+"</title>",
 		`name="apple-mobile-web-app-title" content="LoungeChat"`, `name="apple-mobile-web-app-title" content="`+name+`"`,
 		`name="theme-color" content="#2b3a46"`, `name="theme-color" content="`+s.themeColour()+`"`,
-	).Replace(page)
+	).Replace(page))
 }
 
 func (s *Server) brandConfig() map[string]any {
@@ -188,6 +206,7 @@ func (s *Server) brandConfig() map[string]any {
 	if f := s.icon(); f != nil {
 		b["icon"] = fmt.Sprintf("/branding/icon?v=%x", f.sum)
 	}
+	b["notifyIcon"], b["statusIcon"] = s.iconURL("/icon-192.png"), s.iconURL("/badge-96.png")
 	if t := strings.TrimSpace(s.cfg.Now().Branding.LoginText); t != "" {
 		if len(t) > 1000 {
 			t = strings.ToValidUTF8(t[:1000], "") // not half a letter

@@ -8,6 +8,7 @@ import { noteRequests } from "./requests.jsx";
 import { pmList } from "./pmblock.jsx";
 import { ignoreList } from "./ignores.jsx";
 import { addRaw, isRawId } from "./rawlog.jsx";
+import { serverCfg } from "./upload.jsx";
 import { pluginList } from "./plugins.jsx";
 // used only inside handlers, so the import cycle with these modules is harmless
 import { myAvatar, avatarLocked, applyAvatarEvent } from "./avatars.jsx";
@@ -672,7 +673,8 @@ export function popup(title, body, tag, onClick, bufferId) {
 	} catch { // Android: only the service worker may show one
 		navigator.serviceWorker?.getRegistration().then(async (reg) => {
 			const at = Date.now();
-			await reg?.showNotification(title, { body, tag, silent: true, icon: "/icon-192.png", badge: "/badge-96.png", data: { bufferId, logs: !bufferId, at } });
+			const { brand } = serverCfg.value;
+			await reg?.showNotification(title, { body, tag, silent: true, icon: brand?.notifyIcon || "/icon-192.png", badge: brand?.statusIcon || "/badge-96.png", data: { bufferId, logs: !bufferId, at } });
 			if (secs > 0) setTimeout(async () => { for (const x of await reg.getNotifications({ tag })) if (x.data?.at === at) x.close(); }, secs * 1000);
 		}).catch(() => {});
 		return;

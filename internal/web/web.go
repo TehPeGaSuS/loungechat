@@ -380,6 +380,13 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 		}
+		if r.URL.Path == "/sw.js" {
+			if sw, err := fs.ReadFile(sub, "sw.js"); err == nil {
+				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+				io.WriteString(w, s.brandIcons(string(sw)))
+				return
+			}
+		}
 		if serveGzip(w, r, sub) {
 			return
 		}
