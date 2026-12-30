@@ -87,7 +87,7 @@ func (d *Down) identityCmd(sub string, f []string) error {
 			if err != nil {
 				return err
 			}
-			return d.identityEdit(n, "SASL is off for {name}", func(c *store.Network) { c.SASLUser = "" })
+			return d.netEdit(n, "SASL is off for {name}", func(c *store.Network) { c.SASLUser = "" })
 		}
 		if len(f) != 2 && len(f) != 3 {
 			return usage(2)
@@ -99,7 +99,7 @@ func (d *Down) identityCmd(sub string, f []string) error {
 		if err != nil {
 			return err
 		}
-		return d.identityEdit(n, "SASL account and password saved for {name}", func(c *store.Network) { c.SASLUser, c.SASLPass = f[0], f[1] })
+		return d.netEdit(n, "SASL account and password saved for {name}", func(c *store.Network) { c.SASLUser, c.SASLPass = f[0], f[1] })
 	case "nickserv":
 		if len(f) != 1 && len(f) != 2 {
 			return usage(3)
@@ -113,9 +113,9 @@ func (d *Down) identityCmd(sub string, f []string) error {
 			return err
 		}
 		if off {
-			return d.identityEdit(n, "NickServ password removed for {name}", func(c *store.Network) { c.ServicesPass = "\x00clear" })
+			return d.netEdit(n, "NickServ password removed for {name}", func(c *store.Network) { c.ServicesPass = "\x00clear" })
 		}
-		return d.identityEdit(n, "NickServ password saved for {name}", func(c *store.Network) { c.ServicesPass = f[0] })
+		return d.netEdit(n, "NickServ password saved for {name}", func(c *store.Network) { c.ServicesPass = f[0] })
 	case "cert":
 		if len(f) != 1 && len(f) != 2 {
 			return usage(4)
@@ -170,7 +170,7 @@ func (d *Down) identitySet(n *NetConn, field string, value []string) error {
 	if field == "nick" && (n.isChannel(v) || strings.ContainsAny(v, "!@*?,:.$") || v[0] >= '0' && v[0] <= '9' || v[0] == '-') {
 		return errors.New("that isn't a valid nick")
 	}
-	return d.identityEdit(n, strings.ToUpper(field[:1])+field[1:]+" saved for {name}", func(c *store.Network) {
+	return d.netEdit(n, strings.ToUpper(field[:1])+field[1:]+" saved for {name}", func(c *store.Network) {
 		switch field {
 		case "nick":
 			c.Nick = v
@@ -182,9 +182,9 @@ func (d *Down) identitySet(n *NetConn, field string, value []string) error {
 	})
 }
 
-// identityEdit changes the network's settings as the web form does, and
+// netEdit changes the network's settings as the web form does, and
 // says when they take effect.
-func (d *Down) identityEdit(n *NetConn, done string, change func(*store.Network)) error {
+func (d *Down) netEdit(n *NetConn, done string, change func(*store.Network)) error {
 	n.mu.Lock()
 	c := *n.cfg
 	n.mu.Unlock()
@@ -200,7 +200,7 @@ func (d *Down) identityEdit(n *NetConn, done string, change func(*store.Network)
 	switch {
 	case after != nil && after != before:
 		s += " Reconnecting to use it."
-	case after != nil && c.Nick == old.Nick && c.Realname == old.Realname:
+	case after != nil && (c.SASLPass != "" || c.ServicesPass != "" && c.ServicesPass != "\x00clear"): // the passwords, only sent when connecting
 		s += " Used from the next connection."
 	}
 	d.say("%s", s)

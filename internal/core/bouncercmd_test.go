@@ -106,7 +106,7 @@ func TestBouncerCommands(t *testing.T) {
 		return strings.Join(s, "|")
 	}
 
-	check("help", slices.Concat(ignoreHelp, networkHelp, identityHelp, bouncerNotes, []string{secretNote})...)
+	check("help", slices.Concat(infoHelp, ignoreHelp, networkHelp, identityHelp, bouncerNotes, []string{secretNote})...)
 	check("dance", `Unknown command "dance"`)
 	check("ignore", ignoreHelp...)
 	check("ignore list", "Nobody is ignored on Net")

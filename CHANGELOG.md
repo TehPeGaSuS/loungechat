@@ -32,8 +32,9 @@ LoungeChat 0.2.4 (unreleased)
 - The colour palette has a close button. Requested by a user.
 - IRC apps that request `causal.agency/passive` (loggers, notifiers) don't count as you being here, so auto-away still works while they're connected.
 - Your ignore list from any IRC app: `/msg *bouncer ignore add|list|del`, and `/msg *bouncer help`. LoungeChat answers it itself; nothing is sent to the network. See `docs/IRC-CLIENTS.md`.
-- Networks from any IRC app: `/msg *bouncer network list|connect|disconnect|add|del`. Deleting one, which deletes its history too, asks for a code first.
+- Networks from any IRC app: `/msg *bouncer network list|connect|disconnect|add|set|del`. Deleting one, which deletes its history too, asks for a code first.
 - Who you are on a network, from any IRC app: `/msg *bouncer identity show|set|sasl|nickserv|cert` for the nick, username, real name, SASL account, NickServ password and client certificate.
+- `/msg *bouncer history #channel [lines]` sends its last messages again, for IRC apps without chathistory, like WeeChat. `clients` lists the browsers and apps connected to your account, and `channels` your channels, also those you couldn't join.
 
 ### Changes:
 - The plain-text logs (`[logs] text`) and history exports also have what ignored people say, like the database. Their private messages are under their nick in the logs, and marked "(private message)" in the export's server file.

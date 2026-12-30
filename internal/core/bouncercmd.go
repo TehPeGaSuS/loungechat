@@ -69,7 +69,7 @@ func (d *Down) bouncerCmd(f []string) {
 	var err error
 	switch cmd := word(); cmd {
 	case "", "help":
-		for _, l := range slices.Concat(ignoreHelp, networkHelp, identityHelp, bouncerNotes, []string{secretNote}) {
+		for _, l := range slices.Concat(infoHelp, ignoreHelp, networkHelp, identityHelp, bouncerNotes, []string{secretNote}) {
 			d.say("%s", l)
 		}
 	case "ignore":
@@ -88,6 +88,12 @@ func (d *Down) bouncerCmd(f []string) {
 	case "network":
 		sub := word()
 		err = d.networkCmd(sub, f)
+	case "history":
+		err = d.historyCmd(f)
+	case "clients":
+		d.clientsCmd()
+	case "channels":
+		err = d.channelsCmd(f)
 	case "identity":
 		sub := word()
 		err = d.identityCmd(sub, f)

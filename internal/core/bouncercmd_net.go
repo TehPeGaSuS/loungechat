@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ var networkHelp = []string{
 	"network disconnect [network]",
 	"network add <name> <host>[/port] [nick] [-notls]",
 	"network del <network>",
+	"network set [network] host|port|tls|name <value>",
 }
 
 const delCodeFor = 5 * time.Minute
@@ -53,6 +55,8 @@ func (d *Down) networkCmd(sub string, f []string) error {
 		return d.networkAdd(f)
 	case "del":
 		return d.networkDel(f)
+	case "set":
+		return d.networkSet(f)
 	}
 	for _, l := range networkHelp {
 		d.say("%s", l)
@@ -81,16 +85,98 @@ func (d *Down) networkList() error {
 			state = "connecting"
 		}
 		n.mu.Unlock()
-		where := c.Host
-		if !isWebSocketURL(c.Host) {
-			where += "/" + strconv.Itoa(c.Port)
-			if !c.TLS {
-				where += ", no TLS"
-			}
-		}
-		d.say("%s: %s (%s)", oneLine(c.Name), state, where)
+		d.say("%s: %s (%s)", oneLine(c.Name), state, serverText(&c))
 	}
 	return nil
+}
+
+// serverText is a network's server as text: host/port, and whether it has no
+// TLS.
+func serverText(c *store.Network) string {
+	if isWebSocketURL(c.Host) {
+		return c.Host
+	}
+	s := c.Host + "/" + strconv.Itoa(c.Port)
+	if !c.TLS {
+		s += ", no TLS"
+	}
+	return s
+}
+
+// hostPort reads host[/port] or a WebSocket address into cfg.
+func hostPort(cfg *store.Network, s string) error {
+	if strings.Contains(s, "://") {
+		cfg.Host = s
+		return nil
+	}
+	host, port, ok := strings.Cut(s, "/")
+	if ok {
+		p, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || p == 0 {
+			return errors.New("the port is a number from 1 to 65535")
+		}
+		cfg.Port = int(p)
+	}
+	cfg.Host = host
+	return nil
+}
+
+// networkSet changes a network's server or name.
+func (d *Down) networkSet(f []string) error {
+	field := func(s string) bool {
+		return slices.Contains([]string{"host", "port", "tls", "name"}, strings.ToLower(s))
+	}
+	name := ""
+	if len(f) > 0 && !field(f[0]) {
+		name, f = f[0], f[1:]
+	}
+	if len(f) < 2 || !field(f[0]) || len(f) > 2 && !strings.EqualFold(f[0], "name") {
+		return errors.New("usage: " + networkHelp[5])
+	}
+	n, err := d.cmdNet(name)
+	if err != nil {
+		return err
+	}
+	if d.m.cfg.Now().Networks.Lock {
+		return errors.New("the admin decides the networks and their servers here")
+	}
+	v := strings.Join(f[1:], " ")
+	n.mu.Lock()
+	c := *n.cfg
+	n.mu.Unlock()
+	switch strings.ToLower(f[0]) {
+	case "host":
+		err = hostPort(&c, v)
+	case "port":
+		err = hostPort(&c, c.Host+"/"+v)
+		if isWebSocketURL(c.Host) {
+			err = errors.New("a WebSocket address has no separate port")
+		}
+	case "tls":
+		switch strings.ToLower(v) { // with the usual port for it, as in the web form
+		case "on":
+			if c.TLS = true; c.Port == 6667 {
+				c.Port = 6697
+			}
+		case "off":
+			if c.TLS = false; c.Port == 6697 {
+				c.Port = 6667
+			}
+		default:
+			err = errors.New("say on or off after tls")
+		}
+	case "name":
+		if o := d.u.findNet(v); o != nil && o != n {
+			err = errors.New("you already have a network called " + v)
+		}
+		if err == nil {
+			return d.netEdit(n, "{name} is now called "+oneLine(v), func(x *store.Network) { x.Name = v })
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return d.netEdit(n, "{name} is now at "+serverText(&c), func(x *store.Network) { x.Host, x.Port, x.TLS = c.Host, c.Port, c.TLS })
 }
 
 func (d *Down) networkConnect(n *NetConn) error {
@@ -140,19 +226,11 @@ func (d *Down) networkAdd(f []string) error {
 		return fmt.Errorf("you already have a network called %s", cfg.Name)
 	}
 	if len(w) > 1 {
-		cfg.Host = w[1]
-		if !strings.Contains(cfg.Host, "://") {
-			host, port, ok := strings.Cut(cfg.Host, "/")
-			cfg.Host = host
-			if ok {
-				p, err := strconv.ParseUint(port, 10, 16)
-				if err != nil || p == 0 {
-					return errors.New("the port is a number from 1 to 65535")
-				}
-				cfg.Port = int(p)
-			} else if !cfg.TLS {
-				cfg.Port = 6667
-			}
+		if !cfg.TLS {
+			cfg.Port = 6667
+		}
+		if err := hostPort(&cfg, w[1]); err != nil {
+			return err
 		}
 	}
 	if len(w) > 2 {

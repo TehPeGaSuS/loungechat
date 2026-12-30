@@ -98,6 +98,19 @@ func TestBouncerNetworks(t *testing.T) {
 		t.Errorf("defaults %+v", c)
 	}
 
+	// another server or name
+	want("network set", "Usage.*")
+	want("network set two", "Usage.*")
+	want("network set two tls maybe", "Say on or off after tls")
+	want("network set two port 0", "The port is a number.*")
+	want("network set two name net", "You already have a network called net")
+	want("network set three tls off", `Three is now at 192\.0\.2\.1/6667, no TLS\. Reconnecting to use it\.`)
+	want("network set three host 192.0.2.2/7000", `Three is now at 192\.0\.2\.2/7000, no TLS\..*`)
+	want("network set three port 6667", `Three is now at 192\.0\.2\.2/6667, no TLS\..*`)
+	want("network set three tls on", `Three is now at 192\.0\.2\.2/6697\..*`)
+	want("network set three name My Three", `Three is now called My Three\.`)
+	want("network set my_three name Three", `My Three is now called Three\.`)
+
 	// deleting takes the code, once, for that network
 	code := func(name string) string {
 		t.Helper()
@@ -131,5 +144,6 @@ func TestBouncerNetworks(t *testing.T) {
 	m.cfg.Now().Networks.Lock = true
 	m.cfg.Now().Networks.Allowed = []config.LockedNetwork{{Name: "Only", Host: "127.0.0.1", Port: port}}
 	want("network add Four 192.0.2.1", "This server only allows.*Only")
+	want("network set three host 192.0.2.3", "The admin decides.*")
 	want("network add Only", "Added Only, connecting to 127.0.0.1")
 }
