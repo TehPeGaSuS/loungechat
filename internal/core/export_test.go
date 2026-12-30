@@ -113,6 +113,12 @@ func TestExportZip(t *testing.T) {
 		r.say(c, 1700000001000+int64(i/700), fmt.Sprintf("line %d", i))
 	}
 	r.m.store.AddMessage(context.Background(), &store.Message{BufferID: c, Time: 1700000002000, Type: "message", Nick: "troll", Text: "ignored", Ignored: "troll!*@*"})
+	bufs, err := r.m.store.Buffers(context.Background(), r.netID(alice, "alice Net #c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := bufs[slices.IndexFunc(bufs, func(b *store.Buffer) bool { return b.Kind == "server" })]
+	r.m.store.AddMessage(context.Background(), &store.Message{BufferID: srv.ID, Time: 1700000002000, Type: "message", Nick: "troll", Text: "psst", Ignored: "troll!*@*"})
 	if l := alice.Exports(); len(l) != 0 {
 		t.Fatalf("before: %+v", l)
 	}
@@ -153,8 +159,17 @@ func TestExportZip(t *testing.T) {
 		}
 		got[e.Name] = string(b)
 	}
-	if len(got) != 4 {
-		t.Errorf("files: %d, want 4 (none for the quiet channel)", len(got))
+	secret := ""
+	for name, s := range got {
+		if strings.Contains(s, "psst") {
+			secret = name + ": " + s
+		}
+	}
+	if stamp := time.UnixMilli(1700000002000).Format("2006-01-02 15:04:05"); !strings.HasSuffix(secret, ".txt: "+stamp+" (private message) <troll> psst\n") || strings.Contains(secret, "#c") {
+		t.Errorf("ignored private message: %q", secret)
+	}
+	if len(got) != 5 {
+		t.Errorf("files: %d, want 5 (none for the quiet channel)", len(got))
 	}
 	for name, want := range map[string]string{"Net/#c.txt": "alice in Net #c", "Net/a_b.txt": "alice in Net a/b", "net (2)/#c.txt": "alice in net #c", "net (2)/a_b.txt": "alice in net a/b"} {
 		stamp := time.UnixMilli(1700000000000).Format("2006-01-02 15:04:05")
@@ -163,9 +178,13 @@ func TestExportZip(t *testing.T) {
 		}
 	}
 	lines := strings.Split(strings.TrimSpace(got["Net/#c.txt"]), "\n")[1:]
-	if len(lines) != exportBatch*2+5 {
+	if len(lines) != exportBatch*2+6 {
 		t.Fatalf("%d lines", len(lines))
 	}
+	if last := lines[len(lines)-1]; !strings.HasSuffix(last, " <troll> ignored") {
+		t.Errorf("ignored line: %q", last)
+	}
+	lines = lines[:len(lines)-1]
 	for i, l := range lines {
 		if !strings.HasSuffix(l, fmt.Sprintf("<nick> line %d", i)) {
 			t.Fatalf("line %d is %q", i, l)

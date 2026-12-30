@@ -259,7 +259,7 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 		folder, names := netNames.pick(n.Name), exportNames{}
 		for _, b := range bufs {
 			var out io.Writer // made with the first line: no empty files
-			err := m.eachLogLine(ctx, b.ID, now, room, func(line string) error {
+			err := m.eachLogLine(ctx, b, now, room, func(line string) error {
 				if out == nil {
 					h := &zip.FileHeader{Name: folder + "/" + names.pick(logFileName(b)) + ".txt", Method: zip.Deflate, Modified: now}
 					var err error
@@ -280,14 +280,15 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 
 // eachLogLine calls f with every line of a buffer up to until (whose time
 // zone the lines get), oldest first,
-// and room before every batch. Ignored lines are left out.
-func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Time, room func() error, f func(string) error) error {
+// and room before every batch. Ignored people's lines are there too; their
+// private messages, kept in the server buffer, say what they are.
+func (m *Manager) eachLogLine(ctx context.Context, b *store.Buffer, until time.Time, room func() error, f func(string) error) error {
 	t, id, end := int64(-1<<62), int64(0), until.UnixMilli()
 	for {
 		if err := room(); err != nil {
 			return err
 		}
-		msgs, err := m.store.MessagesAfter(ctx, bufferID, t, id, exportBatch)
+		msgs, err := m.store.MessagesAfter(ctx, b.ID, t, id, exportBatch)
 		if err != nil {
 			return err
 		}
@@ -297,12 +298,12 @@ func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Ti
 				return nil
 			}
 			t, id = msg.Time, msg.ID
-			if msg.Ignored != "" {
-				continue
-			}
 			body := textLogBody(msg, "")
 			if body == "" {
 				continue
+			}
+			if b.Kind == "server" && msg.Ignored != "" && (msg.Type == "message" || msg.Type == "action") {
+				body = "(private message) " + body
 			}
 			stamp := time.UnixMilli(msg.Time).In(until.Location()).Format("2006-01-02 15:04:05 ")
 			if err := f(stamp + strings.ReplaceAll(body, "\n", "\n"+stamp+"| ") + "\n"); err != nil {
