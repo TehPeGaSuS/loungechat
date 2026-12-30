@@ -74,9 +74,10 @@ What a client gets when it attaches:
   `/mode #chan`, `/motd`…) go to that client only, not to the web interface
   or your other clients.
 
-Adding, editing and removing networks is done in the web interface.
+Networks can be added, connected and removed with `*bouncer`, below. All
+their settings are in the web interface.
 
-## Your ignore list from an IRC client: `*bouncer`
+## Commands from an IRC client: `*bouncer`
 
 LoungeChat answers messages to `*bouncer` itself. They never reach the
 network, your other clients or the history. (No one can have that nick, as
@@ -95,9 +96,16 @@ nicks can't start with `*`.)
 | `ignore add [network] <nick\|mask> [duration] [#chan…]` | Without a channel, the whole network is covered. Durations: `30m`, `2h`, `1d`, `1w`; without one it stays until you remove it. |
 | `ignore list [network]` | On a connection that isn't for one network, lists them all. |
 | `ignore del [network] <nick\|mask\|number>` | The number is the one in the list. |
+| `network list` | Your networks, whether they're connected and your nick there. |
+| `network connect [network]` | |
+| `network disconnect [network]` | It stays off, also after a restart, until you connect it again. Your client stays attached. |
+| `network add <name> <host>[/port] [nick] [-notls]` | Connects right away, with TLS on port 6697 unless you say otherwise (6667 with `-notls`). Where the admin only allows some networks, the name is enough. |
+| `network del <network>` | Deletes the network **and its history**, for good. It answers with a code: repeat the command with it within 5 minutes. |
 
-The network can be left out when the connection is for a single one. Write
-spaces in its name as `_`. It's the same list as in the web interface.
+`[network]` can be left out when the connection is for a single one. Write
+spaces in its name as `_`. The ignore list and the networks are the same as
+in the web interface, and so are the admin's rules (allowed networks, how
+many you may have).
 
 ## Apps that don't count as you being here
 

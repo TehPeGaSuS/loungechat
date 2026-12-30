@@ -159,6 +159,10 @@ type Down struct {
 	mon    map[string]string // its MONITOR list, folded nick -> nick (under n.mu)
 	splits map[string]bool   // netsplit batches it's in the middle of (under n.mu)
 
+	delCode  string // confirms *bouncer's network del
+	delNet   int64
+	delUntil time.Time
+
 	absent  bool   // it said AWAY *, see preaway.go
 	awayMsg string // AWAY before registration
 	mu      sync.Mutex

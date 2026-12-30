@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,9 +106,9 @@ func TestBouncerCommands(t *testing.T) {
 		return strings.Join(s, "|")
 	}
 
-	check("help", bouncerHelp...)
+	check("help", slices.Concat(ignoreHelp, networkHelp, bouncerNotes)...)
 	check("dance", `Unknown command "dance"`)
-	check("ignore", bouncerHelp[:3]...)
+	check("ignore", ignoreHelp...)
 	check("ignore list", "Nobody is ignored on Net")
 	check("ignore add bob", "Ignoring on Net: bob!*@*")
 	check("ignore add *!*@bad.host 7d #a #b", "Ignoring on Net: *!*@bad.host in #a #b until 20")

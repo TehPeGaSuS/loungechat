@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -16,12 +17,15 @@ import (
 // reaches the network, the other apps or the history.
 const bouncerNick = "*bouncer"
 
-var bouncerHelp = []string{
+var ignoreHelp = []string{
 	"ignore add [network] <nick|mask> [duration] [#chan…]",
 	"ignore list [network]",
 	"ignore del [network] <nick|mask|number>",
+}
+
+var bouncerNotes = []string{
 	"Masks look like *!*@host. Durations: 30m, 2h, 1d, 1w. Without a channel, the whole network is covered.",
-	"The network can be left out when this connection is for one network. Write spaces in its name as _.",
+	"[network] can be left out when this connection is for one network. Write spaces in its name as _.",
 }
 
 // bouncerMsg handles a message to *bouncer; false = it's for someone else.
@@ -65,7 +69,7 @@ func (d *Down) bouncerCmd(f []string) {
 	var err error
 	switch cmd := word(); cmd {
 	case "", "help":
-		for _, l := range bouncerHelp {
+		for _, l := range slices.Concat(ignoreHelp, networkHelp, bouncerNotes) {
 			d.say("%s", l)
 		}
 	case "ignore":
@@ -77,10 +81,13 @@ func (d *Down) bouncerCmd(f []string) {
 		case "list":
 			err = d.ignoreList(f)
 		default:
-			for _, l := range bouncerHelp[:3] {
+			for _, l := range ignoreHelp {
 				d.say("%s", l)
 			}
 		}
+	case "network":
+		sub := word()
+		err = d.networkCmd(sub, f)
 	default:
 		d.say("Unknown command %q. Try: help", cmd)
 	}
@@ -124,7 +131,7 @@ func (d *Down) ignoreAdd(f []string) error {
 		name, f = f[0], f[1:]
 	}
 	if len(f) == 0 {
-		return fmt.Errorf("usage: %s", bouncerHelp[0])
+		return fmt.Errorf("usage: %s", ignoreHelp[0])
 	}
 	n, err := d.cmdNet(name)
 	if err != nil {
@@ -138,7 +145,7 @@ func (d *Down) ignoreAdd(f []string) error {
 		case dur == "":
 			dur = x
 		default:
-			return fmt.Errorf("usage: %s", bouncerHelp[0])
+			return fmt.Errorf("usage: %s", ignoreHelp[0])
 		}
 	}
 	if err := d.u.AddIgnore(n.cfg.ID, f[0], dur, strings.Join(chans, " "), ""); err != nil {
@@ -160,7 +167,7 @@ func (d *Down) ignoreDel(f []string) error {
 		name, f = f[0], f[1:]
 	}
 	if len(f) != 1 {
-		return fmt.Errorf("usage: %s", bouncerHelp[2])
+		return fmt.Errorf("usage: %s", ignoreHelp[2])
 	}
 	n, err := d.cmdNet(name)
 	if err != nil {
