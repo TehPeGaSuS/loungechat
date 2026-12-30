@@ -7,11 +7,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"maps"
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -197,6 +199,20 @@ func (c *certCache) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	return c.cert, nil
 }
 
+// fullPath puts the whole path in a file error, so it says where a relative
+// one was looked for (the folder LoungeChat runs in, not the config's).
+func fullPath(err error) error {
+	var pe *fs.PathError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	abs, aerr := filepath.Abs(pe.Path)
+	if aerr != nil {
+		return err
+	}
+	return &fs.PathError{Op: pe.Op, Path: abs, Err: pe.Err}
+}
+
 // RunListener serves the configured IRC listeners until ctx is done.
 func (m *Manager) RunListener(ctx context.Context) error {
 	cfg := m.cfg.Now().Listener
@@ -215,7 +231,7 @@ func (m *Manager) RunListener(ctx context.Context) error {
 		}
 		cc := &certCache{certFile: cfg.TLSCert, keyFile: cfg.TLSKey}
 		if _, err := cc.get(nil); err != nil {
-			return fmt.Errorf("listener: %w", err)
+			return fmt.Errorf("listener: %w", fullPath(err))
 		}
 		ln, err := tls.Listen("tcp", cfg.ListenTLS, &tls.Config{GetCertificate: cc.get, MinVersion: tls.VersionTLS12})
 		if err != nil {

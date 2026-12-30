@@ -6,6 +6,10 @@ below is optional; the default is shown in brackets.
 
 `config.example.toml` has the same options with short comments.
 
+Relative paths (`tls_cert`, `[database]`, `[uploads]`, `[logs]`…) start from
+the folder LoungeChat is run in, not the one `config.toml` is in. Full paths
+(`/etc/…`) work however it's started.
+
 > **TOML pitfall:** top-level keys (`listen`, `secure_cookies`,
 > `trust_proxy`) must come **before** the first `[section]`. A key written
 > after a section header belongs to that section and is ignored at the top.
