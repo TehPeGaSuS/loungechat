@@ -44,7 +44,7 @@ func (d *Down) bouncerMsg(m *irc.Message) bool {
 	text := ircSafe(m.Trailing())
 	if d.hasCap("echo-message") {
 		nick := d.curNick()
-		d.send(":%s!%s@%s %s %s :%s", nick, listenerName, listenerName, m.Command, bouncerNick, text)
+		d.send(":%s!%s@%s %s %s :%s", nick, listenerName, listenerName, m.Command, bouncerNick, hideSecrets(text))
 	}
 	if m.Command == "PRIVMSG" && !strings.HasPrefix(text, "\x01") { // no answer to notices and CTCPs
 		d.bouncerCmd(strings.Fields(text))
@@ -69,7 +69,7 @@ func (d *Down) bouncerCmd(f []string) {
 	var err error
 	switch cmd := word(); cmd {
 	case "", "help":
-		for _, l := range slices.Concat(ignoreHelp, networkHelp, bouncerNotes) {
+		for _, l := range slices.Concat(ignoreHelp, networkHelp, identityHelp, bouncerNotes, []string{secretNote}) {
 			d.say("%s", l)
 		}
 	case "ignore":
@@ -88,6 +88,9 @@ func (d *Down) bouncerCmd(f []string) {
 	case "network":
 		sub := word()
 		err = d.networkCmd(sub, f)
+	case "identity":
+		sub := word()
+		err = d.identityCmd(sub, f)
 	default:
 		d.say("Unknown command %q. Try: help", cmd)
 	}

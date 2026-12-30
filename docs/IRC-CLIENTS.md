@@ -101,11 +101,24 @@ nicks can't start with `*`.)
 | `network disconnect [network]` | It stays off, also after a restart, until you connect it again. Your client stays attached. |
 | `network add <name> <host>[/port] [nick] [-notls]` | Connects right away, with TLS on port 6697 unless you say otherwise (6667 with `-notls`). Where the admin only allows some networks, the name is enough. |
 | `network del <network>` | Deletes the network **and its history**, for good. It answers with a code: repeat the command with it within 5 minutes. |
+| `identity show [network]` | Your nick, username, real name, and what's set to log in. Never the passwords. |
+| `identity set [network] nick\|username\|realname <value>` | |
+| `identity sasl [network] <account> <password>` | Or `off`. LoungeChat uses SCRAM-SHA-256 where the network has it, else PLAIN. |
+| `identity nickserv [network] <password>` | Or `off`. For networks without SASL, or when it fails. |
+| `identity cert [network] new\|off` | Makes a client certificate and shows its fingerprints, to add to your NickServ account (`/ns cert add <fingerprint>`). |
 
 `[network]` can be left out when the connection is for a single one. Write
 spaces in its name as `_`. The ignore list and the networks are the same as
 in the web interface, and so are the admin's rules (allowed networks, how
 many you may have).
+
+A changed username, real name, SASL account or certificate reconnects the
+network; a new password alone is used the next time it connects.
+
+**Passwords:** LoungeChat doesn't log them, and hides them in the copy it
+sends back to clients with `echo-message`. Your client may still show and log
+what you type. They're refused on a connection without TLS, unless it comes
+from the same computer. A certificate needs no password at all.
 
 ## Apps that don't count as you being here
 
