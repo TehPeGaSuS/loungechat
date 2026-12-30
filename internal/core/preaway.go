@@ -14,6 +14,10 @@ import (
 
 const preAway = "draft/pre-away"
 
+// passive is pounce's capability for apps that never mean someone is here:
+// loggers, notifiers, bots.
+const passive = "causal.agency/passive"
+
 // awayAlready is the auto-away message when it's due right at the start of a
 // connection: nobody has been attached for awayGrace. Safe with n.mu held.
 func (u *UserState) awayAlready() string {
@@ -47,6 +51,24 @@ func (u *UserState) awayFromStart(n *NetConn) {
 	u.updateAway() // someone came back meanwhile
 }
 
+// present: the client counts as the user being here.
+func (d *Down) present() bool { return !d.absent && !d.hasCap(passive) }
+
+// recount applies a change of present to an attached client.
+func (d *Down) recount() {
+	n := d.net()
+	if n == nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	select {
+	case <-d.closed: // close() has counted it out
+	default:
+		d.count(d.present())
+	}
+}
+
 // count adds or removes the client from those that keep the user from being
 // auto-away. Caller holds d.n.mu.
 func (d *Down) count(here bool) {
@@ -71,13 +93,7 @@ func (d *Down) awayCmd(m *irc.Message) bool {
 	was := d.absent
 	d.absent = msg == "*"
 	if d.n != nil {
-		d.n.mu.Lock()
-		select {
-		case <-d.closed: // close() has counted it out
-		default:
-			d.count(!d.absent)
-		}
-		d.n.mu.Unlock()
+		d.recount()
 		if msg != "*" && (msg != "" || !was) {
 			return false
 		}

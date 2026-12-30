@@ -47,7 +47,7 @@ const listenerName = "loungechat"
 // is bound to a network, all are offered; cap-notify clients get CAP DEL
 // for the missing ones once it is, and CAP NEW/DEL when they change).
 var ownCaps = []string{"server-time", "message-tags", "echo-message", "cap-notify", "batch", "sasl=PLAIN",
-	"soju.im/bouncer-networks", netsNotify, "draft/chathistory", "draft/read-marker", extISupport, preAway}
+	"soju.im/bouncer-networks", netsNotify, "draft/chathistory", "draft/read-marker", extISupport, preAway, passive}
 var relayCaps = []string{"away-notify", "account-notify", "account-tag", "extended-join", "chghost",
 	"invite-notify", "setname", "multi-prefix", "userhost-in-names", "standard-replies", "extended-monitor", regCap}
 
@@ -814,6 +814,7 @@ func (d *Down) capCmd(m *irc.Message) {
 		d.send(":%s CAP %s ACK :%s", d.servName(), d.curNick(), m.Trailing())
 		if d.registered {
 			d.syncNets(true) // bouncer-networks-notify may be new
+			d.recount()      // passive too
 		}
 	case "END":
 		d.capEnd = true
@@ -1000,7 +1001,7 @@ func (d *Down) attach() {
 	n.downs[d] = true
 	d.syncCaps(n.caps, srv) // CAP DEL what this network lacks
 	d.syncRegValue(n, srv)
-	d.count(!d.absent)
+	d.count(d.present())
 	log.Printf("listener: %s attached to %s (%s)", d.login, n.cfg.Name, d.ip)
 }
 

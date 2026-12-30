@@ -30,7 +30,7 @@ LoungeChat offers its own capabilities to every client (`server-time`,
 `message-tags`, `echo-message`, `batch`, `cap-notify`, `sasl`,
 `soju.im/bouncer-networks`, `soju.im/bouncer-networks-notify`,
 `draft/chathistory`, `draft/read-marker`,
-`draft/extended-isupport`, `draft/pre-away`), and
+`draft/extended-isupport`, `draft/pre-away`, `causal.agency/passive`), and
 relays the network's own: `away-notify`, `account-notify`, `account-tag`,
 `extended-join`, `chghost`, `invite-notify`, `setname`, `multi-prefix`,
 `userhost-in-names`, `standard-replies`, `extended-monitor` and
@@ -75,6 +75,14 @@ What a client gets when it attaches:
   or your other clients.
 
 Adding, editing and removing networks is done in the web interface.
+
+## Apps that don't count as you being here
+
+With auto-away on, any attached app keeps you from being marked away. One
+that's always connected, like a logger or a notifier, can request
+`causal.agency/passive` (from [pounce](https://git.causal.agency/pounce/about/)):
+it gets everything as usual but doesn't count. Apps that send `AWAY *`
+(`draft/pre-away`) don't count until they send `AWAY` again.
 
 ## WeeChat
 

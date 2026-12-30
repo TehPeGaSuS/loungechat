@@ -214,6 +214,20 @@ func TestPreAway(t *testing.T) {
 	if d.awayCmd(msg("AWAY *")) {
 		t.Error("without the capability")
 	}
+	// one with causal.agency/passive never counts, also when it asks later
+	d.absent, d.offered = false, capSet(nil)
+	d.recount()
+	if here() != 1 {
+		t.Error("an ordinary app")
+	}
+	d.capCmd(msg("CAP REQ :" + passive))
+	if !d.caps[passive] || here() != 0 {
+		t.Error("a passive app counts")
+	}
+	d.capCmd(msg("CAP REQ :-" + passive))
+	if here() != 1 {
+		t.Error("no longer passive")
+	}
 }
 
 // Against a real Ergo: ERGO=127.0.0.1:16667 with an account sc / pencil.

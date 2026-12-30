@@ -30,6 +30,7 @@ LoungeChat 0.2.4 (unreleased)
 - `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 - The colour palette has a close button. Requested by a user.
+- IRC apps that request `causal.agency/passive` (loggers, notifiers) don't count as you being here, so auto-away still works while they're connected.
 
 ### Changes:
 - `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.
