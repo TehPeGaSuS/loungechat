@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/text/encoding/charmap"
@@ -151,6 +152,7 @@ type Down struct {
 	authed                bool
 	registered            bool
 	login, netName        string // from SASL/PASS
+	bindID                bool   // netName is from BOUNCER BIND
 	denied                string // why a correct login was refused
 	client                string
 
@@ -841,30 +843,76 @@ func (d *Down) hasCap(c string) bool {
 	return d.caps[c]
 }
 
-// findNet matches a network by id or (sanitized, case-insensitive) name.
-func (u *UserState) findNet(s string) *NetConn {
-	clean := func(x string) string {
-		var b strings.Builder
-		for _, r := range strings.ToLower(x) {
-			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || strings.ContainsRune(".-_", r) {
-				b.WriteRune(r)
-			} else {
-				b.WriteByte('_')
-			}
+// cleanNet is a network's name as people can type it in a login or command:
+// lower case, "_" for spaces and signs.
+func cleanNet(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(".-_", r) {
+			return r
 		}
-		return b.String()
+		return '_'
+	}, strings.ToLower(s))
+}
+
+// netNamed finds a network by its name only, exactly or as typed.
+func (u *UserState) netNamed(s string) *NetConn {
+	nets := u.netList()
+	for _, n := range nets {
+		if strings.EqualFold(n.name(), s) {
+			return n
+		}
 	}
-	for _, n := range u.netList() {
-		if strconv.FormatInt(n.cfg.ID, 10) == s || strings.EqualFold(n.cfg.Name, s) || clean(n.cfg.Name) == clean(s) {
+	for _, n := range nets {
+		if cleanNet(n.name()) == cleanNet(s) {
 			return n
 		}
 	}
 	return nil
 }
 
+// findNet matches a network by name or id. Names go first: one may be a
+// number.
+func (u *UserState) findNet(s string) *NetConn {
+	if n := u.netNamed(s); n != nil {
+		return n
+	}
+	nets := u.netList()
+	for _, n := range nets {
+		if strconv.FormatInt(n.cfg.ID, 10) == s {
+			return n
+		}
+	}
+	ascii := func(r rune) rune { // for apps that can't type the name
+		if r > unicode.MaxASCII {
+			return '_'
+		}
+		return r
+	}
+	if strings.Map(ascii, s) != s {
+		return nil // typed in full, and there's none
+	}
+	for _, n := range nets {
+		if strings.Map(ascii, cleanNet(n.name())) == cleanNet(s) {
+			return n
+		}
+	}
+	return nil
+}
+
+// wantedNet is the network the login or BOUNCER BIND asked for. BIND gives
+// an id, also when another network has that number for a name.
+func (d *Down) wantedNet() *NetConn {
+	if d.bindID {
+		if id, err := strconv.ParseInt(d.netName, 10, 64); err == nil {
+			return d.u.net(id)
+		}
+	}
+	return d.u.findNet(d.netName)
+}
+
 func (d *Down) welcome() bool {
 	if d.netName != "" {
-		d.setNet(d.u.findNet(d.netName))
+		d.setNet(d.wantedNet())
 		if d.n == nil {
 			d.numeric("464", "No network called "+d.netName)
 			d.sendRaw("ERROR :Unknown network")
@@ -1027,7 +1075,7 @@ func (d *Down) bouncer(m *irc.Message) {
 			d.send(":%s FAIL BOUNCER REGISTRATION_IS_COMPLETED BIND :Too late to bind", d.servName())
 			return
 		}
-		d.netName = m.Param(1)
+		d.netName, d.bindID = m.Param(1), true
 	default:
 		d.send(":%s FAIL BOUNCER UNKNOWN_COMMAND %s :Manage networks in %s's web interface", d.servName(), sub, d.m.brandName())
 	}

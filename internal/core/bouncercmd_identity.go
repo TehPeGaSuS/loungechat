@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"loungechat/internal/store"
@@ -25,10 +26,20 @@ const secretNote = "Your app may show and log the passwords you type here. A cer
 // hideSecrets is a command as it's echoed to the app, without passwords.
 func hideSecrets(text string) string {
 	f := strings.Fields(text)
-	if len(f) > 2 && strings.EqualFold(f[0], "identity") && (strings.EqualFold(f[1], "sasl") || strings.EqualFold(f[1], "nickserv")) {
+	known := func(w string, l ...string) bool { return slices.Contains(l, strings.ToLower(w)) }
+	switch {
+	case len(f) < 2 || known(f[0], "help", "history", "clients", "channels", "ignore", "network"):
+		return text
+	case !known(f[0], "identity"): // a slip, maybe with a password in it
+		return f[0] + " ***"
+	case known(f[1], "show", "set", "cert"):
+		return text
+	case known(f[1], "sasl", "nickserv") && len(f) > 2:
 		return f[0] + " " + f[1] + " ***"
+	case known(f[1], "sasl", "nickserv"):
+		return text
 	}
-	return text
+	return f[0] + " ***"
 }
 
 // private: nobody between the app and LoungeChat can read along.
@@ -79,9 +90,6 @@ func (d *Down) identityCmd(sub string, f []string) error {
 		return d.identitySet(n, strings.ToLower(f[0]), f[1:])
 	case "sasl":
 		off := len(f) > 0 && len(f) < 3 && strings.EqualFold(f[len(f)-1], "off")
-		if len(f) == 2 && off && d.u.findNet(f[0]) == nil {
-			off = false // an account whose password is "off"
-		}
 		if off {
 			n, err := optNet(1)
 			if err != nil {
@@ -91,6 +99,9 @@ func (d *Down) identityCmd(sub string, f []string) error {
 		}
 		if len(f) != 2 && len(f) != 3 {
 			return usage(2)
+		}
+		if len(f) == 2 && d.u.netNamed(f[0]) != nil {
+			return forgotten(f[0], "an account and a password")
 		}
 		if !d.private() {
 			return errNotPrivate
@@ -105,6 +116,9 @@ func (d *Down) identityCmd(sub string, f []string) error {
 			return usage(3)
 		}
 		off := strings.EqualFold(f[len(f)-1], "off")
+		if len(f) == 1 && d.u.netNamed(f[0]) != nil {
+			return forgotten(f[0], "a password")
+		}
 		if !off && !d.private() {
 			return errNotPrivate
 		}
@@ -133,6 +147,12 @@ func (d *Down) identityCmd(sub string, f []string) error {
 }
 
 var errNotPrivate = errors.New("this connection has no TLS, so the password could be read on the way. Connect with TLS, or use the web interface")
+
+// forgotten: the network was named but not what to save, which would
+// otherwise be taken for the account or password itself.
+func forgotten(name, what string) error {
+	return errors.New(oneLine(name) + " is one of your networks: after it, give " + what + ", or off")
+}
 
 func identityField(s string) bool {
 	return strings.EqualFold(s, "nick") || strings.EqualFold(s, "username") || strings.EqualFold(s, "realname")

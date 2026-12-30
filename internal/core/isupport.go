@@ -91,7 +91,7 @@ func (d *Down) sendISupport(srv string, toks []string) {
 func (d *Down) isupportCmd() {
 	n := d.net()
 	if n == nil && d.authed && d.u != nil && d.netName != "" {
-		n = d.u.findNet(d.netName)
+		n = d.wantedNet()
 	}
 	if n == nil {
 		d.sendISupport(listenerName, controlTokens)

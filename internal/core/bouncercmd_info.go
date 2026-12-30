@@ -21,6 +21,7 @@ const (
 	playDefault = 50
 	playMax     = 500
 	playLines   = 1000 // a message can be several lines, and the queue holds 2048
+	playSpare   = 500
 )
 
 // historyCmd plays a buffer's last messages again, for apps that can't ask
@@ -51,13 +52,18 @@ func (d *Down) historyCmd(f []string) error {
 	if err != nil {
 		return err
 	}
+	// sendRaw drops an app whose queue is full: leave room for the rest
+	room := min(playLines, cap(d.out)-len(d.out)-playSpare)
+	if room < 1 {
+		return errors.New("still sending you the lines you asked for; try again in a moment")
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	var lines []string
 	shown := 0
 	for _, m := range slices.Backward(msgs) {
 		l := d.histLines(n, b, m, "")
-		if len(lines)+len(l) > playLines {
+		if len(lines)+len(l) > room {
 			break
 		}
 		slices.Reverse(l)
@@ -139,7 +145,7 @@ func (d *Down) channelsCmd(f []string) error {
 			case b.In:
 				s += "joined, people: " + strconv.Itoa(len(b.Users))
 			default:
-				s += "couldn't join; tried again at the next connection"
+				s += "not joined; tried again each time the network connects"
 			}
 			l = append(l, s)
 		}

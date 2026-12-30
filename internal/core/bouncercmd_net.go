@@ -79,6 +79,8 @@ func (d *Down) networkList() error {
 		n.mu.Lock()
 		c, state := *n.cfg, "disconnected"
 		switch {
+		case n.active && !c.Enabled:
+			state = "disconnecting"
 		case n.connected:
 			state = "connected as " + n.nick
 		case n.active:
@@ -94,7 +96,7 @@ func (d *Down) networkList() error {
 // TLS.
 func serverText(c *store.Network) string {
 	if isWebSocketURL(c.Host) {
-		return c.Host
+		return wsWithPort(c.Host, c.Port)
 	}
 	s := c.Host + "/" + strconv.Itoa(c.Port)
 	if !c.TLS {
@@ -103,19 +105,32 @@ func serverText(c *store.Network) string {
 	return s
 }
 
-// hostPort reads host[/port] or a WebSocket address into cfg.
+func portNumber(s string) (int, error) {
+	p, err := strconv.ParseUint(s, 10, 16)
+	if err != nil || p == 0 {
+		return 0, errors.New("the port is a number from 1 to 65535")
+	}
+	return int(p), nil
+}
+
+// hostPort reads host[/port] or a WebSocket address into cfg. Without a
+// port, a WebSocket has its own usual one (0) and a plain host keeps cfg's.
 func hostPort(cfg *store.Network, s string) error {
 	if strings.Contains(s, "://") {
-		cfg.Host = s
+		cfg.Host, cfg.Port = s, 0
 		return nil
 	}
 	host, port, ok := strings.Cut(s, "/")
 	if ok {
-		p, err := strconv.ParseUint(port, 10, 16)
-		if err != nil || p == 0 {
-			return errors.New("the port is a number from 1 to 65535")
+		p, err := portNumber(port)
+		if err != nil {
+			return err
 		}
-		cfg.Port = int(p)
+		cfg.Port = p
+	} else if cfg.Port == 0 || isWebSocketURL(cfg.Host) {
+		if cfg.Port = 6697; !cfg.TLS {
+			cfg.Port = 6667
+		}
 	}
 	cfg.Host = host
 	return nil
@@ -148,11 +163,11 @@ func (d *Down) networkSet(f []string) error {
 	case "host":
 		err = hostPort(&c, v)
 	case "port":
-		err = hostPort(&c, c.Host+"/"+v)
-		if isWebSocketURL(c.Host) {
-			err = errors.New("a WebSocket address has no separate port")
-		}
+		c.Port, err = portNumber(v)
 	case "tls":
+		if isWebSocketURL(c.Host) {
+			return errors.New("wss:// has TLS and ws:// doesn't: change the host")
+		}
 		switch strings.ToLower(v) { // with the usual port for it, as in the web form
 		case "on":
 			if c.TLS = true; c.Port == 6667 {
@@ -166,7 +181,7 @@ func (d *Down) networkSet(f []string) error {
 			err = errors.New("say on or off after tls")
 		}
 	case "name":
-		if o := d.u.findNet(v); o != nil && o != n {
+		if o := d.u.netNamed(v); o != nil && o != n {
 			err = errors.New("you already have a network called " + v)
 		}
 		if err == nil {
@@ -180,6 +195,12 @@ func (d *Down) networkSet(f []string) error {
 }
 
 func (d *Down) networkConnect(n *NetConn) error {
+	n.mu.Lock()
+	stopping := !n.cfg.Enabled
+	n.mu.Unlock()
+	if stopping { // a disconnect may still be on its way: let it finish
+		n.stop(d.u.quitReason("{name}"))
+	}
 	n.mu.Lock()
 	cfg, connected := *n.cfg, n.connected
 	n.mu.Unlock()
@@ -222,13 +243,10 @@ func (d *Down) networkAdd(f []string) error {
 		return errors.New("usage: " + networkHelp[3])
 	}
 	cfg.Name = w[0]
-	if d.u.findNet(cfg.Name) != nil {
+	if d.u.netNamed(cfg.Name) != nil {
 		return fmt.Errorf("you already have a network called %s", cfg.Name)
 	}
 	if len(w) > 1 {
-		if !cfg.TLS {
-			cfg.Port = 6667
-		}
 		if err := hostPort(&cfg, w[1]); err != nil {
 			return err
 		}

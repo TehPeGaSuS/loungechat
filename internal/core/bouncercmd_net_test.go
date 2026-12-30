@@ -73,6 +73,14 @@ func TestBouncerNetworks(t *testing.T) {
 	recv(t, "connection", joined)
 	until("connected", connected(one))
 
+	want("network disconnect net", "Disconnecting from Net.*") // and at once on again
+	want("network connect net", "Connecting to Net")
+	recv(t, "connection", joined)
+	until("connected", connected(one))
+	if nets, _ := m.store.Networks(t.Context(), alice); !nets[0].Enabled {
+		t.Error("off after the next start")
+	}
+
 	// add
 	host := "127.0.0.1/" + itoa(port)
 	want("network add", "Usage: network add.*")
@@ -110,6 +118,38 @@ func TestBouncerNetworks(t *testing.T) {
 	want("network set three tls on", `Three is now at 192\.0\.2\.2/6697\..*`)
 	want("network set three name My Three", `Three is now called My Three\.`)
 	want("network set my_three name Three", `My Three is now called Three\.`)
+
+	// WebSocket servers have a usual port of their own
+	want("network set three host wss://192.0.2.4", `Three is now at wss://192\.0\.2\.4\. .*`)
+	want("network set three port 8097", `Three is now at wss://192\.0\.2\.4:8097\. .*`)
+	want("network set three tls off", "Wss:// has TLS.*")
+	want("network set three host 192.0.2.1", `Three is now at 192\.0\.2\.1/6697\. .*`)
+
+	// names in any script, and numbers
+	if err := u.RemoveNetwork(u.findNet("Three").cfg.ID); err != nil {
+		t.Fatal(err)
+	}
+	want("network add Дом 192.0.2.1", "Added Дом.*")
+	want("network add Чат 192.0.2.1", "Added Чат.*")
+	want("network add дом 192.0.2.1", "You already have.*")
+	want("identity sasl Чат acct pass", "SASL account and password saved for Чат.*")
+	num := itoa(int(one.cfg.ID))
+	want("network add "+num+" 192.0.2.1", "Added "+num+".*")
+	if u.findNet(num) == one || u.findNet("___") == nil || u.findNet("ЧАТ").name() != "Чат" {
+		t.Error("wrong network")
+	}
+	if b := (&Down{u: u, netName: num, bindID: true}); b.wantedNet() != one {
+		t.Error("BIND takes an id")
+	}
+	for _, name := range []string{"Дом", "Чат", num} {
+		if name == "Чат" && u.findNet(name).cfg.SASLUser != "acct" || name == "Дом" && u.findNet(name).cfg.SASLUser != "" {
+			t.Error("login saved on the wrong network")
+		}
+		if err := u.RemoveNetwork(u.netNamed(name).cfg.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want("network add Three 192.0.2.1", "Added Three.*")
 
 	// deleting takes the code, once, for that network
 	code := func(name string) string {

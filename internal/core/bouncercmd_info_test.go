@@ -47,7 +47,7 @@ func TestBouncerInfo(t *testing.T) {
 	in.Joined, in.In, out.Joined, out.In, left.Joined = true, true, true, false, false
 	in.Users = map[string]*chanUser{"nick": {Nick: "nick"}, "bob": {Nick: "bob"}}
 	n.mu.Unlock()
-	list := "Channels on Net:\n#in: joined, people: 2\n#left: left, history kept\n#out: couldn't join; tried again at the next connection"
+	list := "Channels on Net:\n#in: joined, people: 2\n#left: left, history kept\n#out: not joined; tried again each time the network connects"
 	want("channels", list)
 	want("channels net", list)
 	want("channels nope", "No network called nope")
@@ -106,6 +106,23 @@ func TestBouncerInfo(t *testing.T) {
 	}
 	if l := raw("history #out 300"); len(l) != 1+playLines {
 		t.Errorf("%d lines of long messages", len(l))
+	}
+	for range cap(d.out) - playSpare - 5 { // still sending: only what fits
+		d.out <- "x"
+	}
+	d.bouncerCmd(strings.Fields("history #in 100"))
+	d.bouncerCmd(strings.Fields("history #in 100"))
+	select {
+	case <-d.closed:
+		t.Error("closed")
+	default:
+	}
+	last := ""
+	for len(d.out) > 0 {
+		last = <-d.out
+	}
+	if !strings.Contains(last, "still sending") && !strings.Contains(last, "Still sending") {
+		t.Errorf("with a full queue: %q", last)
 	}
 	want("history #left", "#left has no messages")
 	want("history #nope", "No channel or conversation called #nope")

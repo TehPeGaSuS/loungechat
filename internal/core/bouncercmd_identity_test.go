@@ -75,6 +75,9 @@ func TestBouncerIdentity(t *testing.T) {
 	want("identity nickserv Third4", "NickServ password saved for Net. Used from the next connection.")
 	want("identity sasl bob half secret", "No such network")
 	want("identity nickserv half secret", "No such network")
+	want("identity sasl nte off", "No such network") // not an account whose password is "off"
+	want("identity sasl net alice", "Net is one of your networks.*|net is one of your networks.*")
+	want("identity nickserv net", ".*is one of your networks.*")
 	if c := stored(); c.SASLPass != "Other3" || c.ServicesPass != "Third4" {
 		t.Errorf("stored %+v", c)
 	}
@@ -97,6 +100,15 @@ func TestBouncerIdentity(t *testing.T) {
 	d.handle(&irc.Message{Command: "NOTICE", Params: []string{"*bouncer", "identity nickserv Fourth5"}})
 	if got := <-d.out; !strings.HasSuffix(got, " NOTICE *bouncer :identity nickserv ***") {
 		t.Errorf("echo: %q", got)
+	}
+	for in, out := range map[string]string{
+		"identity net sasl bob pw": "identity ***", "identity nickserve pw": "identity ***", "sasl bob pw": "sasl ***",
+		"identity sasl off": "identity sasl ***", "identity set nick bob": "identity set nick bob", "identity show": "identity show",
+		"ignore add bob": "ignore add bob", "help": "help",
+	} {
+		if got := hideSecrets(in); got != out {
+			t.Errorf("%q echoed as %q, want %q", in, got, out)
+		}
 	}
 	d.caps["echo-message"] = false
 	want("identity nickserv net off", "NickServ password removed for Net\\..*")
