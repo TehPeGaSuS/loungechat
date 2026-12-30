@@ -93,6 +93,7 @@ nicks can't start with `*`.)
 
 | Command | |
 |---|---|
+| `help` | Lists these commands. |
 | `history <#channel\|nick> [lines]` | Sends you its last messages again (50, at most 500), for clients without chathistory, like WeeChat. |
 | `clients` | The browsers and IRC clients connected to your account, and from where. |
 | `channels [network]` | Your channels, also those you left or couldn't join. |
@@ -100,13 +101,13 @@ nicks can't start with `*`.)
 | `ignore list [network]` | On a connection that isn't for one network, lists them all. |
 | `ignore del [network] <nick\|mask\|number>` | The number is the one in the list. |
 | `network list` | Your networks, whether they're connected and your nick there. |
-| `network connect [network]` | |
+| `network connect [network]` | Connects it, now and after a restart. |
 | `network disconnect [network]` | It stays off, also after a restart, until you connect it again. Your client stays attached. |
 | `network add <name> <host>[/port] [nick] [-notls]` | Connects right away, with TLS on port 6697 unless you say otherwise (6667 with `-notls`). Where the admin only allows some networks, the name is enough. |
 | `network del <network>` | Deletes the network **and its history**, for good. It answers with a code: repeat the command with it within 5 minutes. |
 | `network set [network] host\|port\|tls\|name <value>` | `host` can be `host/port`; `tls` is `on` or `off`, and changes port 6697 to 6667 or back. A new server reconnects. |
 | `identity show [network]` | Your nick, username, real name, and what's set to log in. Never the passwords. |
-| `identity set [network] nick\|username\|realname <value>` | |
+| `identity set [network] nick\|username\|realname <value>` | Changes one of them on that network. A real name can have spaces. |
 | `identity sasl [network] <account> <password>` | Or `off`. LoungeChat uses SCRAM-SHA-256 where the network has it, else PLAIN. |
 | `identity nickserv [network] <password>` | Or `off`. For networks without SASL, or when it fails. |
 | `identity cert [network] new\|off` | Makes a client certificate and shows its fingerprints, to add to your NickServ account (`/ns cert add <fingerprint>`). |

@@ -440,3 +440,5 @@ all its networks, history and files. That can't be undone.
 
 You can also attach WeeChat, Goguma, irssi and others to your LoungeChat
 account: see [IRC-CLIENTS.md](IRC-CLIENTS.md).
+There, `/msg *bouncer help` lists commands for your networks, logins, ignore
+list and more: see [the table](IRC-CLIENTS.md#commands-from-an-irc-client-bouncer).

@@ -13,6 +13,8 @@ ZNC's modules, in one small Go binary.
 - **Any client.** Use the web interface, or attach WeeChat, Goguma, irssi
   and others through the built-in IRC listener, with `draft/chathistory`,
   read markers shared with the web UI and `soju.im/bouncer-networks`.
+  From there, `/msg *bouncer help` manages networks, logins and ignores
+  ([commands](docs/IRC-CLIENTS.md#commands-from-an-irc-client-bouncer)).
 - **IRC over TCP, TLS or WebSocket**, with SASL (PLAIN or EXTERNAL with a
   client certificate), WEBIRC, per-user outgoing IPv6/IPv4 addresses and an
   identd.
