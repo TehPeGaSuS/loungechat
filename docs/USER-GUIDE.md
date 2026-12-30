@@ -293,7 +293,8 @@ An ignore hides what someone says (messages, notices, actions, CTCPs,
 invites, typing), not where they are: their joins, parts, quits, nick
 changes, kicks, modes and topics stay visible. Ignored private messages go quietly
 to the server buffer. **Settings → Appearance → Show ignored messages**
-always shows them greyed out (handy for channel operators).
+always shows them greyed out (handy for channel operators). They're also in
+the plain-text logs, if the admin turned those on.
 
 ## Away
 

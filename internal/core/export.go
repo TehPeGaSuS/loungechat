@@ -280,8 +280,7 @@ func (m *Manager) writeExport(ctx context.Context, w io.Writer, dir string, k ex
 
 // eachLogLine calls f with every line of a buffer up to until (whose time
 // zone the lines get), oldest first,
-// and room before every batch. Ignored lines are left out, as
-// in the text logs.
+// and room before every batch. Ignored lines are left out.
 func (m *Manager) eachLogLine(ctx context.Context, bufferID int64, until time.Time, room func() error, f func(string) error) error {
 	t, id, end := int64(-1<<62), int64(0), until.UnixMilli()
 	for {

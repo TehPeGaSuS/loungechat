@@ -425,8 +425,9 @@ per day in the server's time zone; names are lower case, and server buffers
 go in `-server`. Lines look like `22:57:25 <@nick> text` (the date is the
 file's name; `@`, `+`… is the nick's channel prefix, as IRCCloud copies lines),
 `* nick action`, `-nick- notice` and `*** nick [account] (real name) (user@host) joined`, with
-IRC formatting removed. Guests (`/public`) and ignored lines are never
-written. Lines fetched later through `CHATHISTORY` (missed while
+IRC formatting removed. What ignored people say is written like the rest
+(their private messages under their nick). Guests (`/public`) are never
+logged. Lines fetched later through `CHATHISTORY` (missed while
 disconnected) go into the file of their own day, after what's already there.
 
 The logs are write-only: scrollback and search still come from the database,

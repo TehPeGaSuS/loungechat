@@ -34,6 +34,7 @@ LoungeChat 0.2.4 (unreleased)
 - Your ignore list from any IRC app: `/msg *bouncer ignore add|list|del`, and `/msg *bouncer help`. LoungeChat answers it itself; nothing is sent to the network. See `docs/IRC-CLIENTS.md`.
 
 ### Changes:
+- The plain-text logs (`[logs] text`) also have what ignored people say, like the database. Their private messages are under their nick.
 - `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.
 - Browser notifications, how long they stay, and the sound's switch and volume are set separately on each device, even with settings sync on. Each device keeps what it has now. Turning them on on the computer used to turn them on on the phone too.
 - Push notifications also come while you're using LoungeChat, for conversations you're not looking at, and only on the device you're on. Before, with browser notifications off, you got nothing for them.

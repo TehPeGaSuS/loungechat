@@ -119,11 +119,12 @@ func appendLine(path, line string) error {
 	return err
 }
 
-// textLogLine writes one stored message to the text log, if it's on.
+// textLogLine writes one stored message to the text log, if it's on. Lines
+// from ignored people too: ignoring hides them, it doesn't lose them.
 // Caller holds n.mu.
 func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 	t := n.u.m.textlog.Load()
-	if t == nil || m.Ignored != "" {
+	if t == nil {
 		return
 	}
 	rank := ""
@@ -137,6 +138,9 @@ func (n *NetConn) textLogLine(b *bufState, m *store.Message) {
 	name := b.Name
 	if b.Kind == "server" {
 		name = "-server" // no channel or nick starts with "-"
+		if m.Ignored != "" && (m.Type == "message" || m.Type == "action") {
+			name = m.Nick // an ignored private message without a conversation
+		}
 	}
 	when := time.UnixMilli(m.Time)
 	path := filepath.Join(t.dir, pathPart(n.u.User.Username), pathPart(n.cfg.Name), pathPart(name), when.Format("2006-01-02")+".log")

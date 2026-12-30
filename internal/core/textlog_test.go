@@ -65,6 +65,7 @@ func TestTextLogWrites(t *testing.T) {
 	ch.Users = map[string]*chanUser{"carol": {Nick: "Carol", Prefix: "@+"}}
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "Carol", Text: "op here"})
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "eve", Text: "hidden", Ignored: "eve!*@*"})
+	n.textLogLine(srv, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "Eve", Text: "psst", Ignored: "eve!*@*"})
 	n.textLogLine(srv, &store.Message{Time: when.UnixMilli(), Type: "status", Text: "Connected"})
 	chFile := filepath.Join(dir, "alice", "libera", "#loungechat", "2026-12-11.log")
 	srvFile := filepath.Join(dir, "alice", "libera", "-server", "2026-12-11.log")
@@ -73,12 +74,15 @@ func TestTextLogWrites(t *testing.T) {
 		a, _ := os.ReadFile(chFile)
 		b, _ := os.ReadFile(srvFile)
 		if len(a) > 0 && len(b) > 0 {
-			want := "22:57:25 <bob> one\n22:57:25 | two\n22:57:25 <@Carol> op here\n"
+			want := "22:57:25 <bob> one\n22:57:25 | two\n22:57:25 <@Carol> op here\n22:57:25 <eve> hidden\n"
 			if string(a) != want {
 				t.Fatalf("channel log = %q, want %q", a, want)
 			}
 			if !strings.Contains(string(b), "-- Connected") {
 				t.Fatalf("server log = %q", b)
+			}
+			if c, _ := os.ReadFile(filepath.Join(dir, "alice", "libera", "eve", "2026-12-11.log")); string(c) != "22:57:25 <Eve> psst\n" || strings.Contains(string(b), "psst") {
+				t.Fatalf("ignored private message: %q, server log %q", c, b)
 			}
 			if fi, _ := os.Stat(chFile); fi.Mode().Perm() != 0o600 {
 				t.Fatalf("log mode %v, want 0600", fi.Mode().Perm())
