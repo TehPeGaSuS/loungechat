@@ -31,6 +31,7 @@ LoungeChat 0.2.4 (unreleased)
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 - The colour palette has a close button. Requested by a user.
 - IRC apps that request `causal.agency/passive` (loggers, notifiers) don't count as you being here, so auto-away still works while they're connected.
+- Your ignore list from any IRC app: `/msg *bouncer ignore add|list|del`, and `/msg *bouncer help`. LoungeChat answers it itself; nothing is sent to the network. See `docs/IRC-CLIENTS.md`.
 
 ### Changes:
 - `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.

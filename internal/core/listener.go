@@ -550,6 +550,9 @@ func (d *Down) handle(m *irc.Message) bool {
 			return true
 		}
 	}
+	if d.bouncerMsg(m) {
+		return true
+	}
 	if d.n != nil {
 		switch m.Command {
 		case "CHATHISTORY":

@@ -69,12 +69,35 @@ What a client gets when it attaches:
   one place marks it read everywhere;
 - clients without chathistory get each buffer's unread lines (up to 100) when
   they attach;
-- your ignore list and PM blocker apply here too.
+- your ignore list and PM blocker apply here too;
 - replies to your client's own queries (`/who`, `/whois`, `/names`, `/list`,
   `/mode #chan`, `/motd`…) go to that client only, not to the web interface
   or your other clients.
 
 Adding, editing and removing networks is done in the web interface.
+
+## Your ignore list from an IRC client: `*bouncer`
+
+LoungeChat answers messages to `*bouncer` itself. They never reach the
+network, your other clients or the history. (No one can have that nick, as
+nicks can't start with `*`.)
+
+```
+/msg *bouncer ignore add bob
+/msg *bouncer ignore add *!*@bad.example.org 7d #chan
+/msg *bouncer ignore list
+/msg *bouncer ignore del 2
+/msg *bouncer help
+```
+
+| Command | |
+|---|---|
+| `ignore add [network] <nick\|mask> [duration] [#chan…]` | Without a channel, the whole network is covered. Durations: `30m`, `2h`, `1d`, `1w`; without one it stays until you remove it. |
+| `ignore list [network]` | On a connection that isn't for one network, lists them all. |
+| `ignore del [network] <nick\|mask\|number>` | The number is the one in the list. |
+
+The network can be left out when the connection is for a single one. Write
+spaces in its name as `_`. It's the same list as in the web interface.
 
 ## Apps that don't count as you being here
 
