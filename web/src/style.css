@@ -422,19 +422,24 @@ html[data-theme="teal"] .primary.danger { color: #12201f; }
 @media (max-width: 768px) {
 	#sidebar { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 20; width: min(280px, 80vw); transform: translateX(-100%); transition: transform .2s ease; }
 	body.menu-open #sidebar { transform: none; }
-	body.menu-open #sidebar-overlay { display: block; position: fixed; inset: 0; z-index: 19; background: var(--backdrop); }
+	#sidebar-overlay { display: block; position: fixed; inset: 0; z-index: 19; background: var(--backdrop); opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s; }
+	body.menu-open #sidebar-overlay { opacity: 1; visibility: visible; }
 	body.menu-open .window { border-radius: 0; box-shadow: none; }
 	.line { flex-wrap: wrap; }
 	.line time { width: auto; padding-left: 10px; }
 	.line .from { width: auto; max-width: 45%; padding-right: 6px; }
 	.line .text { border-left: 0; padding-left: 0; padding-right: 10px; flex-basis: 100%; padding-left: 10px; }
-	.userlist { position: fixed; right: 0; top: 50px; bottom: 0; z-index: 15; box-shadow: -4px 0 16px var(--shadow); }
-	.userlist-overlay { position: fixed; inset: 50px 0 0 0; z-index: 14; background: var(--backdrop); }
+	.userlist { position: fixed; right: 0; top: 50px; bottom: 0; z-index: 15; box-shadow: -4px 0 16px var(--shadow); transition: transform .2s ease; }
+	.userlist-overlay { position: fixed; inset: 50px 0 0 0; z-index: 14; background: var(--backdrop); transition: opacity .2s ease; }
+	.userlist.closing { transform: translateX(100%); pointer-events: none; }
+	.userlist-overlay.closing { opacity: 0; pointer-events: none; }
+	@starting-style { .userlist { transform: translateX(100%); } .userlist-overlay { opacity: 0; } } /* slides in when opened */
 	.connect-row { flex-direction: column; align-items: stretch; gap: 4px; }
 	.connect-row > label:first-child { width: auto; text-align: left; }
 	.chat-input { margin: 0 8px max(8px, env(safe-area-inset-bottom)); }
 	html.keyboard .chat-input { margin-bottom: 8px; } /* the keyboard covers the home bar */
 }
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) { #sidebar, #sidebar-overlay, .userlist, .userlist-overlay { transition: none; } }
 
 /* ---------- uploads ---------- */
 .chat-input .attach { background: transparent; color: var(--muted); }

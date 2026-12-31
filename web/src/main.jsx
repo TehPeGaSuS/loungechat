@@ -817,7 +817,21 @@ function HttpNotice() {
 	);
 }
 
-function UserList({ buf, net }) {
+// The user list. On phones it slides (style.css), so once closed it stays on
+// the page until it's out of sight.
+function UserPanel({ open, buf, net, onClose }) {
+	const [there, setThere] = useState(open);
+	useEffect(() => {
+		if (open) { setThere(true); return; }
+		const id = setTimeout(() => setThere(false), 250);
+		return () => clearTimeout(id);
+	}, [open]);
+	const slides = there && matchMedia("(max-width: 768px) and (prefers-reduced-motion: no-preference)").matches;
+	if (!open && !slides) return null;
+	return <><div class={open ? "userlist-overlay" : "userlist-overlay closing"} onClick={onClose} /><UserList buf={buf} net={net} closing={!open} /></>;
+}
+
+function UserList({ buf, net, closing }) {
 	tick.value; // subscribe: "users" events change buf.users in place
 	const [q, setQ] = useState("");
 	const rank = (p) => (p ? "~&@%+".indexOf(p[0]) : 9);
@@ -834,7 +848,7 @@ function UserList({ buf, net }) {
 		</button>
 	);
 	return (
-		<aside class="userlist">
+		<aside class={closing ? "userlist closing" : "userlist"}>
 			<div class="count">
 				<input type="search" class="search" placeholder={tn(users.length, "Search {n} user…", "Search {n} users…")}
 					value={q} onInput={(e) => setQ(e.target.value)} aria-label={t("Search users")} />
@@ -1555,7 +1569,7 @@ function App() {
 						? <ThreadPanel bufferId={ui.value.panel.bufferId} root={ui.value.panel.root} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
 						: ui.value.panel
 						? <FindPanel mode={ui.value.panel.mode} initialScope={ui.value.panel.scope} buf={buf} net={net} onClose={() => (ui.value = { ...ui.value, panel: null })} />
-						: buf.kind === "channel" && showUsers && <><div class="userlist-overlay" onClick={() => setShowUsers(false)} /><UserList buf={buf} net={net} /></>}
+						: buf.kind === "channel" && <UserPanel open={showUsers} buf={buf} net={net} onClose={() => setShowUsers(false)} />}
 				</div>
 			</div>
 		);
