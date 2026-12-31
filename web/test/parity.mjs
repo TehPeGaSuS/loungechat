@@ -80,6 +80,7 @@ class Rig {
 				}
 				case "users": state("users " + tab, e.users.map((u) => u.prefix + u.nick + (u.away ? "(away)" : "")).sort(byBytes).join(" ")); break;
 				case "buffer_new": state("tab " + e.buffer.name, e.buffer.joined ? "joined" : ""); break;
+				case "error": out.push("error " + e.error); break;
 				case "topic": state("topic " + tab, e.topic); break;
 				case "network_status": state("nick", e.nick); break;
 				case "realname": case "presence": state(`${e.type} ${e.nick ?? ""}${tab}`, (e.realname ?? "") + (e.topic ?? "")); break;

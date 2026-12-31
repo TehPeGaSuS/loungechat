@@ -1337,6 +1337,8 @@ func (n *NetConn) handle(m *irc.Message) {
 			switch {
 			case cmd == "ACTION":
 				typ, text = "action", arg
+			case self && fold(target) != fold(n.nick):
+				return // the echo of our own request or answer
 			case m.Command == "PRIVMSG" && (cmd == "VERSION" || cmd == "PING"):
 				// answer private CTCPs only, at most one every 2 s, so a
 				// channel full of pingers can't flood us off the network
@@ -1560,6 +1562,18 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.setAway(m.Param(1), true, true)
 		}
 		if n.whoisLine(m, t) {
+			return
+		}
+		if m.Command == "301" && len(m.Params) >= 2 { // the answer to a message
+			am := msgL("status", "{nick} is away: {message}", "nick", m.Param(1), "message", m.Trailing())
+			if len(m.Params) < 3 || m.Trailing() == "*" || m.Trailing() == "" {
+				am = msgL("status", "{nick} is away", "nick", m.Param(1))
+			}
+			am.Time = t
+			if q := n.buffers[fold(m.Param(1))]; q != nil {
+				srv = q
+			}
+			n.addMsg(srv, am)
 			return
 		}
 		fallthrough

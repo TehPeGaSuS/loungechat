@@ -45,9 +45,7 @@
 > /cap end
     -> CAP END
 > /cap foo
-! TODO guests: say how the command is used, like accounts (and send nothing)
-  A error usage: /cap [ls|list|req <capability…>|end]
-  G -> CAP FOO
+    error usage: /cap [ls|list|req <capability…>|end]
 
 == saying things
 > hello
@@ -125,8 +123,7 @@
 < :bob!b@h PRIVMSG me :\x01TIME\x01
     [*] ctcp <bob> TIME
 < :bob!b@h NOTICE me :\x01VERSION x\x01
-! TODO guests: show answers to /ctcp
-  A [*] ctcp <bob> VERSION x
+    [*] ctcp <bob> VERSION x
 < @+typing=active :bob!b@h TAGMSG #c
     typing #c bob active
 < @+draft/react=x;+draft/reply=1 :bob!b@h TAGMSG #c
@@ -169,9 +166,9 @@
     tab #c
     users #c
 < :me!u@h NICK me2
-! TODO guests: their own nick change in the server tab too (keeping a nick is for accounts)
+! keeping a nick is for accounts
+    [*] nick <me> me2 {self}
     nick me2
-  A [*] nick <me> me2 {self}
   A [*] status Nick changed away from me; not reclaiming it again until the next reconnect
 
 == extended-join, accounts, hosts, away +extended-join +account-notify +chghost +away-notify +setname
@@ -221,24 +218,19 @@
     [#new] status Channel URL: https://example.org
 < :s 329 me #new 1700000000
 > /join new
-! TODO guests: add the missing #
-  A -> JOIN #new
-  G -> JOIN new
+    -> JOIN #new
 > /join #a,#b key
-! TODO accounts: opens one tab named "#a,#b"
+! accounts keep the key with the tab, so it opens before the join
     -> JOIN #a,#b key
-  A tab #a,#b
+  A tab #a
 > /join
-! TODO accounts: "JOIN #" outside a rejoin; in a channel /join should rejoin it, for guests too
-  A -> JOIN #
+    -> JOIN #c
 > /part
     -> PART #c
 > /part see you
     -> PART #c :see you
 > /part #new bye
-! TODO guests: the channel can be named
-  A -> PART #new :bye
-  G -> PART #c :#new bye
+    -> PART #new :bye
 > /cycle
     -> JOIN #c
     -> PART #c
@@ -250,11 +242,9 @@
     -> PART #new :brb
 ~ *
 > /part
-! TODO guests: say how the command is used, like accounts
-  A error not a channel
+    error not a channel
 > /cycle
-! TODO guests: say how the command is used, like accounts
-  A error /cycle needs a channel
+    error /cycle needs a channel
 
 == /topic
 > /topic
@@ -295,8 +285,7 @@
     topic #c new topic
 ~ *
 > /topic
-! TODO guests: say how the command is used, like accounts
-  A error /topic needs a channel
+    error /topic needs a channel
 
 == /names
 > /names
@@ -312,8 +301,7 @@
     [*] status No visible users on #other (invisible users are only listed to people in the channel)
 ~ *
 > /names
-! TODO guests: say how the command is used, like accounts
-  A error usage: /names <#channel>
+    error usage: /names <#channel>
 
 == modes
 > /mode
@@ -346,8 +334,7 @@
 > /devoice alice
     -> MODE #c -v alice
 > /op
-! TODO guests: say how the command is used, like accounts
-  A error usage: /op <nick> [nick…]
+    error usage: /op <nick> [nick…]
 < :bob!b@h MODE #c +v alice
     [#c] mode <bob> +v alice
     users #c +alice @bob me
@@ -378,8 +365,7 @@
 > /unban eve
     -> MODE #c -b eve!*@*
 > /unban
-! TODO guests: say how the command is used, like accounts
-  A error usage: /unban [#channel] <nick|mask>
+    error usage: /unban [#channel] <nick|mask>
 > /kickban eve out
     -> KICK #c eve :out
     -> MODE #c +b eve!*@*
@@ -391,14 +377,11 @@
 > /kick alice bye
     -> KICK #c alice :bye
 > /kick
-! TODO guests: say how the command is used, like accounts
-  A error usage: /kick <nick> [reason]
+    error usage: /kick <nick> [reason]
 > /invite dave
     -> INVITE dave #c
 > /invite dave #other
-! TODO guests: the channel can be named
-  A -> INVITE dave #other
-  G -> INVITE dave #c
+    -> INVITE dave #other
 < :s 341 me dave #c
     [*] status dave #c
 < :bob!b@h INVITE me :#secret
@@ -407,14 +390,11 @@
     [#c] status <bob> bob invited dave to #c
 ~ *
 > /ban
-! TODO guests: say how the command is used, like accounts
-  A error /ban needs a channel
+    error /ban needs a channel
 > /banlist
-! TODO guests: say how the command is used, like accounts
-  A error /banlist needs a channel
+    error /banlist needs a channel
 > /kick alice
-! TODO accounts: sends KICK * from the server tab
-  A -> KICK * alice :
+    error /kick needs a channel
 
 == /whois
 > /whois bob
@@ -439,8 +419,7 @@
 < :s 318 me bob :End of /WHOIS list.
     whois {"host":"h","nick":"bob","realname":"Bob B","user":"b"}
 > /whois
-! TODO guests: say how the command is used, like accounts
-  A error usage: /whois <nick>
+    error usage: /whois <nick>
 < :s 311 me eve e h * :Eve
     [*] whois <eve> (e@h): Eve
     realname eve Eve
@@ -451,55 +430,42 @@
 > /whowas eve
     -> WHOWAS eve
 < :s 314 me eve e h * :Eve
-! TODO guests: show /whowas like /whois lines
-  A [*] whois <eve> was (e@h): Eve
-  G [*] status eve e h * Eve
+    [*] whois <eve> was (e@h): Eve
 < :s 312 me eve irc.example.org :yesterday
-! TODO guests: show /whowas like /whois lines
-  A [*] whois <eve> irc.example.org (yesterday)
-  G [*] whois <eve> irc.example.org yesterday
+    [*] whois <eve> irc.example.org (yesterday)
 < :s 369 me eve :End of WHOWAS
-! TODO guests: show /whowas like /whois lines
-  A [*] whois <eve> End of WHOWAS
-  G [*] status eve End of WHOWAS
+    [*] whois <eve> End of WHOWAS
 
 == away
 > /away lunch
     -> AWAY :lunch
 < :s 306 me :You have been marked as being away
-! TODO guests: mark themselves away in the user list
     [#c] status You have been marked as being away
-  A users #c @bob alice me(away)
+    users #c @bob alice me(away)
 > /away
     -> AWAY
 < :s 305 me :You are no longer marked as being away
-! TODO guests: mark themselves away in the user list
     [#c] status You are no longer marked as being away
-  A users #c @bob alice me
+    users #c @bob alice me
 > /back
     -> AWAY
 < :s 305 me :You are no longer marked as being away
     [#c] status You are no longer marked as being away
 < :s 306 me :You have been marked as being away
-! TODO guests: mark themselves away in the user list
     [*] away You have been marked as being away
-  A users #c @bob alice me(away)
+    users #c @bob alice me(away)
 > /msg bob hi
     -> PRIVMSG bob :hi
     [bob] message <me> hi {self}
     tab bob
 < :s 301 me bob :sleeping
-! TODO accounts: show "is away" in the conversation, like guests
-  A [*] status bob sleeping
-  G [bob] status bob is away: sleeping
+    [bob] status bob is away: sleeping
 > /msg eve hi
     -> PRIVMSG eve :hi
     [eve] message <me> hi {self}
     tab eve
 < :s 301 me eve :sleeping
-! TODO accounts: show "is away" in the conversation, like guests
-  A [*] status eve sleeping
-  G [eve] status eve is away: sleeping
+    [eve] status eve is away: sleeping
 
 == about the server +labeled-response +batch +message-tags
 > /motd
@@ -563,9 +529,8 @@
 < :s 442 me #x :You're not on that channel
     [*] error #x You're not on that channel
 < :s 381 me :You are now an IRC Operator
-! TODO guests: their own oper badge
     [*] status You are now an IRC Operator
-  A oper me true
+    oper me true
 < :s 396 me cloak :is now your displayed host
     [*] status cloak is now your displayed host
 < :s 900 me me!u@h me :You are now logged in as me
@@ -597,9 +562,7 @@
 
 == /list
 > /list
-! a trailing space
-  A -> LIST
-  G -> LIST 
+    -> LIST
 > /list >50
     -> LIST >50
 < :s 321 me Channel :Users Name
@@ -611,8 +574,7 @@
 
 == other commands
 > /nick
-! TODO guests: say how the command is used, like accounts
-  A error usage: /nick <newnick>
+    error usage: /nick <newnick>
 > /nick other
     -> NICK other
 > /ctcp bob version
@@ -630,18 +592,13 @@
 > /ns
     -> NS
 > /msg
-! TODO guests: say how the command is used, like accounts
-  A error usage: /msg <nick|#channel> [message]
+    error usage: /msg <nick|#channel> [message]
 > /notice
-! TODO guests: say how the command is used, like accounts
-  A error usage: /notice <target> <message>
+    error usage: /notice <target> <message>
 > /quote
-! TODO guests: say how the command is used, like accounts (and send nothing)
-  A error usage: /quote <raw IRC line>
-  G -> 
+    error usage: /quote <raw IRC line>
 > /ctcp bob
-! TODO accounts: sends an empty CTCP
-  A -> PRIVMSG bob :\x01\x01
+    error usage: /ctcp <nick> <command> [args]
 
 == splits +batch
 < :s BATCH +n netsplit a.example b.example
@@ -673,3 +630,105 @@
     users #c @ alice me
 < PRIVMSG
     [*] message 
+
+== own CTCP, echoed +echo-message
+> /ctcp bob version
+    -> PRIVMSG bob :\x01VERSION\x01
+< :me!u@h PRIVMSG bob :\x01VERSION\x01
+< :me!u@h NOTICE bob :\x01VERSION x\x01
+
+== more commands
+> /join #k key
+! accounts keep the key with the tab, so it opens before the join
+    -> JOIN #k key
+  A tab #k
+< :me!u@h JOIN #k
+! accounts keep the key with the tab, so it opens before the join
+    [#k] join <me> u@h {self}
+    tab #k joined
+    users #k me
+  G tab #k
+~ #k
+> /join
+    -> JOIN #k key
+> /cycle
+    -> JOIN #k key
+    -> PART #k
+> /join a,b k1,k2
+! accounts keep the key with the tab, so it opens before the join
+    -> JOIN #a,#b k1,k2
+  A tab #a
+  A tab #b
+> /join  #x   key
+! accounts keep the key with the tab, so it opens before the join
+    -> JOIN #x key
+  A tab #x
+> /mode
+    -> MODE #k
+> /part
+    -> PART #k
+~ *
+> /join
+    error usage: /join <#channel> [key]
+> /op bob
+    error /op needs a channel
+> /voice bob
+    error /voice needs a channel
+> /invite bob
+    error /invite needs a channel
+> /me hi
+    error /me needs a channel or query
+> /whois a,b
+    -> WHOIS a,b
+> /cap req
+    error usage: /cap req <capability…>
+> /cap ack
+    error usage: /cap ack <capability…>
+
+== lines of a /whois we didn't ask for
+< :s 311 me eve e h * :Eve
+    [*] whois <eve> (e@h): Eve
+    realname eve Eve
+< :s 319 me eve :#a @#b 
+    [*] whois <eve> #a @#b
+< :s 330 me eve evie :is logged in as
+    [*] whois <eve> is logged in as evie
+< :s 338 me eve 192.0.2.1 :actually using host
+    [*] whois <eve> actually using host 192.0.2.1
+< :s 338 me eve :actually using host
+    [*] whois <eve> actually using host
+< :s 344 me eve DE :is connecting from Germany
+    [*] whois <eve> is connecting from Germany (DE)
+< :s 350 me eve gw host :via gateway
+    [*] whois <eve> via gateway (gw host)
+< :s 317 me eve 65 1700000000 :seconds idle, signon time
+! guests see it in their language
+  A [*] whois <eve> idle: 00 hours 01 minute 05 seconds, signon at: 2023-11-14 22:13:20
+  G [*] whois <eve> idle: 00 hours 01 minutes 05 seconds, signon at: 2023-11-14 22:13:20
+< :s 317 me eve 65 :seconds idle
+! guests see it in their language
+  A [*] whois <eve> idle: 00 hours 01 minute 05 seconds
+  G [*] whois <eve> idle: 00 hours 01 minutes 05 seconds
+< :s 313 me eve :is an IRC Operator
+    [*] whois <eve> is an IRC Operator
+    oper eve true
+< :s 378 me eve :is connecting from *@h
+    [*] whois <eve> is connecting from *@h
+< :s 379 me eve :is using modes +i
+    [*] whois <eve> is using modes +i
+< :s 276 me eve :has client certificate fingerprint x
+    [*] whois <eve> has client certificate fingerprint x
+< :s 307 me eve :is identified for this nick
+    [*] whois <eve> is identified for this nick
+< :s 671 me eve :is using a secure connection
+    [*] whois <eve> is using a secure connection
+< :s 301 me eve :away
+    [*] status eve is away: away
+< :s 301 me eve
+    [*] status eve is away
+< :s 401 me eve :No such nick
+    [*] error eve No such nick
+< :s 402 me eve :No such server
+    [*] error eve No such server
+< :s 318 me eve :End
+    [*] whois <eve> End

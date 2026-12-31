@@ -58,6 +58,13 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- `/join #a,#b key` opened one tab named "#a,#b". `/join` alone in a channel joins it again; it sent `JOIN #`.
+- When you message someone who's away, their away message shows in that conversation, not in the server tab.
+- `/kick`, `/op` and `/invite` without a channel, `/ctcp` without a command and `/cap req` without a capability say how they're used.
+- On networks with `echo-message`, `/ctcp nick version` made LoungeChat answer itself.
+- Guest mode: commands with something missing, like `/kick` alone, did nothing. They say how they're used now.
+- Guest mode: `/part #channel` left the channel you were in instead, and `/invite nick #channel` invited to it. `/join name` adds the missing `#`, and `/join` and `/cycle` remember the channel's key.
+- Guest mode: answers to `/ctcp`, your own nick changes, your away state and your IRC operator badge are shown, and `/whowas` looks like `/whois`.
 - Guest mode: `/cap`, `/cap ls`, `/cap list` and `/cap req` showed nothing (also with `/quote`). The answers are in the server tab now, as for accounts, and so are capabilities the network adds or removes.
 - `/connect` right after `/disconnect` could leave the network disconnected on a busy server.
 - When the IRC listener can't find its certificate or key, the error shows the full path it tried. Relative paths start from the folder LoungeChat is run in; `docs/CONFIG.md` says so now.

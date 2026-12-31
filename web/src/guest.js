@@ -98,6 +98,7 @@ class Guest {
 		this.nextBuf = 2;
 		this.nextMsg = 1;
 		this.connected = false;
+		this.keys = new Map(); // folded channel -> its key, to join it again
 		this.modeTo = new Map(); // folded channel -> { buf, at }: the tab /mode #chan was typed in
 		this.modesTo = new Map(); // folded channel -> when the channel menu asked for its modes
 		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
@@ -299,10 +300,7 @@ class Guest {
 		if (tab === QUIET) return;
 		const srv = tab || this.buffers.get("*");
 		// IRCv3 oper-tag: messages from IRC operators carry draft/oper
-		if (from && ("draft/oper" in m.tags || "oper" in m.tags) && !(this.opers ||= new Set()).has(fold(from))) {
-			this.opers.add(fold(from));
-			deliver({ type: "oper", networkId: NET, nick: from, connected: true });
-		}
+		if (from && ("draft/oper" in m.tags || "oper" in m.tags)) this.setOper(from, true);
 		const p = (i) => m.params[i] ?? "";
 		const last = m.params[m.params.length - 1] ?? "";
 		if (m.prefix?.user) this.setHost(from, m.prefix.user + "@" + m.prefix.host);
@@ -381,14 +379,12 @@ class Guest {
 			case "305": case "306": {
 				const a = this.awayAsked, to = a && Date.now() - a.at < 30000 && this.buffers.get(fold(a.key));
 				this.awayAsked = null;
+				this.setAway(this.nick, m.command === "306");
 				this.add(to || srv, { time: ts, type: to ? "status" : m.command === "306" ? "away" : "back", text: last });
 				return;
 			}
 			case "AWAY": {
-				const k = fold(from);
-				p(0) ? this.away.add(k) : this.away.delete(k);
-				this.sendPresence(k);
-				for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
+				this.setAway(from, !!p(0));
 				return;
 			}
 			case "ACCOUNT": {
@@ -413,7 +409,11 @@ class Guest {
 				return; // lines inside batches (history playback) are shown as they come, with their own time
 			case "NICK": {
 				const nn = p(0);
-				if (self) { this.nick = nn; deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn }); }
+				if (self) {
+					this.nick = nn;
+					deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn });
+					if (from !== nn) this.add(srv, { time: ts, type: "nick", nick: from, text: nn, self }); // in the server buffer too
+				}
 				const ok = fold(from), nk = fold(nn);
 				if (this.hosts.has(ok)) this.setHost(p(0), this.hosts.get(ok));
 				if (this.away.delete(ok)) this.away.add(nk);
@@ -513,12 +513,13 @@ class Guest {
 					const c = text.replace(/\x01/g, "");
 					const [cmd, ...rest] = c.split(" ");
 					if (cmd === "ACTION") { type = "action"; text = rest.join(" "); }
+					else if (self && fold(target) !== fold(this.nick)) return; // the echo of our own request or answer
 					else {
 						if (m.command === "PRIVMSG" && !this.isChannel(target) && (cmd === "VERSION" || cmd === "PING") && Date.now() - (this.lastCTCP || 0) > 2000) {
 							this.lastCTCP = Date.now();
 							this.raw(`NOTICE ${from} :\x01${cmd === "VERSION" ? "VERSION LoungeChat (guest webchat)" : "PING " + rest.join(" ").slice(0, 64)}\x01`);
 						}
-						if (m.command === "PRIVMSG") this.add(srv, { time: ts, type: "ctcp", nick: from, text: c });
+						this.add(srv, { time: ts, type: "ctcp", nick: from, text: c });
 						return;
 					}
 				}
@@ -614,7 +615,11 @@ class Guest {
 			}
 			case "MODE": {
 				const b = this.buffers.get(fold(p(0)));
-				if (!b || !this.isChannel(p(0))) { this.add(srv, { time: ts, type: "mode", nick: from, text: m.params.join(" ") }); return; }
+				if (!b || !this.isChannel(p(0))) {
+					if (fold(p(0)) === fold(this.nick) && /-[^+]*o/.test(p(1))) this.setOper(this.nick, false);
+					this.add(srv, { time: ts, type: "mode", nick: from, text: m.params.join(" ") });
+					return;
+				}
 				this.modes(b, m.params.slice(1));
 				this.add(b, { time: ts, type: "mode", nick: from, text: m.params.slice(1).join(" ") });
 				this.sendUsers(b);
@@ -629,6 +634,7 @@ class Guest {
 				return;
 			}
 			case "375": case "372": case "376": this.add(srv, { time: ts, type: "motd", text: last }); return;
+			case "381": this.setOper(this.nick, true); this.add(srv, { time: ts, type: "status", text: last }); return;
 			case "ERROR": this.status(last, "error"); return;
 			case "REGISTER": case "VERIFY":
 				if (!this.regAnswer(m, last)) this.status(last);
@@ -644,33 +650,33 @@ class Guest {
 				this.add(srv, { time: ts, type: m.command === "FAIL" ? "error" : "status", text: m.params.slice(2).join(" ") }); return;
 			case "311": case "312": case "313": case "317": case "318": case "319": case "301": case "307": case "320": case "330":
 			case "335": case "338": case "378": case "379": case "671": case "276": case "344": case "569": case "401": case "402":
+			case "314": case "369": case "310": case "350": {
+				const req = this.whoisTo && fold(this.whoisTo.nick) === fold(p(1)) ? this.whoisTo : null;
 				if (m.command === "311") this.setRealname(p(1), last);
 				if (m.command === "301" && this.caps.has("extended-monitor") && !this.away.has(fold(p(1)))) { this.away.add(fold(p(1))); this.sendPresence(fold(p(1))); }
-				if (m.command === "313") deliver({ type: "oper", networkId: NET, nick: p(1), connected: true });
+				if (m.command === "313") this.setOper(p(1), true);
 				if (m.command === "330") this.person(p(1)).account = p(2);
 				if (m.command === "335") this.bot(p(1));
-				if ((m.command === "401" || m.command === "402") && !this.whoisTo) { this.add(srv, { time: ts, type: "error", text: m.params.slice(1).join(" ") }); return; }
-				if (m.command === "301" && !this.whoisTo) { // away reply to a message
+				if ((m.command === "401" || m.command === "402") && !req) { this.add(srv, { time: ts, type: "error", text: m.params.slice(1).join(" ") }); return; }
+				if (m.command === "301" && !req) { // away reply to a message
 					const q = this.buffers.get(fold(p(1)));
-					this.add(q || srv, { time: ts, type: "status", text: last === "*" ? t("{nick} is away", { nick: p(1) }) : t("{nick} is away: {message}", { nick: p(1), message: last }) });
+					this.add(q || srv, { time: ts, type: "status", text: m.params.length < 3 || !last || last === "*" ? t("{nick} is away", { nick: p(1) }) : t("{nick} is away: {message}", { nick: p(1), message: last }) });
 					return;
 				}
-				let text = m.command === "311" ? `(${p(2)}@${p(3)}): ${last}` : m.params.slice(2).join(" ");
-				if (m.command === "344" || m.command === "569") text = `${last} (${p(2)})`; // is connecting from AS24940 […]
-				if (m.command === "401" || m.command === "402") text = last;
+				let text = whoisText(m.command, m.params);
 				if (m.command === "317") {
 					const s = Number(p(2));
 					const idle = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, "0"));
 					text = Number(p(3)) ? t("idle: {h} hours {m} minutes {s} seconds, signon at: {date}", { h: idle[0], m: idle[1], s: idle[2], date: fmtDateTime(Number(p(3)) * 1000) }) : t("idle: {h} hours {m} minutes {s} seconds", { h: idle[0], m: idle[1], s: idle[2] });
 				}
-				const req = this.whoisTo;
 				if (req?.info) whoisAdd(req.info, m.command, m.params, text);
 				if (!req?.only) this.add(req?.buf || srv, { time: ts, type: "whois", nick: p(1), text });
-				if (m.command === "318" || m.command === "402") {
+				if (req && ["318", "369", "402"].includes(m.command)) {
 					this.whoisTo = null;
-					if (req?.info) deliver({ type: "whois", networkId: NET, whois: req.info });
+					if (req.info) deliver({ type: "whois", networkId: NET, whois: req.info });
 				}
 				return;
+			}
 		}
 		// other numerics: the server buffer
 		let params = /^\d{3}$/.test(m.command) ? m.params.slice(1) : m.params;
@@ -705,6 +711,19 @@ class Guest {
 		if (!realname || x.realname === realname) return;
 		x.realname = realname;
 		deliver({ type: "realname", networkId: NET, nick, realname });
+	}
+	setOper(nick, on) {
+		const k = fold(nick);
+		if ((this.opers ||= new Set()).has(k) === on) return;
+		on ? this.opers.add(k) : this.opers.delete(k);
+		deliver({ type: "oper", networkId: NET, nick, connected: on });
+	}
+	setAway(nick, on) {
+		const k = fold(nick);
+		if (this.away.has(k) === on) return;
+		on ? this.away.add(k) : this.away.delete(k);
+		this.sendPresence(k);
+		for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
 	}
 	bot(nick) {
 		if (this.bots?.has(fold(nick))) return;
@@ -996,8 +1015,8 @@ class Guest {
 		}
 		const [cmd0, ...rest] = text.slice(1).split(" ");
 		const cmd = cmd0.toLowerCase();
-		const args = rest.join(" ");
-		const a = rest;
+		const args = rest.join(" ").trim();
+		const a = args.split(" ");
 		const here = b.kind === "server" ? "" : b.name;
 		// @#chan (STATUSMSG): its channel, marked
 		const statusChan = (target) => { const c = target.replace(new RegExp(`^[${this.prefixSym.replace(/[\]\\^-]/g, "\\$&")}]+`), ""); return c !== target && this.isChannel(c) ? c : ""; };
@@ -1008,73 +1027,101 @@ class Guest {
 			const tb = this.isChannel(target) || this.buffers.has(fold(target)) ? this.buffer(target, this.isChannel(target) ? "channel" : "query") : b;
 			this.add(tb, { type, nick: this.nick, text: line, self: true });
 		};
+		// the same texts as accounts get (internal/core/input.go)
+		const error = (text) => deliver({ type: "error", error: text });
+		const usage = (how) => error(`usage: /${cmd} ${how}`);
+		const inChan = b.kind === "channel";
 		switch (cmd) {
 			case "me":
-				if (!here) return;
+				if (!here) return error("/me needs a channel or query");
 				this.ask(b, `PRIVMSG ${here} :\x01ACTION ${args}\x01`);
 				echo(here, "action", args);
 				return;
 			case "msg": case "query": case "q": {
 				const target = a[0];
-				if (!target) return;
+				if (!target) return usage("<nick|#channel> [message]");
 				const msg = a.slice(1).join(" ");
 				const qb = this.isChannel(target) || statusChan(target) ? null : this.buffer(target, "query");
 				if (qb && cmd !== "msg") setActive(qb.id);
 				if (msg) this.sendText(b, target, "PRIVMSG", msg, "", (line) => echo(target, "message", line));
 				return;
 			}
-			case "notice": if (a[0]) { const msg = a.slice(1).join(" "); this.sendText(b, a[0], "NOTICE", msg, "", (line) => echo(a[0], "notice", line)); } return;
-			case "join": case "j":
-				if (!a[0]) return;
-				this.pendingSwitch = fold(a[0].split(",")[0]);
-				this.ask(b, "JOIN " + args);
+			case "notice":
+				if (!a[0]) return usage("<target> <message>");
+				this.sendText(b, a[0], "NOTICE", a.slice(1).join(" "), "", (line) => echo(a[0], "notice", line));
 				return;
-			case "part": case "leave":
-				if (here && b.kind === "channel") { const why = args || partMsg(); this.ask(b, `PART ${here}${why ? " :" + why : ""}`); }
+			case "join": case "j": {
+				if (!a[0] && !inChan) return usage("<#channel> [key]");
+				const chans = (a[0] || here).split(",").map((c) => (this.isChannel(c) ? c : "#" + c));
+				const keys = a[0] ? a.slice(1).join(" ").trim() : this.keys.get(fold(here)) || "";
+				keys.split(",").forEach((k, i) => { if (k && chans[i]) this.keys.set(fold(chans[i]), k); });
+				this.pendingSwitch = fold(chans[0]);
+				this.ask(b, `JOIN ${chans.join(",")}${keys && " " + keys}`);
 				return;
+			}
+			case "part": case "leave": {
+				let ch = here, why = args;
+				if (this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); }
+				if (!this.isChannel(ch)) return error("not a channel");
+				why ||= partMsg();
+				this.ask(b, `PART ${ch}${why ? " :" + why : ""}`);
+				return;
+			}
 			case "close": this.close(b); return;
 			case "topic": {
 				let ch = here, txt = args;
 				if (a[0] && this.isChannel(a[0])) { ch = a[0]; txt = args.slice(a[0].length).trim(); } // /topic #chan [text]
-				if (!ch) return;
+				if (!this.isChannel(ch)) return error("/topic needs a channel");
 				if (!txt) this.topicTo.set(fold(ch), this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*")); // not in it: the server tab
 				this.ask(b, txt === "-clear" ? `TOPIC ${ch} :` : txt ? `TOPIC ${ch} :${txt}` : `TOPIC ${ch}`); // -clear: WeeChat's
 				return;
 			}
 				return;
 			case "op": case "deop": case "voice": case "devoice": {
-				if (!here || !a.length) return;
+				if (!args.trim()) return usage("<nick> [nick…]");
+				if (!inChan) return error(`/${cmd} needs a channel`);
 				const c = { op: "+o", deop: "-o", voice: "+v", devoice: "-v" }[cmd];
 				this.ask(b, `MODE ${here} ${c[0]}${c[1].repeat(a.length)} ${a.join(" ")}`);
 				return;
 			}
 			case "names": {
-				const ch = a[0] && this.isChannel(a[0]) ? a[0] : b.kind === "channel" ? here : "";
-				if (!ch) return;
+				const ch = a[0] && this.isChannel(a[0]) ? a[0] : inChan ? here : "";
+				if (!ch) return error("usage: /names <#channel>");
 				this.namesTo.set(fold(ch), { to: this.buffers.get(fold(ch))?.joined ? b : this.buffers.get("*"), list: [] });
 				this.ask(b, "NAMES " + ch);
 				return;
 			}
 			case "cycle": {
 				let ch = here, why = args;
-				if (a[0] && this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); } else if (b.kind !== "channel") return;
+				if (a[0] && this.isChannel(a[0])) { ch = a[0]; why = a.slice(1).join(" "); } else if (!inChan) return error("/cycle needs a channel");
 				why ||= partMsg();
+				const key = this.keys.get(fold(ch));
 				this.ask(b, `PART ${ch}${why ? " :" + why : ""}`);
-				this.ask(b, "JOIN " + ch);
+				this.ask(b, `JOIN ${ch}${key ? " " + key : ""}`);
 				return;
 			}
 			case "ban": case "unban": case "kickban": case "kb": {
 				let ch = here, w = a;
-				if (a[0] && this.isChannel(a[0])) { ch = a[0]; w = a.slice(1); } else if (b.kind !== "channel") return;
-				if (!w[0]) { if (cmd === "ban") { this.bansTo = { key: fold(ch), buf: b, at: Date.now(), bans: [] }; this.ask(b, `MODE ${ch} +b`); } return; } // the ban list window
+				if (a[0] && this.isChannel(a[0])) { ch = a[0]; w = a.slice(1); } else if (!inChan) return error(`/${cmd} needs a channel`);
+				if (!w[0]) { if (cmd !== "ban") usage("[#channel] <nick|mask>"); else { this.bansTo = { key: fold(ch), buf: b, at: Date.now(), bans: [] }; this.ask(b, `MODE ${ch} +b`); } return; } // the ban list window
 				const uh = this.hosts.get(fold(w[0]));
 				const mask = /[!@*?:~$]/.test(w[0]) ? w[0] : uh ? "*!*@" + uh.split("@")[1] : w[0] + "!*@*"; // a nick: *!*@host when known
 				this.ask(b, `MODE ${ch} ${cmd === "unban" ? "-b" : "+b"} ${mask}`);
 				if (cmd === "kickban" || cmd === "kb") this.ask(b, `KICK ${ch} ${w[0]} :${w.slice(1).join(" ")}`);
 				return;
 			}
-			case "kick": if (here && a[0]) this.ask(b, `KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`); return;
-			case "invite": if (here && a[0]) this.ask(b, `INVITE ${a[0]} ${here}`); return;
+			case "kick":
+				if (!a[0]) return usage("<nick> [reason]");
+				if (!inChan) return error("/kick needs a channel");
+				this.ask(b, `KICK ${here} ${a[0]} :${a.slice(1).join(" ")}`);
+				return;
+			case "invite": {
+				if (!a[0]) return usage("<nick> [#channel]");
+				const ch = a.slice(1).join(" ").trim() || here;
+				if (!this.isChannel(ch)) return error("/invite needs a channel");
+				this.ask(b, `INVITE ${a[0]} ${ch}`);
+				return;
+			}
 			case "mode": { // as on the server: the channel's name can be left out
 				const line = !args || (b.kind === "channel" && !this.isChannel(a[0]) && a[0] !== this.nick) ? (b.name + " " + args).trim() : args;
 				this.modeAsk(line, b);
@@ -1084,23 +1131,25 @@ class Guest {
 			case "umode": this.ask(b, ("MODE " + this.nick + " " + args).trim()); return; // your own user modes
 			case "whois": case "wi": case "wii": {
 				const nick = a[0] || (b.kind === "query" ? b.name : "");
-				if (!nick) return;
+				if (!nick) return usage("<nick>");
+				if (nick.includes(",")) { this.ask(b, "WHOIS " + nick); return; } // several: their lines go to the server tab
 				// where the lines go: the WHOIS display setting, as with accounts
 				const mode = settings.value.whoisOutput || "popup";
 				this.whoisTo = mode === "query" ? { buf: this.buffer(nick, "query") }
 					: mode === "server" ? { buf: this.buffers.get("*"), info: { nick } }
 					: { info: { nick }, only: true };
+				this.whoisTo.nick = nick;
 				this.ask(b, cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
 				return;
 			}
-			case "nick": if (a[0]) this.ask(b, "NICK " + a[0]); return;
+			case "nick": if (!a[0]) return usage("<newnick>"); this.ask(b, "NICK " + a[0]); return;
 			case "away": case "back":
 				this.awayAsked = { key: b.kind === "server" ? "*" : b.name, at: Date.now() };
 				this.ask(b, args && cmd === "away" ? "AWAY :" + args : "AWAY"); return; // HexChat's
-			case "ctcp": if (a[0] && a[1]) this.ask(b, `PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
-			case "quote": case "raw": if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.ask(b, args); return;
+			case "ctcp": if (!a[1]) return usage("<nick> <command> [args]"); this.ask(b, `PRIVMSG ${a[0]} :\x01${a.slice(1).join(" ").toUpperCase()}\x01`); return;
+			case "quote": case "raw": if (!args.trim()) return usage("<raw IRC line>"); if (a.length === 2 && a[0].toUpperCase() === "MODE") this.modeAsk(a[1], b); this.ask(b, args); return;
 			case "banlist":
-				if (!here) return;
+				if (!inChan) return error("/banlist needs a channel");
 				this.bansTo = { key: fold(here), buf: b, at: Date.now(), bans: [] };
 				this.ask(b, `MODE ${here} +b`);
 				return;
@@ -1111,10 +1160,12 @@ class Guest {
 					return;
 				}
 				const sub = a[0].toUpperCase(), rest = a.slice(1).join(" ");
+				if (!["LS", "LIST", "END", "REQ", "ACK"].includes(sub)) return usage("[ls|list|req <capability…>|end]");
+				if (!rest && (sub === "REQ" || sub === "ACK")) return usage(sub.toLowerCase() + " <capability…>");
 				this.ask(b, sub === "LS" ? "CAP LS 302" : `CAP ${sub}${rest ? " :" + rest : ""}`);
 				return;
 			}
-			case "list": this.ask(b, "LIST " + args); return;
+			case "list": this.ask(b, ("LIST " + args).trim()); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
 			case "quit": case "disconnect": this.ask(b, "QUIT :" + (args || quitMsg())); return;
@@ -1135,6 +1186,22 @@ export function startGuest(opts) {
 }
 export const guestActive = () => !!g;
 export { getHistory, activeId };
+
+// whoisText is the text after "[nick] ", like whoisText in internal/core/whois.go
+function whoisText(cmd, p) {
+	const last = p[p.length - 1], arg = p[2] ?? "";
+	switch (cmd) {
+		case "311": case "314": return `${cmd === "314" ? "was " : ""}(${arg}@${p[3] ?? ""}): ${last}`;
+		case "312": return `${arg} (${last})`;
+		case "319": return last.trim();
+		case "330": return `${last} ${arg}`;
+		case "338": return p.length > 3 ? `${last} ${arg}` : last;
+		case "344": case "569": return `${last} (${arg})`; // is connecting from AS24940 […]
+		case "350": { const mid = p.slice(2, -1).join(" ").trim(); return mid ? `${last} (${mid})` : last; }
+		case "301": return last && last !== "*" && p.length > 2 ? "is away: " + last : "is away";
+		default: return last;
+	}
+}
 
 // whoisAdd fills the popup's info like WhoisInfo.add in internal/core/whois.go.
 function whoisAdd(w, cmd, p, text) {

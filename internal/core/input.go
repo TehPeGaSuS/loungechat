@@ -187,22 +187,30 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		return n.say(b, first, "NOTICE", "notice", rest)
 	case "join", "j":
 		if args == "" && b.Kind == "channel" {
-			args = b.Name
-			if b.ChanKey != "" {
-				args += " " + b.ChanKey
-			}
+			first, rest = b.Name, b.ChanKey
+			args = first
 		}
 		if err := needArgs("<#channel> [key]"); err != nil {
 			return err
 		}
-		if !n.isChannel(first) {
-			first = "#" + first
+		chans := strings.Split(first, ",")
+		for i, c := range chans {
+			if !n.isChannel(c) {
+				chans[i] = "#" + c
+			}
 		}
-		if rest != "" { // remember the key for rejoin
+		first = strings.Join(chans, ",")
+		rest = strings.TrimSpace(rest)
+		if rest != "" { // remember the keys for rejoin
 			n.mu.Lock()
-			ch := n.getBuffer(first, "channel")
-			ch.ChanKey = rest
-			n.u.m.store.SetBufferJoined(bgCtx, ch.ID, ch.Joined, rest)
+			for i, key := range strings.Split(rest, ",") {
+				if i >= len(chans) || key == "" {
+					continue
+				}
+				ch := n.getBuffer(chans[i], "channel")
+				ch.ChanKey = key
+				n.u.m.store.SetBufferJoined(bgCtx, ch.ID, ch.Joined, key)
+			}
 			n.mu.Unlock()
 			return n.ask(b, "JOIN "+first+" "+rest)
 		}
@@ -247,6 +255,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 	case "kick":
 		if err := needArgs("<nick> [reason]"); err != nil {
 			return err
+		}
+		if b.Kind != "channel" {
+			return fmt.Errorf("/kick needs a channel")
 		}
 		return n.ask(b, "KICK "+b.Name+" "+first+" :"+rest)
 	case "ban", "unban", "kickban", "kb":
@@ -340,7 +351,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			return n.ask(b, "CAP "+sub)
 		case "REQ", "ACK":
 			if len(f) < 2 {
-				return needArgs(strings.ToLower(sub) + " <capability…>")
+				return fmt.Errorf("usage: /cap %s <capability…>", strings.ToLower(sub))
 			}
 			return n.ask(b, "CAP "+sub+" :"+strings.Join(f[1:], " "))
 		}
@@ -353,6 +364,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 	case "op", "deop", "voice", "devoice":
 		if err := needArgs("<nick> [nick…]"); err != nil {
 			return err
+		}
+		if b.Kind != "channel" {
+			return fmt.Errorf("/%s needs a channel", cmd)
 		}
 		nicks := strings.Fields(args)
 		sign, letter := "+", "o"
@@ -378,6 +392,9 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		ch := rest
 		if ch == "" {
 			ch = b.Name
+		}
+		if !n.isChannel(ch) {
+			return fmt.Errorf("/invite needs a channel")
 		}
 		return n.ask(b, "INVITE "+first+" "+ch)
 	case "whois", "wi", "wii":
@@ -417,8 +434,8 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		return n.ask(b, "AWAY :"+args)
 	case "ctcp":
-		if err := needArgs("<nick> <command> [args]"); err != nil {
-			return err
+		if rest == "" {
+			return fmt.Errorf("usage: /ctcp <nick> <command> [args]")
 		}
 		return n.ask(b, "PRIVMSG "+first+" :\x01"+strings.ToUpper(rest)+"\x01")
 	case "quote", "raw":
