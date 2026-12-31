@@ -41,6 +41,7 @@ LoungeChat 0.2.4 (unreleased)
 - Guest mode: the highlights list (the @ button), with the mentions and private messages since the page was opened, up to 1,000. Requested by a user.
 
 ### Changes:
+- A line between the results in the highlights list and in search.
 - The plain-text logs (`[logs] text`) and history exports also have what ignored people say, like the database. Their private messages are under their nick in the logs, and marked "(private message)" in the export's server file.
 - `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.
 - Browser notifications, how long they stay, and the sound's switch and volume are set separately on each device, even with settings sync on. Each device keeps what it has now. Turning them on on the computer used to turn them on on the phone too.

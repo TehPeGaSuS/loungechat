@@ -869,6 +869,8 @@ html[data-layout="extended"] .line.ext:not(.cont, .t-action) > time { padding-to
 .find-form { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 8px; }
 .find-note { padding: 8px 14px; color: var(--muted); font-size: calc(13px * var(--fk, 1)); }
 .find-hits { list-style: none; margin: 0; padding: 0 6px 12px; overflow-y: auto; flex: 1; }
+.find-hits li:not(.find-day) + li { border-top: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); margin-top: 3px; padding-top: 3px; } /* a line between results */
+.find-hits li + li.find-day { padding-top: 10px; }
 .find-day { padding: 8px 8px 2px; font-size: calc(11.5px * var(--fk, 1)); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .find-hit { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 8px; background: none; border: 0; color: var(--fg); cursor: pointer; }
 .find-hit:hover:not(:disabled) { background: var(--subtle); }
