@@ -40,6 +40,7 @@ LoungeChat 0.2.4 (unreleased)
 - Phones: the user list slides in and out like the channel list, and the dark background behind both fades. With "Reduce motion" on in the phone's settings, neither moves. Requested by a user.
 - Guest mode: the highlights list (the @ button), with the mentions and private messages since the page was opened, up to 1,000. Requested by a user.
 - Guest mode: search (the magnifier, or Ctrl+F), in the last 2,000 lines of each conversation since the page was opened. Requested by a user.
+- Guest mode: connect to more of the server's networks from inside the chat, with the + at the bottom of the channel list. `/connect` brings back a network that dropped, with its channels; that needed a reload of the page.
 
 ### Changes:
 - A line between the results in the highlights list and in search.

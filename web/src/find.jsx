@@ -96,7 +96,7 @@ export function FindPanel({ mode, buf, net, initialScope, onClose }) {
 					<input ref={input} class="input" type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder={t("Search messages… (from:nick)")} />
 					<select class="input" value={scope} onChange={(e) => { setScope(e.target.value); }}>
 						{buf && <option value="buffer">{t("In {name}", { name: here })}</option>}
-						{net && !guestMode && <option value="network">{t("In {name}", { name: net.name })}</option>}
+						{net && (!guestMode || state.networks.length > 1) && <option value="network">{t("In {name}", { name: net.name })}</option>}
 						<option value="all">{t("Everywhere")}</option>
 					</select>
 				</form>

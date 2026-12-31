@@ -179,6 +179,9 @@ span.pass-box > input { padding-right: 36px; }
 /* ---------- login ---------- */
 .login-page { min-height: 100%; display: grid; place-items: center; padding: 16px; }
 .login { width: min(340px, 100%); background: var(--bg); border-radius: 14px; padding: 28px; box-shadow: 0 12px 40px var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+.window > .login-page { flex: 1; min-height: 0; overflow-y: auto; }
+.window > .login-page .login { box-shadow: none; }
+.guest-close { margin-left: auto; }
 .login h1 { margin: 0 0 8px; text-align: center; font-weight: 700; font-size: calc(24px * var(--fk, 1)); }
 .login h1 b, .logo b { color: var(--button-bg); }
 html[data-theme="dark"] :is(.login h1, .logo) b { color: var(--accent); } /* its buttons are too dark for text */

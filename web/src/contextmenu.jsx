@@ -221,8 +221,7 @@ const input = (bufferId, text) => {
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
 export function channelMenu(buf, net) {
-	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Download logs…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"),
-		t("Connect"), t("Cancel connecting"), t("Disconnect"), t("Remove"), t("Pin to top"), t("Unpin")]);
+	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Download logs…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"), t("Pin to top"), t("Unpin")]);
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
 		{ label: buf.kind === "server" ? net.name : buf.name, icon: typeIcon, title: true, action: () => setActive(buf.id) },

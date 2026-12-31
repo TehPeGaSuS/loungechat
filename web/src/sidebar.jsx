@@ -1,6 +1,8 @@
 import { Logo } from "./brand.jsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { state, activeId, setActive, send, collapsed, toggleCollapsed, logout, guestMode, moveNetwork } from "./state.js";
+import { quitGuest } from "./guest.js";
+import { moreNets } from "./guestpage.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
 import { t, tn } from "./i18n.js";
@@ -254,11 +256,11 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 			</div>
 			<div class="hl-edge-anchor">{hidden.down && <div class="hl-edge down" onClick={() => jumpHidden("down")} />}</div>
 			<footer id="footer">
-				{!guestMode && <button class={`icon ${ui.value.connect ? "active" : ""}`} title={t("Connect to network")} onClick={onConnect}><Icon name="plus" size={18} /></button>}
+				{(!guestMode || moreNets()) && <button class={`icon ${ui.value.connect ? "active" : ""}`} title={t("Connect to network")} onClick={onConnect}><Icon name="plus" size={18} /></button>}
 				<button class={`icon ${ui.value.settings ? "active" : ""}`} title={waiting ? tn(waiting, "Settings ({n} account request waiting)", "Settings ({n} account requests waiting)") : t("Settings")} onClick={onSettings}><Icon name="settings" size={18} />{waiting > 0 && <span class="count">{waiting}</span>}</button>
 				<button class={`icon ${ui.value.help ? "active" : ""}`} title={t("Help")} onClick={() => { ui.value = { ...ui.value, help: !ui.value.help, settings: false, connect: false, editNetwork: null }; if (window.innerWidth <= 768) document.body.classList.remove("menu-open"); }}><Icon name="help" size={18} /></button>
 				{guestMode
-					? <button class="icon" title={t("Quit and leave")} onClick={() => { send({ type: "input", bufferId: state.networks[0]?.buffers[0]?.id, text: "/quit" }); setTimeout(() => location.reload(), 300); }}><Icon name="logout" size={18} /></button>
+					? <button class="icon" title={t("Quit and leave")} onClick={quitGuest}><Icon name="logout" size={18} /></button>
 					: <button class="icon" title={t("Sign out ({user})", { user: state.username })} onClick={logout}><Icon name="logout" size={18} /></button>}
 			</footer>
 		</aside>

@@ -37,7 +37,7 @@ import { markup, closeFormat } from "./markup.js";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { mentions } from "./mention.js";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
-import { GuestStart } from "./guestpage.jsx";
+import { GuestConnect, GuestStart } from "./guestpage.jsx";
 import { InvitePage, invitePage } from "./invite.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
@@ -1527,7 +1527,8 @@ function App() {
 	} else if (ui.value.settings) {
 		main = <SettingsWindow onClose={() => (ui.value = { ...ui.value, settings: false })} />;
 	} else if (ui.value.connect || editNet) {
-		main = <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
+		main = guestMode ? <GuestConnect onClose={() => (ui.value = { ...ui.value, connect: false })} />
+			: <NetworkForm key={editNet?.id || "new"} net={editNet} onClose={() => (ui.value = { ...ui.value, connect: false, editNetwork: null })} />;
 	} else if (activeId.value < 0 && state.networks.some((n) => n.id === -activeId.value)) {
 		main = <RawView net={state.networks.find((n) => n.id === -activeId.value)} />;
 	} else if (buf) {

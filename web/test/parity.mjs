@@ -21,7 +21,7 @@ process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 
 // guest.js alone: the page around it is replaced by globalThis.page
 const STUBS = {
-	"state.js": `const p = globalThis.page; export const deliver = (e) => p.deliver(e); export const setTransport = (g) => { p.guest = g; };
+	"state.js": `const p = globalThis.page; export const deliver = (e) => p.deliver(e); export const setTransport = (r) => { p.router = r; };
 		export const auth = {}, connState = {}, activeId = {}; export const setActive = () => {}, getHistory = () => {}; export const findBuffer = (id) => ({ buf: { id } });`,
 	"settings.jsx": `export const settings = { value: {} };`,
 	"brand.jsx": `export const brand = () => ({ name: "LoungeChat" });`,
@@ -38,7 +38,7 @@ await build({
 });
 
 let events = [], sent = [];
-const page = globalThis.page = { deliver: (e) => events.push(e), guest: null };
+const page = globalThis.page = { deliver: (e) => events.push(e), router: null };
 globalThis.window = { addEventListener() {} };
 globalThis.WebSocket = class { static OPEN = 1; readyState = 1; send(l) { sent.push(l); } };
 const { startGuest } = await import(pathToFileURL(join(tmp, "guest.mjs")));
@@ -50,25 +50,25 @@ const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)); // lik
 class Rig {
 	constructor(name, caps) {
 		this.name = name; this.tab = "#c"; this.label = ""; this.seen = {};
-		startGuest({ network: { name: "Net", address: "irc.example.org", url: "ws://irc.example.org" }, nick: "me", channels: [], sasl: null });
-		page.guest.ws.onopen();
+		this.g = startGuest({ network: { name: "Net", address: "irc.example.org", url: "ws://irc.example.org" }, nick: "me", channels: [], sasl: null });
+		this.g.ws.onopen();
 		for (const l of [`:s CAP * LS :${caps.join(" ")}`, `:s CAP * ACK :${caps.join(" ")}`, ":s 001 me :hi", ":s 005 me CHANTYPES=# PREFIX=(ov)@+ :are supported", ":me!u@h JOIN #c", ":s 353 me = #c :@bob me alice", ":s 366 me #c :End"]) this.step("< " + l);
 	}
 
 	step(l) {
-		const g = page.guest, text = l.slice(2).replaceAll("{label}", this.label).replaceAll("\\x01", "\x01");
+		const g = this.g, text = l.slice(2).replaceAll("{label}", this.label).replaceAll("\\x01", "\x01");
 		events = []; sent = [];
 		let out = [];
 		try {
 			if (l[0] === "<") g.ws.onmessage({ data: text });
-			else g.send({ type: "input", bufferId: g.buffers.get(this.tab.toLowerCase()).id, text });
+			else page.router.send({ type: "input", bufferId: g.buffers.get(this.tab.toLowerCase()).id, text });
 		} catch (e) { out.push("CRASH " + e.message); }
 		for (let s of sent) {
 			const r = /^@label=(\S+) (.*)$/s.exec(s);
 			if (r) [, this.label, s] = r;
 			out.push("-> " + s);
 		}
-		const name = (id) => (id === 1 ? "*" : [...g.buffers.values()].find((b) => b.id === id)?.name ?? "");
+		const name = (id) => { const b = g.byId(id); return b?.kind === "server" ? "*" : b?.name ?? ""; };
 		const state = (k, v) => { v = String(v ?? ""); if ((this.seen[k] ?? "") !== v || !(k in this.seen) && v === "" && k.startsWith("tab ")) { this.seen[k] = v; out.push(`${k} ${v}`.trim()); } };
 		for (const e of events) {
 			const tab = e.bufferId ? name(e.bufferId) : "";

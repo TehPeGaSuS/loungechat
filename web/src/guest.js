@@ -4,7 +4,7 @@
 // the UI works unchanged. Nothing is kept once the tab closes.
 import { MultiIn, joinLines, multiChunks, multiLimits, splitLine } from "./multiline.js";
 import { Scram, canScram } from "./scram.js";
-import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
+import { deliver, setTransport, auth, connState, activeId, setActive, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
 import { mentions } from "./mention.js";
 import { stripIRC } from "./format.jsx";
@@ -14,7 +14,6 @@ const partMsg = () => settings.value.partMessage?.trim() || brand().part || "";
 const quitMsg = () => settings.value.quitMessage?.trim() || brand().quit || "Leaving";
 import { t, getLanguage, fmtDateTime } from "./i18n.js";
 
-const NET = 1;
 const WANTED = ["server-time", "message-tags", "echo-message", "multi-prefix", "away-notify", "account-notify", "extended-join",
 	"chghost", "userhost-in-names", "batch", "invite-notify", "setname", "standard-replies", "sasl", "draft/oper-tag", "oper-tag", "draft/multiline", "labeled-response", "account-tag", "extended-monitor", "draft/extended-isupport", "draft/account-registration"];
 // see internal/core/labels.go
@@ -59,10 +58,12 @@ export function parse(line) {
 }
 const tagVal = (v) => v.replace(/[\\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:", " ": "\\s", "\r": "\\r", "\n": "\\n" })[c]);
 
-let g = null; // the live session
+const guests = new Map(); // network id -> Guest
+let nextNet = 1, nextBuf = 1, nextMsg = 1; // ids, across networks
 
 class Guest {
 	constructor({ network, nick, realname, channels, sasl, ident }) {
+		this.id = nextNet++;
 		this.ident = ident || "guest";
 		this.netCfg = network;
 		this.wantNick = nick;
@@ -70,14 +71,35 @@ class Guest {
 		this.realname = realname || "LoungeChat guest";
 		this.autojoin = channels;
 		this.sasl = sasl; // {user, pass} or null
+		this.reset();
+		this.multiSeq = 0;
+		this.labelSeq = 0;
+		this.buffers = new Map(); // folded name -> buffer
+		this.namesTo = new Map(); // folded channel -> { to: tab /names was typed in, list }
+		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
+		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
+		this.hosts = new Map();
+		this.pics = new Set(); // folded nicks with an avatar from their ident
+		this.msgs = new Map(); // bufferId -> messages (for history/thread)
+		this.hits = []; // highlights, oldest first: msgs only keeps each tab's last 2000 lines
+		this.keys = new Map(); // folded channel -> its key, to join it again
+		const srv = { id: nextBuf++, name: network.name, kind: "server", joined: false, unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
+		this.buffers.set("*", srv);
+		this.msgs.set(srv.id, []);
+	}
+
+	// reset forgets what belonged to one connection
+	reset() {
+		this.connected = false;
+		this.loggedIn = false;
+		this.nickTries = 0;
+		this.reg = null;
 		this.caps = new Set();
 		this.multiIn = new MultiIn();
 		this.multiMax = null; // { lines, bytes } the server takes in one message
 		this.multiOut = []; // { target, lines } sent, not echoed yet
-		this.multiSeq = 0;
 		this.labels = new Map(); // label -> the tab it was typed in
 		this.labelBatch = new Map(); // batch reference -> the same
-		this.labelSeq = 0;
 		this.monLimit = -1; // ISUPPORT MONITOR: -1 = not there, 0 = no limit
 		this.monitoring = new Map(); // folded nick -> "on", "off" or "" (not said yet), see internal/core/monitor.go
 		this.splits = new Map(); // netsplit/netjoin batches: reference -> servers, see internal/core/netsplit.go
@@ -87,47 +109,59 @@ class Guest {
 		this.prefixes = "ov";
 		this.prefixSym = "@+";
 		this.chanTypes = "#&";
-		this.buffers = new Map(); // folded name -> buffer
-		this.namesTo = new Map(); // folded channel -> { to: tab /names was typed in, list }
-		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
-		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
-		this.hosts = new Map();
-		this.pics = new Set(); // folded nicks with an avatar from their ident
+		this.tagDeny = "";
 		this.away = new Set();
 		this.people = new Map(); // folded nick -> {realname, account}
-		this.msgs = new Map(); // bufferId -> messages (for history/thread)
-		this.hits = []; // highlights, oldest first: msgs only keeps each tab's last 2000 lines
-		this.nextBuf = 2;
-		this.nextMsg = 1;
-		this.connected = false;
-		this.keys = new Map(); // folded channel -> its key, to join it again
 		this.modeTo = new Map(); // folded channel -> { buf, at }: the tab /mode #chan was typed in
 		this.modesTo = new Map(); // folded channel -> when the channel menu asked for its modes
 		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
 		this.whoisTo = null; // buffer that asked for the last /whois
-		const srv = { id: 1, name: network.name, kind: "server", joined: false, unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
-		this.buffers.set("*", srv);
-		this.msgs.set(1, []);
+		this.awayAsked = null;
 	}
 
 	netInfo() {
-		return { id: NET, name: this.netCfg.name, host: this.netCfg.address, connected: this.connected, active: true, currentNick: this.nick,
+		return { id: this.id, name: this.netCfg.name, host: this.netCfg.address, connected: this.connected, active: true, currentNick: this.nick,
 			secure: this.netCfg.secure, prefixModes: this.prefixes, prefixSyms: this.prefixSym, nick: this.wantNick,
 			buffers: [...this.buffers.values()].map((b) => ({ ...b, users: this.userList(b.id), messages: [], more: false })) };
 	}
 
+	// connect: /connect, after losing the connection. Goes back to the
+	// channels we were in.
+	connect() {
+		if (this.ws) return;
+		for (const k of this.opers || []) deliver({ type: "oper", networkId: this.id, nick: k, connected: false });
+		this.opers = null;
+		this.reset();
+		this.nick = this.wantNick;
+		if (this.welcomed) this.autojoin = [...this.buffers.values()].filter((b) => b.kind === "channel" && b.joined).map((b) => b.name + (this.keys.has(fold(b.name)) ? " " + this.keys.get(fold(b.name)) : ""));
+		deliver({ type: "network_status", networkId: this.id, connected: false, active: true, nick: this.nick });
+		this.start();
+	}
+
+	// disconnect: also while it's still connecting
+	disconnect(reason) {
+		const ws = this.ws;
+		if (!ws) return;
+		this.stopping = true;
+		this.raw("QUIT :" + reason);
+		if (ws.readyState === WebSocket.OPEN) setTimeout(() => ws.close(), 2000); // the server didn't
+		else ws.close();
+	}
+
 	start() {
-		deliver({ type: "init", username: this.nick, isAdmin: false, settings: undefined, networks: [this.netInfo()] });
+		this.stopping = false;
 		this.status(t("Connecting to {url}…", { url: this.netCfg.address }));
-		connState.value = "connecting";
 		let ws;
 		const url = this.netCfg.relay ? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${this.netCfg.url}` : this.netCfg.url;
-		try { ws = new WebSocket(url, ["text.ircv3.net"]); } catch (e) { this.status(t("Can't connect: {error}", { error: e.message }), "error"); return; }
+		try { ws = new WebSocket(url, ["text.ircv3.net"]); } catch (e) {
+			this.status(t("Can't connect: {error}", { error: e.message }), "error");
+			deliver({ type: "network_status", networkId: this.id, connected: false, active: false, nick: this.nick });
+			return;
+		}
 		this.ws = ws;
 		let opened = false;
 		ws.onopen = () => {
 			opened = true;
-			connState.value = "open";
 			if (!this.netCfg.relay) this.status(t("Connected to {url}", { url: this.netCfg.address }));
 			this.raw("CAP LS 302");
 			this.raw("NICK " + this.nick);
@@ -135,22 +169,23 @@ class Guest {
 		};
 		let heard = !this.netCfg.relay; // relayed: the network is only there once it says something
 		ws.onmessage = async (e) => {
+			if (this.removed) return;
 			if (!heard) { heard = true; this.status(t("Connected to {url}", { url: this.netCfg.address })); }
 			const data = typeof e.data === "string" ? e.data : await e.data.text();
 			for (const l of data.split(/\r?\n/)) if (l) this.handle(parse(l));
 		};
 		ws.onclose = (e) => {
+			if (this.removed) return;
 			// codes from the relay (internal/core/guestrelay.go)
 			const refused = e.code === 4001 || e.code === 4002;
 			if (e.code === 4001) this.status(t("LoungeChat can't reach the network right now."), "error");
 			if (e.code === 4002) this.status(t("Too many connections from your address. Close another guest chat and try again."), "error");
-			connState.value = "open"; // there's no bouncer to reconnect to: say it in the buffer instead
-			if (!opened && !this.netCfg.relay) this.explain();
-			else if (!refused && (this.connected || !this.closedShown)) this.status(t("Disconnected from the network. Reload the page to connect again."), "error");
-			this.closedShown = true;
+			this.ws = null;
+			if (!opened && !this.stopping && !this.netCfg.relay) this.explain();
+			else if (!refused) this.status(t("Disconnected from the network. Type /connect to connect again."), "error");
 			this.connected = false;
 			for (const b of this.buffers.values()) if (b.kind === "channel") { this.users.set(b.id, new Map()); this.sendUsers(b); }
-			deliver({ type: "network_status", networkId: NET, connected: false, active: false, nick: this.nick });
+			deliver({ type: "network_status", networkId: this.id, connected: false, active: false, nick: this.nick });
 		};
 	}
 
@@ -168,10 +203,10 @@ class Guest {
 		}[r];
 		if (cert) {
 			this.status(cert, "error");
-			this.status(t("The network's admin should install a valid certificate. If you trust this network anyway, open {link} in a new tab, accept the warning there (an error page afterwards is normal), then reload this page.", { link: url.replace(/^ws/, "http") }), "error");
+			this.status(t("The network's admin should install a valid certificate. If you trust this network anyway, open {link} in a new tab, accept the warning there (an error page afterwards is normal), then type /connect.", { link: url.replace(/^ws/, "http") }), "error");
 		} else if (r === "origin") this.status(t("The network doesn't accept connections from this site ({site}). Its admin has to allow it.", { site: location.hostname }), "error");
-		else if (r === "ok") this.status(t("The network answers this server, so something between you and the network is blocking the connection: a firewall, a browser extension or a ban. Reload the page to try again."), "error");
-		else this.status(t("The network isn't answering. Reload the page to try again later."), "error");
+		else if (r === "ok") this.status(t("The network answers this server, so something between you and the network is blocking the connection: a firewall, a browser extension or a ban. Type /connect to try again."), "error");
+		else this.status(t("The network isn't answering. Type /connect to try again later."), "error");
 	}
 
 	raw(line) {
@@ -206,7 +241,7 @@ class Guest {
 		const url = !m ? "" : m[1] === "lc" ? `/avatar-redirect/${m[2]}?network=${encodeURIComponent(this.netCfg.name)}&nick=${encodeURIComponent(nick)}` : "https://static.irccloud-cdn.com/avatar-redirect/" + m[2];
 		if (!url && !this.pics.has(k)) return;
 		if (url) this.pics.add(k); else this.pics.delete(k); // someone else has the nick now
-		deliver({ type: "avatar", networkId: NET, nick, avatar: url, fallback: m && m[1] !== "lc" ? url : "" });
+		deliver({ type: "avatar", networkId: this.id, nick, avatar: url, fallback: m && m[1] !== "lc" ? url : "" });
 	}
 
 	isChannel(name) { return !!name && this.chanTypes.includes(name[0]); }
@@ -214,11 +249,11 @@ class Guest {
 	buffer(name, kind) {
 		let b = this.buffers.get(fold(name));
 		if (b) return b;
-		b = { id: this.nextBuf++, name, kind, joined: false, topic: "", unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
+		b = { id: nextBuf++, name, kind, joined: false, topic: "", unread: 0, highlights: 0, lastRead: 0, muted: false, pinned: 0 };
 		this.buffers.set(fold(name), b);
 		this.msgs.set(b.id, []);
 		if (kind === "channel") this.users.set(b.id, new Map());
-		deliver({ type: "buffer_new", networkId: NET, buffer: { ...b, users: [] } });
+		deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b, users: [] } });
 		if (kind === "query") this.syncMonitor();
 		return b;
 	}
@@ -237,11 +272,11 @@ class Guest {
 		const b = this.buffers.get(k), state = this.monitoring.get(k);
 		if (b?.kind !== "query") return;
 		b.presence = state === "off" ? "offline" : state === "on" ? (this.away.has(k) ? "away" : "online") : "";
-		deliver({ type: "presence", networkId: NET, bufferId: b.id, topic: b.presence });
+		deliver({ type: "presence", networkId: this.id, bufferId: b.id, topic: b.presence });
 	}
 
 	add(b, m) {
-		m.id = this.nextMsg++;
+		m.id = nextMsg++;
 		m.bufferId = b.id;
 		m.time ||= Date.now();
 		const list = this.msgs.get(b.id);
@@ -255,8 +290,8 @@ class Guest {
 		while (i > 0 && list[i - 1].time > m.time) i--;
 		list.splice(i, 0, m);
 		if (list.length > 2000) list.splice(0, list.length - 2000);
-		if (m.highlight) { this.hits.push({ ...m, networkId: NET }); if (this.hits.length > 1000) this.hits.shift(); }
-		deliver({ type: "msg", networkId: NET, bufferId: b.id, msg: m });
+		if (m.highlight) { this.hits.push({ ...m, networkId: this.id }); if (this.hits.length > 1000) this.hits.shift(); }
+		deliver({ type: "msg", networkId: this.id, bufferId: b.id, msg: m });
 	}
 
 	status(text, type = "status") { this.add(this.buffers.get("*"), { type, text }); }
@@ -266,7 +301,7 @@ class Guest {
 		if (!u) return undefined;
 		return [...u.entries()].map(([k, x]) => ({ nick: x.nick, prefix: x.prefix, host: this.hosts.get(k), away: this.away.has(k) || undefined }));
 	}
-	sendUsers(b) { deliver({ type: "users", networkId: NET, bufferId: b.id, users: this.userList(b.id) || [] }); }
+	sendUsers(b) { deliver({ type: "users", networkId: this.id, bufferId: b.id, users: this.userList(b.id) || [] }); }
 
 	// same rules as the bouncer (isHighlight in internal/core/ircconn.go)
 	highlight(nick, text) {
@@ -331,10 +366,10 @@ class Guest {
 				return;
 			case "001":
 				this.nick = p(0);
-				this.connected = true;
+				this.connected = this.welcomed = true;
 				this.regSync();
 				this.status(last);
-				deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: this.nick });
+				deliver({ type: "network_status", networkId: this.id, connected: true, active: true, nick: this.nick });
 				for (const c of this.autojoin) this.raw("JOIN " + c);
 				return;
 			case "005":
@@ -348,7 +383,7 @@ class Guest {
 					if (k === "CLIENTTAGDENY") this.tagDeny = v;
 					if (k === "draft/ICON" || k === "ICON") { // the network's icon; the value may hold "="
 						const url = tok.slice(k.length + 1).replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-						deliver({ type: "network_icon", networkId: NET, avatar: /^https?:\/\//.test(url) && url.length <= 400 ? url : "" });
+						deliver({ type: "network_icon", networkId: this.id, avatar: /^https?:\/\//.test(url) && url.length <= 400 ? url : "" });
 					}
 				}
 				this.syncMonitor();
@@ -414,7 +449,8 @@ class Guest {
 				const nn = p(0);
 				if (self) {
 					this.nick = nn;
-					deliver({ type: "network_status", networkId: NET, connected: true, active: true, nick: nn });
+					if (fold(nn) === this.nickAsked) this.wantNick = nn; // for the next /connect
+					deliver({ type: "network_status", networkId: this.id, connected: true, active: true, nick: nn });
 					if (from !== nn) this.add(srv, { time: ts, type: "nick", nick: from, text: nn, self }); // in the server buffer too
 				}
 				const ok = fold(from), nk = fold(nn);
@@ -425,8 +461,8 @@ class Guest {
 					this.people.delete(ok);
 					this.people.set(nk, pp);
 					if (pp.realname) { // the old nick is free for someone else now
-						deliver({ type: "realname", networkId: NET, nick: from, realname: "" });
-						deliver({ type: "realname", networkId: NET, nick: nn, realname: pp.realname });
+						deliver({ type: "realname", networkId: this.id, nick: from, realname: "" });
+						deliver({ type: "realname", networkId: this.id, nick: nn, realname: pp.realname });
 					}
 				}
 				for (const b of this.buffers.values()) {
@@ -439,7 +475,7 @@ class Guest {
 					this.buffers.delete(ok); q.name = nn; this.buffers.set(nk, q);
 					this.add(q, { time: ts, type: "nick", nick: from, text: nn });
 					this.syncMonitor();
-					deliver({ type: "buffer_new", networkId: NET, buffer: { ...q } });
+					deliver({ type: "buffer_new", networkId: this.id, buffer: { ...q } });
 				}
 				return;
 			}
@@ -449,7 +485,7 @@ class Guest {
 				if (self) {
 					this.users.set(b.id, new Map());
 					b.joined = true;
-					deliver({ type: "buffer_new", networkId: NET, buffer: { ...b, users: [] } });
+					deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b, users: [] } });
 					if (this.pendingSwitch === fold(b.name) || this.autojoin.some((c) => fold(c) === fold(b.name)) && !this.switched) {
 						this.switched = true;
 						this.pendingSwitch = null;
@@ -469,7 +505,7 @@ class Guest {
 				if (!b) return;
 				this.users.get(b.id)?.delete(fold(from));
 				this.add(b, { time: ts, type: "part", nick: from, text: uh + p(1), self });
-				if (self) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				if (self) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
 				this.sendUsers(b);
 				return;
 			}
@@ -479,13 +515,13 @@ class Guest {
 				const me = fold(p(1)) === fold(this.nick);
 				this.users.get(b.id)?.delete(fold(p(1)));
 				this.add(b, { time: ts, type: "kick", nick: from, text: p(1) + " " + p(2), highlight: me });
-				if (me) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				if (me) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
 				this.sendUsers(b);
 				return;
 			}
 			case "QUIT":
 				this.away.delete(fold(from));
-				if (this.people.get(fold(from))?.realname) deliver({ type: "realname", networkId: NET, nick: from, realname: "" });
+				if (this.people.get(fold(from))?.realname) deliver({ type: "realname", networkId: this.id, nick: from, realname: "" });
 				this.people.delete(fold(from));
 				const split = this.splits.get(m.tags.batch) || (/^[\w*-]+(\.[\w*-]+)+ [\w*-]+(\.[\w*-]+)+$/.test(last) ? last : undefined);
 				for (const b of this.buffers.values()) {
@@ -507,7 +543,7 @@ class Guest {
 				const unreact = m.tags["+draft/unreact"] || m.tags["+unreact"];
 				if (unreact && ref) { this.react(b, ref, from, unreact, true); return; }
 				const st = m.tags["+typing"] || m.tags["+draft/typing"];
-				if (st && !self) deliver({ type: "typing", networkId: NET, bufferId: b.id, nick: from, topic: st });
+				if (st && !self) deliver({ type: "typing", networkId: this.id, bufferId: b.id, nick: from, topic: st });
 				return;
 			}
 			case "PRIVMSG": case "NOTICE": {
@@ -543,7 +579,7 @@ class Guest {
 				if (!b) return;
 				b.topic = last;
 				this.add(b, { time: ts, type: "topic", nick: from, text: last });
-				deliver({ type: "topic", networkId: NET, bufferId: b.id, topic: last });
+				deliver({ type: "topic", networkId: this.id, bufferId: b.id, topic: last });
 				return;
 			}
 			case "332": {
@@ -551,7 +587,7 @@ class Guest {
 				if (to && to !== b) this.add(to, { time: ts, type: "status", text: t("Topic of {channel}: {topic}", { channel: p(1), topic: last }) });
 				if (!b) return;
 				b.topic = last;
-				deliver({ type: "topic", networkId: NET, bufferId: b.id, topic: last });
+				deliver({ type: "topic", networkId: this.id, bufferId: b.id, topic: last });
 				if (!to || to === b) this.add(b, { time: ts, type: "status", text: t("Topic: {topic}", { topic: last }) });
 				return;
 			}
@@ -586,7 +622,7 @@ class Guest {
 					this.add(to, { time: ts, type: "status", text: m.params.slice(1).join(" ").trim() });
 					return;
 				}
-				deliver({ type: "chan_modes", networkId: NET, bufferId: b.id, modes: m.params.slice(2).join(" ").trim() });
+				deliver({ type: "chan_modes", networkId: this.id, bufferId: b.id, modes: m.params.slice(2).join(" ").trim() });
 				return;
 			}
 			case "329": return;
@@ -633,7 +669,7 @@ class Guest {
 				if (!req || req.key !== fold(p(1)) || Date.now() - req.at > 60000) break;
 				if (m.command === "367") { req.bans.push({ mask: p(2), by: p(3), at: Number(p(4)) || 0 }); return; }
 				this.bansTo = null;
-				deliver({ type: "bans", networkId: NET, bufferId: req.buf.id, bans: { bans: req.bans, error: m.command === "368" ? "" : last } });
+				deliver({ type: "bans", networkId: this.id, bufferId: req.buf.id, bans: { bans: req.bans, error: m.command === "368" ? "" : last } });
 				return;
 			}
 			case "375": case "372": case "376": this.add(srv, { time: ts, type: "motd", text: last }); return;
@@ -676,7 +712,7 @@ class Guest {
 				if (!req?.only) this.add(req?.buf || srv, { time: ts, type: "whois", nick: p(1), text });
 				if (req && ["318", "369", "402"].includes(m.command)) {
 					this.whoisTo = null;
-					if (req.info) deliver({ type: "whois", networkId: NET, whois: req.info });
+					if (req.info) deliver({ type: "whois", networkId: this.id, whois: req.info });
 				}
 				return;
 			}
@@ -700,7 +736,7 @@ class Guest {
 	sendPrefix() {
 		const noTags = !this.caps.has("message-tags");
 		const noReply = noTags || (this.tagDenied("reply") && this.tagDenied("draft/reply"));
-		deliver({ type: "network_prefix", networkId: NET, topic: this.prefixes + " " + this.prefixSym, noReply, noReact: noReply || this.tagDenied("draft/react") });
+		deliver({ type: "network_prefix", networkId: this.id, topic: this.prefixes + " " + this.prefixSym, noReply, noReact: noReply || this.tagDenied("draft/react") });
 	}
 
 	person(nick) {
@@ -713,13 +749,13 @@ class Guest {
 		const x = this.person(nick);
 		if (!realname || x.realname === realname) return;
 		x.realname = realname;
-		deliver({ type: "realname", networkId: NET, nick, realname });
+		deliver({ type: "realname", networkId: this.id, nick, realname });
 	}
 	setOper(nick, on) {
 		const k = fold(nick);
 		if ((this.opers ||= new Set()).has(k) === on) return;
 		on ? this.opers.add(k) : this.opers.delete(k);
-		deliver({ type: "oper", networkId: NET, nick, connected: on });
+		deliver({ type: "oper", networkId: this.id, nick, connected: on });
 	}
 	setAway(nick, on) {
 		const k = fold(nick);
@@ -731,10 +767,10 @@ class Guest {
 	bot(nick) {
 		if (this.bots?.has(fold(nick))) return;
 		(this.bots ||= new Set()).add(fold(nick));
-		deliver({ type: "bot", networkId: NET, nick });
+		deliver({ type: "bot", networkId: this.id, nick });
 	}
 	react(b, ref, nick, emoji, remove) {
-		deliver({ type: "react", networkId: NET, bufferId: b.id, ref, nick, emoji, remove });
+		deliver({ type: "react", networkId: this.id, bufferId: b.id, ref, nick, emoji, remove });
 	}
 
 	modes(b, params) {
@@ -812,7 +848,7 @@ class Guest {
 	}
 
 	regSync() {
-		deliver({ type: "network_update", networkId: NET, network: { id: NET, register: this.regInfo() } });
+		deliver({ type: "network_update", networkId: this.id, network: { id: this.id, register: this.regInfo() } });
 	}
 
 	regAnswer(m, text) {
@@ -828,7 +864,7 @@ class Guest {
 		} else return false;
 		if (!fail && p[1] && p[1] !== "*") r.account = p[1];
 		this.regSync();
-		deliver({ type: "register", networkId: NET, register: { step, account: r.account, text } });
+		deliver({ type: "register", networkId: this.id, register: { step, account: r.account, text } });
 		return true;
 	}
 
@@ -934,21 +970,16 @@ class Guest {
 		}
 	}
 
+	byId(id) { return [...this.buffers.values()].find((x) => x.id === id); }
+
 	// what the UI sends
 	send(o) {
-		const { buf } = o.bufferId ? findBuffer(o.bufferId) : {};
-		const b = buf && [...this.buffers.values()].find((x) => x.id === buf.id);
+		const b = this.byId(o.bufferId);
 		switch (o.type) {
 			case "input": if (b) this.input(b, o.text, o.replyTo); break;
 			case "history": { // everything kept in this tab (lines may arrive before the buffer is opened)
 				const list = (b && this.msgs.get(b.id)) || [];
 				deliver({ type: "history", bufferId: o.bufferId, messages: o.before ? list.filter((x) => x.id < o.before) : [...list], more: false });
-				break;
-			}
-			case "search": this.search(o); break;
-			case "highlights": { // as History pages them: newest first
-				const l = this.hits.filter((x) => !o.before || x.id < o.before).reverse();
-				deliver({ type: "highlights", hits: l.slice(0, 50), more: l.length > 50 });
 				break;
 			}
 			case "around": { // everything in the tab; an older highlight than that comes with it
@@ -984,31 +1015,18 @@ class Guest {
 				}
 				break;
 			case "mute": case "pin":
-				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
+				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
 				break;
 			case "history_clear":
-				if (b) { this.msgs.set(b.id, []); this.hits = this.hits.filter((x) => x.bufferId !== b.id); deliver({ type: "history_cleared", networkId: NET, bufferId: b.id, buffer: { ...b } }); }
+				if (b) { this.msgs.set(b.id, []); this.hits = this.hits.filter((x) => x.bufferId !== b.id); deliver({ type: "history_cleared", networkId: this.id, bufferId: b.id, buffer: { ...b } }); }
 				break;
 			case "user_info": {
 				const k = fold(o.username);
 				const pp = this.people.get(k) || {};
-				deliver({ type: "user_info", networkId: NET, nick: o.username, host: this.hosts.get(k), realname: pp.realname, account: pp.account });
+				deliver({ type: "user_info", networkId: this.id, nick: o.username, host: this.hosts.get(k), realname: pp.realname, account: pp.account });
 				break;
 			}
 		}
-	}
-
-	// search looks through the lines this page still has, like internal/core/search.go
-	search(o) {
-		let from = "";
-		const words = o.text.split(/\s+/).filter((w) => { if (!/^from:./i.test(w)) return w; from = fold(w.slice(5)); return false; }).join(" ").toLowerCase();
-		if (!words && !from) { deliver({ type: "error", re: "search", error: "type something to search for" }); return; }
-		const l = [...(o.bufferId ? [this.msgs.get(o.bufferId) || []] : this.msgs.values())].flat()
-			.filter((m) => ["message", "action", "notice"].includes(m.type) && (!from || fold(m.nick) === from) && (!words || stripIRC(m.text || "").toLowerCase().includes(words)))
-			.sort((x, y) => y.time - x.time || y.id - x.id);
-		const at = o.before ? l.findIndex((m) => m.id === o.before) + 1 : 0; // not there any more: neither is anything older
-		const rest = o.before && !at ? [] : l.slice(at);
-		deliver({ type: "search", query: o.text, bufferId: o.bufferId, networkId: o.networkId, hits: rest.slice(0, 50).map((m) => ({ ...m, networkId: NET })), more: rest.length > 50 });
 	}
 
 	// see modeAsk in internal/core/chanmodes.go
@@ -1026,7 +1044,7 @@ class Guest {
 		this.msgs.delete(b.id);
 		this.users.delete(b.id);
 		this.syncMonitor();
-		deliver({ type: "buffer_remove", networkId: NET, bufferId: b.id });
+		deliver({ type: "buffer_remove", networkId: this.id, bufferId: b.id });
 	}
 
 	say(b, text, replyTo) {
@@ -1170,7 +1188,7 @@ class Guest {
 				this.ask(b, cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
 				return;
 			}
-			case "nick": if (!a[0]) return usage("<newnick>"); this.ask(b, "NICK " + a[0]); return;
+			case "nick": if (!a[0]) return usage("<newnick>"); this.nickAsked = fold(a[0]); this.ask(b, "NICK " + a[0]); return;
 			case "away": case "back":
 				this.awayAsked = { key: b.kind === "server" ? "*" : b.name, at: Date.now() };
 				this.ask(b, args && cmd === "away" ? "AWAY :" + args : "AWAY"); return; // HexChat's
@@ -1196,23 +1214,82 @@ class Guest {
 			case "list": this.ask(b, ("LIST " + args).trim()); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;
-			case "quit": case "disconnect": this.ask(b, "QUIT :" + (args || quitMsg())); return;
+			case "connect": this.connect(); return;
+			case "quit": case "disconnect": this.disconnect(args || quitMsg()); return;
 			default:
 				this.ask(b, cmd.toUpperCase() + (args ? " " + args : "")); // /ns, /cs, … go to the server as typed
 		}
 	}
 }
 
-// startGuest connects a guest; settings stay in this browser only.
-export function startGuest(opts) {
-	settings.value = { ...settings.value, syncSettings: false };
-	g = new Guest(opts);
-	setTransport(g);
-	auth.value = "loggedIn";
-	g.start();
-	window.addEventListener("beforeunload", () => g?.raw("QUIT :" + quitMsg()));
+// highlights of every network, newest first
+function highlights(o) {
+	const l = [...guests.values()].flatMap((g) => g.hits).filter((x) => !o.before || x.id < o.before).sort((x, y) => y.id - x.id);
+	deliver({ type: "highlights", hits: l.slice(0, 50), more: l.length > 50 });
 }
-export const guestActive = () => !!g;
+
+// search looks through the lines this page still has, like internal/core/search.go
+function search(o) {
+	let from = "";
+	const words = o.text.split(/\s+/).filter((w) => { if (!/^from:./i.test(w)) return w; from = fold(w.slice(5)); return false; }).join(" ").toLowerCase();
+	if (!words && !from) { deliver({ type: "error", re: "search", error: "type something to search for" }); return; }
+	const l = [];
+	for (const g of guests.values()) {
+		if (o.networkId && g.id !== o.networkId) continue;
+		for (const [id, msgs] of g.msgs) {
+			if (o.bufferId && id !== o.bufferId) continue;
+			for (const m of msgs) {
+				if (["message", "action", "notice"].includes(m.type) && (!from || fold(m.nick) === from) && (!words || stripIRC(m.text || "").toLowerCase().includes(words))) l.push({ ...m, networkId: g.id });
+			}
+		}
+	}
+	l.sort((x, y) => y.time - x.time || y.id - x.id);
+	const at = o.before ? l.findIndex((m) => m.id === o.before) + 1 : 0; // not there any more: neither is anything older
+	const rest = o.before && !at ? [] : l.slice(at);
+	deliver({ type: "search", query: o.text, bufferId: o.bufferId, networkId: o.networkId, hits: rest.slice(0, 50), more: rest.length > 50 });
+}
+
+// what the UI sends, to the network it's about
+function send(o) {
+	switch (o.type) {
+		case "search": search(o); return;
+		case "highlights": highlights(o); return;
+		case "network_remove": {
+			const g = guests.get(o.networkId);
+			if (!g) return;
+			guests.delete(g.id);
+			g.disconnect(quitMsg());
+			g.removed = true;
+			deliver({ type: "network_remove", networkId: g.id });
+			return;
+		}
+	}
+	const g = o.bufferId ? [...guests.values()].find((x) => x.byId(o.bufferId)) : guests.get(o.networkId);
+	g?.send(o);
+}
+
+const quitAll = () => { for (const g of guests.values()) g.raw("QUIT :" + quitMsg()); };
+
+// startGuest connects a guest to a network, the first or one more; settings
+// stay in this browser only.
+export function startGuest(opts) {
+	const first = auth.value !== "loggedIn";
+	const g = new Guest(opts);
+	guests.set(g.id, g);
+	if (first) {
+		settings.value = { ...settings.value, syncSettings: false };
+		setTransport({ send });
+		connState.value = "open"; // there's no bouncer to lose: each network's server tab says how it's doing
+		auth.value = "loggedIn";
+		window.addEventListener("beforeunload", quitAll);
+		deliver({ type: "init", username: g.nick, isAdmin: false, settings: undefined, networks: [g.netInfo()] });
+	} else deliver({ type: "network_new", networkId: g.id, network: g.netInfo() });
+	g.start();
+	return g;
+}
+// guestNets: the numbers of the [[public.networks]] in the list
+export const guestNets = () => [...guests.values()].map((g) => g.netCfg.index);
+export function quitGuest() { quitAll(); setTimeout(() => location.reload(), 300); }
 export { getHistory, activeId };
 
 // whoisText is the text after "[nick] ", like whoisText in internal/core/whois.go

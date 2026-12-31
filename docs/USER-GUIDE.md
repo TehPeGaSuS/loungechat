@@ -16,6 +16,11 @@ push notifications, the PM blocker and the ignore list. Search and the
 highlights list (the **@** button) only cover the time the page is open;
 search looks through the last 2,000 lines of each conversation.
 
+With more than one network on offer, the **+** at the bottom of the channel
+list connects you to another one, with its own nick and account. If a network
+drops, `/connect` or **Connect** in its menu brings it back, with the
+channels you were in. **Disconnect** and **Remove** are there too.
+
 ## Networks
 
 Add one with the **+** at the bottom of the sidebar. The form has four panes:

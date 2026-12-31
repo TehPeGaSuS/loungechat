@@ -608,7 +608,7 @@ export const hasUnread = (net) => (net ? unreadIn(net) : state.networks.some(unr
 
 // markAllRead: one network, or all of them
 export function markAllRead(net) {
-	if (guestMode) net.buffers.forEach((b) => markRead(b.id, newestId(hist(b.id))));
+	if (guestMode) (net ? [net] : state.networks).forEach((n) => n.buffers.forEach((b) => markRead(b.id, newestId(hist(b.id)))));
 	else send({ type: "read_all", networkId: net?.id || 0 });
 }
 
