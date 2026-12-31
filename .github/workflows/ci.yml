@@ -38,6 +38,8 @@ jobs:
         run: cd web && npm ci --no-audit --no-fund && npm run build
       - name: Translations
         run: cd web && npm run i18n -- --check
+      - name: Guests show the same as accounts
+        run: cd web && npm run parity
       - name: gofmt
         run: test -z "$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }
       - name: go vet

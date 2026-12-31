@@ -1,0 +1,675 @@
+# What accounts (Go, internal/core) and guests (web/src/guest.js) show for the
+# same commands and server lines. Both run this file: TestParity and
+# "npm run parity" (in web/).
+#
+#   == name [+cap …]   a new scenario: we're "me" on #c with @bob and alice,
+#                      with these IRCv3 capabilities on
+#   ~ #c               the tab the next lines are typed in ("*" = server tab)
+#   > /names           typed there
+#   < :s 401 me x :No  from the server ({label} = the last label we sent)
+#
+# Then what comes out, written by "npm run parity -- --update":
+#
+#     -> LINE          sent to the server
+#     [#c] type <nick> text {flags}
+#     name …           anything else that changes on the page
+#   A …                accounts only
+#   G …                guests only
+#
+# Every A or G needs a "! reason" line above it, after the < or > line.
+
+== /cap
+> /cap
+    [*] status Client capabilities currently enabled: 
+    [*] status Client capabilities the server supports: 
+> /cap ls
+    -> CAP LS 302
+< :s CAP me LS :sasl=PLAIN away-notify
+    [*] status CAP LS: sasl=PLAIN away-notify
+> /cap list
+    -> CAP LIST
+< :s CAP me LIST :away-notify
+    [*] status CAP LIST: away-notify
+> /cap req away-notify
+    -> CAP REQ :away-notify
+< :s CAP me ACK :away-notify
+    [*] status CAP ACK: away-notify
+< :s CAP me NAK :nope
+    [*] status CAP NAK: nope
+> /quote CAP LS
+    -> CAP LS
+< :s CAP me NEW :foo/bar
+    [*] status CAP NEW: foo/bar
+< :s CAP me DEL :foo/bar
+    [*] status CAP DEL: foo/bar
+> /cap end
+    -> CAP END
+> /cap foo
+! TODO guests: say how the command is used, like accounts (and send nothing)
+  A error usage: /cap [ls|list|req <capability…>|end]
+  G -> CAP FOO
+
+== saying things
+> hello
+    -> PRIVMSG #c :hello
+    [#c] message <me> hello {self}
+> //slash
+    -> PRIVMSG #c :/slash
+    [#c] message <me> /slash {self}
+> /me waves
+    -> PRIVMSG #c :\x01ACTION waves\x01
+    [#c] action <me> waves {self}
+> /msg bob hi
+    -> PRIVMSG bob :hi
+    [bob] message <me> hi {self}
+    tab bob
+> /msg #c hi
+    -> PRIVMSG #c :hi
+    [#c] message <me> hi {self}
+> /msg @#c ops only
+    -> PRIVMSG @#c :ops only
+    [#c] message <me> ops only {self} {target=@#c}
+> /notice bob psst
+    -> NOTICE bob :psst
+    [bob] notice <me> psst {self}
+> /query dave
+    tab dave
+~ *
+> hello
+! each says it in its own words; the guest one is translated
+  A error can't send messages to the server buffer; use /quote for raw commands
+  G [*] error This is the server buffer: join a channel or /msg someone to talk.
+
+== saying things, echoed +echo-message
+> hello
+    -> PRIVMSG #c :hello
+< :me!u@h PRIVMSG #c :hello
+    [#c] message <me> hello {self}
+< :me!u@h PRIVMSG dave :hi
+    [dave] message <me> hi {self}
+    tab dave
+< :me!u@h NOTICE dave :hi
+    [dave] notice <me> hi {self}
+< :me!u@h PRIVMSG #c :\x01ACTION waves\x01
+    [#c] action <me> waves {self}
+
+== messages +message-tags
+< @msgid=1 :bob!b@h PRIVMSG #c :hello
+    [#c] message <bob> hello {msgid=1}
+< @msgid=2;+draft/reply=1 :alice!a@h PRIVMSG #c :hi me
+    [#c] message <alice> hi me {highlight} {msgid=2} {thread=1}
+< @msgid=3;+draft/reply=2 :bob!b@h PRIVMSG #c :again
+    [#c] message <bob> again {msgid=3} {thread=1}
+< :bob!b@h PRIVMSG me :private
+    [bob] message <bob> private {highlight}
+    tab bob
+< :bob!b@h PRIVMSG @#c :for ops
+    [#c] message <bob> for ops {target=@#c}
+< :bob!b@h NOTICE #c :notice for me
+    [#c] notice <bob> notice for me {highlight}
+< :bob!b@h NOTICE me :known nick
+    [bob] notice <bob> known nick {highlight}
+< :eve!e@h NOTICE me :unknown nick
+    [*] notice <eve> unknown nick
+< :irc.example.org NOTICE me :from the server
+    [*] notice <irc.example.org> from the server
+< :irc.example.org NOTICE * :from the server
+    [*] notice <irc.example.org> from the server
+< :bob!b@h PRIVMSG #c :\x01ACTION waves\x01
+    [#c] action <bob> waves
+< :bob!b@h PRIVMSG me :\x01VERSION\x01
+! guests answer as the guest webchat, and see who asked, as no bouncer log keeps it
+  A -> NOTICE bob :\x01VERSION LoungeChat dev\x01
+  G -> NOTICE bob :\x01VERSION LoungeChat (guest webchat)\x01
+  G [*] ctcp <bob> VERSION
+< :bob!b@h PRIVMSG me :\x01TIME\x01
+    [*] ctcp <bob> TIME
+< :bob!b@h NOTICE me :\x01VERSION x\x01
+! TODO guests: show answers to /ctcp
+  A [*] ctcp <bob> VERSION x
+< @+typing=active :bob!b@h TAGMSG #c
+    typing #c bob active
+< @+draft/react=x;+draft/reply=1 :bob!b@h TAGMSG #c
+    react #c 1 bob x false
+< @+draft/unreact=x;+draft/reply=1 :bob!b@h TAGMSG #c
+    react #c 1 bob x true
+< @bot :eve!e@h PRIVMSG #c :beep
+    [#c] message <eve> beep
+    bot eve true
+
+== coming and going
+< :dave!d@h JOIN #c
+    [#c] join <dave> d@h
+    users #c @bob alice dave me
+< :dave!d@h PART #c :bye
+    [#c] part <dave> d@h\x1fbye
+    users #c @bob alice me
+< :dave!d@h JOIN #c
+    [#c] join <dave> d@h
+    users #c @bob alice dave me
+< :dave!d@h QUIT :gone
+    [#c] quit <dave> d@h\x1fgone
+    users #c @bob alice me
+< :alice!a@h NICK alicia
+    [#c] nick <alice> alicia
+    users #c @bob alicia me
+< :bob!b@h KICK #c alicia :out
+    [#c] kick <bob> alicia out
+    users #c @bob me
+< :bob!b@h KICK #c me :you too
+    [#c] kick <bob> me you too {highlight}
+    tab #c
+    users #c
+< :me!u@h JOIN #c
+    [#c] join <me> u@h {self}
+    tab #c joined
+    users #c me
+< :me!u@h PART #c :bye
+    [#c] part <me> u@h\x1fbye {self}
+    tab #c
+    users #c
+< :me!u@h NICK me2
+! TODO guests: their own nick change in the server tab too (keeping a nick is for accounts)
+    nick me2
+  A [*] nick <me> me2 {self}
+  A [*] status Nick changed away from me; not reclaiming it again until the next reconnect
+
+== extended-join, accounts, hosts, away +extended-join +account-notify +chghost +away-notify +setname
+< :dave!d@h JOIN #c davey :Dave D
+    [#c] join <dave> d@h\x1fdavey\x1fDave D
+    realname dave Dave D
+    users #c @bob alice dave me
+< :erin!e@h JOIN #c * :Erin
+    [#c] join <erin> e@h\x1f\x1fErin
+    realname erin Erin
+    users #c @bob alice dave erin me
+< :dave!d@h ACCOUNT other
+    [#c] account <dave> other
+< :dave!d@h ACCOUNT *
+    [#c] account <dave> 
+< :dave!d@h CHGHOST new host.example
+    [#c] chghost <dave> d@h new@host.example
+< :dave!new@host.example SETNAME :David
+    realname dave David
+< :dave!new@host.example AWAY :lunch
+    users #c @bob alice dave(away) erin me
+< :dave!new@host.example AWAY
+    users #c @bob alice dave erin me
+< :me!u@h CHGHOST u cloak
+    [#c] chghost <me> u@h u@cloak
+
+== joining and leaving
+> /join #new
+    -> JOIN #new
+< :me!u@h JOIN #new
+    [#new] join <me> u@h {self}
+    tab #new
+    tab #new joined
+    users #new me
+< :s 332 me #new :The topic
+    [#new] status Topic: The topic
+    topic #new The topic
+< :s 333 me #new bob!b@h 1700000000
+    [#new] status Topic set by bob on 2023-11-14 22:13:20
+< :s 353 me = #new :@me bob
+! accounts send the user list once, at the end
+  G users #new @me bob
+< :s 366 me #new :End of /NAMES list.
+! accounts send the user list once, at the end
+  A users #new @me bob
+< :s 328 me #new :https://example.org
+    [#new] status Channel URL: https://example.org
+< :s 329 me #new 1700000000
+> /join new
+! TODO guests: add the missing #
+  A -> JOIN #new
+  G -> JOIN new
+> /join #a,#b key
+! TODO accounts: opens one tab named "#a,#b"
+    -> JOIN #a,#b key
+  A tab #a,#b
+> /join
+! TODO accounts: "JOIN #" outside a rejoin; in a channel /join should rejoin it, for guests too
+  A -> JOIN #
+> /part
+    -> PART #c
+> /part see you
+    -> PART #c :see you
+> /part #new bye
+! TODO guests: the channel can be named
+  A -> PART #new :bye
+  G -> PART #c :#new bye
+> /cycle
+    -> JOIN #c
+    -> PART #c
+> /cycle brb
+    -> JOIN #c
+    -> PART #c :brb
+> /cycle #new brb
+    -> JOIN #new
+    -> PART #new :brb
+~ *
+> /part
+! TODO guests: say how the command is used, like accounts
+  A error not a channel
+> /cycle
+! TODO guests: say how the command is used, like accounts
+  A error /cycle needs a channel
+
+== /topic
+> /topic
+    -> TOPIC #c
+< :s 332 me #c :Welcome
+    [#c] status Topic: Welcome
+    topic #c Welcome
+< :s 333 me #c bob!b@h 1700000000
+    [#c] status Topic set by bob on 2023-11-14 22:13:20
+> /topic
+    -> TOPIC #c
+< :s 331 me #c :No topic is set
+    [#c] status No topic is set
+> /topic #other
+    -> TOPIC #other
+< :s 332 me #other :Elsewhere
+    [*] status Topic of #other: Elsewhere
+< :s 333 me #other bob 1700000000
+    [*] status Topic set by bob on 2023-11-14 22:13:20
+> /topic #other
+    -> TOPIC #other
+< :s 331 me #other :No topic is set
+    [*] status #other has no topic
+> /quote TOPIC #c
+    -> TOPIC #c
+< :s 332 me #c :Welcome
+    [#c] status Topic: Welcome
+< :s 333 me #c bob!b@h 1700000000
+    [#c] status Topic set by bob on 2023-11-14 22:13:20
+> /topic new topic
+    -> TOPIC #c :new topic
+> /topic #c new topic
+    -> TOPIC #c :new topic
+> /topic -clear
+    -> TOPIC #c :
+< :bob!b@h TOPIC #c :new topic
+    [#c] topic <bob> new topic
+    topic #c new topic
+~ *
+> /topic
+! TODO guests: say how the command is used, like accounts
+  A error /topic needs a channel
+
+== /names
+> /names
+    -> NAMES #c
+< :s 353 me = #c :@bob!b@h me alice
+< :s 366 me #c :End of /NAMES list.
+    [#c] status #c: End of /NAMES list.
+    [#c] status Users on #c (3): @bob me alice
+> /names #other
+    -> NAMES #other
+< :s 366 me #other :End of /NAMES list.
+    [*] status #other: End of /NAMES list.
+    [*] status No visible users on #other (invisible users are only listed to people in the channel)
+~ *
+> /names
+! TODO guests: say how the command is used, like accounts
+  A error usage: /names <#channel>
+
+== modes
+> /mode
+    -> MODE #c
+< :s 324 me #c +nt
+    [#c] status #c +nt
+< :s 329 me #c 1700000000
+> /mode +m
+    -> MODE #c +m
+> /mode #c
+    -> MODE #c
+< :s 324 me #c +ntl 20
+    [#c] status #c +ntl 20
+> /mode me +i
+    -> MODE me +i
+< :me MODE me :+i
+    [*] mode <me> me +i
+> /umode
+    -> MODE me
+< :s 221 me +i
+    [*] status Your user modes: +i
+> /umode +w
+    -> MODE me +w
+> /op alice
+    -> MODE #c +o alice
+> /deop alice bob
+    -> MODE #c -oo alice bob
+> /voice alice
+    -> MODE #c +v alice
+> /devoice alice
+    -> MODE #c -v alice
+> /op
+! TODO guests: say how the command is used, like accounts
+  A error usage: /op <nick> [nick…]
+< :bob!b@h MODE #c +v alice
+    [#c] mode <bob> +v alice
+    users #c +alice @bob me
+< :bob!b@h MODE #c +o-v alice alice
+    [#c] mode <bob> +o-v alice alice
+    users #c @alice @bob me
+< :bob!b@h MODE #c +b *!*@x
+    [#c] mode <bob> +b *!*@x
+< :s 008 me +cF :Server notice mask
+    [*] status Server notice mask: +cF
+
+== bans, kicks and invites
+> /ban
+    -> MODE #c +b
+< :s 367 me #c *!*@x bob 1700000000
+< :s 368 me #c :End of channel ban list
+    bans #c {"bans":[{"at":1700000000,"by":"bob","mask":"*!*@x"}]}
+> /banlist
+    -> MODE #c +b
+< :s 482 me #c :You're not channel operator
+    bans #c {"bans":[],"error":"You're not channel operator"}
+> /ban eve
+    -> MODE #c +b eve!*@*
+> /ban *!*@y
+    -> MODE #c +b *!*@y
+> /ban #c eve
+    -> MODE #c +b eve!*@*
+> /unban eve
+    -> MODE #c -b eve!*@*
+> /unban
+! TODO guests: say how the command is used, like accounts
+  A error usage: /unban [#channel] <nick|mask>
+> /kickban eve out
+    -> KICK #c eve :out
+    -> MODE #c +b eve!*@*
+> /kb eve
+    -> KICK #c eve :
+    -> MODE #c +b eve!*@*
+> /kick alice
+    -> KICK #c alice :
+> /kick alice bye
+    -> KICK #c alice :bye
+> /kick
+! TODO guests: say how the command is used, like accounts
+  A error usage: /kick <nick> [reason]
+> /invite dave
+    -> INVITE dave #c
+> /invite dave #other
+! TODO guests: the channel can be named
+  A -> INVITE dave #other
+  G -> INVITE dave #c
+< :s 341 me dave #c
+    [*] status dave #c
+< :bob!b@h INVITE me :#secret
+    [*] status <bob> bob invited you to #secret {highlight}
+< :bob!b@h INVITE dave :#c
+    [#c] status <bob> bob invited dave to #c
+~ *
+> /ban
+! TODO guests: say how the command is used, like accounts
+  A error /ban needs a channel
+> /banlist
+! TODO guests: say how the command is used, like accounts
+  A error /banlist needs a channel
+> /kick alice
+! TODO accounts: sends KICK * from the server tab
+  A -> KICK * alice :
+
+== /whois
+> /whois bob
+    -> WHOIS bob
+< :s 311 me bob b h * :Bob B
+    realname bob Bob B
+< :s 319 me bob :@#c #d
+< :s 312 me bob irc.example.org :Example
+< :s 330 me bob bobby :is logged in as
+< :s 671 me bob :is using a secure connection
+< :s 317 me bob 65 1700000000 :seconds idle, signon time
+< :s 318 me bob :End of /WHOIS list.
+    whois {"account":"bobby","channels":["@#c","#d"],"host":"h","idle":65,"nick":"bob","realname":"Bob B","secure":true,"server":"irc.example.org","serverInfo":"Example","signon":1700000000,"user":"b"}
+> /whois nobody
+    -> WHOIS nobody
+< :s 401 me nobody :No such nick/channel
+< :s 318 me nobody :End of /WHOIS list.
+    whois {"nick":"nobody","noSuch":true}
+> /wii bob
+    -> WHOIS bob bob
+< :s 311 me bob b h * :Bob B
+< :s 318 me bob :End of /WHOIS list.
+    whois {"host":"h","nick":"bob","realname":"Bob B","user":"b"}
+> /whois
+! TODO guests: say how the command is used, like accounts
+  A error usage: /whois <nick>
+< :s 311 me eve e h * :Eve
+    [*] whois <eve> (e@h): Eve
+    realname eve Eve
+< :s 318 me eve :End of /WHOIS list.
+    [*] whois <eve> End of /WHOIS list.
+
+== /whowas
+> /whowas eve
+    -> WHOWAS eve
+< :s 314 me eve e h * :Eve
+! TODO guests: show /whowas like /whois lines
+  A [*] whois <eve> was (e@h): Eve
+  G [*] status eve e h * Eve
+< :s 312 me eve irc.example.org :yesterday
+! TODO guests: show /whowas like /whois lines
+  A [*] whois <eve> irc.example.org (yesterday)
+  G [*] whois <eve> irc.example.org yesterday
+< :s 369 me eve :End of WHOWAS
+! TODO guests: show /whowas like /whois lines
+  A [*] whois <eve> End of WHOWAS
+  G [*] status eve End of WHOWAS
+
+== away
+> /away lunch
+    -> AWAY :lunch
+< :s 306 me :You have been marked as being away
+! TODO guests: mark themselves away in the user list
+    [#c] status You have been marked as being away
+  A users #c @bob alice me(away)
+> /away
+    -> AWAY
+< :s 305 me :You are no longer marked as being away
+! TODO guests: mark themselves away in the user list
+    [#c] status You are no longer marked as being away
+  A users #c @bob alice me
+> /back
+    -> AWAY
+< :s 305 me :You are no longer marked as being away
+    [#c] status You are no longer marked as being away
+< :s 306 me :You have been marked as being away
+! TODO guests: mark themselves away in the user list
+    [*] away You have been marked as being away
+  A users #c @bob alice me(away)
+> /msg bob hi
+    -> PRIVMSG bob :hi
+    [bob] message <me> hi {self}
+    tab bob
+< :s 301 me bob :sleeping
+! TODO accounts: show "is away" in the conversation, like guests
+  A [*] status bob sleeping
+  G [bob] status bob is away: sleeping
+> /msg eve hi
+    -> PRIVMSG eve :hi
+    [eve] message <me> hi {self}
+    tab eve
+< :s 301 me eve :sleeping
+! TODO accounts: show "is away" in the conversation, like guests
+  A [*] status eve sleeping
+  G [eve] status eve is away: sleeping
+
+== about the server +labeled-response +batch +message-tags
+> /motd
+    -> MOTD
+< @label={label} :s BATCH +1 labeled-response
+< @batch=1 :s 375 me :- s Message of the day -
+    [*] motd - s Message of the day -
+< @batch=1 :s 372 me :- hello
+    [*] motd - hello
+< @batch=1 :s 376 me :End of /MOTD command.
+    [*] motd End of /MOTD command.
+< :s BATCH -1
+> /version
+    -> VERSION
+< @label={label} :s 351 me Unreal s :x
+    [*] status Unreal s x
+> /helpop foo
+    -> HELPOP foo
+< @label={label} :s 524 me foo :No such help
+    [#c] error foo No such help
+> /foo bar
+    -> FOO bar
+< @label={label} :s 421 me FOO :Unknown command
+    [#c] error FOO Unknown command
+> /mode #c +b x
+    -> MODE #c +b x
+< @label={label} :s 482 me #c :You're not channel operator
+    [#c] error #c You're not channel operator
+> /lusers
+    -> LUSERS
+< @label={label} :s ACK
+> /nick bob
+    -> NICK bob
+< @label={label} :s 433 me bob :Nickname is already in use
+! only the punctuation
+  A [#c] error bob: Nickname is already in use
+  G [#c] error bob Nickname is already in use
+> hi
+    -> PRIVMSG #c :hi
+    [#c] message <me> hi {self}
+< @label={label} :s 404 me #c :Cannot send to channel (+m)
+    [#c] error #c Cannot send to channel (+m)
+
+== numbers from the server
+< :s 251 me :There are 5 users
+    [*] status There are 5 users
+< :s 252 me 3 :operator(s) online
+    [*] status 3 operator(s) online
+< :s 265 me 5 9 :Current local users 5, max 9
+    [*] status Current local users 5, max 9
+< :s 421 me FOO :Unknown command
+    [*] error FOO Unknown command
+< :s 433 me bob :Nickname is already in use
+! only the punctuation
+  A [*] error bob: Nickname is already in use
+  G [*] error bob Nickname is already in use
+< :s 432 me b@b :Erroneous Nickname
+    [*] error b@b Erroneous Nickname
+< :s 404 me #c :Cannot send to channel
+    [*] error #c Cannot send to channel
+< :s 442 me #x :You're not on that channel
+    [*] error #x You're not on that channel
+< :s 381 me :You are now an IRC Operator
+! TODO guests: their own oper badge
+    [*] status You are now an IRC Operator
+  A oper me true
+< :s 396 me cloak :is now your displayed host
+    [*] status cloak is now your displayed host
+< :s 900 me me!u@h me :You are now logged in as me
+    [*] status You are now logged in as me
+< :s 901 me me!u@h :You are now logged out
+    [*] status You are now logged out
+< :s 730 me :eve!e@h
+    [*] status eve!e@h
+< :s 999 me a b :c
+    [*] status a b c
+< :s FAIL JOIN BAD #x :Not now
+! guests see only the text and what it is about, not the codes
+  A [*] error JOIN BAD #x Not now
+  G [*] error #x Not now
+< :s WARN * SOON :Restart soon
+! guests see only the text and what it is about, not the codes
+  A [*] status * SOON Restart soon
+  G [*] status Restart soon
+< :s NOTE * HELLO :Hello there
+! guests see only the text and what it is about, not the codes
+  A [*] status * HELLO Hello there
+  G [*] status Hello there
+< :s WALLOPS :hello opers
+    [*] status hello opers
+< :s ERROR :Closing link
+    [*] error Closing link
+< ERROR :Closing link
+    [*] error Closing link
+
+== /list
+> /list
+! a trailing space
+  A -> LIST
+  G -> LIST 
+> /list >50
+    -> LIST >50
+< :s 321 me Channel :Users Name
+    [*] status Channel Users Name
+< :s 322 me #c 3 :Welcome
+    [*] status #c 3 Welcome
+< :s 323 me :End of /LIST
+    [*] status End of /LIST
+
+== other commands
+> /nick
+! TODO guests: say how the command is used, like accounts
+  A error usage: /nick <newnick>
+> /nick other
+    -> NICK other
+> /ctcp bob version
+    -> PRIVMSG bob :\x01VERSION\x01
+> /ctcp bob ping 123
+    -> PRIVMSG bob :\x01PING 123\x01
+> /quote PRIVMSG bob :raw
+    -> PRIVMSG bob :raw
+> /raw TIME
+    -> TIME
+> /ns identify x
+    -> NS identify x
+> /cs op #c
+    -> CS op #c
+> /ns
+    -> NS
+> /msg
+! TODO guests: say how the command is used, like accounts
+  A error usage: /msg <nick|#channel> [message]
+> /notice
+! TODO guests: say how the command is used, like accounts
+  A error usage: /notice <target> <message>
+> /quote
+! TODO guests: say how the command is used, like accounts (and send nothing)
+  A error usage: /quote <raw IRC line>
+  G -> 
+> /ctcp bob
+! TODO accounts: sends an empty CTCP
+  A -> PRIVMSG bob :\x01\x01
+
+== splits +batch
+< :s BATCH +n netsplit a.example b.example
+< @batch=n :alice!a@h QUIT :a.example b.example
+! accounts send the user list once, at the end
+    [#c] quit <alice> a@h\x1fa.example b.example {target=a.example b.example}
+  G users #c @bob me
+< :s BATCH -n
+! accounts send the user list once, at the end
+  A users #c @bob me
+< :alice!a@h JOIN #c
+    [#c] join <alice> a@h {target=a.example b.example}
+    users #c @bob alice me
+< :bob!b@h QUIT :*.net *.split
+    [#c] quit <bob> b@h\x1f*.net *.split {target=*.net *.split}
+    users #c alice me
+
+== numbers of bad lines
+< :s 353 me
+< :s 332 me #c
+    [#c] status Topic: #c
+    topic #c #c
+< :bob!b@h KICK #c
+    [#c] kick <bob>  
+< :bob!b@h MODE #c
+    [#c] mode <bob> 
+< :bob!b@h NICK
+    [#c] nick <bob> 
+    users #c @ alice me
+< PRIVMSG
+    [*] message 
