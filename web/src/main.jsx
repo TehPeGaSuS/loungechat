@@ -1458,7 +1458,7 @@ function App() {
 				setActive(next.id);
 				return;
 			}
-			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn" && !guestMode) {
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn") {
 				e.preventDefault();
 				ui.value = { ...ui.value, settings: false, panel: { mode: "search", scope: e.shiftKey ? "all" : "buffer" } };
 			}
@@ -1542,7 +1542,7 @@ function App() {
 					{buf.kind === "server"
 						? <span class="topic">{net.connected ? t("Connected as {nick}", { nick: net.currentNick }) : t("Disconnected")}</span>
 						: <Topic buf={buf} />}
-					{!guestMode && <button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title={t("Search (Ctrl+F, Ctrl+Shift+F everywhere)")} onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>}
+					<button class={`hdr-btn ${ui.value.panel?.mode === "search" ? "active" : ""}`} title={t("Search (Ctrl+F, Ctrl+Shift+F everywhere)")} onClick={() => togglePanel("search")}><Icon name="search" size={18} /></button>
 					<button class={`hdr-btn ${ui.value.panel?.mode === "highlights" ? "active" : ""}`} title={t("Highlights")} onClick={() => togglePanel("highlights")}><Icon name="at" size={18} /></button>
 					<button class="hdr-btn" title={t("Open the context menu")} onClick={(e) => openMenu(e, channelMenu(buf, net))}><Icon name="more" size={18} /></button>
 					{buf.kind === "channel" && <button class={`hdr-btn ${showUsers ? "active" : ""}`} title={t("Toggle user list")} onClick={toggleUsers}><Icon name="users" size={18} /></button>}

@@ -7,6 +7,7 @@ import { Scram, canScram } from "./scram.js";
 import { deliver, setTransport, auth, connState, activeId, setActive, findBuffer, getHistory } from "./state.js";
 import { settings } from "./settings.jsx";
 import { mentions } from "./mention.js";
+import { stripIRC } from "./format.jsx";
 import { brand } from "./brand.jsx";
 
 const partMsg = () => settings.value.partMessage?.trim() || brand().part || "";
@@ -944,6 +945,7 @@ class Guest {
 				deliver({ type: "history", bufferId: o.bufferId, messages: o.before ? list.filter((x) => x.id < o.before) : [...list], more: false });
 				break;
 			}
+			case "search": this.search(o); break;
 			case "highlights": { // as History pages them: newest first
 				const l = this.hits.filter((x) => !o.before || x.id < o.before).reverse();
 				deliver({ type: "highlights", hits: l.slice(0, 50), more: l.length > 50 });
@@ -994,6 +996,19 @@ class Guest {
 				break;
 			}
 		}
+	}
+
+	// search looks through the lines this page still has, like internal/core/search.go
+	search(o) {
+		let from = "";
+		const words = o.text.split(/\s+/).filter((w) => { if (!/^from:./i.test(w)) return w; from = fold(w.slice(5)); return false; }).join(" ").toLowerCase();
+		if (!words && !from) { deliver({ type: "error", re: "search", error: "type something to search for" }); return; }
+		const l = [...(o.bufferId ? [this.msgs.get(o.bufferId) || []] : this.msgs.values())].flat()
+			.filter((m) => ["message", "action", "notice"].includes(m.type) && (!from || fold(m.nick) === from) && (!words || stripIRC(m.text || "").toLowerCase().includes(words)))
+			.sort((x, y) => y.time - x.time || y.id - x.id);
+		const at = o.before ? l.findIndex((m) => m.id === o.before) + 1 : 0; // not there any more: neither is anything older
+		const rest = o.before && !at ? [] : l.slice(at);
+		deliver({ type: "search", query: o.text, bufferId: o.bufferId, networkId: o.networkId, hits: rest.slice(0, 50).map((m) => ({ ...m, networkId: NET })), more: rest.length > 50 });
 	}
 
 	// see modeAsk in internal/core/chanmodes.go

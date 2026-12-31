@@ -1,7 +1,7 @@
 // Search and the highlights window (like WeeChat's highmon / TheLounge's
 // mentions): results across networks, click one to jump to it in context.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { state, find, findResult, jumpTo, findBuffer } from "./state.js";
+import { state, find, findResult, jumpTo, findBuffer, guestMode } from "./state.js";
 import { stripIRC, nickColour } from "./format.jsx";
 import { settings, formatTime } from "./settings.jsx";
 import { Icon } from "./icons.jsx";
@@ -96,7 +96,7 @@ export function FindPanel({ mode, buf, net, initialScope, onClose }) {
 					<input ref={input} class="input" type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder={t("Search messages… (from:nick)")} />
 					<select class="input" value={scope} onChange={(e) => { setScope(e.target.value); }}>
 						{buf && <option value="buffer">{t("In {name}", { name: here })}</option>}
-						{net && <option value="network">{t("In {name}", { name: net.name })}</option>}
+						{net && !guestMode && <option value="network">{t("In {name}", { name: net.name })}</option>}
 						<option value="all">{t("Everywhere")}</option>
 					</select>
 				</form>
