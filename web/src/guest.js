@@ -82,6 +82,7 @@ class Guest {
 		this.splits = new Map(); // netsplit/netjoin batches: reference -> servers, see internal/core/netsplit.go
 		this.splitOut = new Map(); // "#channel nick" -> { servers, at }: who left in a netsplit
 		this.ls = [];
+		this.serverCaps = []; // what the server offers, with values
 		this.prefixes = "ov";
 		this.prefixSym = "@+";
 		this.chanTypes = "#&";
@@ -737,10 +738,15 @@ class Guest {
 	cap(m) {
 		const sub = m.params[1];
 		const last = m.params[m.params.length - 1];
-		if (sub === "LS") {
-			if (m.params[2] === "*") { this.ls.push(...last.split(" ")); return; }
-			const all = [...this.ls, ...last.split(" ")];
+		const name = (c) => c.split("=")[0];
+		// once connected they're news, or answers to the user's own /cap
+		const show = (text) => { if (this.connected) this.status(`CAP ${sub}: ${text}`); };
+		if (sub === "LS" || (sub === "LIST" && this.connected)) {
+			if (m.params[2] === "*" && m.params.length > 3) { this.ls.push(...last.split(" ")); return; }
+			const all = [...this.ls, ...last.split(" ")].filter(Boolean);
 			this.ls = [];
+			if (this.connected) return show(all.join(" "));
+			this.serverCaps = all;
 			this.noteMulti(all);
 			this.noteReg(all);
 			this.pickSASL(all.find((c) => /^sasl(=|$)/.test(c)));
@@ -748,18 +754,27 @@ class Guest {
 			req.length ? this.raw("CAP REQ :" + req.join(" ")) : this.raw("CAP END");
 		} else if (sub === "ACK") {
 			for (const c of last.split(" ").filter(Boolean)) c.startsWith("-") ? this.caps.delete(c.slice(1)) : this.caps.add(c);
+			show(last);
 			if (this.connected) {
 				if (!this.loggedIn && last.split(" ").includes("sasl")) this.startSASL(); // services are back
 				return;
 			}
 			if (!this.caps.has("sasl") || !this.startSASL()) this.raw("CAP END");
-		} else if (sub === "NAK" && !this.connected) this.raw("CAP END");
+		} else if (sub === "NAK") this.connected ? show(last) : this.raw("CAP END");
 		else if (sub === "NEW") {
-			const caps = last.split(" "), sasl = caps.find((c) => /^sasl(=|$)/.test(c));
+			show(last);
+			const caps = last.split(" ").filter(Boolean), sasl = caps.find((c) => /^sasl(=|$)/.test(c));
+			this.serverCaps = [...this.serverCaps.filter((c) => !caps.some((x) => name(x) === name(c))), ...caps];
 			this.noteMulti(caps); // other limits, once the server knows us longer
 			if (!this.loggedIn && this.pickSASL(sasl)) this.raw("CAP REQ :sasl");
 		}
-		else if (sub === "DEL") { for (const c of last.split(" ")) this.caps.delete(c); this.regSync(); }
+		else if (sub === "DEL") {
+			show(last);
+			const gone = last.split(" ");
+			for (const c of gone) this.caps.delete(c);
+			this.serverCaps = this.serverCaps.filter((c) => !gone.includes(name(c)));
+			this.regSync();
+		}
 	}
 
 	// see internal/core/register.go
@@ -1089,6 +1104,16 @@ class Guest {
 				this.bansTo = { key: fold(here), buf: b, at: Date.now(), bans: [] };
 				this.ask(b, `MODE ${here} +b`);
 				return;
+			case "cap": { // as on the server: alone = what we know, without asking
+				if (!a.length || !a[0]) {
+					this.status(t("Client capabilities the server supports: {caps}", { caps: this.serverCaps.join(" ") }));
+					this.status(t("Client capabilities currently enabled: {caps}", { caps: [...this.caps].sort().join(" ") }));
+					return;
+				}
+				const sub = a[0].toUpperCase(), rest = a.slice(1).join(" ");
+				this.ask(b, sub === "LS" ? "CAP LS 302" : `CAP ${sub}${rest ? " :" + rest : ""}`);
+				return;
+			}
 			case "list": this.ask(b, "LIST " + args); return;
 			case "server": // the raw buffer is account-only; SERVER would go to the ircd
 				this.add(b, { type: "error", text: t("/{cmd} isn't available in guest mode", { cmd }) }); return;

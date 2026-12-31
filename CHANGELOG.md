@@ -58,6 +58,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Guest mode: `/cap`, `/cap ls`, `/cap list` and `/cap req` showed nothing (also with `/quote`). The answers are in the server tab now, as for accounts, and so are capabilities the network adds or removes.
 - `/connect` right after `/disconnect` could leave the network disconnected on a busy server.
 - When the IRC listener can't find its certificate or key, the error shows the full path it tried. Relative paths start from the folder LoungeChat is run in; `docs/CONFIG.md` says so now.
 - Private messages: only the ones that mention you (your nick or a highlight word) have the highlight colour, not every message you get. Badges and notifications are the same as before.
