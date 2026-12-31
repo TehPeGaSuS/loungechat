@@ -30,6 +30,8 @@ LoungeChat 0.2.4 (unreleased)
 - `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 - The colour palette has a close button. Requested by a user.
+- Nicks are suggested as you type, from the second letter of a word, without `@`. On for phones and tablets, off on computers; Settings → Appearance changes it for each device. Requested by a user.
+- Completing nicks with Tab or `@` skips symbols at the start of a nick: `ko` finds `[Koragg]`.
 - IRC apps that request `causal.agency/passive` (loggers, notifiers) don't count as you being here, so auto-away still works while they're connected.
 - Your ignore list from any IRC app: `/msg *bouncer ignore add|list|del`, and `/msg *bouncer help`. LoungeChat answers it itself; nothing is sent to the network. See `docs/IRC-CLIENTS.md`.
 - Networks from any IRC app: `/msg *bouncer network list|connect|disconnect|add|set|del`. Deleting one, which deletes its history too, asks for a code first.

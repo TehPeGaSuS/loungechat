@@ -49,6 +49,7 @@ export const DEFAULTS = {
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s, m, r} while keepFormat is on
 	autocomplete: true,
+	suggestNicks: matchMedia("(hover: none) and (pointer: coarse)").matches, // nicks as you type, without @: phones and tablets
 	nickPostfix: ":",
 	userStyles: "",
 	// notifications
@@ -76,7 +77,7 @@ export const DEFAULTS = {
 // keys the server acts on; always sent even when sync is off
 const SERVER_KEYS = ["highlights", "highlightExceptions", "highlightIgnoreNicks", "autoAway", "awayMessage", "partMessage", "quitMessage", "uploadProvider", "uploadExpiry", "uploadOptions"];
 // keys each device has for itself, even when sync is on
-const DEVICE_KEYS = ["desktopNotifications", "notificationTimeout", "notification", "soundVolume"];
+const DEVICE_KEYS = ["desktopNotifications", "notificationTimeout", "notification", "soundVolume", "suggestNicks"];
 
 const load = () => {
 	try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("lc.settings") || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -309,6 +310,7 @@ function Appearance() {
 			<h2>{t("Visual aids")}</h2>
 			<Toggle k="coloredNicks" label={t("Enable colored nicknames")} desc={t("Assign a unique color to each nickname in chat")} />
 			<Toggle k="autocomplete" label={t("Enable autocomplete")} desc={t("Complete nicknames with Tab")} />
+			{s.autocomplete && <Toggle k="suggestNicks" label={t("Suggest nicknames as you type")} desc={t("Show matching nicknames from the second letter of a word, without typing @ (only on this device)")} />}
 			<Text k="nickPostfix" label={t("Nick autocomplete postfix")} desc={t("Added after a nickname completed at the start of a line (a space follows)")} placeholder=":" />
 			<h2>{t("Custom stylesheet")}</h2>
 			<Text k="userStyles" label={t("CSS")} desc={t("Override any style with your own CSS")} multiline placeholder={"/* e.g. */\n.line .text { font-size: 15px; }"} />

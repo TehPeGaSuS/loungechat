@@ -56,16 +56,28 @@ export const COMMANDS = [
 	["disconnect", "", N_("Disconnect this network")],
 ];
 
+// matchNicks returns the nicks that start with word. Symbols before a nick's
+// first letter or number are skipped, so "ko" finds [Koragg].
+export function matchNicks(nicks, word) {
+	const w = word.toLowerCase(), skip = /^[\p{L}\p{N}]/u.test(w);
+	return nicks.filter((n) => {
+		const l = n.toLowerCase();
+		return l.startsWith(w) || (skip && l.replace(/^[^\p{L}\p{N}]+/u, "").startsWith(w));
+	});
+}
+
 // suggest returns {start, end, items:[{label, insert, hint}]} for the word
-// at the caret, or null.
-export function suggest(value, caret, { nicks = [], channels = [], plugins = [] } = {}) {
+// at the caret, or null. With asYouType, nicks also match a plain word from its
+// 2nd letter; those have plain: true (the input leaves Enter, Tab and ↑ alone).
+export function suggest(value, caret, { nicks = [], channels = [], plugins = [], asYouType = false } = {}) {
 	const before = value.slice(0, caret);
 	const m = before.match(/(^|\s)(\S*)$/);
 	const word = m ? m[2] : "";
 	const start = caret - word.length;
 	if (!word) return null;
 	const lw = word.toLowerCase();
-	let items = [];
+	const nickItem = (n) => ({ label: n, insert: n + (start === 0 ? (settings.value.nickPostfix || "") + " " : " ") }); // like Tab: "nick: " starts a line
+	let items = [], plain = false;
 	if (start === 0 && word.startsWith("/") && !word.startsWith("//")) {
 		const w = lw.slice(1);
 		const seen = new Set();
@@ -76,13 +88,17 @@ export function suggest(value, caret, { nicks = [], channels = [], plugins = [] 
 	} else if (word.startsWith("@") && word.length >= 1) {
 		const w = lw.slice(1);
 		if (nicks.some((n) => n.toLowerCase() === w)) return null; // already complete
-		items = nicks.filter((n) => n.toLowerCase().startsWith(w)).map((n) => ({ label: n, insert: n + (start === 0 ? (settings.value.nickPostfix || "") + " " : " ") })); // like Tab: "nick: " starts a line
+		items = matchNicks(nicks, w).map(nickItem);
 	} else if (/^[#&]/.test(word) && word.length >= 2) {
 		if (channels.some((c) => c.toLowerCase() === lw)) return null; // already complete
 		items = channels.filter((c) => c.toLowerCase().startsWith(lw)).map((c) => ({ label: c, insert: c + " " }));
+	} else if (asYouType && [...word].length >= 2 && !word.startsWith("/")) {
+		if (nicks.some((n) => n.toLowerCase() === lw)) return null; // already complete
+		items = matchNicks(nicks, word).map(nickItem);
+		plain = true;
 	}
 	if (!items.length) return null;
-	return { start, end: caret, items: items.slice(0, 8) };
+	return { start, end: caret, plain, items: items.slice(0, plain ? 5 : 8) }; // fewer: it opens by itself, over the chat
 }
 
 export function SuggestList({ sug, index, onPick }) {

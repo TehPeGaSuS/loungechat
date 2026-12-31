@@ -12,7 +12,7 @@ import { HelpWindow } from "./help.jsx";
 import { trySlap } from "./slap.js";
 import { boast } from "./boast.js";
 import { inputHistory, addInput, openDraft, saveDraft } from "./inputhist.js";
-import { suggest, SuggestList } from "./complete.jsx";
+import { suggest, matchNicks, SuggestList } from "./complete.jsx";
 import { Logo, LoginText, brand, applyBrand } from "./brand.jsx";
 import { ColorPopup, applySticky, inputStyle, inputBack, stickyActive, stickyColour } from "./colors.jsx";
 import { MenuButton } from "./menubutton.jsx";
@@ -967,12 +967,16 @@ function Input({ bufferId, nicks, nick, channels }) {
 	const [sug, setSug] = useState(null); // autocomplete popup
 	const [sugI, setSugI] = useState(0);
 	const sugMoved = useRef(false); // Enter picks a suggestion only after ↑/↓
-	const updateSug = () => {
+	const sugTimer = useRef();
+	const closeSug = () => { clearTimeout(sugTimer.current); setSug(null); };
+	const updateSug = (waited) => {
+		clearTimeout(sugTimer.current);
 		const el = ref.current;
 		if (!el || !settings.value.autocomplete || el.selectionStart !== el.selectionEnd) { setSug(null); return; }
-		const s = suggest(el.value, el.selectionStart, { nicks, channels });
+		const s = suggest(el.value, el.selectionStart, { nicks, channels, asYouType: settings.value.suggestNicks });
+		if (s?.plain && !sug && !waited) { sugTimer.current = setTimeout(() => updateSug(true), 250); return; } // not at every word while typing fast
 		setSug(s);
-		setSugI(0);
+		setSugI(s?.plain ? -1 : 0); // plain: nothing is picked before ↓
 		sugMoved.current = false;
 	};
 	const pickSug = (i) => {
@@ -997,7 +1001,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 	const fileRef = useRef();
 	const [emojiOpen, setEmojiOpen] = useState(false);
 	const [colorOpen, setColorOpen] = useState(false);
-	useEffect(() => { setEmojiOpen(false); setColorOpen(false); setSug(null); }, [bufferId]);
+	useEffect(() => { setEmojiOpen(false); setColorOpen(false); closeSug(); return () => clearTimeout(sugTimer.current); }, [bufferId]);
 	// emoji: insert as is; emoticons get spaces around them so they stay separate words
 	const pickEmoji = (text, spaced) => insertAtCursor(ref.current, text, !spaced);
 	const clear = () => { ref.current.value = ""; saveDraft(); resize(); };
@@ -1056,7 +1060,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 		if (!trySlap(bufferId, text)) send({ type: "input", bufferId, text: closeFormat(applySticky(text)) });
 		setColorOpen(false);
 		setEmojiOpen(false);
-		setSug(null);
+		closeSug();
 		addInput(histRef.current, fm ? typedText : text);
 		clear();
 	};
@@ -1069,7 +1073,11 @@ function Input({ bufferId, nicks, nick, channels }) {
 	};
 	const onKey = (e) => {
 		const el = ref.current;
-		if (sug) {
+		clearTimeout(sugTimer.current);
+		// suggested as you type: until ↓ picks one, the keys do what they always do
+		const idle = sug?.plain && !sugMoved.current;
+		if (idle && (e.key === "ArrowUp" || e.key === "Tab" || (e.key === "ArrowDown" && el.value.slice(el.selectionEnd).includes("\n")))) setSug(null);
+		else if (sug) {
 			if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 				e.preventDefault();
 				setSugI((sugI + (e.key === "ArrowDown" ? 1 : sug.items.length - 1)) % sug.items.length);
@@ -1105,7 +1113,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 				const before = el.value.slice(0, el.selectionStart);
 				const word = before.split(/\s/).pop();
 				if (!word) return;
-				const matches = nicks.filter((n) => n.toLowerCase().startsWith(word.toLowerCase()));
+				const matches = matchNicks(nicks, word);
 				if (!matches.length) return;
 				tabRef.current = { matches, i: 0, base: before.slice(0, before.length - word.length), after: el.value.slice(el.selectionStart) };
 			}
@@ -1136,7 +1144,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			{nick && <NickButton nick={nick} bufferId={bufferId} onDone={() => ref.current?.focus()} />}
 			{sug && <SuggestList sug={sug} index={sugI} onPick={pickSug} />}
 			<NickOverlay input={ref} nicks={nicks} />
-			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={() => setSug(null)} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" {...inputStyle()}
+			<textarea ref={ref} rows="1" onKeyDown={onKey} onInput={() => { resize(); updateSug(); typed(); }} onBlur={closeSug} placeholder={t("Message… (/help for commands)")} enterkeyhint="send" {...inputStyle()}
 				onPaste={(e) => {
 					// screenshots (Windows Print Screen / Snipping Tool, macOS, Linux) arrive as
 					// clipboard files; some browsers only list them under items

@@ -1,5 +1,7 @@
 {
 	"Netsplit": "Netsplit",
+	"Suggest nicknames as you type": "Sugerir nicks enquanto escreves",
+	"Show matching nicknames from the second letter of a word, without typing @ (only on this device)": "Mostrar os nicks correspondentes a partir da segunda letra de uma palavra, sem escrever @ (só neste dispositivo)",
 	"Browser notifications, push, and the sound's switch and volume are set separately on each device.": "As notificações do navegador, as notificações push e o som (ligado/desligado e volume) são definidos separadamente em cada dispositivo.",
 	"Shown while LoungeChat is open, for highlights and private messages in conversations you're not looking at.": "Aparecem com o LoungeChat aberto, para menções e mensagens privadas em conversas que não está a ver.",
 	"Push notifications": "Notificações push",

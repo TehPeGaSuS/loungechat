@@ -150,6 +150,12 @@ deleted isn't in it, and guests have none.
 - **Autocomplete:** typing `/` at the start suggests commands with their
   usage, `@` suggests nicks in the channel, `#` your channels. ↑/↓ to pick,
   Tab or Enter to insert, Esc to close.
+- **Nicks as you type:** on phones and tablets, matching nicks also show from
+  the second letter of a word, without `@`; tap one to insert it. With a
+  keyboard, ↓ goes into the list; until then Enter, Tab and ↑ work as usual.
+  **Settings → Appearance → Suggest nicknames as you type** turns it on or off,
+  separately on each device (off on computers at first). Symbols at the start of
+  a nick don't matter: `ko` finds `[Koragg]`, with Tab and `@` too.
 - Click your nick left of the input to change it.
 - The **emoji** button (desktop) has an Emoticons tab with kaomoji.
 - **Colours and formatting:** the palette button picks colours and
@@ -431,7 +437,8 @@ Want to add your language? See [TRANSLATING.md](TRANSLATING.md).
 
 Settings sync across your browsers and devices unless you turn that off in
 **Settings → General**. Always separate on each device: push, browser
-notifications and how long they stay, and the sound's switch and volume. **Settings → Account** changes your password (which
+notifications and how long they stay, the sound's switch and volume, and
+nicks suggested as you type. **Settings → Account** changes your password (which
 signs out your other sessions) and lists your sessions, each with Sign out.
 Unless your admin turned it off, you can also delete your account there, with
 all its networks, history and files. That can't be undone.
