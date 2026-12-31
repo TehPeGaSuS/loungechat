@@ -434,6 +434,7 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		}
 		return n.ask(b, args)
 	case "connect":
+		n.setEnabled(true) // first: a /disconnect that hasn't started yet then does nothing (stopIfOff)
 		if !n.running() {
 			if ip := n.u.LastIP(); ip != "" { // refresh the WEBIRC address
 				n.mu.Lock()
@@ -442,14 +443,13 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 			}
 			n.start()
 		}
-		n.setEnabled(true)
 		return nil
 	case "disconnect", "quit":
 		if args == "" {
 			args = n.u.quitReason("{name}")
 		}
 		n.setEnabled(false) // stays disconnected after a restart, until /connect
-		go n.stop(args)
+		go n.stopIfOff(args)
 		return nil
 	default:
 		if ok, err := n.pluginCommand(b, cmd, args); ok {

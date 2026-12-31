@@ -255,6 +255,24 @@ func (n *NetConn) statusEvent() {
 func (n *NetConn) stop(quitMsg string) {
 	n.life.Lock()
 	defer n.life.Unlock()
+	n.stopLocked(quitMsg)
+}
+
+// stopIfOff is /disconnect's stop, run in the background: a /connect sent
+// since then wins, or a late stop would close the new connection.
+func (n *NetConn) stopIfOff(quitMsg string) {
+	n.life.Lock()
+	defer n.life.Unlock()
+	n.mu.Lock()
+	on := n.cfg.Enabled
+	n.mu.Unlock()
+	if !on {
+		n.stopLocked(quitMsg)
+	}
+}
+
+// stopLocked needs n.life.
+func (n *NetConn) stopLocked(quitMsg string) {
 	if n.cancel == nil {
 		return
 	}

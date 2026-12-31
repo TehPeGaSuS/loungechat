@@ -80,6 +80,19 @@ func TestBouncerNetworks(t *testing.T) {
 	if nets, _ := m.store.Networks(t.Context(), alice); !nets[0].Enabled {
 		t.Error("off after the next start")
 	}
+	one.stopIfOff("late") // a disconnect that only gets its turn now
+	if !one.running() || !connected(one)() {
+		t.Error("a late disconnect closed the new connection")
+	}
+	for range 20 { // /disconnect and /connect in the browser
+		_ = one.command(nil, "disconnect", "")
+		_ = one.command(nil, "connect", "")
+	}
+	time.Sleep(50 * time.Millisecond)
+	until("connected", connected(one))
+	for len(joined) > 0 {
+		<-joined
+	}
 
 	// add
 	host := "127.0.0.1/" + itoa(port)
