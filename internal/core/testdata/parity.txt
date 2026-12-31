@@ -229,6 +229,12 @@
     -> PART #c
 > /part see you
     -> PART #c :see you
+> /join #a, #b
+    -> JOIN #a,#b
+> /join #a,,#b, k1, k2
+    -> JOIN #a,#b,#k1,#k2
+> /join ,
+    error usage: /join <#channel> [key]
 > /part #new bye
     -> PART #new :bye
 > /cycle
@@ -732,3 +738,21 @@
     [*] error eve No such server
 < :s 318 me eve :End
     [*] whois <eve> End
+
+== operators who change nick or leave
+< :s 381 me :You are now an IRC operator
+    [*] status You are now an IRC operator
+    oper me true
+< :me!u@h NICK me2
+! guests have no keepnick
+    [#c] nick <me> me2 {self}
+    [*] nick <me> me2 {self}
+    nick me2
+    oper me false
+    oper me2 true
+    users #c @bob alice me2
+  A [*] status Nick changed away from me; not reclaiming it again until the next reconnect
+< :me2!u@h QUIT :bye
+    [#c] quit <me2> u@h\x1fbye
+    oper me2 false
+    users #c @bob alice

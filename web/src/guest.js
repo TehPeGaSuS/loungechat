@@ -58,6 +58,7 @@ export function parse(line) {
 }
 const tagVal = (v) => v.replace(/[\\; \r\n]/g, (c) => ({ "\\": "\\\\", ";": "\\:", " ": "\\s", "\r": "\\r", "\n": "\\n" })[c]);
 
+class Offline extends Error {} // typed something that needs the network
 const guests = new Map(); // network id -> Guest
 let nextNet = 1, nextBuf = 1, nextMsg = 1; // ids, across networks
 
@@ -70,15 +71,13 @@ class Guest {
 		this.nick = nick;
 		this.realname = realname || "LoungeChat guest";
 		this.autojoin = channels;
+		this.waiting = new Set(channels.map(fold)); // those we haven't been in yet
 		this.sasl = sasl; // {user, pass} or null
 		this.reset();
 		this.multiSeq = 0;
 		this.labelSeq = 0;
 		this.buffers = new Map(); // folded name -> buffer
-		this.namesTo = new Map(); // folded channel -> { to: tab /names was typed in, list }
-		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
 		this.users = new Map(); // bufferId -> Map(folded nick -> {nick, prefix})
-		this.hosts = new Map();
 		this.pics = new Set(); // folded nicks with an avatar from their ident
 		this.msgs = new Map(); // bufferId -> messages (for history/thread)
 		this.hits = []; // highlights, oldest first: msgs only keeps each tab's last 2000 lines
@@ -117,6 +116,12 @@ class Guest {
 		this.bansTo = null; // { key, buf, at, bans }: /banlist waiting for its replies
 		this.whoisTo = null; // buffer that asked for the last /whois
 		this.awayAsked = null;
+		this.pendingSwitch = null;
+		this.hosts = new Map();
+		this.opers = new Set();
+		this.bots = new Set();
+		this.namesTo = new Map(); // folded channel -> { to: tab /names was typed in, list }
+		this.topicTo = new Map(); // folded channel -> the tab /topic #chan was typed in
 	}
 
 	netInfo() {
@@ -128,12 +133,12 @@ class Guest {
 	// connect: /connect, after losing the connection. Goes back to the
 	// channels we were in.
 	connect() {
+		this.again = !!this.ws && this.stopping; // /disconnect is still on its way: right after it
 		if (this.ws) return;
-		for (const k of this.opers || []) deliver({ type: "oper", networkId: this.id, nick: k, connected: false });
-		this.opers = null;
+		for (const type of ["oper", "bot"]) for (const k of this[type + "s"]) deliver({ type, networkId: this.id, nick: k, connected: false });
 		this.reset();
 		this.nick = this.wantNick;
-		if (this.welcomed) this.autojoin = [...this.buffers.values()].filter((b) => b.kind === "channel" && b.joined).map((b) => b.name + (this.keys.has(fold(b.name)) ? " " + this.keys.get(fold(b.name)) : ""));
+		this.autojoin = [...this.autojoin.filter((c) => this.waiting.has(fold(c.split(" ")[0]))), ...[...this.buffers.values()].filter((b) => b.kind === "channel" && b.joined).map((b) => b.name + (this.keys.has(fold(b.name)) ? " " + this.keys.get(fold(b.name)) : ""))];
 		deliver({ type: "network_status", networkId: this.id, connected: false, active: true, nick: this.nick });
 		this.start();
 	}
@@ -141,11 +146,12 @@ class Guest {
 	// disconnect: also while it's still connecting
 	disconnect(reason) {
 		const ws = this.ws;
-		if (!ws) return;
+		this.again = false;
+		if (!ws || this.stopping) return;
 		this.stopping = true;
 		this.raw("QUIT :" + reason);
-		if (ws.readyState === WebSocket.OPEN) setTimeout(() => ws.close(), 2000); // the server didn't
-		else ws.close();
+		if (ws.readyState !== WebSocket.OPEN) ws.close();
+		setTimeout(() => { ws.close(); ws.onclose({ code: 1000 }); }, 2000); // the server didn't; a dead link takes long to close
 	}
 
 	start() {
@@ -169,13 +175,13 @@ class Guest {
 		};
 		let heard = !this.netCfg.relay; // relayed: the network is only there once it says something
 		ws.onmessage = async (e) => {
-			if (this.removed) return;
+			if (this.removed || this.ws !== ws) return;
 			if (!heard) { heard = true; this.status(t("Connected to {url}", { url: this.netCfg.address })); }
 			const data = typeof e.data === "string" ? e.data : await e.data.text();
 			for (const l of data.split(/\r?\n/)) if (l) this.handle(parse(l));
 		};
 		ws.onclose = (e) => {
-			if (this.removed) return;
+			if (this.removed || this.ws !== ws) return;
 			// codes from the relay (internal/core/guestrelay.go)
 			const refused = e.code === 4001 || e.code === 4002;
 			if (e.code === 4001) this.status(t("LoungeChat can't reach the network right now."), "error");
@@ -184,8 +190,9 @@ class Guest {
 			if (!opened && !this.stopping && !this.netCfg.relay) this.explain();
 			else if (!refused) this.status(t("Disconnected from the network. Type /connect to connect again."), "error");
 			this.connected = false;
-			for (const b of this.buffers.values()) if (b.kind === "channel") { this.users.set(b.id, new Map()); this.sendUsers(b); }
+			for (const b of this.buffers.values()) if (b.kind === "channel") { b.in = false; this.users.set(b.id, new Map()); this.sendUsers(b); }
 			deliver({ type: "network_status", networkId: this.id, connected: false, active: false, nick: this.nick });
+			if (this.again) this.connect();
 		};
 	}
 
@@ -258,6 +265,12 @@ class Guest {
 		return b;
 	}
 
+	// sendTab: something about a tab changed. The page counts what's unread itself.
+	sendTab(b) {
+		const { unread, highlights, lastRead, ...rest } = b;
+		deliver({ type: "buffer_new", networkId: this.id, buffer: rest });
+	}
+
 	syncMonitor() {
 		if (!this.connected || this.monLimit < 0) return;
 		const names = [...this.buffers.values()].filter((b) => b.kind === "query" && !/[ ,:!@*#&.]/.test(b.name)).map((b) => b.name).reverse().slice(0, this.monLimit || undefined);
@@ -275,7 +288,17 @@ class Guest {
 		deliver({ type: "presence", networkId: this.id, bufferId: b.id, topic: b.presence });
 	}
 
+	// had: a line played back on joining that this tab already has, from
+	// before we lost the connection or left
+	had(b, m) {
+		if (!["message", "action", "notice"].includes(m.type)) return false;
+		return this.msgs.get(b.id).some((x) => (m.msgid && x.msgid ? x.msgid === m.msgid
+			: x.id < b.since && x.type === m.type && x.text === m.text && fold(x.nick || "") === fold(m.nick || "")
+				&& (x.time === m.time || (x.self && !x.msgid && m.time < b.joinedAt && Math.abs(x.time - m.time) < 60000)))); // our own, not echoed: this device's clock
+	}
+
 	add(b, m) {
+		if (this.had(b, m)) return;
 		m.id = nextMsg++;
 		m.bufferId = b.id;
 		m.time ||= Date.now();
@@ -337,11 +360,13 @@ class Guest {
 		const tab = this.replyTab(m);
 		if (tab === QUIET) return;
 		const srv = tab || this.buffers.get("*");
+		// played back: says nothing about who has that nick now
+		const old = /^(PRIVMSG|NOTICE)$/.test(m.command) && m.tags.time && ts < this.buffers.get(fold(m.params[0] || ""))?.joinedAt;
 		// IRCv3 oper-tag: messages from IRC operators carry draft/oper
-		if (from && ("draft/oper" in m.tags || "oper" in m.tags)) this.setOper(from, true);
+		if (!old && from && ("draft/oper" in m.tags || "oper" in m.tags)) this.setOper(from, true);
 		const p = (i) => m.params[i] ?? "";
 		const last = m.params[m.params.length - 1] ?? "";
-		if (m.prefix?.user) this.setHost(from, m.prefix.user + "@" + m.prefix.host);
+		if (m.prefix?.user && !old) this.setHost(from, m.prefix.user + "@" + m.prefix.host);
 		const uh = m.prefix?.user && m.prefix.host ? m.prefix.user + "@" + m.prefix.host + "\x1f" : "";
 		if (m.tags.account && m.prefix?.user && !m.tags.batch) this.person(from).account = m.tags.account; // account-tag; not from old lines
 		switch (m.command) {
@@ -366,7 +391,7 @@ class Guest {
 				return;
 			case "001":
 				this.nick = p(0);
-				this.connected = this.welcomed = true;
+				this.connected = true;
 				this.regSync();
 				this.status(last);
 				deliver({ type: "network_status", networkId: this.id, connected: true, active: true, nick: this.nick });
@@ -456,6 +481,7 @@ class Guest {
 				const ok = fold(from), nk = fold(nn);
 				if (this.hosts.has(ok)) this.setHost(p(0), this.hosts.get(ok));
 				if (this.away.delete(ok)) this.away.add(nk);
+				if (ok !== nk && this.opers.has(ok)) { this.setOper(from, false); this.setOper(nn, true); }
 				if (ok !== nk && this.people.has(ok)) {
 					const pp = this.people.get(ok);
 					this.people.delete(ok);
@@ -475,7 +501,7 @@ class Guest {
 					this.buffers.delete(ok); q.name = nn; this.buffers.set(nk, q);
 					this.add(q, { time: ts, type: "nick", nick: from, text: nn });
 					this.syncMonitor();
-					deliver({ type: "buffer_new", networkId: this.id, buffer: { ...q } });
+					this.sendTab(q);
 				}
 				return;
 			}
@@ -484,10 +510,14 @@ class Guest {
 				if (m.params.length >= 3) { this.person(from).account = p(1) === "*" ? "" : p(1); this.setRealname(from, p(2)); }
 				if (self) {
 					this.users.set(b.id, new Map());
-					b.joined = true;
-					deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b, users: [] } });
-					if (this.pendingSwitch === fold(b.name) || this.autojoin.some((c) => fold(c) === fold(b.name)) && !this.switched) {
-						this.switched = true;
+					b.joined = b.in = true;
+					b.since = nextMsg;
+					b.joinedAt = ts || Date.now();
+					this.sendTab({ ...b, users: [] });
+					const first = this.waiting.delete(fold(b.name)) && !this.switched;
+					if (first) this.switched = true;
+					// the first channel opens by itself, unless they've gone elsewhere meanwhile
+					if (this.pendingSwitch === fold(b.name) || (first && activeId.value === srv.id)) {
 						this.pendingSwitch = null;
 						setActive(b.id);
 					}
@@ -505,7 +535,7 @@ class Guest {
 				if (!b) return;
 				this.users.get(b.id)?.delete(fold(from));
 				this.add(b, { time: ts, type: "part", nick: from, text: uh + p(1), self });
-				if (self) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
+				if (self) { b.joined = b.in = false; this.users.set(b.id, new Map()); this.sendTab(b); }
 				this.sendUsers(b);
 				return;
 			}
@@ -515,12 +545,13 @@ class Guest {
 				const me = fold(p(1)) === fold(this.nick);
 				this.users.get(b.id)?.delete(fold(p(1)));
 				this.add(b, { time: ts, type: "kick", nick: from, text: p(1) + " " + p(2), highlight: me });
-				if (me) { b.joined = false; this.users.set(b.id, new Map()); deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
+				if (me) { b.joined = b.in = false; this.users.set(b.id, new Map()); this.sendTab(b); }
 				this.sendUsers(b);
 				return;
 			}
 			case "QUIT":
 				this.away.delete(fold(from));
+				this.setOper(from, false);
 				if (this.people.get(fold(from))?.realname) deliver({ type: "realname", networkId: this.id, nick: from, realname: "" });
 				this.people.delete(fold(from));
 				const split = this.splits.get(m.tags.batch) || (/^[\w*-]+(\.[\w*-]+)+ [\w*-]+(\.[\w*-]+)+$/.test(last) ? last : undefined);
@@ -568,10 +599,10 @@ class Guest {
 				else if ((b = this.contextChan(m, self))) ;
 				else if (!from || from.includes(".") || target === "*" || (type === "notice" && !this.buffers.has(fold(from)) && !self)) b = srv;
 				else b = this.buffer(self ? target : from, "query");
-				if (!self && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
+				if (!self && !old && ("bot" in m.tags || "draft/bot" in m.tags)) this.bot(from);
 				this.add(b, { time: ts, type, nick: from, text, self, msgid: m.tags.msgid, replyTo: m.tags["+draft/reply"] || m.tags["+reply"],
 					target: b.kind === "channel" && fold(target) !== fold(b.name) ? target : undefined, // @#chan: STATUSMSG
-					highlight: !self && (b.kind === "query" || (type !== "notice" && fold(target) === fold(this.nick)) || this.highlight(from, text)) });
+					highlight: !self && !b.muted && (b.kind === "query" || (type !== "notice" && fold(target) === fold(this.nick)) || this.highlight(from, text)) });
 				return;
 			}
 			case "TOPIC": {
@@ -753,7 +784,7 @@ class Guest {
 	}
 	setOper(nick, on) {
 		const k = fold(nick);
-		if ((this.opers ||= new Set()).has(k) === on) return;
+		if (this.opers.has(k) === on) return;
 		on ? this.opers.add(k) : this.opers.delete(k);
 		deliver({ type: "oper", networkId: this.id, nick, connected: on });
 	}
@@ -765,8 +796,8 @@ class Guest {
 		for (const [id, u] of this.users) if (u.has(k)) this.sendUsers({ id });
 	}
 	bot(nick) {
-		if (this.bots?.has(fold(nick))) return;
-		(this.bots ||= new Set()).add(fold(nick));
+		if (this.bots.has(fold(nick))) return;
+		this.bots.add(fold(nick));
 		deliver({ type: "bot", networkId: this.id, nick });
 	}
 	react(b, ref, nick, emoji, remove) {
@@ -924,6 +955,8 @@ class Guest {
 
 	// ask sends a command typed in b
 	ask(b, line) {
+		// before the welcome only what helps to get in
+		if (this.ws?.readyState !== WebSocket.OPEN || (!this.connected && !/^(NICK|CAP|PASS|AUTHENTICATE|PONG|QUIT)\b/i.test(line))) throw new Offline();
 		const l = /^[@:]/.test(line) ? "" : this.label(b, line.split(" ")[0]);
 		this.raw((l && "@" + l + " ") + line);
 	}
@@ -944,6 +977,7 @@ class Guest {
 
 	// sendText says something of any length, typed in tab b; shown gets each message's text
 	sendText(b, target, verb, text, replyTo, shown) {
+		if (!this.connected) throw new Offline();
 		const limit = Math.max(100, 512 - 2 - new TextEncoder().encode(target + this.nick).length - 10 - 76);
 		const tab = this.buffers.get(fold(target)) || b; // errors are shown where it was meant to go
 		const tags = () => {
@@ -976,7 +1010,12 @@ class Guest {
 	send(o) {
 		const b = this.byId(o.bufferId);
 		switch (o.type) {
-			case "input": if (b) this.input(b, o.text, o.replyTo); break;
+			case "input":
+				try { if (b) this.input(b, o.text, o.replyTo); } catch (e) {
+					if (!(e instanceof Offline)) throw e;
+					deliver({ type: "error", error: "not connected" });
+				}
+				break;
 			case "history": { // everything kept in this tab (lines may arrive before the buffer is opened)
 				const list = (b && this.msgs.get(b.id)) || [];
 				deliver({ type: "history", bufferId: o.bufferId, messages: o.before ? list.filter((x) => x.id < o.before) : [...list], more: false });
@@ -1001,7 +1040,7 @@ class Guest {
 			case "account_verify": if (this.reg) this.raw(`VERIFY ${this.reg.account} :${o.text.replace(/[\r\n\0]/g, "")}`); break;
 			case "account_cancel": this.reg = null; this.regSync(); break;
 			case "react":
-				if (b && this.caps.has("message-tags")) {
+				if (b && this.connected && this.caps.has("message-tags")) {
 					this.raw(`@+draft/${o.remove ? "unreact" : "react"}=${tagVal(o.text)};+draft/reply=${tagVal(o.replyTo)} TAGMSG ${b.name}`);
 					if (!this.caps.has("echo-message")) this.react(b, o.replyTo, this.nick, o.text, !!o.remove);
 				}
@@ -1015,7 +1054,7 @@ class Guest {
 				}
 				break;
 			case "mute": case "pin":
-				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: this.id, buffer: { ...b } }); }
+				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; this.sendTab(b); }
 				break;
 			case "history_clear":
 				if (b) { this.msgs.set(b.id, []); this.hits = this.hits.filter((x) => x.bufferId !== b.id); deliver({ type: "history_cleared", networkId: this.id, bufferId: b.id, buffer: { ...b } }); }
@@ -1098,8 +1137,10 @@ class Guest {
 				return;
 			case "join": case "j": {
 				if (!a[0] && !inChan) return usage("<#channel> [key]");
-				const chans = (a[0] || here).split(",").map((c) => (this.isChannel(c) ? c : "#" + c));
-				const keys = a[0] ? a.slice(1).join(" ").trim() : this.keys.get(fold(here)) || "";
+				const [names, ...more] = args.replace(/,\s+/g, ",").split(" "); // "#a, #b" too
+				const chans = (names || here).split(",").filter(Boolean).map((c) => (this.isChannel(c) ? c : "#" + c));
+				if (!chans.length) return usage("<#channel> [key]");
+				const keys = names ? more.join(" ").trim() : this.keys.get(fold(here)) || "";
 				keys.split(",").forEach((k, i) => { if (k && chans[i]) this.keys.set(fold(chans[i]), k); });
 				this.pendingSwitch = fold(chans[0]);
 				this.ask(b, `JOIN ${chans.join(",")}${keys && " " + keys}`);
@@ -1188,7 +1229,7 @@ class Guest {
 				this.ask(b, cmd === "wii" ? `WHOIS ${nick} ${nick}` : `WHOIS ${nick}`);
 				return;
 			}
-			case "nick": if (!a[0]) return usage("<newnick>"); this.nickAsked = fold(a[0]); this.ask(b, "NICK " + a[0]); return;
+			case "nick": if (!a[0]) return usage("<newnick>"); this.nickAsked = fold(a[0]); if (!this.connected) this.wantNick = a[0]; this.ask(b, "NICK " + a[0]); return;
 			case "away": case "back":
 				this.awayAsked = { key: b.kind === "server" ? "*" : b.name, at: Date.now() };
 				this.ask(b, args && cmd === "away" ? "AWAY :" + args : "AWAY"); return; // HexChat's

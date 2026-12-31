@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -11,6 +12,8 @@ import (
 
 	"loungechat/internal/store"
 )
+
+var afterComma = regexp.MustCompile(`,\s+`)
 
 // Input handles a line typed into a buffer: plain text or a /command.
 // Input runs a line typed in a buffer. replyTo is the msgid it answers
@@ -193,11 +196,19 @@ func (n *NetConn) command(b *bufState, cmd, args string) error {
 		if err := needArgs("<#channel> [key]"); err != nil {
 			return err
 		}
-		chans := strings.Split(first, ",")
-		for i, c := range chans {
-			if !n.isChannel(c) {
-				chans[i] = "#" + c
+		first, rest, _ = strings.Cut(afterComma.ReplaceAllString(first+" "+rest, ","), " ") // "#a, #b" too
+		var chans []string
+		for _, c := range strings.Split(first, ",") {
+			if c == "" {
+				continue
 			}
+			if !n.isChannel(c) {
+				c = "#" + c
+			}
+			chans = append(chans, c)
+		}
+		if len(chans) == 0 {
+			return fmt.Errorf("usage: /%s <#channel> [key]", cmd)
 		}
 		first = strings.Join(chans, ",")
 		rest = strings.TrimSpace(rest)

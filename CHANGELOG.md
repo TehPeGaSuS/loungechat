@@ -62,6 +62,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- `/join #a, #b`, with a space after the comma, joins both channels, not one called `#`.
 - `/join #a,#b key` opened one tab named "#a,#b". `/join` alone in a channel joins it again; it sent `JOIN #`.
 - When you message someone who's away, their away message shows in that conversation, not in the server tab.
 - `/kick`, `/op` and `/invite` without a channel, `/ctcp` without a command and `/cap req` without a capability say how they're used.
