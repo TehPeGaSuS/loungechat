@@ -95,6 +95,7 @@ class Guest {
 		this.away = new Set();
 		this.people = new Map(); // folded nick -> {realname, account}
 		this.msgs = new Map(); // bufferId -> messages (for history/thread)
+		this.hits = []; // highlights, oldest first: msgs only keeps each tab's last 2000 lines
 		this.nextBuf = 2;
 		this.nextMsg = 1;
 		this.connected = false;
@@ -253,6 +254,7 @@ class Guest {
 		while (i > 0 && list[i - 1].time > m.time) i--;
 		list.splice(i, 0, m);
 		if (list.length > 2000) list.splice(0, list.length - 2000);
+		if (m.highlight) { this.hits.push({ ...m, networkId: NET }); if (this.hits.length > 1000) this.hits.shift(); }
 		deliver({ type: "msg", networkId: NET, bufferId: b.id, msg: m });
 	}
 
@@ -942,6 +944,17 @@ class Guest {
 				deliver({ type: "history", bufferId: o.bufferId, messages: o.before ? list.filter((x) => x.id < o.before) : [...list], more: false });
 				break;
 			}
+			case "highlights": { // as History pages them: newest first
+				const l = this.hits.filter((x) => !o.before || x.id < o.before).reverse();
+				deliver({ type: "highlights", hits: l.slice(0, 50), more: l.length > 50 });
+				break;
+			}
+			case "around": { // everything in the tab; an older highlight than that comes with it
+				const list = [...((b && this.msgs.get(b.id)) || [])], hit = this.hits.find((x) => x.id === o.msgId);
+				if (b && hit && !list.some((x) => x.id === hit.id)) list.unshift(hit);
+				if (b) deliver({ type: "around", bufferId: b.id, msgId: o.msgId, messages: list, more: false, newer: false });
+				break;
+			}
 			case "read": if (b) b.lastRead = o.msgId; break;
 			case "typing":
 				if (b && b.kind !== "server" && this.caps.has("message-tags") && settings.value.shareTyping !== false) this.raw(`@+typing=${o.text}${this.quietTag(b)} TAGMSG ${b.name}`);
@@ -972,7 +985,7 @@ class Guest {
 				if (b) { b[o.type === "mute" ? "muted" : "pinned"] = o.type === "mute" ? !!o.muted : o.muted ? Date.now() : 0; deliver({ type: "buffer_new", networkId: NET, buffer: { ...b } }); }
 				break;
 			case "history_clear":
-				if (b) { this.msgs.set(b.id, []); deliver({ type: "history_cleared", networkId: NET, bufferId: b.id, buffer: { ...b } }); }
+				if (b) { this.msgs.set(b.id, []); this.hits = this.hits.filter((x) => x.bufferId !== b.id); deliver({ type: "history_cleared", networkId: NET, bufferId: b.id, buffer: { ...b } }); }
 				break;
 			case "user_info": {
 				const k = fold(o.username);

@@ -38,6 +38,7 @@ LoungeChat 0.2.4 (unreleased)
 - Who you are on a network, from any IRC app: `/msg *bouncer identity show|set|sasl|nickserv|cert` for the nick, username, real name, SASL account, NickServ password and client certificate.
 - `/msg *bouncer history #channel [lines]` sends its last messages again, for IRC apps without chathistory, like WeeChat. `clients` lists the browsers and apps connected to your account, and `channels` your channels, also those you couldn't join.
 - Phones: the user list slides in and out like the channel list, and the dark background behind both fades. With "Reduce motion" on in the phone's settings, neither moves. Requested by a user.
+- Guest mode: the highlights list (the @ button), with the mentions and private messages since the page was opened, up to 1,000. Requested by a user.
 
 ### Changes:
 - The plain-text logs (`[logs] text`) and history exports also have what ignored people say, like the database. Their private messages are under their nick in the logs, and marked "(private message)" in the export's server file.

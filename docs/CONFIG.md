@@ -280,8 +280,8 @@ the two. A link like `/public?channel=%23help&nick=Bob` pre-fills the form.
 
 Guests get the same interface (themes, layouts, replies, reactions,
 previews, colours), with settings kept in their browser only. Without a
-bouncer they have no search, highlights list, push, PM blocker or ignore
-list. Their previews, avatar pictures and uploads go through this server
+bouncer they have no search, push, PM blocker or ignore list, and their
+highlights list lasts as long as the page is open. Their previews, avatar pictures and uploads go through this server
 with per-IP rate limits, so their IP isn't shown to the linked sites.
 
 ## `[default_network]`
