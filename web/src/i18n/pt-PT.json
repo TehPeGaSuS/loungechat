@@ -1,5 +1,10 @@
 {
 	"Netsplit": "Netsplit",
+	"Channels": "Canais",
+	"Moderation": "Moderação",
+	"People": "Pessoas",
+	"Fun": "Diversão",
+	"Search commands and shortcuts…": "Procurar comandos e atalhos…",
 	"Mark everything as read; with -network, only this network": "Marcar tudo como lido; com -network, só esta rede",
 	"Reorder networks…": "Reordenar redes…",
 	"Reorder networks": "Reordenar redes",

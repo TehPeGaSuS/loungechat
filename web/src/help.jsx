@@ -1,4 +1,5 @@
-// Help window: commands, keyboard shortcuts, tips, version.
+// Help window: commands, keyboard shortcuts, tips, version, and a box to search them.
+import { useEffect, useRef, useState } from "preact/hooks";
 
 const REPO = "https://github.com/TehPeGaSuS/loungechat";
 import { COMMANDS } from "./complete.jsx";
@@ -34,8 +35,31 @@ const TIPS = () => [
 	[t("Anything else"), t("starting with / goes to the server as is, so /ns, /cs and friends work.")],
 ];
 
+const GROUPS = () => [["messages", t("Messages")], ["channels", t("Channels")], ["moderation", t("Moderation")], ["people", t("People")], ["network", t("Network")], ["fun", t("Fun")]];
+
+const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); // "ligacao" finds "ligação"
+
+// focusHelpSearch: Ctrl+F on this page. False when the box already has the
+// focus: then the browser's own search opens.
+export function focusHelpSearch() {
+	const el = document.querySelector(".help-search input");
+	if (!el || el === document.activeElement) return false;
+	el.focus();
+	el.select();
+	return true;
+}
+
 export function HelpWindow({ onClose }) {
 	const v = serverCfg.value.version;
+	const [q, setQ] = useState("");
+	const box = useRef(), page = useRef();
+	// not on phones: the keyboard would cover half of the page
+	useEffect(() => { if (!matchMedia("(pointer: coarse)").matches) box.current?.focus({ preventScroll: true }); }, []);
+	const words = plain(q).split(/\s+/).filter(Boolean);
+	const has = (...texts) => { const x = plain(texts.join(" ")); return words.every((w) => x.includes(w)); };
+	const keys = KEYS().filter(([k, d]) => has(k, d)), tips = TIPS().filter(([k, d]) => has(k, d));
+	const commands = COMMANDS.filter(([c]) => c !== "slap" || slapOn()).map(([c, usage, d, group]) => [c, usage, t(d), group]);
+	const groups = GROUPS().map(([id, label]) => [label, commands.filter(([c, usage, d, g]) => g === id && has("/" + c, usage, d)).sort((a, b) => a[0].localeCompare(b[0]))]).filter(([, l]) => l.length);
 	return (
 		<div class="window help-window">
 			<div class="header">
@@ -43,23 +67,32 @@ export function HelpWindow({ onClose }) {
 				<span class="title">{t("Help")}</span>
 				<button class="hdr-btn" title={t("Close")} onClick={onClose}><Icon name="close" size={18} /></button>
 			</div>
-			<div class="container help">
-				<p class="help-about">{brand().name === "LoungeChat"
+			<div class="help-search">
+				<Icon name="search" size={16} />
+				<input ref={box} type="search" class="input" value={q} placeholder={t("Search commands and shortcuts…")} aria-label={t("Search commands and shortcuts…")} autocomplete="off" spellcheck={false}
+					onInput={(e) => { setQ(e.currentTarget.value); page.current.scrollTop = 0; }} />
+			</div>
+			<div class="container help" ref={page}>
+				{!words.length && <p class="help-about">{brand().name === "LoungeChat"
 					? <a href={REPO} target="_blank" rel="noopener"><strong>LoungeChat</strong></a>
 					: <><strong>{brand().name}</strong>{" · "}<a href={REPO} target="_blank" rel="noopener">LoungeChat</a></>}
-					{v && <> · <code>{v}</code></>}</p>
-				<h2>{t("Keyboard shortcuts")}</h2>
+					{v && <> · <code>{v}</code></>}</p>}
+				{words.length > 0 && !keys.length && !tips.length && !groups.length && <p class="hint">{t("Nothing found.")}</p>}
+				{keys.length > 0 && <><h2>{t("Keyboard shortcuts")}</h2>
 				<table class="help-table"><tbody>
-					{KEYS().map(([k, d]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{d}</td></tr>)}
-				</tbody></table>
-				<h2>{t("Commands")}</h2>
+					{keys.map(([k, d]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{d}</td></tr>)}
+				</tbody></table></>}
+				{groups.length > 0 && <h2>{t("Commands")}</h2>}
+				{groups.map(([label, l]) => <div key={label}>
+					<h3>{label}</h3>
+					<table class="help-table"><tbody>
+						{l.map(([c, usage, d]) => <tr key={c}><td><code>/{c}{usage ? " " + usage : ""}</code></td><td>{d}</td></tr>)}
+					</tbody></table>
+				</div>)}
+				{tips.length > 0 && <><h2>{t("Tips")}</h2>
 				<table class="help-table"><tbody>
-					{COMMANDS.filter(([c]) => c !== "slap" || slapOn()).map(([c, usage, d]) => <tr key={c}><td><code>/{c}{usage ? " " + usage : ""}</code></td><td>{t(d)}</td></tr>)}
-				</tbody></table>
-				<h2>{t("Tips")}</h2>
-				<table class="help-table"><tbody>
-					{TIPS().map(([k, d]) => <tr key={k}><td><b>{k}</b></td><td>{d}</td></tr>)}
-				</tbody></table>
+					{tips.map(([k, d]) => <tr key={k}><td><b>{k}</b></td><td>{d}</td></tr>)}
+				</tbody></table></>}
 			</div>
 		</div>
 	);

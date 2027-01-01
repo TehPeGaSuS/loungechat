@@ -29,6 +29,7 @@ LoungeChat 0.2.4 (unreleased)
 - A red dot on the menu button when the channel list is closed and there's an unread mention or private message in another conversation.
 - `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
 - `/markall` marks all networks as read, and `/markall -network` only the one you're in, like the items in the network's menu.
+- Help: a search box for commands, shortcuts and tips, by name or by what they do, and the commands are in groups. Ctrl+F goes to the box; pressed again, it opens the browser's own search. Requested by a user.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 - The colour palette has a close button. Requested by a user.
 - Nicks are suggested as you type, from the second letter of a word, without `@`. On for phones and tablets, off on computers; Settings → Appearance changes it for each device. Requested by a user.
@@ -68,6 +69,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Ctrl+F on the Help page and in the network forms opened the message search behind them, so it was only seen after going back.
 - Phones: a long-press on a network in the channel list started moving it instead of opening its menu.
 - Extended layout: copying a nick or real name, or part of one, copied the whole message instead.
 - Nick menu: right-click on selected text closed the menu, so it couldn't be copied that way.

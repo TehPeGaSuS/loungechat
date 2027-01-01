@@ -905,13 +905,17 @@ html[data-layout="extended"] .line.ext:not(.cont, .t-action) > time { padding-to
 
 /* help window */
 .help-window .container { overflow-y: auto; }
+.help-search { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px max(16px, calc((100% - 712px) / 2)); border-bottom: 1px solid var(--border); color: var(--muted); }
+.help-search input { flex: 1; min-width: 0; max-width: 420px; }
+.help h3 { font-size: calc(13.5px * var(--fk, 1)); color: var(--muted); margin: 14px 0 4px; }
+.help h3 + table td:first-child { width: 250px; }
 .help h2 { font-size: calc(15px * var(--fk, 1)); margin: 22px 0 8px; }
 .help-about { color: var(--muted); }
 .help-table { border-collapse: collapse; width: 100%; font-size: calc(13.5px * var(--fk, 1)); }
 .help-table td { padding: 5px 10px 5px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
 .help-table td:first-child { white-space: nowrap; width: 1%; }
 .help kbd { font: calc(12px * var(--fk, 1)) ui-monospace, monospace; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--subtle); }
-@media (max-width: 768px) { .help-table td:first-child { white-space: normal; } }
+@media (max-width: 768px) { .help-table td:first-child { white-space: normal; } .help h3 + table td:first-child { width: 38%; } .help kbd { white-space: nowrap; } }
 
 .notice-from .nick-wrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .statusmsg-target.rank { font-weight: 600; margin-right: 0; }

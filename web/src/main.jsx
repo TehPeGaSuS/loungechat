@@ -8,7 +8,7 @@ import { Avatar, myAvatar } from "./avatars.jsx";
 import { initIOS } from "./ios.js";
 import { initPWA, appBadge } from "./pwa.jsx";
 import { FindPanel } from "./find.jsx";
-import { HelpWindow } from "./help.jsx";
+import { HelpWindow, focusHelpSearch } from "./help.jsx";
 import { trySlap } from "./slap.js";
 import { boast } from "./boast.js";
 import { inputHistory, addInput, openDraft, saveDraft } from "./inputhist.js";
@@ -1448,6 +1448,8 @@ function App() {
 				return;
 			}
 			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && auth.value === "loggedIn") {
+				if (ui.value.help) { if (focusHelpSearch()) e.preventDefault(); return; }
+				if (ui.value.connect || ui.value.editNetwork) return; // no messages on the screen: the browser's own search
 				e.preventDefault();
 				ui.value = { ...ui.value, settings: false, panel: { mode: "search", scope: e.shiftKey ? "all" : "buffer" } };
 			}
