@@ -3,6 +3,15 @@ LoungeChat 0.2.5 (unreleased)
 
 ### Enhancements:
 - The colour palette has "More colours": the other 83 IRC colours (16 to 98), which LoungeChat could already show. The first 16 say their name when you point at them, and to screen readers.
+- The colour palette starts with a tall empty square with a red line: no text colour, or no background. They go back to normal from there on and leave bold and the rest as they are.
+
+### Changes:
+- Colour palette: "Reset" is called "Clear formatting" now.
+
+### Fixes:
+- Colour palette: "Keep for next messages" ignored the colours and formatting you had already picked. It keeps those now.
+- Colour palette: "Clear formatting" did nothing to the message while "Keep for next messages" was on. With nothing kept, it works on the message now.
+- Colour palette: picking a background in the middle of coloured text removed the text colour.
 
 LoungeChat 0.2.4
 ================

@@ -801,8 +801,9 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 /* on: a border, as Reverse is a filled box also when it's off */
 .fmt-btns button.on { background: color-mix(in srgb, var(--accent) 30%, var(--bg)); border: 2px solid var(--accent); }
 .tab-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 70%); box-shadow: 0 0 0 1px var(--menu-bg); }
-.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
 .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgb(127 127 127 / 45%); cursor: pointer; padding: 0; }
+.swatch.none { grid-row: span 2; aspect-ratio: auto; background: linear-gradient(to top right, transparent calc(50% - 1px), #e5534b calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) var(--bg); }
 .swatch:hover { transform: scale(1.08); }
 .swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
 /* colours 16 to 98: scroll when there's no room, e.g. above a phone's keyboard */

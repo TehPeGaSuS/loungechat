@@ -1,5 +1,8 @@
 {
 	"Netsplit": "Netsplit",
+	"No text colour": "Sem cor de texto",
+	"No background": "Sem fundo",
+	"Clear formatting": "Limpar formatação",
 	"More colours": "Mais cores",
 	"Fewer colours": "Menos cores",
 	"white": "branco",
@@ -765,7 +768,6 @@
 	"Reply in thread…": "Responder no fio…",
 	"reply isn't JSON": "a resposta não é JSON",
 	"Reply once per nick and connection": "Responder uma vez por nick e ligação",
-	"Reset": "Repor",
 	"Review blocked users…": "Rever utilizadores bloqueados…",
 	"Revoke": "Revogar",
 	"Revoke admin": "Retirar administrador",
