@@ -41,6 +41,8 @@ LoungeChat 0.2.4 (unreleased)
 - Guest mode: the highlights list (the @ button), with the mentions and private messages since the page was opened, up to 1,000. Requested by a user.
 - Guest mode: search (the magnifier, or Ctrl+F), in the last 2,000 lines of each conversation since the page was opened. Requested by a user.
 - Guest mode: connect to more of the server's networks from inside the chat, with the + at the bottom of the channel list. `/connect` brings back a network that dropped, with its channels; that needed a reload of the page.
+- Links in real names can be clicked: in joins, beside the nick in the Extended layout, in the nick menu and in WHOIS, also without `https://`, like `linktr.ee/name`. Requested by a user.
+- Guest mode: the browser asks before the page is closed or reloaded while you're connected. iPhones can't ask. Requested by a user.
 
 ### Changes:
 - A line between the results in the highlights list and in search.
@@ -62,6 +64,9 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Extended layout: copying a nick or real name, or part of one, copied the whole message instead.
+- Nick menu: right-click on selected text closed the menu, so it couldn't be copied that way.
+- The log said `ws read … EOF` when a browser went away without closing its connection, which isn't an error.
 - `/join #a, #b`, with a space after the comma, joins both channels, not one called `#`.
 - `/join #a,#b key` opened one tab named "#a,#b". `/join` alone in a channel joins it again; it sent `JOIN #`.
 - When you message someone who's away, their away message shows in that conversation, not in the server tab.

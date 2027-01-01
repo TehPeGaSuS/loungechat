@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
 	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets, inFront } from "./state.js";
-import { formatIRC, formatHost, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
+import { formatIRC, formatHost, formatRealname, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initIOS } from "./ios.js";
 import { initPWA, appBadge } from "./pwa.jsx";
@@ -174,7 +174,7 @@ function Line({ m, cont, people }) {
 		case "action": body = <><span class="from">*</span><span class="text"><StatusTo m={m} />{nick} {fmt(m.text)}</span></>; break;
 		case "join": { // "host\x1faccount\x1frealname" (joinText in internal/core/ircconn.go), shown as WeeChat does
 			const [host, account, ...rn] = (m.text || "").split("\x1f"), realname = stripIRC(rn.join("\x1f")).trim();
-			const who = <>{account && <span class="host">[{account}] </span>}{realname && <>({realname}) </>}<span class="host">({formatHost(host)})</span></>;
+			const who = <>{account && <span class="host">[{account}] </span>}{realname && <>({formatRealname(realname)}) </>}<span class="host">({formatHost(host)})</span></>;
 			body = <><span class="from join-mark">--&gt;</span><span class="text">{tx("{nick} {host} joined", { nick, host: who })}</span></>;
 			break;
 		}
@@ -245,6 +245,10 @@ function copyLines(e, msgs) {
 		const r = sel.getRangeAt(0);
 		const whole = sel.toString().replace(/\s+/g, " ").trim() === (t?.textContent || "").replace(/\s+/g, " ").trim();
 		if (t && t.contains(r.startContainer) && t.contains(r.endContainer) && !whole) return;
+		// the same for the nick or real name in an Extended header (a triple
+		// click on it ends at the start of the text below)
+		const head = lines[0].querySelector(".ext-head");
+		if (head?.contains(r.startContainer) && head.textContent.includes(sel.toString().trim())) return;
 	}
 	const byId = new Map(msgs.map((m) => [String(m.id), m]));
 	const out = lines.map((l) => {
@@ -268,14 +272,14 @@ function copyLines(e, msgs) {
 // ExtLine: Extended layout. A header (time, avatar, nick) starts each run of
 // lines from one person; the lines themselves sit underneath.
 // Realname: the sender's real name beside the nick (Extended layout only,
-// as IRCCloud does), plain text, skipped when it only repeats the nick.
+// as IRCCloud does), without colours, skipped when it only repeats the nick.
 // name is a prop so that a change redraws it (see Line about people)
 const realnameOf = (nick) => lineNet?.realnames?.[nick?.toLowerCase()] || "";
 function Realname({ nick, name }) {
 	if (settings.value.realnames === false || !nick) return null;
 	const r = stripIRC(name).trim();
 	if (!r || r.toLowerCase() === nick.toLowerCase()) return null;
-	return <span class="realname" title={r}>{r}</span>;
+	return <span class="realname" title={r}>{formatRealname(r)}</span>;
 }
 
 function ExtLine({ m, cont }) { // also gets people (see Line)
@@ -753,6 +757,15 @@ function quoteLine(text) {
 	ta.focus();
 }
 
+// linkItems: copy and share, for each link
+function linkItems(urls) {
+	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
+	return urls.flatMap((url) => [
+		{ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => copyText(url) },
+		...(navigator.share ? [{ label: t("Share link…"), icon: "send", action: () => navigator.share({ url }).catch(() => {}) }] : []),
+	]);
+}
+
 // lineMenu: right-click on a message, or a long-press on a phone (which the
 // browser turns into a contextmenu event): Reply, React, Copy. Links and
 // selected text keep the browser's own menu.
@@ -768,11 +781,8 @@ function lineMenu(e, buf, msgs) {
 	// IRCCloud: who said it on top, then the links, then the message actions
 	const host = buf.users?.find((u) => u.nick.toLowerCase() === (m.nick || "").toLowerCase())?.host;
 	const items = [{ label: host ? `${m.nick} (${stripIRC(host)})` : m.nick, icon: "user", title: true, action: () => {} }];
-	const short = (u) => (u.length > 40 ? u.slice(0, 39) + "…" : u);
-	for (const url of linksIn(m.text).slice(0, 3)) {
-		items.push({ label: t("Copy link {url}", { url: short(url.replace(/^https?:\/\//, "")) }), icon: "list", action: () => copyText(url) });
-		if (navigator.share) items.push({ label: t("Share link…"), icon: "send", action: () => navigator.share({ url }).catch(() => {}) });
-	}
+	const inName = e.target.closest(".realname a[href]")?.href; // long-press on a link in the real name
+	items.push(...linkItems(inName ? [inName] : linksIn(m.text).slice(0, 3)));
 	items.push({ type: "divider" });
 	if (m.msgid && ["message", "action"].includes(m.type) && !findBuffer(buf.id).net?.noReply)
 		items.push({ label: t("Reply in thread"), icon: "reply", action: () => openThread(buf.id, m.thread || m.msgid) });
@@ -795,6 +805,8 @@ function eventMenu(e, lineEl, m) {
 	if (!text) return;
 	const items = [];
 	if (m?.nick) items.push({ label: m.nick, icon: "user", title: true, action: () => {} }, { type: "divider" });
+	const link = e.target.closest("a[href]")?.href; // only on phones, see lineMenu
+	if (link) items.push(...linkItems([link]));
 	if (e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents)
 		items.push({ label: t("Select text"), icon: "edit", action: () => (selectText.value = { nick: m?.nick || "", text }) });
 	items.push({ label: t("Copy message"), icon: "list", action: () => copyText(text) });

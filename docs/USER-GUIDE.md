@@ -10,7 +10,7 @@ If the server offers it, `/public` is a guest webchat: pick a nick (and tick
 to use your nick, so only the password is needed), and you're
 connected, directly or through the LoungeChat server (the page says which).
 If your browser can't connect, the chat says why. Nothing is kept once you
-close the tab, and files you send are deleted after a day (the page says
+close the tab (the browser asks first, except on iPhones), and files you send are deleted after a day (the page says
 how long). The rest of this guide applies too, except what needs an account:
 push notifications, the PM blocker and the ignore list. Search and the
 highlights list (the **@** button) only cover the time the page is open;

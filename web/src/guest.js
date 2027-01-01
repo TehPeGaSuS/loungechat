@@ -1322,7 +1322,12 @@ export function startGuest(opts) {
 		setTransport({ send });
 		connState.value = "open"; // there's no bouncer to lose: each network's server tab says how it's doing
 		auth.value = "loggedIn";
-		window.addEventListener("beforeunload", quitAll);
+		// closing the page ends the chat: the browser asks first (not Safari on
+		// iPhones). Saying no keeps the chat, so the QUIT waits for pagehide.
+		window.addEventListener("beforeunload", (e) => {
+			if (!leaving && [...guests.values()].some((g) => g.connected)) { e.preventDefault(); e.returnValue = "1"; }
+		});
+		window.addEventListener("pagehide", quitAll);
 		deliver({ type: "init", username: g.nick, isAdmin: false, settings: undefined, networks: [g.netInfo()] });
 	} else deliver({ type: "network_new", networkId: g.id, network: g.netInfo() });
 	g.start();
@@ -1330,7 +1335,8 @@ export function startGuest(opts) {
 }
 // guestNets: the numbers of the [[public.networks]] in the list
 export const guestNets = () => [...guests.values()].map((g) => g.netCfg.index);
-export function quitGuest() { quitAll(); setTimeout(() => location.reload(), 300); }
+let leaving = false; // "Quit and leave": already decided
+export function quitGuest() { leaving = true; quitAll(); setTimeout(() => location.reload(), 300); }
 export { getHistory, activeId };
 
 // whoisText is the text after "[nick] ", like whoisText in internal/core/whois.go

@@ -50,6 +50,9 @@ export function readable(hex) {
 
 const URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<=^|[\s(,])([#&+!][^\s,\x07]{1,199})/gi;
 
+// real names: also "linktr.ee/someone", without https://
+const NAME_URL_RE = /\b((?:https?|ftp):\/\/[^\s<>"]+|www\.[^\s<>"]+)|(?<![\w@.:/-])(?<bare>(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"]+)/gi;
+
 // channel types of the network being rendered (its CHANTYPES): only those
 // become clickable channel names (+chan isn't a channel everywhere)
 export const linkTypes = { v: "#&" };
@@ -88,8 +91,8 @@ function linkify(text, key, opts, plain) {
 	if (opts?.links === false) return [text];
 	const out = [];
 	let last = 0;
-	for (const m of text.matchAll(URL_RE)) {
-		if (m[2]) { // #channel
+	for (const m of text.matchAll(opts?.realname ? NAME_URL_RE : URL_RE)) {
+		if (m[2] && !m.groups?.bare) { // #channel
 			let chan = m[2].replace(/[.,;:!?'")\]]+$/, "");
 			if (chan.length < 2 || !linkTypes.v.includes(chan[0]) || /^[+!]\d*$/.test(chan)) continue;
 			if (m.index > last) out.push(text.slice(last, m.index));
@@ -101,13 +104,13 @@ function linkify(text, key, opts, plain) {
 		// trim trailing punctuation that is usually not part of the URL
 		while (/[.,;:!?'")\]]$/.test(url) && !(url.endsWith(")") && url.includes("("))) url = url.slice(0, -1);
 		if (m.index > last) out.push(text.slice(last, m.index));
-		const href = url.startsWith("www.") ? "https://" + url : url;
+		const href = url.startsWith("www.") || m.groups?.bare ? "https://" + url : url;
 		out.push(<a key={key + "-" + m.index} href={href} target="_blank" rel="noopener noreferrer">{url}</a>);
 		if (opts?.toggle) out.push(opts.toggle(href, key + "-t" + m.index));
 		last = m.index + url.length;
 	}
 	if (last < text.length) out.push(text.slice(last));
-	const withNicks = plain ? out.flatMap((x, i) => (typeof x === "string" ? nicksIn(x, key + "-k" + i) : [x])) : out;
+	const withNicks = plain && !opts?.realname ? out.flatMap((x, i) => (typeof x === "string" ? nicksIn(x, key + "-k" + i) : [x])) : out;
 	return settings.value.funText === false ? withNicks : withNicks.flatMap((x, i) => (typeof x === "string" ? comic(x, key + "-f" + i) : [x]));
 }
 
@@ -238,6 +241,9 @@ export function formatIRC(text, opts) {
 // formatHost: a user@host or mask. Some networks give out vhosts with colours;
 // nothing in it becomes a link, a channel or a nick.
 export const formatHost = (text) => formatIRC(text, { quote: false, code: false, links: false });
+
+// formatRealname: only links in it can be clicked, no channels or nicks
+export const formatRealname = (text) => formatIRC(text, { quote: false, code: false, realname: true });
 
 export function stripIRC(text) {
 	return (text || "").replace(/\x03(\d{1,2}(,\d{1,2})?)?|\x04([0-9a-f]{6}(,[0-9a-f]{6})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]/gi, "");

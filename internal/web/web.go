@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -791,7 +792,9 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		var m clientMsg
 		if err := wsjson.Read(ctx, c, &m); err != nil {
 			var ce websocket.CloseError
-			if !errors.As(err, &ce) && ctx.Err() == nil {
+			// closed without a goodbye (page reloaded, phone asleep): not an error
+			gone := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) || errors.Is(err, syscall.ECONNRESET)
+			if !errors.As(err, &ce) && !gone && ctx.Err() == nil {
 				log.Printf("ws read (%s): %v", usr.Username, err)
 			}
 			return

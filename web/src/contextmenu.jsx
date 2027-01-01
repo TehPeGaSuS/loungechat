@@ -11,7 +11,7 @@ import { ignoreWindow } from "./ignores.jsx";
 import { openRaw } from "./rawlog.jsx";
 import { avatarURL } from "./avatars.jsx";
 import { exportWindow } from "./export.jsx";
-import { formatIRC, formatHost } from "./format.jsx";
+import { formatHost, formatRealname } from "./format.jsx";
 import { t, tx } from "./i18n.js";
 import { settings, setSetting } from "./settings.jsx";
 import { slapOn, trySlap } from "./slap.js";
@@ -50,7 +50,7 @@ function UserCard({ net, nick, where, buf }) {
 				{where?.now && <span class="user-card-gone"> → {tx("now {nick}", { nick: <a href="#" onClick={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(e, userMenu(buf, net, where.now)); }}>{where.now}</a> })}</span>}
 			</div>
 			{i?.host && <div class="user-card-line mono">({formatHost(i.host)})</div>}
-			{i?.realname && <div class="user-card-line">{formatIRC(i.realname)}</div>}
+			{i?.realname && <div class="user-card-line">{formatRealname(i.realname)}</div>}
 			{i?.account && <div class="user-card-line">{tx("Logged in as {account}", { account: <strong>{i.account}</strong> })}</div>}
 		</li>
 	);
@@ -171,6 +171,10 @@ export function ContextMenu() {
 	return (
 		<div id="context-menu-container" onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }}>
 			<ul id="context-menu" ref={ref} role="menu" tabIndex="-1" onKeyDown={onKey} onClick={(e) => e.stopPropagation()}
+				onContextMenu={(e) => { // a link or selected text in the card: the browser's own menu, to copy it
+					const sel = getSelection();
+					if (e.target.closest("a[href^=http]") || (!sel.isCollapsed && e.currentTarget.contains(sel.anchorNode))) e.stopPropagation();
+				}}
 				style={{ left: (pos?.x ?? 0) + "px", top: (pos?.y ?? 0) + "px", /* measured at 0,0: at the right edge it would shrink */ visibility: pos ? "visible" : "hidden" }}>
 				{m.items.map((it, i) => it.type === "divider"
 					? <li key={i} class="context-menu-divider" />
