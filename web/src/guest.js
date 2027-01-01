@@ -845,6 +845,7 @@ class Guest {
 			for (const c of last.split(" ").filter(Boolean)) c.startsWith("-") ? this.caps.delete(c.slice(1)) : this.caps.add(c);
 			show(last);
 			if (this.connected) {
+				this.regSync();
 				if (!this.loggedIn && last.split(" ").includes("sasl")) this.startSASL(); // services are back
 				return;
 			}
@@ -855,7 +856,9 @@ class Guest {
 			const caps = last.split(" ").filter(Boolean), sasl = caps.find((c) => /^sasl(=|$)/.test(c));
 			this.serverCaps = [...this.serverCaps.filter((c) => !caps.some((x) => name(x) === name(c))), ...caps];
 			this.noteMulti(caps); // other limits, once the server knows us longer
-			if (!this.loggedIn && this.pickSASL(sasl)) this.raw("CAP REQ :sasl");
+			if (caps.some((c) => name(c) === "draft/account-registration")) this.noteReg(caps);
+			const req = caps.map(name).filter((c) => WANTED.includes(c) && (c !== "sasl" || (!this.loggedIn && this.pickSASL(sasl))));
+			if (req.length) this.raw("CAP REQ :" + req.join(" "));
 		}
 		else if (sub === "DEL") {
 			show(last);

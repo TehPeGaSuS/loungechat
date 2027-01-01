@@ -42,6 +42,13 @@
     [*] status CAP NEW: foo/bar
 < :s CAP me DEL :foo/bar
     [*] status CAP DEL: foo/bar
+< :s CAP me NEW :setname foo/baz invite-notify=x
+    -> CAP REQ :setname invite-notify
+    [*] status CAP NEW: setname foo/baz invite-notify=x
+< :s CAP me ACK :setname invite-notify
+    [*] status CAP ACK: setname invite-notify
+< :s CAP me DEL :setname
+    [*] status CAP DEL: setname
 > /cap end
     -> CAP END
 > /cap foo

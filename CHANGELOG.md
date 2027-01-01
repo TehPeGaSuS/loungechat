@@ -16,6 +16,7 @@ LoungeChat 0.2.5 (unreleased)
 - Colour palette: "Reset" is called "Clear formatting" now.
 
 ### Fixes:
+- Guest mode: capabilities a network adds while you're connected (`CAP NEW`) are used right away, as for accounts. Only SASL was.
 - Colour palette: "Keep for next messages" ignored the colours and formatting you had already picked. It keeps those now.
 - Colour palette: "Clear formatting" did nothing to the message while "Keep for next messages" was on. With nothing kept, it works on the message now.
 - Colour palette: picking a background in the middle of coloured text removed the text colour.
