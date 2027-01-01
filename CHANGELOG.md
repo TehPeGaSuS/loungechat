@@ -45,6 +45,7 @@ LoungeChat 0.2.4 (unreleased)
 - Guest mode: the browser asks before the page is closed or reloaded while you're connected. iPhones can't ask. Requested by a user.
 
 ### Changes:
+- Network menu: "Reorder networks…" opens a list where you drag them into order, instead of "Move up" and "Move down". Dragging them in the channel list with the mouse still works.
 - A line between the results in the highlights list and in search.
 - The plain-text logs (`[logs] text`) and history exports also have what ignored people say, like the database. Their private messages are under their nick in the logs, and marked "(private message)" in the export's server file.
 - `/helpop`, `/motd`, `/version`, `/stats`, `/rules` and other commands about the server answer in the server tab again, not in the channel you typed them in. Errors still show where you typed.
@@ -64,6 +65,7 @@ LoungeChat 0.2.4 (unreleased)
 - The font size setting changes all text now (channel list, header, menus, settings, dialogs…), not only messages, user list and message box.
 
 ### Fixes:
+- Phones: a long-press on a network in the channel list started moving it instead of opening its menu.
 - Extended layout: copying a nick or real name, or part of one, copied the whole message instead.
 - Nick menu: right-click on selected text closed the menu, so it couldn't be copied that way.
 - The log said `ws read … EOF` when a browser went away without closing its connection, which isn't an error.

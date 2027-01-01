@@ -46,8 +46,9 @@ Add one with the **+** at the bottom of the sidebar. The form has four panes:
   cloak is set), and **rejoin after kick**.
 - **Blocked users:** the PM blocker for this network (below).
 
-**Order:** drag a network by its name in the sidebar, or use **Move up** /
-**Move down** in its right-click menu. The order is saved with your account,
+**Order:** drag a network by its name in the sidebar, or pick **Reorder
+networks…** in its menu (right-click, or long-press on a phone) and drag them
+by the handle, or use the arrow keys there. The order is saved with your account,
 so every device shows the same.
 
 **Shield:** the shield after a network's name shows how LoungeChat talks to

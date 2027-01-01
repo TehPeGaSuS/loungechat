@@ -1,5 +1,7 @@
 {
 	"Netsplit": "Netsplit",
+	"Reorder networks…": "Reordenar redes…",
+	"Reorder networks": "Reordenar redes",
 	"Disconnected from the network. Type /connect to connect again.": "Desligado da rede. Escreva /connect para voltar a ligar.",
 	"The network isn't answering. Type /connect to try again later.": "A rede não está a responder. Escreva /connect para tentar novamente mais tarde.",
 	"The network answers this server, so something between you and the network is blocking the connection: a firewall, a browser extension or a ban. Type /connect to try again.": "A rede responde a este servidor, por isso algo entre si e a rede está a bloquear a ligação: uma firewall, uma extensão do navegador ou um ban. Escreva /connect para tentar novamente.",
@@ -941,8 +943,6 @@
 	"Your avatar was set by an admin and can't be changed.": "O seu avatar foi definido por um administrador e não pode ser alterado.",
 	"Your browser couldn't connect to {url}. Checking why…": "O seu navegador não conseguiu ligar a {url}. A verificar porquê…",
 	"your nick": "o seu nick",
-	"Move up": "Mover para cima",
-	"Move down": "Mover para baixo",
 	"Waiting for traffic…": "À espera de tráfego…",
 	"Not connected.": "Sem ligação.",
 	"Resume": "Retomar",

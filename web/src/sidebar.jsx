@@ -12,6 +12,7 @@ import { rawOpen, RawItem } from "./rawlog.jsx";
 import { settings } from "./settings.jsx";
 import { avatarSrc } from "./avatars.jsx";
 import { stripIRC } from "./format.jsx";
+import { longPress } from "./longpress.js";
 
 const badge = (n) => (n > 999 ? "999+" : n);
 
@@ -155,8 +156,10 @@ function JumpTo({ onPick }) {
 }
 
 // Networks are reordered by dragging their row (the network's name); the
-// order is saved for the account. "Move up/down" in the menu does the same.
+// order is saved for the account. Only with a mouse: a long-press opens the
+// menu, and "Reorder networks…" in it does the same (reorder.jsx).
 let dragNet = null;
+let touched = false; // the last press was a finger (a laptop can have both)
 // dropAt finds where a dragged network would land for pointer height y:
 // before the first network whose middle is below y, else after the last.
 // The whole sidebar is the drop zone, so dropping in the empty space below
@@ -202,9 +205,15 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 		const el = dir === "up" ? els.reverse().find((e) => mid(e) < box.top) : els.find((e) => mid(e) > box.bottom);
 		el?.scrollIntoView({ block: "center", behavior: "smooth" });
 	};
-	const canDrag = !guestMode && state.networks.length > 1;
+	const side = useRef(null);
+	useEffect(() => longPress(side.current, (target, x, y) => {
+		const row = target.closest(".channel-list-item");
+		if (!row) return false;
+		row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+	}), []);
+	const canDrag = !guestMode && state.networks.length > 1 && !matchMedia("(pointer: coarse)").matches;
 	return (
-		<aside id="sidebar"
+		<aside id="sidebar" ref={side} onPointerDown={(e) => { touched = e.pointerType === "touch"; }}
 			onDragOver={(e) => {
 				if (dragNet == null) return;
 				e.preventDefault();
@@ -236,7 +245,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 								return (
 									<div key={net.id} class={`network ${isCollapsed ? "collapsed" : ""} ${net.connected ? "" : "not-connected"} ${drop?.id === net.id ? (drop.after ? "drop-after" : "drop-before") : ""}`} data-net={net.id}>
 										{lobby && <div draggable={canDrag} title={canDrag ? t("Drag to reorder networks") : undefined}
-											onDragStart={(e) => { dragNet = net.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", net.name); }}
+											onDragStart={(e) => { if (touched) { e.preventDefault(); return; } dragNet = net.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", net.name); }}
 											onDragEnd={() => { dragNet = null; setDrop(null); }}>
 											<Item net={net} buf={lobby} active={lobby.id === activeId.value} onPick={onPick} />
 										</div>}

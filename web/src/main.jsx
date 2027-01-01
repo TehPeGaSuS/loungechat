@@ -38,6 +38,8 @@ import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { mentions } from "./mention.js";
 import { ThreadPanel, ThreadMark, ThreadSummary, Reactions, ReactButton, ReactPicker, openThread, reactPicker } from "./thread.jsx";
 import { GuestConnect, GuestStart } from "./guestpage.jsx";
+import { longPress } from "./longpress.js";
+import { ReorderWindow } from "./reorder.jsx";
 import { InvitePage, invitePage } from "./invite.jsx";
 import { serverCfg, loadServerConfig, uploadFiles, UploadProgress, PasteDialog, pastePrompt } from "./upload.jsx";
 
@@ -409,46 +411,11 @@ function Messages({ bufferId, net, buf }) {
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		let timer = 0, fired = 0, held = false, x0 = 0, y0 = 0;
-		const cancel = () => { clearTimeout(timer); timer = 0; };
-		const start = (e) => {
-			cancel();
-			if (e.touches.length !== 1) return;
-			const t = e.touches[0];
-			x0 = t.clientX; y0 = t.clientY;
-			const target = e.target;
-			timer = setTimeout(() => {
-				timer = 0;
-				fired = Date.now(); held = true;
-				const { net, buf, msgs } = latest.current;
-				const fake = { type: "contextmenu", pointerType: "touch", target, clientX: x0, clientY: y0, shiftKey: false,
-					preventDefault() {}, stopPropagation() {}, currentTarget: target };
-				onMsgClick(fake, net, buf, msgs);
-				getSelection()?.removeAllRanges();
-			}, 450);
-		};
-		const move = (e) => {
-			const t = e.touches[0];
-			if (timer && Math.hypot(t.clientX - x0, t.clientY - y0) > 10) cancel();
-		};
-		const end = (e) => {
-			cancel();
-			if (held) { held = false; e.preventDefault(); } // no click (link open) after our menu
-		};
-		const ctx = (e) => {
-			if (held || Date.now() - fired < 1000) { e.preventDefault(); e.stopImmediatePropagation(); getSelection()?.removeAllRanges(); }
-		};
-		el.addEventListener("touchstart", start, { passive: true });
-		el.addEventListener("touchmove", move, { passive: true });
-		el.addEventListener("touchend", end);
-		el.addEventListener("touchcancel", cancel);
-		el.addEventListener("contextmenu", ctx, true);
-		return () => {
-			cancel();
-			el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
-			el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", cancel);
-			el.removeEventListener("contextmenu", ctx, true);
-		};
+		return longPress(el, (target, x, y) => {
+			const { net, buf, msgs } = latest.current;
+			onMsgClick({ type: "contextmenu", pointerType: "touch", target, clientX: x, clientY: y, shiftKey: false,
+				preventDefault() {}, stopPropagation() {}, currentTarget: target }, net, buf, msgs);
+		});
 	}, []);
 	useLayoutEffect(() => {
 		const el = ref.current;
@@ -1606,6 +1573,7 @@ function App() {
 			<Viewer />
 			<main id="main">{main}</main>
 			<ContextMenu />
+			<ReorderWindow />
 			<ConfirmDialog />
 			<WhoisDialog />
 			<BanListDialog />

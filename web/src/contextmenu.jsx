@@ -4,7 +4,7 @@ import { regWindow } from "./register.jsx";
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons.jsx";
-import { chanModes, hasUnread, markAllRead, send, setActive, userInfo, state, guestMode, moveNetwork } from "./state.js";
+import { chanModes, hasUnread, markAllRead, send, setActive, userInfo, state, guestMode } from "./state.js";
 import { noteWhois } from "./whois.jsx";
 import { pmWindow, isAllowed } from "./pmblock.jsx";
 import { ignoreWindow } from "./ignores.jsx";
@@ -15,6 +15,7 @@ import { formatHost, formatRealname } from "./format.jsx";
 import { t, tx } from "./i18n.js";
 import { settings, setSetting } from "./settings.jsx";
 import { slapOn, trySlap } from "./slap.js";
+import { reorderWindow } from "./reorder.jsx";
 
 export const menu = signal(null); // {x, y, items}
 
@@ -225,7 +226,7 @@ const input = (bufferId, text) => {
 // ---- menus (labels and order follow TheLounge's contextMenu.ts) ----
 
 export function channelMenu(buf, net) {
-	const GUEST_HIDE = new Set([t("Edit this network…"), t("Move up"), t("Move down"), t("Raw buffer"), t("Download logs…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"), t("Pin to top"), t("Unpin")]);
+	const GUEST_HIDE = new Set([t("Edit this network…"), t("Reorder networks…"), t("Raw buffer"), t("Download logs…"), t("Allow private messages"), t("Block private messages"), t("Blocked users…"), t("Ignored users…"), t("Pin to top"), t("Unpin")]);
 	const typeIcon = { server: "network", channel: "chan", query: "query" }[buf.kind];
 	const items = [
 		{ label: buf.kind === "server" ? net.name : buf.name, icon: typeIcon, title: true, action: () => setActive(buf.id) },
@@ -276,9 +277,7 @@ export function channelMenu(buf, net) {
 	}
 	items.push({ label: { server: buf.muted ? t("Unmute network") : t("Mute network"), channel: buf.muted ? t("Unmute channel") : t("Mute channel"), query: buf.muted ? t("Unmute conversation") : t("Mute conversation") }[buf.kind], icon: "mute", action: () => send({ type: "mute", bufferId: buf.id, muted: !buf.muted }) });
 	if (buf.kind === "server") {
-		const i = state.networks.findIndex((n) => n.id === net.id);
-		if (i > 0) items.push({ label: t("Move up"), icon: "up", action: () => moveNetwork(net.id, state.networks[i - 1].id, false) });
-		if (i >= 0 && i < state.networks.length - 1) items.push({ label: t("Move down"), icon: "down", action: () => moveNetwork(net.id, state.networks[i + 1].id, true) });
+		if (state.networks.length > 1) items.push({ label: t("Reorder networks…"), icon: "grip", action: () => (reorderWindow.value = true) });
 		items.push({ label: t("Remove"), icon: "close", action: () => confirmDialog(t("Remove network"),
 			t("Are you sure you want to quit and remove {name}? This cannot be undone.", { name: net.name }), t("Remove network"),
 			() => send({ type: "network_remove", networkId: net.id })) });
