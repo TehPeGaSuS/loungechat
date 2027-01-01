@@ -410,6 +410,7 @@
 	"Guest {ip}": "Guest {ip}",
 	"Guest chat is disabled on this server.": "Guest chat is disabled on this server.",
 	"Guest uploads are disabled.": "Guest uploads are disabled.",
+	"Guests can only send text here, not files.": "Guests can only send text here, not files.",
 	"Half-operator in": "Half-operator in",
 	"Halfops": "Halfops",
 	"Happy": "Happy",

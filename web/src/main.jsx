@@ -1029,7 +1029,7 @@ function Input({ bufferId, nicks, nick, channels }) {
 			text = me ? me + text : text.startsWith("/") ? "/" + text : text;
 		}
 		const lines = text.split("\n").length;
-		if (serverCfg.value.uploads && lines > serverCfg.value.pasteLines && (!text.startsWith("/") || fm)) {
+		if (serverCfg.value.pastes && lines > serverCfg.value.pasteLines && (!text.startsWith("/") || fm)) {
 			const h = histRef.current;
 			pastePrompt.value = { bufferId, text: closeFormat(text), plain: fm?.[1] ?? text, onDone: clear, onLines: () => addInput(h, typedText) };
 			return;

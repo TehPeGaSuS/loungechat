@@ -271,7 +271,7 @@ func (s *Server) Handler() http.Handler {
 			s.inflight.limit(w, "upload "+ipBucket(s.clientIP(r)), 3, func() { s.up.HandleUpload(w, r, u) })
 		})
 		mux.HandleFunc("POST /api/public/upload", func(w http.ResponseWriter, r *http.Request) {
-			if !s.cfg.Now().Public.Enabled || !s.cfg.Now().Public.Uploads {
+			if pc := s.cfg.Now().Public; !pc.Enabled || (!pc.Uploads && !pc.Pastes) {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": i18n.T("Guest uploads are disabled.")})
 				return
 			}
@@ -563,7 +563,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 					idents[n.Name] = s.mgr.GuestIdent(s.clientIP(r), n.Host)
 				}
 			}
-			return map[string]any{"idents": idents, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil,
+			return map[string]any{"idents": idents, "nick": pc.Nick, "networks": pc.Networks, "uploads": pc.Uploads && s.up != nil, "pastes": (pc.Uploads || pc.Pastes) && s.up != nil, "pasteMaxKB": pc.PasteMaxKB,
 				"uploadMaxMB": pc.UploadMaxMB, "uploadHours": int(pc.UploadTTL.Hours())}
 		}(),
 		"lockedNetworks": func() any {

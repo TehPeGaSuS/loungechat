@@ -153,8 +153,11 @@ tls = true
 #[public]
 #enabled = true
 #nick = "Guest?????"         # suggested nick; each ? becomes a random digit
-#uploads = true              # guests may send files to this server
-#upload_ttl = "24h"          # guest files are deleted after this
+#uploads = false             # guests may send files. Anyone on the internet then can,
+#                            # not only people in the chat
+#pastes = true               # with uploads off: long pastes as a link, text only
+#paste_max_kb = 256          # largest paste: 256 KB is about 3,000 lines of 80 characters
+#upload_ttl = "24h"          # guest files and pastes are deleted after this
 #upload_max_mb = 10          # largest guest file
 #upload_quota_mb = 50        # per IP, per upload_ttl
 #relay_max_per_ip = 3        # relayed connections one IP may have open

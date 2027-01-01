@@ -158,8 +158,10 @@ address_history = "90d"    # remember the addresses accounts are used from this
 [public]
 enabled = true
 nick = "Guest?????"        # suggested nick; each ? becomes a random digit
-uploads = true             # guests may send files to this server
-upload_ttl = "24h"         # guest files are deleted after this
+uploads = false            # guests may send files to this server (see below)
+pastes = true              # with uploads off: long pastes as a link, only text
+paste_max_kb = 256         # largest paste: about 3,000 lines of 80 characters
+upload_ttl = "24h"         # guest files and pastes are deleted after this
 upload_max_mb = 10         # largest guest file
 upload_quota_mb = 50       # per IP (IPv6: per /64) per upload_ttl
 relay_max_per_ip = 3       # relayed connections one IP may have open
@@ -188,6 +190,12 @@ host = "wss://irc.unrealircd.org"   # without the port
 port = 443
 channels = ["#unreal-support"]
 ```
+
+**Guest files:** with `uploads = true`, anyone on the internet can put files on
+your server, within the limits above, not only people in the chat: there's no
+login, and guests often chat without this server knowing. With only `pastes`,
+it takes nothing but text, stored and shown as a plain `.txt`. `[uploads]` has to
+be on for both, and accounts aren't affected by these options.
 
 **Relayed networks** need a `[[webirc]]` block with the same `host`, and the
 matching block on the ircd (see [`[[webirc]]`](#webirc)). Without it LoungeChat

@@ -5,6 +5,7 @@ package uploads
 import (
 	"loungechat/internal/fsutil"
 
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -23,8 +24,10 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"loungechat/internal/config"
+	"loungechat/internal/i18n"
 	"loungechat/internal/preview"
 	"loungechat/internal/store"
 )
@@ -501,11 +504,21 @@ func (s *Service) LocalPreview(ctx context.Context, u *url.URL) (*preview.Previe
 	return p, true
 }
 
+// isText: UTF-8 without NUL bytes, whatever the file is called.
+func isText(path string) bool {
+	b, err := os.ReadFile(path)
+	return err == nil && utf8.Valid(b) && !bytes.ContainsRune(b, 0)
+}
+
 // HandleGuestUpload accepts one multipart "file" field from a /public guest,
-// within [public] upload_max_mb and upload_quota_mb per IP per upload_ttl.
+// within [public] upload_max_mb and upload_quota_mb per IP per upload_ttl. With
+// uploads off, only text, up to paste_max_kb.
 func (s *Service) HandleGuestUpload(w http.ResponseWriter, r *http.Request, ip string) {
 	pc := s.cfg.Now().Public
 	max := pc.UploadMaxMB << 20
+	if !pc.Uploads {
+		max = pc.PasteMaxKB << 10
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
 	mr, err := r.MultipartReader()
 	if err != nil {
@@ -539,6 +552,14 @@ func (s *Service) HandleGuestUpload(w http.ResponseWriter, r *http.Request, ip s
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "upload interrupted"})
 		return
 	}
+	if !pc.Uploads && n > max {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("Text is larger than %d KB.", pc.PasteMaxKB)})
+		return
+	}
+	if !pc.Uploads && !isText(tmp.Name()) {
+		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": i18n.T("Guests can only send text here, not files.")})
+		return
+	}
 	if n > max {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("File is larger than %d MB.", pc.UploadMaxMB)})
 		return
@@ -557,6 +578,12 @@ func (s *Service) HandleGuestUpload(w http.ResponseWriter, r *http.Request, ip s
 	token := base64.RawURLEncoding.EncodeToString(tok)
 	name := cleanName(part.FileName())
 	mt := sniff(tmp.Name(), name)
+	if !pc.Uploads { // no scripts or pages, whatever it's called
+		mt = "text/plain; charset=utf-8"
+		if !strings.EqualFold(filepath.Ext(name), ".txt") {
+			name += ".txt"
+		}
+	}
 	if err := os.Rename(tmp.Name(), s.path(token)); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "storage error"})
 		return

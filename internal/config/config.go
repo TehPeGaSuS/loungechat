@@ -202,8 +202,11 @@ type Public struct {
 	Enabled bool `toml:"enabled"`
 	// Nick is the suggested nick; each ? becomes a random digit.
 	Nick string `toml:"nick"`
-	// Uploads lets guests send files to this server (kept UploadTTL).
+	// Uploads lets guests send files to this server (kept UploadTTL). Pastes
+	// is only for text, when Uploads is off.
 	Uploads     bool     `toml:"uploads"`
+	Pastes      bool     `toml:"pastes"`
+	PasteMaxKB  int64    `toml:"paste_max_kb"`
 	UploadTTL   Duration `toml:"upload_ttl"`
 	UploadMaxMB int64    `toml:"upload_max_mb"`
 	// UploadQuotaMB is what one IP may upload per UploadTTL.
@@ -356,7 +359,7 @@ func Load(path string) (*Config, error) {
 	c.Private.Enabled, c.Private.DeleteAccount = true, true
 	c.Private.AddressHistory.Duration = 90 * 24 * time.Hour
 	c.Requests.AskAgain.Duration = 30 * 24 * time.Hour
-	c.Public = Public{Nick: "Guest?????", Uploads: true, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
+	c.Public = Public{Nick: "Guest?????", Pastes: true, PasteMaxKB: 256, UploadTTL: Duration{24 * time.Hour}, UploadMaxMB: 10, UploadQuotaMB: 50, RelayMaxPerIP: 3, Ident: "hash"}
 	c.Database.Driver = "sqlite"
 	c.Database.DSN = "loungechat.db"
 	if path != "" {
@@ -404,6 +407,9 @@ func Load(path string) (*Config, error) {
 		if d.Duration != 0 && d.Duration < 24*time.Hour { // a typo would delete everyone
 			return nil, fmt.Errorf(`private.%s must be at least a day, e.g. "30d" (or "0" = off)`, name)
 		}
+	}
+	if c.Public.UploadTTL.Duration <= 0 || c.Public.UploadQuotaMB <= 0 || c.Public.PasteMaxKB <= 0 { // 0 was fine with uploads = false
+		c.Public.Pastes = false
 	}
 	if c.Public.Enabled && c.Public.Uploads {
 		if c.Public.UploadTTL.Duration <= 0 {

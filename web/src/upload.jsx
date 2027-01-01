@@ -8,7 +8,7 @@ import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 import { setDefaultTheme } from "./theme.jsx";
 
-export const serverCfg = signal({ uploads: false, uploadMaxMB: 0, pasteLines: 3 });
+export const serverCfg = signal({ uploads: false, pastes: false, uploadMaxMB: 0, pasteLines: 3 });
 export const uploads = signal([]); // [{id, name, progress, error}]
 export const pastePrompt = signal(null); // {bufferId, text, plain, onDone}; plain: the text as typed, for the file (/format)
 
@@ -16,7 +16,9 @@ export async function loadServerConfig() {
 	try {
 		const c = await (await fetch("/api/config")).json();
 		// /public guests: only the guest upload limits, no third-party hosts
-		if (guestMode) Object.assign(c, { uploads: !!c.public?.uploads, uploadMaxMB: c.public?.uploadMaxMB || 0, uploadProviders: [] });
+		const p = guestMode && c.public;
+		if (guestMode) Object.assign(c, { uploads: !!p?.uploads, pastes: !!p?.pastes, uploadMaxMB: (p?.uploads ? p.uploadMaxMB : p?.pasteMaxKB / 1024) || 0, uploadProviders: [] });
+		else c.pastes = c.uploads;
 		serverCfg.value = c;
 		setDefaultTheme(c.brand?.theme);
 	} catch { /* keep defaults */ }
@@ -35,7 +37,7 @@ export function uploadFile(file, name = file.name) {
 		const prov = (serverCfg.value.uploadProviders || []).find((x) => x.id === pid);
 		const max = prov?.maxSizeMB || serverCfg.value.uploadMaxMB;
 		if (max && file.size > max * 1048576) {
-			const err = `${name} is larger than ${max} MB.`;
+			const err = `${name} is larger than ${max < 1 ? Math.round(max * 1024) + " KB" : max + " MB"}.`;
 			update(id, { error: err });
 			drop(id, 5000);
 			return reject(new Error(err));
