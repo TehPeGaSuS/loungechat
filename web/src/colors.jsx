@@ -7,6 +7,13 @@ import { colour, formatIRC, stripIRC } from "./format.jsx";
 import { insertAtCursor } from "./upload.jsx";
 import { t } from "./i18n.js";
 
+const N_ = (s) => s; // marks catalog keys
+
+// the first 16 have names; 16 to 98 don't
+const NAMES = [N_("white"), N_("black"), N_("blue"), N_("green"), N_("red"), N_("brown"), N_("purple"), N_("orange"),
+	N_("yellow"), N_("light green"), N_("cyan"), N_("light cyan"), N_("light blue"), N_("pink"), N_("grey"), N_("light grey")];
+const colourName = (n) => (NAMES[n] ? `${n} (${t(NAMES[n])})` : n);
+
 const pad = (n) => String(n).padStart(2, "0");
 
 // codes turns a style into the mIRC control codes that start it.
@@ -105,6 +112,7 @@ export function ColorPopup({ textarea, onClose }) {
 	const box = useRef();
 	const keep = !!settings.value.keepFormat;
 	const [target, setTarget] = useState("fg");
+	const [more, setMore] = useState(null); // null: open if a colour from there is in use
 	const [, redraw] = useState(0);
 	const [draft, setDraft] = useState(() => (keep && settings.value.stickyFormat) || {});
 	useEffect(() => {
@@ -139,6 +147,12 @@ export function ColorPopup({ textarea, onClose }) {
 		else resetOnce(textarea);
 	};
 	const cur = keep ? draft : textarea ? styleAt(textarea).st : {};
+	const chosen = target === "fg" ? cur.fg : cur.bg, open = more ?? chosen >= 16;
+	const swatch = (n) => {
+		const label = target === "fg" ? t("Text colour {n}", { n: colourName(n) }) : t("Background colour {n}", { n: colourName(n) });
+		return <button type="button" key={n} class={`swatch ${chosen === n ? "on" : ""}`} style={{ background: colour(n) }} title={label} aria-label={label} aria-pressed={chosen === n}
+			onClick={() => change({ [target]: chosen === n ? null : n })} />;
+	};
 	return (
 		<div class="color-popup" ref={box} role="dialog" aria-label={t("Colours and formatting")} onMouseDown={(e) => e.target.tagName !== "INPUT" && e.preventDefault()}>
 			<button type="button" class="color-close" title={t("Close (Esc)")} aria-label={t("Close")} onClick={onClose}><Icon name="close" size={14} /></button>
@@ -156,12 +170,9 @@ export function ColorPopup({ textarea, onClose }) {
 					<button type="button" class={cur.r ? "on" : ""} aria-pressed={!!cur.r} title={t("Reverse colours")} onClick={() => change({ r: !cur.r })}><span class="fmt-rev">R</span></button>
 				</div>
 			</div>
-			<div class="swatches">
-				{Array.from({ length: 16 }, (_, n) => (
-					<button type="button" key={n} class={`swatch ${(target === "fg" ? cur.fg : cur.bg) === n ? "on" : ""}`} style={{ background: colour(n) }}
-						title={target === "fg" ? t("Text colour {n}", { n }) : t("Background colour {n}", { n })} onClick={() => change(target === "fg" ? { fg: cur.fg === n ? null : n } : { bg: cur.bg === n ? null : n })} />
-				))}
-			</div>
+			<div class="swatches">{Array.from({ length: 16 }, (_, n) => swatch(n))}</div>
+			{open && <div class="swatches more">{Array.from({ length: 83 }, (_, i) => swatch(i + 16))}</div>}
+			<button type="button" class="color-more" aria-expanded={open} onClick={() => setMore(!open)}>{open ? t("Fewer colours") : t("More colours")}</button>
 			<div class="color-foot">
 				<label class="keep"><input type="checkbox" checked={keep} onChange={(e) => toggleKeep(e.target.checked)} /> {t("Keep for next messages")}</label>
 				<button type="button" class="btn btn-small btn-plain" onClick={reset}>{t("Reset")}</button>

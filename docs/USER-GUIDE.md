@@ -168,7 +168,9 @@ deleted isn't in it, and guests have none.
 - **Colours and formatting:** the palette button picks colours and
   bold/italic/underline/strike/monospace/reverse for the selection; **Keep
   for next messages** applies the style to everything you send until you
-  reset it. Ctrl+B/I/U work too.
+  reset it. Ctrl+B/I/U work too. **More colours** opens another 83; some
+  older IRC clients only know the first 16 and show those differently, or not
+  at all.
 - **Long pastes** (more than 3 lines by default) offer to go out as a text
   file link instead of flooding the channel. Lines that do go out are
   paced, so you're not disconnected for flooding.

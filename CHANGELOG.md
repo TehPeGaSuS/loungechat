@@ -1,3 +1,9 @@
+LoungeChat 0.2.5 (unreleased)
+=============================
+
+### Enhancements:
+- The colour palette has "More colours": the other 83 IRC colours (16 to 98), which LoungeChat could already show. The first 16 say their name when you point at them, and to screen readers.
+
 LoungeChat 0.2.4
 ================
 

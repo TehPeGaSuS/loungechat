@@ -805,6 +805,13 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgb(127 127 127 / 45%); cursor: pointer; padding: 0; }
 .swatch:hover { transform: scale(1.08); }
 .swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* colours 16 to 98: scroll when there's no room, e.g. above a phone's keyboard */
+.swatches.more { grid-template-columns: repeat(12, 1fr); gap: 4px; width: 0; min-width: 100%; box-sizing: border-box; padding: 4px; margin: -4px 0; max-height: max(76px, min(300px, calc(var(--h, 100dvh) - 400px))); overflow-y: auto; }
+html.keyboard .swatches.more { --h: var(--above-keyboard); }
+.swatches.more .swatch { border-radius: 4px; }
+.swatches.more .swatch.on { outline-offset: 1px; }
+.color-more { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: calc(13px * var(--fk, 1)); }
+.color-more:hover { color: var(--fg); }
 .color-foot { display: flex; justify-content: space-between; align-items: center; font-size: calc(13px * var(--fk, 1)); }
 .color-foot .keep { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .color-sample { width: 0; min-width: 100%; box-sizing: border-box; font-size: calc(13px * var(--fk, 1)); padding: 6px 8px; border-radius: 6px; background: var(--bg); }
