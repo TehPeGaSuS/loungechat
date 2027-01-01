@@ -180,6 +180,7 @@ deleted isn't in it, and guests have none.
 | `/me <action>` | Action. |
 | `/format <text>` | Sends the text with formatting: `__bold__` (or `**bold**`), `_italic_`, `~~strikethrough~~`, `` `monospace` `` and `\|\|spoiler\|\|` (black on black: click it to show or hide it). A backslash before a marker sends it as typed; markers inside a word, like `snake_case`, and in links are left alone. `/format /me …` works too. |
 | `/boast` | Counts your networks, channels and private conversations and puts it in the message box, to edit or send. Only numbers, no names. |
+| `/markall [-network]` | Marks all networks as read, or with `-network` only the one you're in. The same as in the network's menu. |
 | `/slap <nick>` | Slap someone with a random phrase, sent as an action (in a private conversation, the nick is optional). |
 | `/msg <nick> <text>`, `/query <nick>` (`/q`) | Private message; open a query. |
 | `/notice <target> <text>` | Notice. |

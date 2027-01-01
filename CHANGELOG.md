@@ -28,6 +28,7 @@ LoungeChat 0.2.4 (unreleased)
 - iPhone: the number of unread mentions and private messages is on the app's icon, with push notifications on. It's also there on computers where LoungeChat is installed as an app.
 - A red dot on the menu button when the channel list is closed and there's an unread mention or private message in another conversation.
 - `/boast` counts your networks, channels and conversations and puts the result in the message box, like WeeChat's `weestats.py`. Only numbers, no names.
+- `/markall` marks all networks as read, and `/markall -network` only the one you're in, like the items in the network's menu.
 - `/shrug [text]` sends `¯\_(ツ)_/¯`, after any text. Requested by a user.
 - The colour palette has a close button. Requested by a user.
 - Nicks are suggested as you type, from the second letter of a word, without `@`. On for phones and tablets, off on computers; Settings → Appearance changes it for each device. Requested by a user.

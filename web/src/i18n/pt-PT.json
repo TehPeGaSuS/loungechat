@@ -1,5 +1,6 @@
 {
 	"Netsplit": "Netsplit",
+	"Mark everything as read; with -network, only this network": "Marcar tudo como lido; com -network, só esta rede",
 	"Reorder networks…": "Reordenar redes…",
 	"Reorder networks": "Reordenar redes",
 	"Disconnected from the network. Type /connect to connect again.": "Desligado da rede. Escreva /connect para voltar a ligar.",

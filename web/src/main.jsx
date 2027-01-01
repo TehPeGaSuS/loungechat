@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { tick, auth, connState, activeId, lastError, state, findBuffer, getHistory, loadHistory,
-	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets, inFront } from "./state.js";
+	setActive, send, login, boot, markRead, noteMarker, setOnBufferNew, setOnOpen, jumpTarget, jumpLatest, newestId, typingIn, collapsed, guestMode, netSecrets, inFront, deliver, markAllRead } from "./state.js";
 import { formatIRC, formatHost, formatRealname, nickColour, stripIRC, linksIn, linkTypes, nickSet, copyText } from "./format.jsx";
 import { Avatar, myAvatar } from "./avatars.jsx";
 import { initIOS } from "./ios.js";
@@ -1047,6 +1047,15 @@ function Input({ bufferId, nicks, nick, channels }) {
 		if (/^\/server\s+raw\s*$/i.test(text) && !guestMode) { // WeeChat's /server raw
 			const net = state.networks.find((n) => n.buffers.some((b) => b.id === bufferId));
 			if (net) { openRaw(net.id); clear(); return; }
+		}
+		const mk = /^\/markall(?:\s+(.*?))?\s*$/is.exec(text); // "Mark all as read" and "Mark network as read" in the menus
+		if (mk) {
+			if (mk[1] && mk[1].toLowerCase() !== "-network") { deliver({ type: "error", error: "usage: /markall [-network]" }); return; }
+			markAllRead(mk[1] ? findBuffer(bufferId).net : undefined);
+			addInput(histRef.current, typedText);
+			closeSug();
+			clear();
+			return;
 		}
 		const flip = /^\/(tableflip|unflip|lenny|shrug)(?:\s+(.*))?$/is.exec(text); // send the emoticon, after any text
 		if (flip) text = ((flip[2] || "").trim() + " " + FACES[flip[1].toLowerCase()]).trim();
