@@ -462,7 +462,7 @@ class Guest {
 				this.setHost(from, p(0) + "@" + p(1));
 				return;
 			case "INVITE":
-				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: ts, type: "status", nick: from, highlight: true, text: t("{nick} invited you to {channel}", { nick: from, channel: p(1) }) });
+				if (fold(p(0)) === fold(this.nick)) this.add(srv, { time: ts, type: "status", nick: from, text: t("{nick} invited you to {channel}", { nick: from, channel: p(1) }), i18n: JSON.stringify(["{nick} invited you to {channel}", { nick: from, channel: p(1) }]) });
 				else { const b = this.buffers.get(fold(p(1))); if (b) this.add(b, { time: ts, type: "status", nick: from, text: t("{nick} invited {target} to {channel}", { nick: from, target: p(0), channel: p(1) }) }); }
 				return;
 			case "ACK": return; // labeled-response: done, nothing to say

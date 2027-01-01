@@ -81,7 +81,8 @@ let lineNet = null; // network of the buffer being rendered (for avatars)
 let linePM = false; // and whether it's a private conversation
 // Every private message counts as a highlight (badge, notification), but only
 // those that mention you get the colour: otherwise it's half the conversation.
-const standsOut = (m) => m.highlight && (!linePM || mentions(m.text, lineNet?.currentNick));
+// An invite for you has the colour only: bots spam them, so it doesn't notify.
+const standsOut = (m) => (m.highlight && (!linePM || mentions(m.text, lineNet?.currentNick))) || !!m.i18n?.startsWith('["{nick} invited you to {channel}"');
 // peopleKey: changes whenever the network's opers, bots or real names do (each
 // is replaced, never mutated, on update), so lines redraw with new badges.
 const peopleKeys = new WeakMap();

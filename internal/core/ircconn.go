@@ -880,11 +880,11 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "SETNAME":
 		n.notePerson(from, m.Param(0), "", false)
 	case "INVITE":
-		// ours: server buffer, highlighted; someone else's (invite-notify): that channel
+		// ours: server buffer, not a highlight (bots spam them), only coloured by the page (standsOut in main.jsx); someone else's (invite-notify): that channel
 		who, ch := m.Param(0), m.Param(1)
 		if fold(who) == fold(n.nick) {
 			im := msgL("status", "{nick} invited you to {channel}", "nick", from, "channel", ch)
-			im.Time, im.Nick, im.Highlight = t, from, true
+			im.Time, im.Nick = t, from
 			n.addMsg(srv, im)
 		} else if b := n.buffers[fold(ch)]; b != nil {
 			im := msgL("status", "{nick} invited {target} to {channel}", "nick", from, "target", who, "channel", ch)

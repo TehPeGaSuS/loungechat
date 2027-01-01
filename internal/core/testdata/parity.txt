@@ -109,6 +109,8 @@
     [bob] notice <bob> known nick {highlight}
 < :eve!e@h NOTICE me :unknown nick
     [*] notice <eve> unknown nick
+< :irc.example.org NOTICE me :*** Client connecting: me (u@h)
+    [*] notice <irc.example.org> *** Client connecting: me (u@h) {highlight}
 < :irc.example.org NOTICE me :from the server
     [*] notice <irc.example.org> from the server
 < :irc.example.org NOTICE * :from the server
@@ -391,7 +393,7 @@
 < :s 341 me dave #c
     [*] status dave #c
 < :bob!b@h INVITE me :#secret
-    [*] status <bob> bob invited you to #secret {highlight}
+    [*] status <bob> bob invited you to #secret
 < :bob!b@h INVITE dave :#c
     [#c] status <bob> bob invited dave to #c
 ~ *

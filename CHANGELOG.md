@@ -45,6 +45,7 @@ LoungeChat 0.2.4 (unreleased)
 - Guest mode: the browser asks before the page is closed or reloaded while you're connected. iPhones can't ask. Requested by a user.
 
 ### Changes:
+- Invites don't highlight or notify any more, because bots spam them. They still show in the server tab, in the highlight colour. Requested by a user.
 - Network menu: "Reorder networks…" opens a list where you drag them into order, instead of "Move up" and "Move down". Dragging them in the channel list with the mouse still works.
 - A line between the results in the highlights list and in search.
 - The plain-text logs (`[logs] text`) and history exports also have what ignored people say, like the database. Their private messages are under their nick in the logs, and marked "(private message)" in the export's server file.
