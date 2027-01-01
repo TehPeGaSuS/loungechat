@@ -51,6 +51,14 @@ func TestForget(t *testing.T) {
 
 	do(":erin!e@erin.host JOIN #c * :Erin", ":bob!b@h KICK #c erin :out")
 	check("kicked", "erin", "", "")
+	do(":zoe!z@zoe.host PRIVMSG #c :here before us", ":bob!b@h KICK #c zoe :out") // no join line
+	if got := n.suggestMask("Zoe"); got != "*!*@zoe.host" {
+		t.Errorf("after the kick: %s", got)
+	}
+	do(":Élodie!e@elo.host JOIN #c * :E", ":Élodie!e@elo.host PART #c")
+	if got := n.suggestMask("Élodie"); got != "*!*@elo.host" {
+		t.Errorf("not ASCII: %s", got)
+	}
 	do(":fay!f@fay.host JOIN #c * :Fay", ":fay!f@fay.host NICK fay2")
 	check("old nick", "fay", "", "")
 	check("new nick", "fay2", "f@fay.host", "Fay")
@@ -70,6 +78,10 @@ func TestForget(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("conversation closed", "gil", "", "")
+
+	// a quit with the conversation open: the host stays, for its "Ignored" mark
+	do(":hal!h@hal.host JOIN #c * :Hal", ":hal!h@hal.host PRIVMSG me :hi", ":hal!h@hal.host QUIT :bye")
+	check("quit, conversation open", "hal", "h@hal.host", "")
 
 	// leaving a channel: one event for everybody in it
 	do(":me!u@h JOIN #big * :me")
@@ -95,10 +107,18 @@ func TestForget(t *testing.T) {
 	check("outsider", "spam", "s@spam.host", "")
 	n.mu.Lock()
 	n.swept = time.Now().Add(-2 * time.Hour)
+	n.namesTo["#a,#b"] = n.buffers["#c"] // never answered: mustn't stop it
+	n.avatars = map[string]string{"spam": "x", "bob": "y"}
+	n.opers = map[string]bool{"spam": true}
 	n.mu.Unlock()
 	do(":bob!b@h PRIVMSG #c :hi")
 	check("swept", "spam", "", "")
 	check("still here", "bob", "b@h", "")
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(n.avatars) != 1 || len(n.opers) != 0 {
+		t.Errorf("avatars %v, opers %v", n.avatars, n.opers)
+	}
 }
 
 func TestLineHost(t *testing.T) {

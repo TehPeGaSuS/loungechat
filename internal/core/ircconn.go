@@ -145,7 +145,8 @@ type NetConn struct {
 	hosts     map[string]string  // folded nick -> user@host, for ignore masks
 	people    map[string]*person // folded nick -> real name / account, for the nick card
 	swept     time.Time          // last sweep of these, see forget.go
-	curIgn    string             // ignore mask of the sender of the line being handled
+	kicked    map[string]kickedHost
+	curIgn    string // ignore mask of the sender of the line being handled
 	curFrom   string
 	lastCTCP  time.Time
 	kicks     map[string][]time.Time // auto-rejoin backoff, by folded channel
@@ -476,6 +477,9 @@ func (n *NetConn) session(ctx context.Context) error {
 	n.modesTo = nil
 	n.modeTo = nil
 	n.hosts = map[string]string{}
+	clear(n.namesTo) // answers that won't come any more
+	clear(n.namesList)
+	n.rnWho = nil
 	n.routes = nil
 	n.mu.Unlock()
 
@@ -1284,11 +1288,12 @@ func (n *NetConn) handle(m *irc.Message) {
 				}()
 			}
 		} else {
-			n.left(victim)
+			n.wasKicked(victim)
 		}
 		n.sendUsers(b)
 	case "QUIT":
 		n.keepnick(from, "", false)
+		uh := n.hosts[fold(from)]
 		n.forget(from)
 		split := n.splitServers(m)
 		for _, b := range n.buffers {
@@ -1300,6 +1305,9 @@ func (n *NetConn) handle(m *irc.Message) {
 				n.addMsg(b, &store.Message{Time: t, Type: "quit", Nick: from, Text: withHost(m.Prefix, m.Trailing()), Target: split})
 				n.usersChanged(m, b)
 			}
+		}
+		if uh != "" && n.keeps(fold(from)) { // an open conversation: for its "Ignored" mark
+			n.hosts[strings.Clone(fold(from))] = uh
 		}
 	case "TAGMSG": // IRCv3 client tags: +typing, and reactions
 		if emoji, ref, remove := reactTags(m.Tags); emoji != "" && ref != "" && n.curIgn == "" {

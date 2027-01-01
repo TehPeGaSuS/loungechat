@@ -2,7 +2,7 @@
 // handle (finger or mouse) or moved with the arrow keys. As in IRCCloud's apps,
 // where a long-press on a network opens its menu and this is one of the items.
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { state, tick, moveNetwork } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
@@ -15,6 +15,11 @@ export function ReorderWindow() {
 	const [drag, setDrag] = useState(null); // {id, from, to, dy, h}; the rows only move on screen until it's dropped
 	const open = reorderWindow.value, nets = state.networks;
 	useEffect(() => { if (!open) setDrag(null); }, [open]);
+	const moved = useRef(0); // moved with the keys: moving its row in the page drops the focus
+	useLayoutEffect(() => {
+		if (!open) moved.current = 0;
+		else if (moved.current && document.activeElement === document.body) list.current?.querySelector(`[data-net="${moved.current}"]`)?.focus();
+	});
 	if (!open) return null;
 	const close = () => (reorderWindow.value = false);
 	const move = (from, to) => { if (to !== from && nets[from] && nets[to]) moveNetwork(nets[from].id, nets[to].id, to > from); };
@@ -66,16 +71,16 @@ export function ReorderWindow() {
 					{nets.map((n, i) => (
 						<li key={n.id} class={drag ? (i === drag.from ? "dragged" : "moving") : ""} style={{ transform: drag ? `translateY(${shift(i)}px)` : "" }}>
 							<span class="name">{n.name}</span>
-							<button type="button" class="reorder-handle" title={t("Drag to reorder networks")} aria-label={`${n.name}: ${t("Drag to reorder networks")}`}
+							<button type="button" class="reorder-handle" data-net={n.id} title={t("Drag to reorder networks")} aria-label={`${n.name}: ${t("Drag to reorder networks")}`}
 								onPointerDown={(e) => down(e, i)}
 								onTouchStart={(e) => e.preventDefault()} // not a scroll: Chrome would ignore the next tap after a quick drag
 								onKeyDown={(e) => {
 									const to = e.key === "ArrowUp" ? i - 1 : e.key === "ArrowDown" ? i + 1 : -1;
 									if (!e.key.startsWith("Arrow")) return;
 									e.preventDefault();
-									const el = e.currentTarget;
+									if (!nets[to]) return;
+									moved.current = n.id;
 									move(i, to);
-									setTimeout(() => el.focus(), 150); // moving the row in the page drops the focus
 								}}><Icon name="grip" size={20} /></button>
 						</li>
 					))}

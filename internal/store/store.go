@@ -1414,7 +1414,7 @@ func (s *Store) DeleteIgnore(ctx context.Context, networkID, id int64) error {
 func (s *Store) HostLines(ctx context.Context, bufferID int64, nick string, limit int) []Message {
 	rows, err := s.query(ctx, `SELECT id, type, text FROM messages WHERE id IN (
 		SELECT MAX(id) FROM (SELECT id, type, nick FROM messages WHERE buffer_id = ? ORDER BY id DESC LIMIT ?) AS l
-		WHERE type IN ('join', 'part', 'quit', 'chghost') AND LOWER(nick) = ? GROUP BY type)`, bufferID, limit, strings.ToLower(nick))
+		WHERE type IN ('join', 'part', 'quit', 'chghost') AND LOWER(nick) = LOWER(?) GROUP BY type)`, bufferID, limit, nick)
 	if err != nil {
 		return nil
 	}

@@ -150,6 +150,9 @@ export function moveNetwork(id, target, after) {
 	if (i < 0) return;
 	ids.splice(after ? i + 1 : i, 0, id);
 	send({ type: "network_order", networks: ids });
+	if (!transport && ws?.readyState !== WebSocket.OPEN) return; // not sent
+	state.networks = ids.map((x) => state.networks.find((n) => n.id === x)); // at once, not when the server answers
+	bump();
 }
 
 export function send(obj) {

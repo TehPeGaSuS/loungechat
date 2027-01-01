@@ -11,7 +11,12 @@ import (
 // What's known about people (user@host, real name, account, away) is kept only
 // while they share a channel or a private conversation with us, or are
 // monitored. For someone who left, their last join, part or quit line in the
-// database has the host (lastHost).
+// database has the host (lastHost). A kick line doesn't: n.kicked has those.
+
+type kickedHost struct {
+	host string
+	at   time.Time
+}
 
 // keeps reports whether what's known about a (folded) nick is still needed.
 // Caller holds n.mu.
@@ -46,15 +51,30 @@ func (n *NetConn) left(nick string) {
 	}
 }
 
+// wasKicked keeps the host of someone kicked for a day, for the /ban or /ignore
+// that often follows. Caller holds n.mu.
+func (n *NetConn) wasKicked(nick string) {
+	uh := n.hosts[fold(nick)]
+	n.left(nick)
+	if uh == "" {
+		return
+	}
+	if n.kicked == nil {
+		n.kicked = map[string]kickedHost{}
+	}
+	n.kicked[strings.Clone(fold(nick))] = kickedHost{uh, time.Now()}
+}
+
 // sweep forgets everyone who isn't around any more: after leaving a channel or
 // closing a conversation, and now and then for people who only wrote to us
 // from outside (notices, invites). Browsers get one event for all of them.
 // Caller holds n.mu.
 func (n *NetConn) sweep() {
-	n.swept = time.Now()
-	if len(n.namesTo) > 0 || n.rnWho != nil {
-		return // a user list is being rebuilt; the next one does it
+	if len(n.namesList) > 0 || n.rnWho != nil {
+		n.swept = time.Time{} // a user list is being rebuilt: after that
+		return
 	}
+	n.swept = time.Now()
 	here := map[string]bool{fold(n.nick): true}
 	for k := range n.monitoring {
 		here[k] = true
@@ -87,9 +107,25 @@ func (n *NetConn) sweep() {
 			delete(n.away, k)
 		}
 	}
+	// cloud and avatars together: a browser tells IRCCloud pictures by both
 	for k := range n.cloud {
 		if !here[k] {
 			delete(n.cloud, k)
+		}
+	}
+	for k := range n.avatars {
+		if !here[k] {
+			delete(n.avatars, k)
+		}
+	}
+	for k := range n.opers {
+		if !here[k] {
+			delete(n.opers, k)
+		}
+	}
+	for k, v := range n.kicked {
+		if time.Since(v.at) > 24*time.Hour {
+			delete(n.kicked, k)
 		}
 	}
 	if len(gone) > 0 {
@@ -102,6 +138,9 @@ func (n *NetConn) sweep() {
 func (n *NetConn) knownHost(nick string) string {
 	n.mu.Lock()
 	uh := n.hosts[fold(nick)]
+	if uh == "" {
+		uh = n.kicked[fold(nick)].host
+	}
 	var bufs []int64
 	for _, b := range n.buffers {
 		if b.Kind != "server" {

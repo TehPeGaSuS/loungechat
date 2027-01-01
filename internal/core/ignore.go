@@ -125,6 +125,7 @@ func (n *NetConn) noteHost(p *irc.Prefix) {
 	if uh := p.User + "@" + p.Host; n.hosts[fold(p.Name)] != uh {
 		n.hosts[strings.Clone(fold(p.Name))] = uh
 	}
+	delete(n.kicked, fold(p.Name)) // here again
 	n.cloudSeen(p.Name, p.User)
 }
 
