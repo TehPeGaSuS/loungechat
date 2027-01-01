@@ -28,7 +28,11 @@ var wantedCaps = []string{"server-time", "message-tags", "batch", "draft/chathis
 	// offered to attached IRC clients, so asked for here too
 	"invite-notify", "setname", "account-tag", "standard-replies", "extended-monitor", "draft/multiline", "labeled-response", extISupport, preAway, regCap}
 
-// chanUser is one member of a channel.
+// member is someone in a channel, as kept in memory; the rest of what's known
+// about them is per network (NetConn.hosts, away, people).
+type member struct{ Nick, Prefix string }
+
+// chanUser is one member of a channel, as browsers get them.
 type chanUser struct {
 	Nick   string `json:"nick"`
 	Prefix string `json:"prefix"`         // e.g. "@" or "@+" with multi-prefix
@@ -40,8 +44,8 @@ type chanUser struct {
 type bufState struct {
 	*store.Buffer
 	Topic string
-	Users map[string]*chanUser // key: casefolded nick
-	In    bool                 // channel: actually in it on this connection (Joined = want to be)
+	Users map[string]*member // key: casefolded nick
+	In    bool               // channel: actually in it on this connection (Joined = want to be)
 }
 
 // NetConn is one user's always-on connection to one IRC network.
@@ -140,6 +144,7 @@ type NetConn struct {
 	ignLoaded bool
 	hosts     map[string]string  // folded nick -> user@host, for ignore masks
 	people    map[string]*person // folded nick -> real name / account, for the nick card
+	swept     time.Time          // last sweep of these, see forget.go
 	curIgn    string             // ignore mask of the sender of the line being handled
 	curFrom   string
 	lastCTCP  time.Time
@@ -169,7 +174,7 @@ func newNetConn(u *UserState, cfg *store.Network, bufs []*store.Buffer) *NetConn
 		buffers: map[string]*bufState{}, byID: map[int64]*bufState{}, topicSeen: map[string]string{}, topicQ: map[string]bool{}, topicTo: map[string]*bufState{}, namesTo: map[string]*bufState{}, namesList: map[string][]string{}}
 	n.setEnc(cfg.Encoding, cfg.EncodeOut)
 	for _, b := range bufs {
-		bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
+		bs := &bufState{Buffer: b, Users: map[string]*member{}}
 		n.buffers[fold(b.Name)] = bs
 		n.byID[b.ID] = bs
 		if b.TopicSeen != "" {
@@ -192,7 +197,7 @@ func (n *NetConn) getBuffer(name, kind string) *bufState {
 	if err := n.u.m.store.CreateBuffer(context.Background(), b, key); err != nil {
 		log.Printf("create buffer %s: %v", name, err)
 	}
-	bs := &bufState{Buffer: b, Users: map[string]*chanUser{}}
+	bs := &bufState{Buffer: b, Users: map[string]*member{}}
 	n.buffers[key] = bs
 	n.byID[b.ID] = bs
 	if kind == "query" {
@@ -693,10 +698,7 @@ func (n *NetConn) sendUsers(b *bufState) {
 func (n *NetConn) usersList(b *bufState) []chanUser {
 	out := make([]chanUser, 0, len(b.Users))
 	for k, u := range b.Users {
-		c := *u
-		c.Host = n.hosts[k]
-		c.Away = n.away[k]
-		out = append(out, c)
+		out = append(out, chanUser{Nick: u.Nick, Prefix: u.Prefix, Host: n.hosts[k], Away: n.away[k]})
 	}
 	return out
 }
@@ -768,6 +770,9 @@ func (n *NetConn) handle(m *irc.Message) {
 	}
 	if tab := n.replyTab(m, ask); tab != nil {
 		srv = tab // a reply to something typed there
+	}
+	if time.Since(n.swept) > time.Hour {
+		n.sweep()
 	}
 	n.noteHost(m.Prefix)
 	if n.requestLine(m, self) {
@@ -874,7 +879,7 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "CHGHOST": // "alice (~a@old) changed host to ~a@new"; the source still has the old host
 		if m.Prefix != nil && m.Param(1) != "" {
 			old, uh := m.Prefix.User+"@"+m.Prefix.Host, m.Param(0)+"@"+m.Param(1)
-			n.hosts[fold(from)] = uh
+			n.hosts[strings.Clone(fold(from))] = uh
 			n.personLine(from, self, &store.Message{Time: t, Type: "chghost", Nick: from, Text: old + " " + uh})
 		}
 	case "SETNAME":
@@ -1115,7 +1120,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.metadata(m.Param(1), m.Param(2), m.Params[min(4, len(m.Params)-1):], len(m.Params) >= 5)
 		}
 	case "NICK":
-		newNick := m.Param(0)
+		newNick := strings.Clone(m.Param(0)) // kept: not the whole line with it
 		n.avatarRename(from, newNick)
 		if n.opers[fold(from)] && fold(from) != fold(newNick) {
 			n.setOper(from, false)
@@ -1139,6 +1144,7 @@ func (n *NetConn) handle(m *irc.Message) {
 			n.u.broadcast(Event{Type: "bot", NetworkID: n.cfg.ID, Nick: newNick})
 		}
 		if uh := n.hosts[fold(from)]; uh != "" {
+			delete(n.hosts, fold(from))
 			n.hosts[fold(newNick)] = uh
 		}
 		n.keepnick(from, newNick, self)
@@ -1201,7 +1207,8 @@ func (n *NetConn) handle(m *irc.Message) {
 		if from == "" || m.Prefix == nil {
 			return
 		}
-		b.Users[fold(from)] = &chanUser{Nick: from}
+		nick := strings.Clone(from)
+		b.Users[fold(nick)] = &member{Nick: nick}
 		host := ""
 		if m.Prefix.User != "" {
 			host = m.Prefix.User + "@" + m.Prefix.Host
@@ -1233,6 +1240,9 @@ func (n *NetConn) handle(m *irc.Message) {
 		if self {
 			clear(b.Users)
 			n.partSelf(b)
+			n.sweep()
+		} else {
+			n.left(from)
 		}
 		n.sendUsers(b)
 	case "KICK":
@@ -1246,6 +1256,7 @@ func (n *NetConn) handle(m *irc.Message) {
 		if fold(victim) == fold(n.nick) {
 			clear(b.Users)
 			n.partSelf(b)
+			n.sweep()
 			if n.kicks == nil {
 				n.kicks = map[string][]time.Time{}
 			}
@@ -1272,20 +1283,13 @@ func (n *NetConn) handle(m *irc.Message) {
 					}
 				}()
 			}
+		} else {
+			n.left(victim)
 		}
 		n.sendUsers(b)
 	case "QUIT":
 		n.keepnick(from, "", false)
-		delete(n.away, fold(from))
-		delete(n.cloud, fold(from))
-		n.avatarSet(from, "")
-		n.setOper(from, false)
-		if p := n.people[fold(from)]; p != nil {
-			delete(n.people, fold(from))
-			if p.Realname != "" {
-				n.u.broadcast(Event{Type: "realname", NetworkID: n.cfg.ID, Nick: from})
-			}
-		}
+		n.forget(from)
 		split := n.splitServers(m)
 		for _, b := range n.buffers {
 			if b.Users[fold(from)] != nil || (b.Kind == "query" && fold(b.Name) == fold(from)) {
@@ -1490,7 +1494,7 @@ func (n *NetConn) handle(m *irc.Message) {
 	case "353":
 		if k := fold(m.Param(2)); n.namesTo[k] != nil {
 			if b := n.buffers[k]; b != nil && b.Joined && n.namesList[k] == nil { // /names: rebuild the list from scratch
-				b.Users = map[string]*chanUser{}
+				b.Users = map[string]*member{}
 			}
 			n.namesList[k] = append(n.namesList[k], strings.Fields(m.Trailing())...)
 		}
@@ -1498,11 +1502,12 @@ func (n *NetConn) handle(m *irc.Message) {
 			for _, entry := range strings.Fields(m.Trailing()) {
 				p, nickHost := n.splitPrefix(entry)
 				nick, uh, _ := strings.Cut(nickHost, "!")
+				nick, p = strings.Clone(nick), strings.Clone(p) // kept: not the whole line with them
 				if strings.Contains(uh, "@") {
-					n.hosts[fold(nick)] = uh
+					n.hosts[fold(nick)] = strings.Clone(uh)
 					n.cloudSeen(nick, uh[:strings.IndexByte(uh, '@')])
 				}
-				b.Users[fold(nick)] = &chanUser{Nick: nick, Prefix: p}
+				b.Users[fold(nick)] = &member{Nick: nick, Prefix: p}
 			}
 		}
 	case "366":
@@ -1621,9 +1626,10 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 	p := n.people[fold(nick)]
 	if p == nil {
 		p = &person{}
-		n.people[fold(nick)] = p
+		n.people[strings.Clone(fold(nick))] = p
 	}
 	if realname != "" && p.Realname != realname {
+		realname = strings.Clone(realname) // kept: not the whole line with it
 		p.Realname = realname
 		// the Extended layout shows it beside the nick
 		if n.rnWho != nil {
@@ -1636,7 +1642,7 @@ func (n *NetConn) notePerson(nick, realname, account string, setAccount bool) {
 		if account == "*" || account == "0" {
 			account = ""
 		}
-		p.Account = account
+		p.Account = strings.Clone(account)
 	}
 }
 
@@ -1665,9 +1671,9 @@ func (u *UserState) UserInfo(networkID int64, nick string) (*Event, error) {
 	if n == nil {
 		return nil, errors.New(i18n.T("no such network"))
 	}
+	ev := &Event{Type: "user_info", NetworkID: networkID, Nick: nick, Host: n.knownHost(nick)}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	ev := &Event{Type: "user_info", NetworkID: networkID, Nick: nick, Host: n.hosts[fold(nick)]}
 	if p := n.people[fold(nick)]; p != nil {
 		ev.Realname, ev.Account = p.Realname, p.Account
 	}
@@ -2115,7 +2121,7 @@ func (n *NetConn) tagBlocks() (noReply, noReact bool) {
 // setAway records whether a nick is away; with notify, the channels they're
 // in get their user list again (the list is sent after WHO anyway).
 func (n *NetConn) setAway(nick string, away, notify bool) {
-	k := fold(nick)
+	k := strings.Clone(fold(nick))
 	if nick == "" || n.away[k] == away {
 		return
 	}

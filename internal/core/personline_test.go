@@ -39,7 +39,7 @@ func TestHostAndAccountLines(t *testing.T) {
 	n.getBuffer("*", "server")
 	shared := n.getBuffer("#shared", "channel")
 	other := n.getBuffer("#other", "channel")
-	shared.Users[fold("alice")] = &chanUser{Nick: "alice"}
+	shared.Users[fold("alice")] = &member{Nick: "alice"}
 	n.mu.Unlock()
 
 	for _, l := range []string{
@@ -96,7 +96,7 @@ func TestSelfQuitLines(t *testing.T) {
 	n.hosts = map[string]string{fold("me"): "~m@my.cloak"}
 	in := n.getBuffer("#in", "channel")
 	in.Joined = true
-	in.Users[fold("me")] = &chanUser{Nick: "me"}
+	in.Users[fold("me")] = &member{Nick: "me"}
 	parted := n.getBuffer("#parted", "channel")
 	n.selfQuitLines("LoungeChat shutting down")
 	n.mu.Unlock()
@@ -166,7 +166,7 @@ func TestRealnamesInNetworkInfo(t *testing.T) {
 	}
 	n.mu.Lock()
 	for _, k := range []string{"alicia", "bob", "dave", "erin"} {
-		n.buffers["#c"].Users[k] = &chanUser{Nick: k}
+		n.buffers["#c"].Users[k] = &member{Nick: k}
 	}
 	n.mu.Unlock()
 	got := n.info().Realnames

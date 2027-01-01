@@ -46,6 +46,7 @@ LoungeChat 0.2.4 (unreleased)
 - Guest mode: the browser asks before the page is closed or reloaded while you're connected. iPhones can't ask. Requested by a user.
 
 ### Changes:
+- Less memory: what's known about someone (host, real name, account) is forgotten when they leave the last channel you share, instead of being kept until the network reconnects. `/ban nick`, `/ignore nick` and the nick menu take the host of someone who left from their last join, part or quit in the history, also after a restart.
 - Invites don't highlight or notify any more, because bots spam them. They still show in the server tab, in the highlight colour. Requested by a user.
 - Network menu: "Reorder networks…" opens a list where you drag them into order, instead of "Move up" and "Move down". Dragging them in the channel list with the mouse still works.
 - A line between the results in the highlights list and in search.

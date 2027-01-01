@@ -1409,6 +1409,26 @@ func (s *Store) DeleteIgnore(ctx context.Context, networkID, id int64) error {
 	return err
 }
 
+// HostLines returns nick's newest line of each kind that has a user@host, among
+// the last limit lines of a buffer.
+func (s *Store) HostLines(ctx context.Context, bufferID int64, nick string, limit int) []Message {
+	rows, err := s.query(ctx, `SELECT id, type, text FROM messages WHERE id IN (
+		SELECT MAX(id) FROM (SELECT id, type, nick FROM messages WHERE buffer_id = ? ORDER BY id DESC LIMIT ?) AS l
+		WHERE type IN ('join', 'part', 'quit', 'chghost') AND LOWER(nick) = ? GROUP BY type)`, bufferID, limit, strings.ToLower(nick))
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if rows.Scan(&m.ID, &m.Type, &m.Text) == nil {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // ChatRange returns chat lines (message/action/notice, not ignored) of a
 // buffer strictly between after and before (unix ms; 0 = unbounded),
 // oldest first. newest=true takes the newest `limit` of that range,

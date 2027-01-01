@@ -62,7 +62,7 @@ func TestTextLogWrites(t *testing.T) {
 	ch := &bufState{Buffer: &store.Buffer{Name: "#LoungeChat", Kind: "channel"}}
 	srv := &bufState{Buffer: &store.Buffer{Name: "Libera", Kind: "server"}}
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "bob", Text: "one\ntwo"})
-	ch.Users = map[string]*chanUser{"carol": {Nick: "Carol", Prefix: "@+"}}
+	ch.Users = map[string]*member{"carol": {Nick: "Carol", Prefix: "@+"}}
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "Carol", Text: "op here"})
 	n.textLogLine(ch, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "eve", Text: "hidden", Ignored: "eve!*@*"})
 	n.textLogLine(srv, &store.Message{Time: when.UnixMilli(), Type: "message", Nick: "Eve", Text: "psst", Ignored: "eve!*@*"})

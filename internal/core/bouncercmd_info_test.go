@@ -45,7 +45,7 @@ func TestBouncerInfo(t *testing.T) {
 	in, out, left := n.getBuffer("#in", "channel"), n.getBuffer("#out", "channel"), n.getBuffer("#left", "channel")
 	bob := n.getBuffer("bob", "query")
 	in.Joined, in.In, out.Joined, out.In, left.Joined = true, true, true, false, false
-	in.Users = map[string]*chanUser{"nick": {Nick: "nick"}, "bob": {Nick: "bob"}}
+	in.Users = map[string]*member{"nick": {Nick: "nick"}, "bob": {Nick: "bob"}}
 	n.mu.Unlock()
 	list := "Channels on Net:\n#in: joined, people: 2\n#left: left, history kept\n#out: not joined; tried again each time the network connects"
 	want("channels", list)

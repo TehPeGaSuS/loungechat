@@ -122,15 +122,15 @@ func (n *NetConn) noteHost(p *irc.Prefix) {
 	if len(n.hosts) > 50000 {
 		clear(n.hosts) // huge, long-lived connection: start over
 	}
-	n.hosts[fold(p.Name)] = p.User + "@" + p.Host
+	if uh := p.User + "@" + p.Host; n.hosts[fold(p.Name)] != uh {
+		n.hosts[strings.Clone(fold(p.Name))] = uh
+	}
 	n.cloudSeen(p.Name, p.User)
 }
 
 // suggestMask builds *!*@host for a known nick, nick!*@* otherwise.
 func (n *NetConn) suggestMask(nick string) string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if uh := n.hosts[fold(nick)]; uh != "" {
+	if uh := n.knownHost(nick); uh != "" {
 		_, host, _ := strings.Cut(uh, "@")
 		return "*!*@" + host
 	}
@@ -245,9 +245,7 @@ func (u *UserState) RemoveIgnore(networkID, id int64, maskOrNick string) error {
 }
 
 func (n *NetConn) hostOf(nick string) string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if uh := n.hosts[fold(nick)]; uh != "" {
+	if uh := n.knownHost(nick); uh != "" {
 		return uh
 	}
 	return "*@*"

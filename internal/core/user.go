@@ -480,6 +480,7 @@ func (u *UserState) CloseBuffer(bufferID int64) error {
 	delete(n.buffers, fold(b.Name))
 	delete(n.byID, b.ID)
 	n.syncMonitor()
+	n.sweep()
 	n.mu.Unlock()
 	if err := u.m.store.DeleteBuffer(context.Background(), b.ID); err != nil {
 		return err
