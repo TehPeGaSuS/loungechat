@@ -807,7 +807,7 @@ input.input-nick.editing { width: 140px; border: 1px solid var(--accent); outlin
 .swatch:hover { transform: scale(1.08); }
 .swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
 /* colours 16 to 98: scroll when there's no room, e.g. above a phone's keyboard */
-.swatches.more { grid-template-columns: repeat(12, 1fr); gap: 4px; width: 0; min-width: 100%; box-sizing: border-box; padding: 4px; margin: -4px 0; max-height: max(76px, min(300px, calc(var(--h, 100dvh) - 400px))); overflow-y: auto; }
+.swatches.more { grid-template-columns: repeat(12, 1fr); gap: 4px; width: 0; min-width: calc(100% + 8px); box-sizing: border-box; padding: 4px; margin: -4px; max-height: max(76px, min(300px, calc(var(--h, 100dvh) - 400px))); overflow-y: auto; }
 html.keyboard .swatches.more { --h: var(--above-keyboard); }
 .swatches.more .swatch { border-radius: 4px; }
 .swatches.more .swatch.on { outline-offset: 1px; }
