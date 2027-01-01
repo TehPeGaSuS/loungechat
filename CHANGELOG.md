@@ -10,6 +10,7 @@ LoungeChat 0.2.5 (unreleased)
 - The colour palette starts with a tall empty square with a red line: no text colour, or no background. They go back to normal from there on and leave bold and the rest as they are.
 
 ### Changes:
+- IRCCloud users' avatars are shown by default, for new accounts and guests. If you already use LoungeChat, your setting stays as it is: Settings → Appearance → Show IRCCloud avatars. Requested by a user.
 - Building the web client needs 72 fewer npm packages, and `npm audit` has nothing to report. What browsers get is the same.
 - `[public] uploads` is off by default: with it on, anyone on the internet can put files on your server, not only people in the chat. Requested by a user.
 - IRC listener: an app that connects to more than 8 networks at once, like WeeChat at its start, had some of them refused until it tried again. They wait for their turn now.

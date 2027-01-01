@@ -351,8 +351,9 @@ Show avatars** turns them off, and **Avatar shape** picks round or square.
 If an admin locked your avatar, **Settings → Account** shows it without the
 upload and remove buttons.
 
-IRCCloud users' own avatars can be shown too: **Settings → Appearance → Show
-IRCCloud avatars** (off by default). IRCCloud users are recognised by their
+IRCCloud users' own avatars are shown too; **Settings → Appearance → Show
+IRCCloud avatars** turns them off. They load through LoungeChat, so IRCCloud
+never sees who's looking. IRCCloud users are recognised by their
 `uid`/`sid` ident, which anyone can fake, so on networks that don't kill fake
 IRCCloud idents (PTirc does) a picture may not be the person's. An IRCv3
 metadata avatar takes precedence; one that fails to load gives way to the
