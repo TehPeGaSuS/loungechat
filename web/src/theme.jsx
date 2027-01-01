@@ -22,6 +22,13 @@ export function setDefaultTheme(v) {
 	applyTheme();
 }
 
+// The same for [branding] default_layout.
+export const defaultLayout = signal(localStorage.getItem("lc.defaultLayout") || "extended");
+export function setDefaultLayout(v) {
+	defaultLayout.value = v === "compact" ? v : "extended";
+	localStorage.setItem("lc.defaultLayout", defaultLayout.value);
+}
+
 export function applyTheme(value = localStorage.getItem("lc.theme")) {
 	value ||= defaultTheme.value;
 	const root = document.documentElement;

@@ -38,6 +38,16 @@ func TestDefaultTheme(t *testing.T) {
 	}
 }
 
+func TestDefaultLayout(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "c.toml")
+	for l, ok := range map[string]bool{"": true, "extended": true, "compact": true, "Compact": false, "cozy": false} {
+		os.WriteFile(file, []byte("[branding]\ndefault_layout = \""+l+"\"\n"), 0o600)
+		if _, err := Load(file); (err == nil) != ok {
+			t.Errorf("%q: %v", l, err)
+		}
+	}
+}
+
 func TestNameAccent(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "c.toml")
 	for conf, ok := range map[string]bool{

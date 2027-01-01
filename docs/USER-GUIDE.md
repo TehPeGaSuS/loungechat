@@ -424,7 +424,8 @@ them: on the others it sees and does nothing.
 
 **Settings → Appearance:** theme (Auto follows your system with Light or Dark; or pick Lounge, Light,
 Dark, Teal, or Cloud with palettes, including IRCCloud's light Dawn),
-message layout (**Compact**: time, nick and message on one line, wrapping
+message layout (**Extended** is the default, unless the admin chose another.
+**Compact**: time, nick and message on one line, wrapping
 under the avatar on phones; **Extended**: a header with avatar and nick, then
 that person's messages underneath, grouped while they keep talking; joins and
 quits in between don't break the group, and the avatar stays in view while

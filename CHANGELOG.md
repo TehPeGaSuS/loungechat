@@ -5,12 +5,14 @@ LoungeChat 0.2.5 (unreleased)
 - Guests can't send files any more unless you set `uploads = true` under `[public]`. They can still send a long paste as a text link; `pastes = false` turns that off too, also if you already had `uploads = false`. Accounts aren't affected.
 
 ### Enhancements:
+- `[branding] default_layout`: the message layout for people who haven't picked one, `"extended"` or `"compact"`.
 - `[public] pastes`: guests can send long pastes as a link while their file uploads are off. Only text, up to `paste_max_kb` (256), and it always opens as plain text. On by default.
 - The colour palette has "More colours": the other 83 IRC colours (16 to 98), which LoungeChat could already show. The first 16 say their name when you point at them, and to screen readers.
 - The colour palette starts with a tall empty square with a red line: no text colour, or no background. They go back to normal from there on and leave bold and the rest as they are.
 
 ### Changes:
-- IRCCloud users' avatars are shown by default, for new accounts and guests. If you already use LoungeChat, your setting stays as it is: Settings → Appearance → Show IRCCloud avatars. Requested by a user.
+- IRCCloud users' avatars are shown by default, also for people who already use LoungeChat. They load through LoungeChat, so IRCCloud never sees who's looking. Settings → Appearance → Show IRCCloud avatars turns them off. Requested by a user.
+- The Extended message layout is the default for new accounts and guests. If you already use LoungeChat, you keep the layout you have. Requested by a user.
 - Building the web client needs 72 fewer npm packages, and `npm audit` has nothing to report. What browsers get is the same.
 - `[public] uploads` is off by default: with it on, anyone on the internet can put files on your server, not only people in the chat. Requested by a user.
 - IRC listener: an app that connects to more than 8 networks at once, like WeeChat at its start, had some of them refused until it tried again. They wait for their turn now.

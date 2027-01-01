@@ -473,6 +473,9 @@ func Load(path string) (*Config, error) {
 	if a := strings.TrimSpace(c.Branding.NameAccent); !strings.Contains(c.Branding.Name, a) {
 		return nil, fmt.Errorf("branding.name_accent %q isn't part of branding.name %q (capitals matter)", a, c.Branding.Name)
 	}
+	if l := c.Branding.DefaultLayout; l != "" && l != "extended" && l != "compact" {
+		return nil, fmt.Errorf(`branding.default_layout %q: must be "extended" or "compact"`, l)
+	}
 	if th := c.Branding.DefaultTheme; th != "" && !slices.Contains(Themes, th) {
 		return nil, fmt.Errorf("branding.default_theme %q: must be one of %s", th, strings.Join(Themes, ", "))
 	}
@@ -490,6 +493,8 @@ type Branding struct {
 	ThemeColor string `toml:"theme_color"` // browser/app bar colour, e.g. "#2b3a46"
 	// DefaultTheme is what people see until they pick a theme ("" = auto).
 	DefaultTheme string `toml:"default_theme"`
+	// DefaultLayout: the same for the message layout ("" = extended).
+	DefaultLayout string `toml:"default_layout"`
 	// What others on IRC see when a user who has no message of their own
 	// leaves a network or a channel ("" = the name; no reason).
 	QuitMessage string `toml:"quit_message"`

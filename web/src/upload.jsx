@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 import { send, guestMode } from "./state.js";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
-import { setDefaultTheme } from "./theme.jsx";
+import { setDefaultTheme, setDefaultLayout } from "./theme.jsx";
 
 export const serverCfg = signal({ uploads: false, pastes: false, uploadMaxMB: 0, pasteLines: 3 });
 export const uploads = signal([]); // [{id, name, progress, error}]
@@ -21,6 +21,7 @@ export async function loadServerConfig() {
 		else c.pastes = c.uploads;
 		serverCfg.value = c;
 		setDefaultTheme(c.brand?.theme);
+		setDefaultLayout(c.brand?.layout);
 	} catch { /* keep defaults */ }
 }
 

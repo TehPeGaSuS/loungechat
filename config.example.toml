@@ -71,6 +71,8 @@ dsn = "loungechat.db"        # postgres: "postgres://lounge:secret@localhost/lou
 #theme_color = "#2b3a46"
 #default_theme = "teal"        # until people pick one: auto, lounge, lounge-dark, light, dark,
                               # teal, cloud, cloud-dawn/-ash/-dusk/-emerald/-orchid/-rust/-sand/-tropic
+#default_layout = "extended"   # messages, until people pick one: extended (avatar and nick above
+                              # the messages) or compact (one line each)
 # What others on IRC see when someone leaves a network or a channel (and when
 # this server restarts), unless the user set their own in Settings → General.
 #quit_message = "ACME Chat"    # (default: the name, "… shutting down" on a restart)

@@ -10,7 +10,7 @@ import { Plugins } from "./plugins.jsx";
 import { MenuButton } from "./menubutton.jsx";
 import { Icon } from "./icons.jsx";
 import { PasswordInput } from "./password.jsx";
-import { THEMES, applyTheme, defaultTheme } from "./theme.jsx";
+import { THEMES, applyTheme, defaultTheme, defaultLayout } from "./theme.jsx";
 import { UploadSettings } from "./uploadhosts.jsx";
 import { serverCfg } from "./upload.jsx";
 import { AvatarSettings } from "./avatars.jsx";
@@ -34,7 +34,7 @@ export const DEFAULTS = {
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
 	avatars: true,
-	layout: "compact", // "compact" | "extended" message layout
+	layout: "", // "compact" | "extended" message layout; "" = the server's default
 	nickPosition: "column", // Compact layout: "column" | "inline" (IRCCloud style: text follows the nick)
 	nickWidth: 16, // Compact layout: nick column, in characters
 	lineSpacing: "normal", // Compact layout: "normal" | "relaxed"
@@ -45,7 +45,7 @@ export const DEFAULTS = {
 	avatarShape: "round", // "round" | "square"
 	groupUsers: true, // user list grouped by rank, IRCCloud style
 	markdownCode: true, // `inline` and ```blocks``` shown as code, IRCCloud style
-	irccloudAvatars: true, // IRCCloud users' pictures, from their uid/sid ident
+	cloudAvatars: true, // IRCCloud users' pictures, from their uid/sid ident (irccloudAvatars, off by default, is stored from before 0.2.5)
 	keepFormat: false, // colour picker: keep the style for next messages
 	stickyFormat: null, // {fg, bg, b, i, u, s, m, r} while keepFormat is on
 	autocomplete: true,
@@ -85,6 +85,16 @@ const load = () => {
 export const settings = signal(load());
 let serverBlob = {};
 
+// messageLayout: the picked one, or the server's default.
+export const messageLayout = (s = settings.value) => s.layout || defaultLayout.value;
+
+function applyLayout(s) {
+	const layout = messageLayout(s) === "extended" ? "extended" : "compact", root = document.documentElement;
+	root.dataset.layout = layout;
+	root.dataset.timeSide = layout === "extended" || s.timeSide === "right" ? "right" : "left";
+}
+defaultLayout.subscribe(() => applyLayout(settings.value));
+
 function applyLocal(s) {
 	localStorage.setItem("lc.settings", JSON.stringify(s));
 	localStorage.setItem("lc.theme", s.theme);
@@ -94,11 +104,10 @@ function applyLocal(s) {
 	document.documentElement.style.setProperty("--fk", String((Number(s.fontSize) || 14) / 14)); // style.css: calc(13px * var(--fk, 1))
 	document.documentElement.dataset.avatars = s.avatars === false ? "off" : "on";
 	document.documentElement.dataset.avatarShape = s.avatarShape === "square" ? "square" : "round";
-	document.documentElement.dataset.layout = s.layout === "extended" ? "extended" : "compact";
+	applyLayout(s);
 	document.documentElement.style.setProperty("--nick-ch", String(Number(s.nickWidth) || 16));
 	document.documentElement.dataset.nicks = s.nickPosition === "inline" ? "inline" : "column";
 	document.documentElement.dataset.spacing = s.lineSpacing === "relaxed" ? "relaxed" : "normal";
-	document.documentElement.dataset.timeSide = s.layout === "extended" || s.timeSide === "right" ? "right" : "left";
 	// time column fits the timestamp in the user's own font: "23:15", "23:15:42", "11:15:42 PM"
 	document.documentElement.style.setProperty("--time-ch", String(5 + (s.showSeconds ? 3 : 0) + (s.use12hClock ? 3 : 0)));
 	let el = document.getElementById("user-styles");
@@ -221,12 +230,12 @@ function Appearance() {
 			<h2>{t("Message layout")}</h2>
 			<div class="segmented">
 				{[["compact", t("Compact")], ["extended", t("Extended")]].map(([v, l]) => (
-					<button key={v} class={(s.layout || "compact") === v ? "selected" : ""} onClick={() => setSetting("layout", v)}>{l}</button>
+					<button key={v} class={messageLayout(s) === v ? "selected" : ""} onClick={() => setSetting("layout", v)}>{l}</button>
 				))}
 			</div>
 			<p class="setting-desc">{t("Compact: time, nick and message on one line. Extended: avatar and name, then that person's messages underneath.")}</p>
-			{s.layout === "extended" && <Toggle k="realnames" label={t("Show real names")} desc={t("Beside the nick, when the network has told LoungeChat that person's real name.")} />}
-			{s.layout !== "extended" && <>
+			{messageLayout(s) === "extended" && <Toggle k="realnames" label={t("Show real names")} desc={t("Beside the nick, when the network has told LoungeChat that person's real name.")} />}
+			{messageLayout(s) !== "extended" && <>
 				<h2>{t("Nick position")}</h2>
 				<div class="segmented" data-setting="nickPosition">
 					{[["column", t("Column")], ["inline", t("Inline")]].map(([v, l]) => (
@@ -277,7 +286,7 @@ function Appearance() {
 			<Toggle k="motd" label={t("Show MOTD")} desc={t("Display the server's Message of the Day when connecting")} />
 			<Toggle k="showSeconds" label={t("Show seconds in timestamp")} desc={t("Show seconds alongside hours and minutes in message timestamps")} />
 			<Toggle k="avatars" label={t("Show avatars")} desc={t("Pictures people set on networks that support them, in messages and the user list")} />
-			{s.avatars !== false && <Toggle k="irccloudAvatars" label={t("Show IRCCloud avatars")} desc={t("IRCCloud users' own pictures, found from their uid/sid ident. Anyone can fake such an ident, so a picture may not be the person's on networks that don't kill fake IRCCloud idents")} />}
+			{s.avatars !== false && <Toggle k="cloudAvatars" label={t("Show IRCCloud avatars")} desc={t("IRCCloud users' own pictures, found from their uid/sid ident. Anyone can fake such an ident, so a picture may not be the person's on networks that don't kill fake IRCCloud idents")} />}
 			{s.avatars !== false && (
 				<div class="setting-row">
 					<span><strong>{t("Avatar shape")}</strong></span>

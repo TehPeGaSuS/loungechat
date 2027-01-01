@@ -32,7 +32,7 @@ import { ExportDialog } from "./export.jsx";
 import { RegisterDialog } from "./register.jsx";
 import { RawSubs, RawView, openRaw } from "./rawlog.jsx";
 import { insertAtCursor } from "./upload.jsx";
-import { settings, formatTime, SettingsWindow, setSetting } from "./settings.jsx";
+import { settings, formatTime, SettingsWindow, setSetting, messageLayout } from "./settings.jsx";
 import { markup, closeFormat } from "./markup.js";
 import { WhoisDialog, noteWhois } from "./whois.jsx";
 import { mentions } from "./mention.js";
@@ -164,7 +164,7 @@ function completionOrder(buf, net) {
 function Line({ m, cont, people }) {
 	const chat = CHAT.includes(m.type);
 	// a line without a sender (pre-registration server notices) is a plain "--" line
-	if (chat && m.nick && settings.value.layout === "extended") return <ExtLine m={m} cont={cont} people={people} />;
+	if (chat && m.nick && messageLayout() === "extended") return <ExtLine m={m} cont={cont} people={people} />;
 	const fmt = (text) => formatIRC(text, chat ? { toggle: (url, key) => <PreviewToggle key={key} msgId={m.id} text={m.text} url={url} onLoad={onPreviewLoad} /> } : undefined);
 	const nick = m.nick && <span class="nick" data-nick={m.nick} title={m.nick} style={colour(m.nick)}>{m.nick}</span>;
 	let body;
@@ -490,7 +490,7 @@ function Messages({ bufferId, net, buf }) {
 				let prev = null; // previous chat line, for Extended runs
 				// Extended: each person's run of lines is one block, so its avatar
 				// can stay in view (sticky) while you scroll through it.
-				const ext = settings.value.layout === "extended";
+				const ext = messageLayout() === "extended";
 				const collapseThreads = !!settings.value.collapseThreads;
 				let run = null;
 				const closeRun = () => {

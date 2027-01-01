@@ -78,6 +78,7 @@ backup, as that user or as root.
 | `login_text` | `""` | Short text under the login form, up to 1000 bytes. Links: see below. |
 | `theme_color` | `"#2b3a46"` | Browser and app bar colour. |
 | `default_theme` | `"auto"` | Theme for people who haven't picked one: `auto` (light or dark, like their system), `lounge`, `lounge-dark`, `light`, `dark`, `teal`, `cloud`, or `cloud-` and `dawn`, `ash`, `dusk`, `emerald`, `orchid`, `rust`, `sand` or `tropic`. Browsers that used LoungeChat 0.2.3 or older keep the theme they had. |
+| `default_layout` | `"extended"` | Message layout for people who haven't picked one: `extended` (avatar and nick above the messages) or `compact` (one line each). Everyone who used LoungeChat before 0.2.5 keeps the layout they had. |
 | `quit_message` | `""` | What others on IRC see when a user leaves a network: `/quit`, removing it, or this server restarting. Empty = `name` (`name` and "shutting down" on a restart). Users can set their own in Settings → General. |
 | `part_message` | `""` | The same for leaving a channel. Empty = no reason. |
 | `welcome_message` | `""` | First line [IRC apps](IRC-CLIENTS.md) get when they connect, on one line of up to 300 bytes. `{name}`, `{network}` (empty before a network is chosen) and `{nick}` are filled in. Empty = `Welcome to {name} ({network}), {nick}`. |
