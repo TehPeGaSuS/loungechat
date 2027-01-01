@@ -288,6 +288,8 @@ var (
 	preAuthMu  sync.Mutex
 	preAuth    = map[string]int{} // unregistered connections per IP
 	preAuthAll int
+	preWait    = map[string]int{} // connections waiting for one of those places
+	preWaitAll int
 )
 
 // ipKey buckets IPv6 by /64 (one host can hold a whole /64).
@@ -311,6 +313,40 @@ func preAuthTake(ip string) bool {
 	preAuth[k]++
 	preAuthAll++
 	return true
+}
+
+// preAuthWait is preAuthTake for an app that opens all its networks at once:
+// the ones too many wait for their turn, up to 64 per IP and 256 overall.
+func preAuthWait(ip string, patience time.Duration) bool {
+	if preAuthTake(ip) {
+		return true
+	}
+	k := ipKey(ip)
+	preAuthMu.Lock()
+	full := preWait[k] >= 64 || preWaitAll >= 256
+	if !full {
+		preWait[k]++
+		preWaitAll++
+	}
+	preAuthMu.Unlock()
+	if full {
+		return false
+	}
+	defer func() {
+		preAuthMu.Lock()
+		if preWait[k]--; preWait[k] <= 0 {
+			delete(preWait, k)
+		}
+		preWaitAll--
+		preAuthMu.Unlock()
+	}()
+	for end := time.Now().Add(patience); time.Now().Before(end); {
+		time.Sleep(50 * time.Millisecond)
+		if preAuthTake(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func preAuthDone(ip string) {
@@ -368,7 +404,7 @@ func (m *Manager) serveDown(c net.Conn) {
 		d.sendRaw("ERROR :Too many failed logins, try again later")
 		return
 	}
-	if !preAuthTake(ip) {
+	if !preAuthWait(ip, 30*time.Second) {
 		d.sendRaw("ERROR :Too many connections from your address")
 		return
 	}

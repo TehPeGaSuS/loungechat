@@ -188,5 +188,7 @@ network.
 ## Limits
 
 Before login, each IP (IPv6 per /64) may have 8 connections and the
-listener 256 overall, and failed logins are throttled like on the web.
+listener 256 overall. More from the same IP, like an app that opens all its
+networks at once, wait up to 30 seconds for their turn (at most 64).
+Failed logins are throttled like on the web.
 Lines are limited to 8 KiB.

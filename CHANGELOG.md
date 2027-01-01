@@ -6,6 +6,7 @@ LoungeChat 0.2.5 (unreleased)
 - The colour palette starts with a tall empty square with a red line: no text colour, or no background. They go back to normal from there on and leave bold and the rest as they are.
 
 ### Changes:
+- IRC listener: an app that connects to more than 8 networks at once, like WeeChat at its start, had some of them refused until it tried again. They wait for their turn now.
 - Colour palette: "Reset" is called "Clear formatting" now.
 
 ### Fixes:
