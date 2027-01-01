@@ -4,7 +4,6 @@
 //   npm run parity               check
 //   npm run parity -- --update   write what both show now into the file
 //                                (runs the Go side too); look at the diff!
-import preact from "@preact/preset-vite";
 import { build } from "vite";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,7 +27,8 @@ const STUBS = {
 };
 await build({
 	root: web, configFile: false, logLevel: "error",
-	plugins: [preact(), {
+	oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
+	plugins: [{
 		name: "stubs", enforce: "pre",
 		resolveId: (id) => (STUBS[id.replace("./", "")] ? "\0" + id.replace("./", "") : null),
 		load: (id) => STUBS[id.slice(1)],
