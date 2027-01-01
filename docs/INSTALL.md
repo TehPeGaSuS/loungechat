@@ -141,8 +141,8 @@ The schema is created on first start. Over a Unix socket:
 ## Upgrading
 
 Stop the service, replace the binary, start it again. Database migrations
-run automatically on start and only ever add to the schema. Take a backup
-first anyway.
+run automatically on start. [Copy the database](#copying-the-database) first:
+an older version can't be relied on to work with a newer database.
 
 `loungechat -v` prints the version you're running, and
 [CHANGELOG.md](../CHANGELOG.md) lists what changed in each release.
@@ -151,15 +151,55 @@ first anyway.
 
 Everything lives in two places:
 
-- the database: the SQLite file (copy it while LoungeChat is stopped, or use
-  `sqlite3 loungechat.db ".backup backup.db"` while it runs), or a
-  `pg_dump` of the PostgreSQL database;
+- the database (SQLite file or PostgreSQL);
 - `uploads.dir`: uploaded files and `avatars/`.
 
 Keep the backups private: anyone who can read one can read the users' network
 passwords and messages.
 
 Plus `config.toml`, and client certificates are stored in the database.
+
+### Copying the database
+
+No root needed: run these as the user LoungeChat runs as, in its working
+directory. They also work while LoungeChat is running. If that user can't log
+in, as with the system user above, put `sudo -u loungechat` in front of each
+command. `umask 077` makes the copy readable only by you; with `sudo`, run
+`sudo -u loungechat chmod 600 <copy>` afterwards instead.
+
+```sh
+umask 077
+# SQLite
+sqlite3 loungechat.db ".backup backup.db"
+# PostgreSQL: user, host and database as in `dsn`; it asks for the password
+pg_dump -Fc -f backup.dump "postgres://lounge@localhost/loungechat"
+```
+
+Don't use `cp` on the SQLite file while LoungeChat runs: the newest messages
+can still be in `loungechat.db-wal`. `pg_dump` has to be the same version as the
+PostgreSQL server, or newer.
+
+### Putting a copy back
+
+Stop LoungeChat first. This replaces everything in the database with the copy.
+To go back to an older version, put its binary back too, before you start it.
+
+SQLite, also removing what's left of the old database:
+
+```sh
+umask 077
+rm -f loungechat.db loungechat.db-wal loungechat.db-shm
+cp backup.db loungechat.db
+```
+
+PostgreSQL. The first command empties the database: it deletes everything the
+user `lounge` owns in it, so only use it if LoungeChat has the database to
+itself.
+
+```sh
+psql "postgres://lounge@localhost/loungechat" -c "DROP OWNED BY lounge"
+pg_restore --no-owner -d "postgres://lounge@localhost/loungechat" backup.dump
+```
 
 ## Optional pieces
 

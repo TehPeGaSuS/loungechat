@@ -1,5 +1,13 @@
-LoungeChat 0.2.4 (unreleased)
-=============================
+LoungeChat 0.2.4
+================
+
+### Before you update:
+- Make a copy of the database first, in case you want to go back: 0.2.4 changes it at the first start, and going back to 0.2.3 without the copy isn't supported. Run this as the user LoungeChat runs as, in its folder; it also works while LoungeChat is running. `umask 077` keeps the copy private. How to put it back is in docs/INSTALL.md.
+  - SQLite: `umask 077; sqlite3 loungechat.db ".backup loungechat-0.2.3.db"`
+  - PostgreSQL: `umask 077; pg_dump -Fc -f loungechat-0.2.3.dump "postgres://lounge@localhost/loungechat"`, with the user, host and database from `dsn` in your config. It asks for the password.
+- Usernames become lower case at the first start. Nobody has to do anything: logging in works with or without capitals.
+- If you use address pools (`[upstream] user_ip`), users now connect only from their pool address. Remove `strict_pools = false` from your config if it came from the example file.
+- The SQLite database can only be read by the user LoungeChat runs as. A backup that runs as another user (not root) has to run as that one.
 
 ### Enhancements:
 - Settings → Users: admins can suspend an account, with a reason, and lift it again. The user is disconnected everywhere and can't log in; nothing is deleted.
