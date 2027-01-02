@@ -12,6 +12,7 @@ import { rawOpen, RawItem } from "./rawlog.jsx";
 import { settings } from "./settings.jsx";
 import { avatarSrc } from "./avatars.jsx";
 import { stripIRC } from "./format.jsx";
+import { Radio, radioOn } from "./radio.jsx";
 import { longPress } from "./longpress.js";
 
 const badge = (n) => (n > 999 ? "999+" : n);
@@ -173,6 +174,9 @@ function dropAt(y) {
 	return els.length ? { id: Number(els[els.length - 1].dataset.net), after: true } : null;
 }
 
+// topOf: where the list becomes visible, under the radio that stays on top.
+const topOf = (sc) => Math.max(sc.getBoundingClientRect().top, sc.querySelector(".radio")?.getBoundingClientRect().bottom ?? 0);
+
 export function Sidebar({ onPick, onConnect, onSettings }) {
 	const waiting = state.admin && requests.value.on ? requests.value.open : 0;
 	const [drop, setDrop] = useState(null); // {id, after}
@@ -183,11 +187,12 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 		const sc = scroller.current;
 		if (!sc) return;
 		const box = sc.getBoundingClientRect();
+		const top = topOf(sc);
 		let up = false, down = false;
 		for (const el of sc.querySelectorAll(".has-highlight:not(.is-muted)")) {
 			const r = el.getBoundingClientRect();
 			const mid = (r.top + r.bottom) / 2; // more than half out of view counts as hidden
-			if (mid < box.top) up = true;
+			if (mid < top) up = true;
 			else if (mid > box.bottom) down = true;
 		}
 		if (up !== hidden.up || down !== hidden.down) setHidden({ up, down });
@@ -202,7 +207,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 		const sc = scroller.current, box = sc.getBoundingClientRect();
 		const els = [...sc.querySelectorAll(".has-highlight:not(.is-muted)")];
 		const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
-		const el = dir === "up" ? els.reverse().find((e) => mid(e) < box.top) : els.find((e) => mid(e) > box.bottom);
+		const el = dir === "up" ? els.reverse().find((e) => mid(e) < topOf(sc)) : els.find((e) => mid(e) > box.bottom);
 		el?.scrollIntoView({ block: "center", behavior: "smooth" });
 	};
 	const side = useRef(null);
@@ -233,6 +238,7 @@ export function Sidebar({ onPick, onConnect, onSettings }) {
 			{hidden.up && <div class="hl-edge up" onClick={() => jumpHidden("up")} />}
 			<div class="scrollable-area" ref={scroller} onScroll={checkHidden}>
 				<div class="logo-container"><Logo /></div>
+				{radioOn() && <Radio />}
 				{state.networks.length === 0 ? (
 					<div class="empty">{t("You are not connected to any networks yet.")}</div>
 				) : (

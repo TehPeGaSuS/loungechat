@@ -35,6 +35,7 @@ import (
 	"loungechat/internal/config"
 	"loungechat/internal/core"
 	"loungechat/internal/preview"
+	"loungechat/internal/radio"
 	"loungechat/internal/slap"
 	"loungechat/internal/store"
 	"loungechat/internal/uploads"
@@ -159,6 +160,7 @@ func (s *Server) Handler() http.Handler {
 		slapMu.Unlock()
 		writeJSON(w, http.StatusOK, src.Get())
 	})
+	mux.HandleFunc("GET /api/radio", s.radioTitle(radio.New()))
 	mux.HandleFunc("GET /branding/logo", func(w http.ResponseWriter, r *http.Request) { s.logo().serve(w, r, "public, max-age=3600") })
 	mux.HandleFunc("GET /branding/icon", func(w http.ResponseWriter, r *http.Request) { s.icon().serve(w, r, "public, max-age=3600") })
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
@@ -584,6 +586,7 @@ func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 		"previews":       s.cfg.Now().Previews.Enabled,
 		"slap":           s.cfg.Now().Slap.Enabled,
 		"vapidPublicKey": func() string { k, _ := s.mgr.VAPID(); return k }(),
+		"radio":          s.radioConfig(),
 		"brand":          s.brandConfig(),
 		"version":        core.Version,
 	})

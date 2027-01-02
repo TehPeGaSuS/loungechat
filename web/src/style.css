@@ -205,6 +205,27 @@ body.menu-open #sidebar { display: flex; }
 .hl-edge-anchor { position: relative; height: 0; }
 .hl-edge.down { bottom: 0; }
 .logo-container { padding: 14px 16px 10px; }
+
+/* radio player: stays in view while the list scrolls under it */
+.radio { position: sticky; top: 0; z-index: 2; margin-bottom: 8px; padding: 6px 12px 8px; background: var(--sidebar-bg); border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.radio-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.radio button { flex: none; display: flex; align-items: center; background: none; border: 0; padding: 4px; color: inherit; cursor: pointer; border-radius: 4px; }
+.radio button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.radio .radio-play .icon { fill: currentColor; }
+.radio.on .radio-play { color: var(--accent); }
+.radio.wait .radio-play { opacity: .6; }
+.radio-info { flex: 1; min-width: 0; }
+.radio-name { display: block; max-width: 100%; font: inherit; font-weight: 600; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+select.radio-name { width: calc(100% + 4px); max-width: none; margin-left: -4px; padding: 0; border: 0; background: var(--sidebar-bg); cursor: pointer; }
+.radio-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(12px * var(--fk, 1)); opacity: .85; }
+.radio input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.radio .radio-chan { min-width: 0; flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: calc(12px * var(--fk, 1)); text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+	.radio-title.moving { text-overflow: clip; }
+	.radio-title.moving > span { display: inline-block; animation: radio-title var(--time, 10s) ease-in-out infinite; }
+	.radio-title.moving:hover > span { animation-play-state: paused; }
+}
+@keyframes radio-title { 0%, 15% { transform: none; } 50%, 65% { transform: translateX(var(--shift, 0)); } 100% { transform: none; } }
 .logo { font-size: calc(18px * var(--fk, 1)); font-weight: 700; color: var(--sidebar-strong); letter-spacing: -.01em; }
 .logo-icon { height: 1.25em; width: auto; vertical-align: -.25em; margin-right: .35em; }
 #sidebar .empty { padding: 40px 20px; text-align: center; line-height: 1.6; }

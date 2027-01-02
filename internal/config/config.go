@@ -148,6 +148,8 @@ type Config struct {
 		// File replaces the built-in phrases (see examples/slaps.toml).
 		File string `toml:"file"`
 	} `toml:"slap"`
+	// Radio is the player in the sidebar.
+	Radio Radio `toml:"radio"`
 	// TrustProxy takes the client IP from X-Forwarded-For (set when behind a reverse proxy).
 	TrustProxy bool `toml:"trust_proxy"`
 	// WebIRC lists ircds that accept WEBIRC from this gateway.
@@ -349,6 +351,7 @@ func Load(path string) (*Config, error) {
 	c.History = History{InitialLines: 100, PageLines: 200}
 	c.Previews.Enabled = true
 	c.Slap.Enabled = true
+	c.Radio.Volume = 0.5
 	c.Identd.Listen = "127.0.0.1:1133"
 	c.Uploads = Uploads{Fallback: true, Enabled: true, Dir: "uploads", MaxSizeMB: 25, QuotaMB: 500,
 		TTL: Duration{30 * 24 * time.Hour}, PasteLines: 3}
@@ -470,6 +473,9 @@ func Load(path string) (*Config, error) {
 			}
 		}
 	}
+	if err := c.Radio.check(); err != nil {
+		return nil, err
+	}
 	if a := strings.TrimSpace(c.Branding.NameAccent); !strings.Contains(c.Branding.Name, a) {
 		return nil, fmt.Errorf("branding.name_accent %q isn't part of branding.name %q (capitals matter)", a, c.Branding.Name)
 	}
@@ -480,6 +486,52 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("branding.default_theme %q: must be one of %s", th, strings.Join(Themes, ", "))
 	}
 	return c, nil
+}
+
+// Radio is the player in the sidebar, for accounts and guests.
+type Radio struct {
+	Enabled bool `toml:"enabled"`
+	// Volume (0 to 1) until people pick their own.
+	Volume   float64   `toml:"volume"`
+	Stations []Station `toml:"station"`
+}
+
+// Station is one radio. Browsers play Stream themselves; the server asks
+// NowPlaying for the song.
+type Station struct {
+	Name       string `toml:"name"`
+	Stream     string `toml:"stream"`
+	NowPlaying string `toml:"now_playing"`
+	// Channels are links under the player.
+	Channels []string `toml:"channels"`
+}
+
+func (r Radio) check() error {
+	if r.Volume < 0 || r.Volume > 1 {
+		return fmt.Errorf("radio.volume %v: must be between 0 and 1", r.Volume)
+	}
+	if r.Enabled && len(r.Stations) == 0 {
+		return fmt.Errorf("[radio] is enabled but no [[radio.station]] is listed")
+	}
+	for i, s := range r.Stations {
+		if strings.TrimSpace(s.Name) == "" {
+			return fmt.Errorf("radio.station #%d needs a name", i+1)
+		}
+		for key, v := range map[string]string{"stream": s.Stream, "now_playing": s.NowPlaying} {
+			if v == "" && key == "now_playing" {
+				continue
+			}
+			if u, err := url.Parse(v); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+				return fmt.Errorf("radio.station %q: %s %q must be an http:// or https:// address", s.Name, key, v)
+			}
+		}
+		for _, ch := range s.Channels {
+			if ch == "" || !strings.ContainsAny(ch[:1], "#&!+") || strings.ContainsAny(ch, " ,\r\n") {
+				return fmt.Errorf("radio.station %q: channels: %q isn't a channel, e.g. \"#radio\"", s.Name, ch)
+			}
+		}
+	}
+	return nil
 }
 
 // Branding replaces LoungeChat's name and pictures in the web interface.

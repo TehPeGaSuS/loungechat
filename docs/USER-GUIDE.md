@@ -436,7 +436,7 @@ size (12–20 px),
 timestamps (left or right), link previews, status messages (show, condense, hide), unread counts in the sidebar (all, not
 for muted channels, dots instead of numbers, or none, IRCCloud-style with a bar beside
 unread channels; mentions always count), coloured
-nicks, avatars, and your own CSS.
+nicks, avatars, the radio player (when the admin set one up), and your own CSS.
 
 ## Language
 

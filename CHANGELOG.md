@@ -5,6 +5,7 @@ LoungeChat 0.2.5 (unreleased)
 - Guests can't send files any more unless you set `uploads = true` under `[public]`. They can still send a long paste as a text link; `pastes = false` turns that off too, also if you already had `uploads = false`. Accounts aren't affected.
 
 ### Enhancements:
+- Radio player at the top of the channel list, for accounts and guests, with the song that's playing. It works with AzuraCast, Icecast and Shoutcast: see `[radio]` in docs/CONFIG.md. Requested by a user.
 - `[branding] default_layout`: the message layout for people who haven't picked one, `"extended"` or `"compact"`.
 - `[public] pastes`: guests can send long pastes as a link while their file uploads are off. Only text, up to `paste_max_kb` (256), and it always opens as plain text. On by default.
 - The colour palette has "More colours": the other 83 IRC colours (16 to 98), which LoungeChat could already show. The first 16 say their name when you point at them, and to screen readers.

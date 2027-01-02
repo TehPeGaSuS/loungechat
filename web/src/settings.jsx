@@ -33,6 +33,7 @@ export const DEFAULTS = {
 	media: true, // auto-expand image/video/audio previews
 	links: true, // auto-expand page and text-file previews
 	coloredNicks: true,
+	radio: true, // the player, when the server has one
 	avatars: true,
 	layout: "", // "compact" | "extended" message layout; "" = the server's default
 	nickPosition: "column", // Compact layout: "column" | "inline" (IRCCloud style: text follows the nick)
@@ -282,6 +283,7 @@ function Appearance() {
 			<Toggle k="funText" label={t("Fun text effects")} desc={t("Small jokes, like “comic sans” shown in Comic Sans.")} />
 			<Toggle k="markdownCode" label={t("Show code formatting")} desc={t("Text between `backticks` and ```triple backticks``` is shown as code, like IRCCloud. Only the display changes: the message is sent as typed.")} />
 			<Toggle k="groupUsers" label={t("Group users by rank")} desc={t("Owners, admins, ops, halfops, voiced and others under coloured headers, IRCCloud style")} />
+			{serverCfg.value.radio && <Toggle k="radio" label={t("Show the radio player")} desc={t("At the top of the channel list. Turning it off stops the music.")} />}
 			<h2>{t("Messages")}</h2>
 			<Toggle k="motd" label={t("Show MOTD")} desc={t("Display the server's Message of the Day when connecting")} />
 			<Toggle k="showSeconds" label={t("Show seconds in timestamp")} desc={t("Show seconds alongside hours and minutes in message timestamps")} />

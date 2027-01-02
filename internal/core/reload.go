@@ -21,7 +21,7 @@ var liveSections = map[string]bool{
 	"History": true, "Retention": true, "Logs": true, "Branding": true, "Uploads": true,
 	"Previews": true, "Slap": true, "WebIRC": true, "Upstream": true, "Listener": true,
 	"Networks": true, "Public": true, "Private": true, "DefaultNetwork": true,
-	"Plugins": true, "Requests": true,
+	"Plugins": true, "Requests": true, "Radio": true,
 }
 
 const textLogDrain = 5 * time.Second

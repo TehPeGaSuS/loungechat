@@ -381,6 +381,25 @@ file = ""                    # your own phrases, e.g. "slaps.toml"; empty = buil
                              # release archives); it explains {nick}, {channel}…
 
 
+# Radio player at the top of the channel list, for accounts and guests (they
+# can hide it in Settings → Appearance).
+#[radio]
+#enabled = true
+#volume = 0.5                 # 0 to 1, until people pick their own
+#
+# One block per station. Browsers play the stream themselves, so it should be
+# https://. now_playing (optional) is where this server finds the song:
+#   AzuraCast:    https://radio.example.org/api/nowplaying/onefm
+#   Icecast:      https://radio.example.org/status-json.xsl
+#   Shoutcast 2:  http://radio.example.org:8000/stats?sid=1&json=1
+#   Shoutcast 1:  http://radio.example.org:8000/7.html
+#[[radio.station]]
+#name = "OneFM"
+#stream = "https://radio.example.org/listen/onefm/radio.mp3"
+#now_playing = "https://radio.example.org/api/nowplaying/onefm"
+#channels = ["#radio"]        # optional: links under the player
+
+
 # Plugins: separate programs talking JSON lines on stdin/stdout. Users turn
 # them on in Settings → Plugins (and can limit them to some networks).
 # See docs/PLUGINS.md.

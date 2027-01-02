@@ -32,7 +32,7 @@ connections. Then refresh pages that are already open.
 | `[upstream]`, `[[webirc]]` | reload, for networks that connect from then on |
 | `[listener]` | reload; connected IRC apps stay connected |
 | `[history]`, `[retention]`, `[logs]` | reload |
-| `[previews]`, `[slap]` | reload |
+| `[previews]`, `[slap]`, `[radio]` | reload |
 | `[[plugin]]` | reload; added plugins start, removed ones stop, changed ones restart, the others keep running |
 
 The log says what happened: `reload: applied listener, public`, or
@@ -523,6 +523,38 @@ Also available: `{me}` (your nick), `{network}` and `{randnick}` (someone else
 in the channel). Phrases that can't be filled in are skipped, like `{channel}`
 in a private conversation. The phrases are sent as written, so write them in
 your community's language.
+
+## `[radio]`
+
+A radio player at the top of the channel list, for accounts and guests. People
+can hide it in Settings → Appearance.
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `false` | Show the player. `false` keeps the stations in the file for later. |
+| `volume` | `0.5` | Volume from `0` to `1`, until people pick their own. |
+
+One `[[radio.station]]` block per station; with more than one, people pick
+from a list:
+
+| Key | Default | |
+|---|---|---|
+| `name` | required | Shown in the player. |
+| `stream` | required | The sound. Browsers play it themselves: none of it goes through LoungeChat, and the radio sees the listeners' addresses. Use `https://`; browsers may block anything else on an HTTPS page. |
+| `now_playing` | `""` | Where to find the song. Empty = only the name is shown. |
+| `channels` | `[]` | Channels shown as links, e.g. `["#radio"]`. They open on the network where you already have that channel, otherwise on the one you're looking at. |
+
+LoungeChat asks `now_playing` itself, at most every 15 seconds for everyone
+together and only while someone has the page open, so the radio needs no CORS
+setup. It may be `http://` and on a private address. It works out from the answer what it is:
+
+| Radio | `now_playing` |
+|---|---|
+| AzuraCast | `https://<host>/api/nowplaying/<station>` |
+| Icecast | `https://<host>/status-json.xsl`. With several streams, the one whose mount is at the end of `stream`. |
+| Shoutcast 2 | `http://<host>:8000/stats?sid=1&json=1` |
+| Shoutcast 1 | `http://<host>:8000/7.html` |
+| Others | JSON with `title` (and `artist`), or one line of plain text |
 
 ## `[[plugin]]`
 
