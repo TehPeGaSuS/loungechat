@@ -15,14 +15,13 @@ func (s *Server) radioConfig() any {
 		return nil
 	}
 	type station struct {
-		Name     string   `json:"name"`
-		Stream   string   `json:"stream"`
-		Channels []string `json:"channels,omitempty"`
-		Titles   bool     `json:"titles,omitempty"`
+		Name   string `json:"name"`
+		Stream string `json:"stream"`
+		Titles bool   `json:"titles,omitempty"`
 	}
 	list := make([]station, 0, len(c.Stations))
 	for _, st := range c.Stations {
-		list = append(list, station{st.Name, st.Stream, st.Channels, st.NowPlaying != ""})
+		list = append(list, station{st.Name, st.Stream, st.NowPlaying != ""})
 	}
 	return map[string]any{"volume": c.Volume, "stations": list}
 }

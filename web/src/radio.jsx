@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { serverCfg } from "./upload.jsx";
 import { settings } from "./settings.jsx";
-import { state, activeId, send } from "./state.js";
-import { expectJoin } from "./contextmenu.jsx";
 import { Icon } from "./icons.jsx";
 import { t } from "./i18n.js";
 
@@ -16,19 +14,6 @@ export const radioOn = () => !!serverCfg.value.radio && settings.value.radio !==
 
 // iPhones and iPads ignore a page's volume: only their buttons change it
 const canVolume = (() => { const a = new Audio(); a.volume = 0.3; return Math.abs(a.volume - 0.3) < 0.01; })();
-
-// joinRadio opens a station's channel: on the network where it's open
-// already, else on the one being looked at.
-function joinRadio(chan) {
-	const has = (n) => n.buffers.some((b) => b.kind === "channel" && b.name.toLowerCase() === chan.toLowerCase());
-	const here = state.networks.find((n) => n.buffers.some((b) => b.id === activeId.value));
-	const net = here && has(here) ? here : state.networks.find(has) || here || state.networks[0];
-	if (!net) return;
-	const buf = net.buffers.find((b) => b.kind === "channel" && b.name.toLowerCase() === chan.toLowerCase());
-	expectJoin(net, chan);
-	if (!buf || !(buf.in ?? buf.joined)) send({ type: "input", bufferId: net.buffers.find((b) => b.kind === "server").id, text: "/join " + chan });
-	if (window.innerWidth <= 768) document.body.classList.remove("menu-open");
-}
 
 // Title: a long one scrolls back and forth, like in a car radio.
 function Title({ text }) {
@@ -172,7 +157,6 @@ export function Radio() {
 				<button class="radio-mute" title={muted ? t("Unmute radio") : t("Mute radio")} aria-label={muted ? t("Unmute radio") : t("Mute radio")} onClick={() => setMuted(!muted)}><Icon name={muted ? "mute" : "volume"} size={18} /></button>
 				{canVolume && <Volume value={volume} muted={muted} onChange={(v) => { setVolume(v); setMuted(false); save("lc.radioVolume", String(v)); }} />}
 			</div>
-			{st.channels?.length > 0 && <div class="radio-chans">{st.channels.map((c) => <button key={c} class="radio-chan" onClick={() => joinRadio(c)}>{c}</button>)}</div>}
 		</section>
 	);
 }

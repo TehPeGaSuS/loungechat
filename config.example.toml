@@ -397,7 +397,6 @@ volume = 0.5                 # 0 to 1, until people pick their own
 #name = "OneFM"
 #stream = "https://radio.example.org/listen/onefm/radio.mp3"
 #now_playing = "https://radio.example.org/api/nowplaying/onefm"
-#channels = ["#radio"]        # optional: links under the player
 
 
 # Plugins: separate programs talking JSON lines on stdin/stdout. Users turn

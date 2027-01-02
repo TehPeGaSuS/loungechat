@@ -502,8 +502,6 @@ type Station struct {
 	Name       string `toml:"name"`
 	Stream     string `toml:"stream"`
 	NowPlaying string `toml:"now_playing"`
-	// Channels are links under the player.
-	Channels []string `toml:"channels"`
 }
 
 func (r Radio) check() error {
@@ -523,11 +521,6 @@ func (r Radio) check() error {
 			}
 			if u, err := url.Parse(v); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 				return fmt.Errorf("radio.station %q: %s %q must be an http:// or https:// address", s.Name, key, v)
-			}
-		}
-		for _, ch := range s.Channels {
-			if ch == "" || !strings.ContainsAny(ch[:1], "#&!+") || strings.ContainsAny(ch, " ,\r\n") {
-				return fmt.Errorf("radio.station %q: channels: %q isn't a channel, e.g. \"#radio\"", s.Name, ch)
 			}
 		}
 	}

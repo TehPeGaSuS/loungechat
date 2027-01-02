@@ -17,9 +17,6 @@ func TestRadio(t *testing.T) {
 		"[radio]\nvolume = 1.5\n":         false,
 		st + "now_playing = \"http://127.0.0.1:8000/7.html\"\n": true,
 		st + "now_playing = \"ftp://h/a\"\n":                    false,
-		st + "channels = [\"#radio\", \"#b\"]\n":                true,
-		st + "channels = [\"radio\"]\n":                         false,
-		st + "channels = [\"\"]\n":                              false,
 		"[[radio.station]]\nname = \"A\"\n":                     false,
 		"[[radio.station]]\nstream = \"https://h/a\"\n":         false,
 	} {

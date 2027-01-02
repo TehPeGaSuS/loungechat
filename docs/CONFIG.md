@@ -542,7 +542,6 @@ from a list:
 | `name` | required | Shown in the player. |
 | `stream` | required | The sound. Browsers play it themselves: none of it goes through LoungeChat, and the radio sees the listeners' addresses. Use `https://`; browsers may block anything else on an HTTPS page. |
 | `now_playing` | `""` | Where to find the song. Empty = only the name is shown. |
-| `channels` | `[]` | Channels shown as links, e.g. `["#radio"]`. They open on the network where you already have that channel, otherwise on the one you're looking at. |
 
 LoungeChat asks `now_playing` itself, at most every 15 seconds for everyone
 together and only while someone has the page open, so the radio needs no CORS
