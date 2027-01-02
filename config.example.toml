@@ -26,7 +26,7 @@
 #  5. IRC apps                  [listener]
 #  6. History                   [history] [retention] [logs]
 #  7. Files and links           [uploads] [previews]
-#  8. Extras                    [slap] [[plugin]]
+#  8. Extras                    [slap] [radio] [[plugin]]
 
 
 # ---------------------------------------------------------------------------
@@ -383,10 +383,10 @@ file = ""                    # your own phrases, e.g. "slaps.toml"; empty = buil
 
 # Radio player at the top of the channel list, for accounts and guests (they
 # can hide it in Settings → Appearance).
-#[radio]
-#enabled = true
-#volume = 0.5                 # 0 to 1, until people pick their own
-#
+[radio]
+enabled = false              # true needs at least one station below
+volume = 0.5                 # 0 to 1, until people pick their own
+
 # One block per station. Browsers play the stream themselves, so it should be
 # https://. now_playing (optional) is where this server finds the song:
 #   AzuraCast:    https://radio.example.org/api/nowplaying/onefm
