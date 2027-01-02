@@ -218,8 +218,15 @@ body.menu-open #sidebar { display: flex; }
 .radio-name { display: block; max-width: 100%; font: inherit; font-weight: 600; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 select.radio-name { width: calc(100% + 4px); max-width: none; margin-left: -4px; padding: 0; border: 0; background: var(--sidebar-bg); cursor: pointer; }
 .radio-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(12px * var(--fk, 1)); opacity: .85; }
-.radio input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
-.radio .radio-chan { min-width: 0; flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: calc(12px * var(--fk, 1)); text-decoration: underline; }
+.radio-vol { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.radio-vol button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.radio-slide { position: relative; flex: 1; min-width: 0; display: flex; }
+.radio-slide input { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+.radio-pct { position: absolute; bottom: calc(100% + 3px); left: calc(8px + (100% - 16px) * var(--at)); transform: translateX(-50%); padding: 1px 6px; border-radius: 4px; background: var(--accent); color: var(--sidebar-bg); font-size: calc(12px * var(--fk, 1)); font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.radio-vol.show .radio-pct, .radio-slide input:focus-visible + .radio-pct { opacity: 1; }
+@media (hover: hover) { .radio-vol:hover .radio-pct { opacity: 1; } }
+.radio-chans { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.radio .radio-chan { min-width: 0; max-width: 100%; flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: calc(12px * var(--fk, 1)); text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
 	.radio-title.moving { text-overflow: clip; }
 	.radio-title.moving > span { display: inline-block; animation: radio-title var(--time, 10s) ease-in-out infinite; }

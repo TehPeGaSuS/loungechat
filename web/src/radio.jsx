@@ -49,6 +49,47 @@ function Title({ text }) {
 	return <div class="radio-title" ref={box} title={text}><span>{text}</span></div>;
 }
 
+// Volume: − slider +, with the number above it while it's pointed at or
+// changing. The buttons go to the next ten, and on while held down.
+function Volume({ value, muted, onChange }) {
+	const now = useRef(value), timer = useRef(0), hide = useRef(0);
+	now.current = value;
+	const [show, setShow] = useState(false);
+	const set = (v) => {
+		now.current = v;
+		onChange(v);
+		setShow(true);
+		clearTimeout(hide.current);
+		hide.current = setTimeout(() => setShow(false), 1200);
+	};
+	const step = (d) => {
+		const tens = Math.round(now.current * 100) / 10;
+		set(Math.min(10, Math.max(0, d > 0 ? Math.floor(tens) + 1 : Math.ceil(tens) - 1)) / 10);
+	};
+	const release = () => clearTimeout(timer.current);
+	useEffect(() => () => { release(); clearTimeout(hide.current); }, []);
+	const button = (d, icon, label) => <button title={label} aria-label={label} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
+		onPointerDown={(e) => {
+			if (e.button) return;
+			step(d);
+			const again = () => { step(d); timer.current = setTimeout(again, 150); };
+			release();
+			timer.current = setTimeout(again, 450);
+		}} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
+		onClick={(e) => { if (e.detail === 0) step(d); /* keyboard; a pointer was handled above */ }}><Icon name={icon} size={16} /></button>;
+	const pct = Math.round((muted ? 0 : value) * 100) + "%";
+	return (
+		<div class={`radio-vol ${show ? "show" : ""}`}>
+			{button(-1, "minus", t("Volume down"))}
+			<span class="radio-slide" style={{ "--at": value }}>
+				<input type="range" min="0" max="1" step="0.05" value={value} aria-label={t("Volume")} aria-valuetext={pct} onInput={(e) => set(Number(e.target.value))} />
+				<output class="radio-pct" aria-hidden="true">{pct}</output>
+			</span>
+			{button(1, "plus", t("Volume up"))}
+		</div>
+	);
+}
+
 export function Radio() {
 	const { stations, volume: first } = serverCfg.value.radio;
 	const [at, setAt] = useState(() => Math.max(0, stations.findIndex((s) => s.name === saved("lc.radioStation"))));
@@ -129,9 +170,9 @@ export function Radio() {
 			</div>
 			<div class="radio-row">
 				<button class="radio-mute" title={muted ? t("Unmute radio") : t("Mute radio")} aria-label={muted ? t("Unmute radio") : t("Mute radio")} onClick={() => setMuted(!muted)}><Icon name={muted ? "mute" : "volume"} size={18} /></button>
-				{canVolume && <input type="range" min="0" max="1" step="0.05" value={volume} aria-label={t("Volume")} onInput={(e) => { const v = Number(e.target.value); setVolume(v); setMuted(false); save("lc.radioVolume", String(v)); }} />}
-				{(st.channels || []).map((c) => <button key={c} class="radio-chan" onClick={() => joinRadio(c)}>{c}</button>)}
+				{canVolume && <Volume value={volume} muted={muted} onChange={(v) => { setVolume(v); setMuted(false); save("lc.radioVolume", String(v)); }} />}
 			</div>
+			{st.channels?.length > 0 && <div class="radio-chans">{st.channels.map((c) => <button key={c} class="radio-chan" onClick={() => joinRadio(c)}>{c}</button>)}</div>}
 		</section>
 	);
 }
